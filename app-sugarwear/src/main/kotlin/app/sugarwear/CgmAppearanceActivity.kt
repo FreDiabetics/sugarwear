@@ -49,7 +49,7 @@ class CgmAppearanceActivity : CgmSettingsComposeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         bindSettingsState(navigation.state, render = ::render)
-        bindSettingsState(store.state, render = ::render)
+        bindSettingsState(store.state, { old, new -> old.snapshot != new.snapshot || old.error != new.error }, render = ::render)
 
         onBackPressedDispatcher.addCallback(
             this,

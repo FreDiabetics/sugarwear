@@ -66,6 +66,31 @@ class CgmSensorUnlinkTest {
         }
     }
 
+    @Test fun `confirmed full unlink keeps association and credentials when Android refuses exact bond removal`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        setup(context)
+        val store = CgmSensorStateStore(context)
+        store.save(store.read().copy(collectorEnabled = false))
+        val before = store.read().sensor
+        val removed = mutableListOf<String?>()
+
+        val result =
+            unlinkCgmSensor(
+                context,
+                CgmBondRemover { _, address ->
+                    removed.add(address)
+                    CgmBondRemovalStatus.FAILED
+                },
+                requireBondRemoval = true,
+                confirmedAddress = target,
+            )
+
+        assertFalse(result.detached)
+        assertEquals(listOf(target), removed)
+        assertEquals(before, store.read().sensor)
+        assertTrue(CgmCredentialStore(context).hasSetupMaterial())
+    }
+
     @Test fun `confirmed explicit unlink removes only recorded sensor metadata and keeps glucose history`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         setup(context)
@@ -83,12 +108,14 @@ class CgmSensorUnlinkTest {
                     removed.add(address)
                     CgmBondRemovalStatus.REMOVED
                 },
+                requireBondRemoval = true,
+                confirmedAddress = target,
             )
 
         assertTrue(result.detached)
         assertEquals(listOf(target), removed)
         assertNull(CgmSensorStateStore(context).read().sensor)
-        assertTrue(preferences(context, "g7_collector_state").all.isEmpty())
+        assertTrue(preferences(context, "g7_collector_state").all.filterKeys { it != "lifecycle_generation" }.isEmpty())
         assertFalse(CgmCredentialStore(context).hasSetupMaterial())
         assertTrue(preferences(context, "g7_collector_attempt_history").all.isEmpty())
         assertTrue(preferences(context, "g7_expected_window_ledger").all.isEmpty())

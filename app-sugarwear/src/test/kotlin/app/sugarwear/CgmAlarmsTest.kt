@@ -134,8 +134,7 @@ class CgmAlarmsTest {
         // Denied-permission behavior is covered by its own explicit test.
         shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         CgmSensorStateStore(context).save(
-            app.sugarlicious.sensor.protocol
-                .CgmPersistedState(collectorEnabled = true),
+            CgmPersistedState(sensor = CgmSensor("sensor-a", "session-a"), collectorEnabled = true),
         )
         context
             .getSharedPreferences("g7_cgm_alarm_state", Context.MODE_PRIVATE)
@@ -211,11 +210,9 @@ class CgmAlarmsTest {
         CgmAlarmCoordinator.onReading(context, reading("sensor-a", "session-a", 65.0), NOW)
         assertNotNull(shadowOf(notificationManager).getNotification(LOW_NOTIFICATION_ID))
 
-        CgmAlarmCoordinator.onReading(
-            context,
-            reading("sensor-b", "session-b", 110.0),
-            NOW + 5 * 60_000L,
-        )
+        val replacement = reading("sensor-b", "session-b", 110.0, NOW + 5 * 60_000L)
+        switchSensor(replacement)
+        CgmAlarmCoordinator.onReading(context, replacement, replacement.receivedAtEpochMs)
 
         assertNull(shadowOf(notificationManager).getNotification(LOW_NOTIFICATION_ID))
     }
@@ -436,7 +433,9 @@ class CgmAlarmsTest {
         CgmAlarmCoordinator.onReading(context, reading("sensor-a", "session-a", 65.0), NOW)
         val old = CgmAlarmCoordinator.pendingNotices(context).first { it.type == SugarWearAlarmType.LOW }
         val staleAction = CgmAlarmDelivery.pending(context, old.type, "ack", cgmAlarmEpisodeKey(old))
-        CgmAlarmCoordinator.onReading(context, reading("sensor-b", "session-b", 65.0), NOW + 1)
+        val replacement = reading("sensor-b", "session-b", 65.0, NOW + 1)
+        switchSensor(replacement)
+        CgmAlarmCoordinator.onReading(context, replacement, replacement.receivedAtEpochMs)
         assertFalse(CgmAlarmCoordinator.acknowledgeEpisode(context, old))
         CgmAlarmDelivery.perform(context, old.type, "ack", cgmAlarmEpisodeKey(old))
         assertTrue(CgmAlarmCoordinator.isVisible(context, old.type))
@@ -471,18 +470,25 @@ class CgmAlarmsTest {
         assertFalse(shadowOf(vibrator).isVibrating)
     }
 
+    private fun switchSensor(reading: CgmReading) {
+        CgmSensorStateStore(context).save(
+            CgmPersistedState(sensor = CgmSensor(reading.sensorId, reading.sessionId), collectorEnabled = true),
+        )
+    }
+
     private fun reading(
         sensorId: String,
         sessionId: String,
         glucose: Double,
+        timestamp: Long = NOW,
     ) = CgmReading(
         id = "$sensorId-$sessionId-$glucose",
         source = DataSourceId.DEXCOM_G7_WATCH,
         sensorId = sensorId,
         sessionId = sessionId,
         glucoseMgDl = glucose,
-        timestampEpochMs = NOW,
-        receivedAtEpochMs = NOW,
+        timestampEpochMs = timestamp,
+        receivedAtEpochMs = timestamp,
     )
 
     private companion object {

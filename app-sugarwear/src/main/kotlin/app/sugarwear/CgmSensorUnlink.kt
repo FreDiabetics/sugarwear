@@ -64,6 +64,7 @@ internal fun releaseCgmCollectorOwnership(context: Context) {
 internal fun moveCgmSensorToThisWatch(
     context: Context,
     pairingCode: String,
+    recoveryCandidateAddress: String? = null,
     saveSetup: (CgmSetupPayload) -> Unit = { CgmCredentialStore(context.applicationContext).saveSetup(it) },
 ): CgmSensor {
     val payload = CgmSetupPayload(pairingCode)
@@ -74,9 +75,10 @@ internal fun moveCgmSensorToThisWatch(
     }
     saveSetup(payload)
     val sensorId = "G7-${java.util.UUID.randomUUID().toString().take(8)}"
-    val sensor = CgmSensor(sensorId = sensorId, sessionId = sensorId, deviceName = "Dexcom G7")
+    val sensor = CgmSensor(sensorId = sensorId, sessionId = sensorId, deviceName = "Dexcom G7", deviceAddress = null)
     val stateStore = CgmSensorStateStore(context.applicationContext)
-    stateStore.save(CgmSessionManager(stateStore.read()).prepareInitialSetup(sensor))
+    val initial = CgmSessionManager(stateStore.read()).prepareInitialSetup(sensor)
+    stateStore.save(initial.copy(unconfirmedCandidateAddress = recoveryCandidateAddress))
     return sensor
 }
 
@@ -97,11 +99,23 @@ internal fun connectCgmSensorToThisWatch(
 internal fun unlinkCgmSensor(
     context: Context,
     bondRemover: CgmBondRemover = CgmBondRemover(::removeCgmBond),
+    requireBondRemoval: Boolean = false,
+    confirmedAddress: String? = null,
 ): CgmUnlinkResult {
     val app = context.applicationContext
     val stateStore = CgmSensorStateStore(app)
     val addresses = cgmRecordedSensorAddresses(app)
     val historical = stateStore.read()
+    val targetAddress =
+        if (requireBondRemoval) {
+            val currentAddress = cgmBondRepairAddress(addresses, historical.unconfirmedCandidateAddress)
+            if (addresses.size > 1 || !currentAddress.equals(confirmedAddress, ignoreCase = true)) {
+                return CgmUnlinkResult(CgmBondRemovalStatus.FAILED, localAssociationCleared = false)
+            }
+            currentAddress
+        } else {
+            addresses.singleOrNull()
+        }
     val historicalSensor = historical.sensor
     val historicalReading = historical.lastReading
     val historicalAddress = historicalSensor?.deviceAddress
@@ -115,7 +129,12 @@ internal fun unlinkCgmSensor(
     // OS bond removal is best effort. A disabled radio or ambiguous address
     // must never prevent deletion of this watch's active association.
     val bondRemovalStatus =
-        if (addresses.size > 1) CgmBondRemovalStatus.FAILED else bondRemover.remove(app, addresses.singleOrNull())
+        if (addresses.size > 1) CgmBondRemovalStatus.FAILED else bondRemover.remove(app, targetAddress)
+
+    if (requireBondRemoval && bondRemovalStatus == CgmBondRemovalStatus.FAILED) {
+        if (historical.collectorEnabled) CgmCollectorService.start(app)
+        return CgmUnlinkResult(bondRemovalStatus, localAssociationCleared = false)
+    }
 
     // Never touch g7_readings.db: history is retained across sensor changes.
     CgmCredentialStore(app).clearAll()

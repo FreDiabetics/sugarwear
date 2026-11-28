@@ -1,6 +1,5 @@
 package app.sugarwear
 
-import app.sugarlicious.uishared.WearSettingsUi
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
@@ -18,6 +17,7 @@ import androidx.credentials.GetPasswordOption
 import androidx.credentials.PasswordCredential
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.lifecycle.lifecycleScope
+import app.sugarlicious.uishared.WearSettingsUi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -307,27 +307,27 @@ class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
                 invitationToggle(alert.label, checked = false).also { fields.addView(it) }
             }
         showCgmSettingsDialog("Follower einladen", fields, confirm = "Einladung senden") { dialog ->
-                val invite =
-                    DexcomShareInvitation(
-                        name.text.toString().trim(),
-                        email.text.toString().trim(),
-                        displayName.text
-                            .toString()
-                            .trim()
-                            .ifEmpty { "SugarWear" },
-                        sharing = if (graph.isChecked) DexcomShareDataSharing.TREND_GRAPH else DexcomShareDataSharing.CURRENT_VALUE,
-                        alerts = alerts.filterValues { it.isChecked }.keys,
-                    )
-                when {
-                    invite.contactName.isEmpty() -> name.error = "Namen eingeben"
-                    !android.util.Patterns.EMAIL_ADDRESS
-                        .matcher(invite.email)
-                        .matches() -> email.error = "E-Mail-Adresse prüfen"
-                    else -> {
-                        settings.inviteFollower(invite)
-                        dialog.dismiss()
-                    }
+            val invite =
+                DexcomShareInvitation(
+                    name.text.toString().trim(),
+                    email.text.toString().trim(),
+                    displayName.text
+                        .toString()
+                        .trim()
+                        .ifEmpty { "SugarWear" },
+                    sharing = if (graph.isChecked) DexcomShareDataSharing.TREND_GRAPH else DexcomShareDataSharing.CURRENT_VALUE,
+                    alerts = alerts.filterValues { it.isChecked }.keys,
+                )
+            when {
+                invite.contactName.isEmpty() -> name.error = "Namen eingeben"
+                !android.util.Patterns.EMAIL_ADDRESS
+                    .matcher(invite.email)
+                    .matches() -> email.error = "E-Mail-Adresse prüfen"
+                else -> {
+                    settings.inviteFollower(invite)
+                    dialog.dismiss()
                 }
+            }
         }
     }
 
@@ -425,15 +425,18 @@ class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
             val choices = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             val chooser = showCgmSettingsDialog("Land des Dexcom-Kontos", choices)
             items.forEachIndexed { index, item ->
-                choices.addView(WearSettingsUi.choice(this, item, selected == index, menuAccent, menuSurface) {
-                    selected = index
-                    regionPicker.text = item
-                    chooser.dismiss()
-                })
+                choices.addView(
+                    WearSettingsUi.choice(this, item, selected == index, menuAccent, menuSurface) {
+                        selected = index
+                        regionPicker.text = item
+                        chooser.dismiss()
+                    },
+                )
             }
         }
         fields.addView(regionPicker)
-        val dialog = showCgmSettingsDialog("Dexcom Share", fields, confirm = "Speichern und prüfen", secure = true) { dialog ->
+        val dialog =
+            showCgmSettingsDialog("Dexcom Share", fields, confirm = "Speichern und prüfen", secure = true) { dialog ->
                 val user = account.text.toString().trim()
                 val secret = password?.text?.toString() ?: selectedPassword
                 if (user.isBlank() || secret.isNullOrBlank()) {
@@ -442,7 +445,7 @@ class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
                 }
                 dialog.dismiss()
                 settings.saveAccount(user, secret, if (selected == 0) DexcomShareRegion.INTERNATIONAL else DexcomShareRegion.US)
-        }
+            }
         dialog.setOnDismissListener {
             password?.text?.clear()
             selectedPassword = null

@@ -1,4 +1,4 @@
-﻿package app.sugarwear
+package app.sugarwear
 
 import android.content.Context
 import androidx.lifecycle.ViewModel
@@ -113,6 +113,7 @@ internal class SensorConnectionViewModel(
                 step = CgmPairingScreenStep.CONNECTING,
                 draft = code,
                 startInFlight = true,
+                unlinkCompleted = false,
                 accessPending = true,
                 bondReady = false,
                 bondFailure = null,
@@ -281,25 +282,6 @@ internal class SensorConnectionViewModel(
                 }
                 else -> {
                     start(pairingCode)
-                }
-            }
-        }
-    }
-
-    fun requestBondRepair(candidate: CgmBondCandidate) {
-        mutableState.update { it.copy(recoveryState = CgmRecoveryState.BondRepairRequired(candidate, "Reparatur vom Benutzer angefordert")) }
-    }
-
-    fun confirmBondRepair(context: Context) {
-        val currentRecovery = state.value.recoveryState
-        if (currentRecovery is CgmRecoveryState.BondRepairRequired) {
-            workScope.launch {
-                val controller = CgmBondRecoveryController(context.applicationContext)
-                val result = controller.repairBond(currentRecovery.candidate, userConfirmed = true)
-                if (result is CgmRecoveryResult.Failed) {
-                    mutableState.update { it.copy(failureMessage = result.reason) }
-                } else {
-                    unlink(closePairing = false)
                 }
             }
         }

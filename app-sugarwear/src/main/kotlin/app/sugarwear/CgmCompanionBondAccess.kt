@@ -108,7 +108,14 @@ internal class CgmCompanionBondAccess(
         if (bonded) onReady() else onFailure("Bluetooth-Verbindung ist noch nicht abgeschlossen")
     }
 
-    private fun ensure(onReady: () -> Unit, onFailure: (String) -> Unit, addresses: () -> List<String>) {
+    fun ensureForBondRepair(address: String, onReady: () -> Unit, onFailure: (String) -> Unit) {
+        ensure(onReady, onFailure, allowWatchAssociation = true) {
+            require(backend.isBonded(address))
+            listOf(address)
+        }
+    }
+
+    private fun ensure(onReady: () -> Unit, onFailure: (String) -> Unit, allowWatchAssociation: Boolean = false, addresses: () -> List<String>) {
         if (active) {
             onFailure("Bluetooth-Freigabe läuft bereits")
             return
@@ -123,13 +130,13 @@ internal class CgmCompanionBondAccess(
         activeRequestCode = REQUEST_ASSOCIATION + ((token - 1) % 1024).toInt()
         try {
             val peers = addresses().distinctBy { it.uppercase(java.util.Locale.ROOT) }
-            next(token, peers, 0, onReady)
+            next(token, peers, 0, onReady, allowWatchAssociation)
         } catch (_: Exception) {
             fail(token, "Bluetooth-Freigabe konnte nicht vorbereitet werden")
         }
     }
 
-    private fun next(token: Long, addresses: List<String>, index: Int, onReady: () -> Unit) {
+    private fun next(token: Long, addresses: List<String>, index: Int, onReady: () -> Unit, allowWatchAssociation: Boolean) {
         if (!active || token != generation) return
         if (index == addresses.size) {
             active = false
@@ -139,8 +146,8 @@ internal class CgmCompanionBondAccess(
             return
         }
         val address = addresses[index]
-        if (!backend.isBonded(address) || backend.ownedAssociations().any { it.address.equals(address, ignoreCase = true) } || activity.packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)) {
-            next(token, addresses, index + 1, onReady)
+        if (!backend.isBonded(address) || backend.ownedAssociations().any { it.address.equals(address, ignoreCase = true) } || (!allowWatchAssociation && activity.packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH))) {
+            next(token, addresses, index + 1, onReady, allowWatchAssociation)
             return
         }
         expectedAddress = address
@@ -162,7 +169,7 @@ internal class CgmCompanionBondAccess(
                     } else {
                         expectedAddress = null
                         try {
-                            next(token, addresses, index + 1, onReady)
+                            next(token, addresses, index + 1, onReady, allowWatchAssociation)
                         } catch (_: Exception) {
                             fail(token, "Bluetooth-Freigabe konnte nicht abgeschlossen werden")
                         }

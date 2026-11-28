@@ -173,12 +173,14 @@ class CgmAlarmSettingsActivity : CgmSettingsComposeActivity() {
                         SugarWearAlarmType.SIGNAL_LOSS,
                         SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM,
                         SugarWearAlarmType.TECHNICAL_WARNING,
+                        SugarWearAlarmType.SENSOR_END_24H,
+                        SugarWearAlarmType.SENSOR_GRACE_START,
                     )
                 val systemRows =
                     systemAlarmTypes.map { type ->
                         val rule = settings.ruleFor(type)
                         val statusText =
-                            if (type == SugarWearAlarmType.TECHNICAL_WARNING) {
+                            if (type == SugarWearAlarmType.TECHNICAL_WARNING || type.isMandatory) {
                                 "Aktiv"
                             } else if (rule.enabled) {
                                 "Aktiv"

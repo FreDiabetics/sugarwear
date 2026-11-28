@@ -18,13 +18,16 @@ internal fun Button.applyCgmTileActionStyle() {
     includeFontPadding = false
     gravity = Gravity.CENTER
     setTextColor(Color.WHITE)
-    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD), Typeface.BOLD)
     stateListAnimator = null
     elevation = 0f
     backgroundTintList = null
     background =
         GradientDrawable().apply {
-            setColor(CgmAlarmDesignTokens.BUTTON)
+            setColor(
+                android.content.res.ColorStateList
+                    .valueOf(CgmAlarmDesignTokens.BUTTON),
+            )
             cornerRadius = 1000f
         }
 }

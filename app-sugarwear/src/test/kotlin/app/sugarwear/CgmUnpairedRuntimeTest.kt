@@ -5,6 +5,8 @@ import androidx.test.core.app.ApplicationProvider
 import app.sugarlicious.model.DataSourceId
 import app.sugarlicious.sensor.protocol.CgmPersistedState
 import app.sugarlicious.sensor.protocol.CgmReading
+import app.sugarlicious.sensor.protocol.CgmReadingOrigin
+import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import app.sugarlicious.sensor.protocol.CgmSensor
 import app.sugarlicious.sensor.protocol.CollectorCycleTiming
 import kotlinx.coroutines.runBlocking
@@ -71,11 +73,26 @@ class CgmUnpairedRuntimeTest {
     @Test fun `temporary credential unavailability does not erase an established receivers enabled state`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = CgmSensorStateStore(context)
+        val now = System.currentTimeMillis()
+        val sensor = CgmSensor("sensor", "session-1", deviceAddress = "AA:BB:CC:DD:EE:FF")
+        val validReading =
+            CgmReading(
+                id = "r1",
+                source = DataSourceId.DEXCOM_G7_WATCH,
+                sensorId = "sensor",
+                sessionId = "session-1",
+                glucoseMgDl = 120.0,
+                timestampEpochMs = now - 60_000L,
+                receivedAtEpochMs = now,
+                status = CgmReadingStatus.VALID,
+                origin = CgmReadingOrigin.LIVE,
+            )
         val paired =
             CgmPersistedState(
-                sensor = CgmSensor("sensor", deviceAddress = "AA:BB:CC:DD:EE:FF"),
+                sensor = sensor,
                 collectorEnabled = true,
                 authenticationState = app.sugarlicious.sensor.protocol.CgmAuthenticationState.AUTHENTICATED,
+                lastReading = validReading,
             )
         store.save(paired)
         context
@@ -85,5 +102,52 @@ class CgmUnpairedRuntimeTest {
             .commit()
         CgmRuntimeReconciler.reconcile(context, CgmRuntimeEntryPoint.BOOT)
         assertEquals(paired, store.read())
+    }
+
+    @Test fun `authenticated sensor without valid live reading is stopped when credentials are missing`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = CgmSensorStateStore(context)
+        val sensor = CgmSensor("sensor", "session-1", deviceAddress = "AA:BB:CC:DD:EE:FF")
+        val pairedWithoutValidReading =
+            CgmPersistedState(
+                sensor = sensor,
+                collectorEnabled = true,
+                authenticationState = app.sugarlicious.sensor.protocol.CgmAuthenticationState.AUTHENTICATED,
+                lastReading = null,
+            )
+        store.save(pairedWithoutValidReading)
+        context
+            .getSharedPreferences("g7_credentials", Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
+        CgmRuntimeReconciler.reconcile(context, CgmRuntimeEntryPoint.BOOT)
+        assertFalse(store.read().collectorEnabled)
+        assertEquals("G7-SETUP-001", store.read().lastError?.code)
+    }
+
+    @Test
+    @Config(shadows = [PausedOverviewCredentialShadow::class])
+    fun `initial pairing without valid live reading retains pairing deadline while budget remains`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = CgmSensorStateStore(context)
+        val now = System.currentTimeMillis()
+        val sensor = CgmSensor("sensor", "session-1", deviceAddress = "AA:BB:CC:DD:EE:FF")
+        val state =
+            CgmPersistedState(
+                sensor = sensor,
+                collectorEnabled = true,
+                pairingAttemptId = "pairing-1",
+                pairingStartedAtEpochMs = now - 60_000L,
+                pairingDeadlineEpochMs = now + 10 * 60_000L,
+            )
+        store.save(state)
+
+        CgmRuntimeReconciler.reconcile(context, CgmRuntimeEntryPoint.BOOT, nowEpochMs = now)
+
+        val updated = store.read()
+        assertTrue(updated.collectorEnabled)
+        assertEquals("pairing-1", updated.pairingAttemptId)
+        assertEquals(now + 10 * 60_000L, updated.pairingDeadlineEpochMs)
     }
 }

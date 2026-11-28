@@ -94,7 +94,7 @@ internal object CgmAlarmDelivery {
             if (!CgmAlarmCoordinator.isVisible(context, type)) return@synchronized
             if (episode != null && !CgmAlarmCoordinator.matchesEpisode(context, type, episode)) return@synchronized
             when (operation) {
-                "ack" -> CgmAlarmCoordinator.acknowledge(context, type)
+                "ack" -> CgmAlarmCoordinator.acknowledge(context, type, episodeKey = episode)
                 "snooze" -> CgmAlarmCoordinator.snooze(context, type)
                 "mute", "vibrate" -> {
                     prefs(context).edit { putString(type.id, operation) }

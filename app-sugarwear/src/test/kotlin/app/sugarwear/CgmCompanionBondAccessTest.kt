@@ -16,6 +16,22 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class CgmCompanionBondAccessTest {
+    @Test fun `explicit watch bond repair requests only the selected peer and rejects another association`() {
+        val backend = Backend().apply { bonded.addAll(listOf(first, second)) }
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        org.robolectric.Shadows
+            .shadowOf(activity.packageManager)
+            .setSystemFeature(android.content.pm.PackageManager.FEATURE_WATCH, true)
+        val access = CgmCompanionBondAccess(activity, backend, sdkInt = 36)
+        var ready = 0
+        var failures = 0
+        access.ensureForBondRepair(first, { ready++ }, { failures++ })
+        assertEquals(listOf(first), backend.requested)
+        backend.created!!.invoke(second)
+        assertEquals(0, ready)
+        assertEquals(1, failures)
+    }
+
     @Test fun `watch unlink never requests an association forbidden by Wear OS`() {
         val backend = Backend().apply { bonded.add(first) }
         val controller = Robolectric.buildActivity(Activity::class.java).setup()

@@ -64,6 +64,24 @@ class CgmReadingDatabaseTest {
             }
         }
 
+    @Test
+    fun `replayed live packet is classified as duplicate after database deduplication`() =
+        runBlocking {
+            val now = System.currentTimeMillis()
+            val reading = CgmReading("live", DataSourceId.DEXCOM_G7_WATCH, "sensor", "session", 105.0, now, now)
+            val inserted = database.insertOrIgnore(reading)
+            val replayInserted = database.insertOrIgnore(reading.copy(receivedAtEpochMs = now + 1L))
+            assertEquals(1, database.query().size)
+            assertEquals(
+                app.sugarlicious.sensor.protocol.CollectorCycleClassification.SUCCESS_FRESH,
+                classifyStoredCgmPacket(reading.status, inserted, published = inserted, acceptedSensorError = false),
+            )
+            assertEquals(
+                app.sugarlicious.sensor.protocol.CollectorCycleClassification.DUPLICATE_PACKET,
+                classifyStoredCgmPacket(reading.status, replayInserted, published = false, acceptedSensorError = false),
+            )
+        }
+
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private lateinit var database: CgmReadingDatabase
 

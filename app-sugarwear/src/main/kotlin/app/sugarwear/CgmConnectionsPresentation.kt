@@ -30,7 +30,6 @@ internal fun cgmConnectionsSensorStatus(
     }
 }
 
-
 internal fun cgmConnectionsSensorIcon(
     state: CgmPersistedState,
     nowEpochMs: Long,
@@ -52,5 +51,6 @@ internal fun cgmConnectionsSensorIcon(
 }
 
 private fun cgmConnectionsHasSignalLoss(state: CgmPersistedState, nowEpochMs: Long): Boolean =
-    state.lastReading?.takeIf { cgmReadingBelongsToSession(state, it) }
+    state.lastReading
+        ?.takeIf { cgmReadingBelongsToSession(state, it) }
         ?.let { isCgmSignalLoss(it.timestampEpochMs, nowEpochMs) } == true

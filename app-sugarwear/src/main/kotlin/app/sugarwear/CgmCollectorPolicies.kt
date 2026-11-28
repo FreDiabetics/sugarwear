@@ -75,6 +75,33 @@ internal fun hasEstablishedCgmSensorSession(state: CgmPersistedState): Boolean {
         reading.sessionId == (sensor.sessionId ?: sensor.sensorId)
 }
 
+internal fun shouldPublishAsCurrentReading(
+    candidate: CgmReading,
+    targetSensor: CgmSensor,
+    currentLastReading: CgmReading?,
+    nowEpochMs: Long,
+): Boolean {
+    val isMatchingSensor =
+        candidate.sensorId == targetSensor.sensorId &&
+            candidate.sessionId == (targetSensor.sessionId ?: targetSensor.sensorId)
+    if (!isMatchingSensor) return false
+
+    if (candidate.source != app.sugarlicious.model.DataSourceId.DEXCOM_G7_WATCH) {
+        return false
+    }
+
+    if (!isFreshCgmCycleReading(candidate, nowEpochMs)) return false
+
+    if (
+        candidate.receivedAtEpochMs < candidate.timestampEpochMs ||
+        candidate.receivedAtEpochMs > nowEpochMs
+    ) {
+        return false
+    }
+    val currentTimestamp = currentLastReading?.timestampEpochMs ?: 0L
+    return candidate.timestampEpochMs >= currentTimestamp
+}
+
 internal fun ensureCgmPairingAttempt(state: CgmPersistedState, nowEpochMs: Long): CgmPersistedState {
     if (!state.collectorEnabled) return state
     if (state.sensor == null) {

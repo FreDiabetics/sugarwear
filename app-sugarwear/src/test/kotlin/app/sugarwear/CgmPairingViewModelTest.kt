@@ -214,7 +214,6 @@ class CgmPairingViewModelTest {
             assertFalse(vm.state.value.unlinkFailed)
         }
 
-
     @Test fun `retry detaches failed setup before reconnecting with submitted code`() =
         runTest {
             val commands = Commands()

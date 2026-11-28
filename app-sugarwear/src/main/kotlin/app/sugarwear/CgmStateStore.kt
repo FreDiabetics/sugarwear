@@ -9,9 +9,10 @@ import kotlinx.serialization.json.Json
 internal const val CGM_COLLECTOR_PREFERENCES = "g7_collector_state"
 
 internal class CgmSensorStateStore(
-    context: Context,
+    private val context: Context,
 ) {
-    private val preferences = context.getSharedPreferences(CGM_COLLECTOR_PREFERENCES, Context.MODE_PRIVATE)
+    private val preferences: android.content.SharedPreferences
+        get() = (context.applicationContext ?: context).getSharedPreferences(CGM_COLLECTOR_PREFERENCES, Context.MODE_PRIVATE)
     private val json =
         Json {
             ignoreUnknownKeys = true
@@ -24,19 +25,36 @@ internal class CgmSensorStateStore(
             ?.let { runCatching { json.decodeFromString<CgmPersistedState>(it) }.getOrNull() }
             ?: CgmPersistedState()
 
-    fun save(state: CgmPersistedState) =
+    fun save(state: CgmPersistedState) {
         synchronized(lifecycleLock) {
-            // Authentication material is intentionally not part of CgmPersistedState. Once the
-            // protocol is validated, secrets must be stored with Android Keystore protection.
-            if (read().collectorEnabled != state.collectorEnabled) lifecycleGeneration++
-            preferences.edit { putString(KEY_STATE, json.encodeToString(CgmPersistedState.serializer(), state)) }
+            saveLocked(state)
         }
+    }
+
+    @SuppressLint("UseKtx")
+    private fun saveLocked(state: CgmPersistedState): Boolean {
+        // Authentication material is intentionally not part of CgmPersistedState. Once the
+        // protocol is validated, secrets must be stored with Android Keystore protection.
+        val editor = preferences.edit()
+
+        if (read().collectorEnabled != state.collectorEnabled) {
+            editor.putLong(KEY_GENERATION, lifecycleGeneration + 1L)
+        }
+
+        editor.putString(
+            KEY_STATE,
+            json.encodeToString(CgmPersistedState.serializer(), state),
+        )
+
+        return editor.commit()
+    }
 
     /** Durably forget every sensor identity and reject stale collector writes. */
     fun reset() =
         synchronized(lifecycleLock) {
-            lifecycleGeneration++
+            val nextGen = lifecycleGeneration + 1L
             preferences.clearSynchronously("G7 sensor state could not be removed")
+            lifecycleGeneration = nextGen
         }
 
     /** Reject an in-flight cycle's snapshot after an intentional pause. */
@@ -48,14 +66,19 @@ internal class CgmSensorStateStore(
     ): Boolean =
         synchronized(lifecycleLock) {
             if (!read().collectorEnabled || expectedGeneration != lifecycleGeneration) return@synchronized false
-            save(state)
-            true
+            saveLocked(state)
+        }
+
+    private var lifecycleGeneration: Long
+        get() = preferences.getLong(KEY_GENERATION, 0L)
+        set(value) {
+            preferences.edit(commit = true) { putLong(KEY_GENERATION, value) }
         }
 
     companion object {
         internal val lifecycleLock = Any()
-        private var lifecycleGeneration = 0L
         private const val KEY_STATE = "state"
+        private const val KEY_GENERATION = "lifecycle_generation"
     }
 }
 

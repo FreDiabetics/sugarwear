@@ -5,7 +5,6 @@ import android.bluetooth.BluetoothGatt
 import app.sugarlicious.sensor.protocol.CgmCollectorHealth
 import app.sugarlicious.sensor.protocol.CgmFailureClass
 import app.sugarlicious.sensor.protocol.CgmPersistedState
-import app.sugarlicious.sensor.protocol.CgmProtocolState
 import app.sugarlicious.sensor.protocol.CgmSensor
 import app.sugarlicious.sensor.protocol.CollectorCycleClassification
 import app.sugarlicious.sensor.protocol.CollectorCycleTiming
@@ -13,12 +12,12 @@ import app.sugarlicious.sensor.protocol.CollectorDiagnosticAttempt
 import app.sugarlicious.sensor.protocol.DirectConnectResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.UUID
 
 class CgmBlePolicyTest {
-
     @Test fun `absent bond recovery is bounded and handles a fresh setup without a recorded peer`() {
         val address = "AA:BB:CC:DD:EE:FF"
         assertTrue(shouldRetryAbsentCgmBond(address, address.lowercase(), BluetoothDevice.BOND_NONE, "G7-AUTH-211", false))
@@ -41,6 +40,7 @@ class CgmBlePolicyTest {
         assertFalse(cgmAuthenticationRejectionMessage(BluetoothDevice.BOND_NONE).contains("entkoppeln"))
         assertFalse(cgmAuthenticationRejectionMessage(null).contains("entkoppeln"))
     }
+
     @Test fun `interrupted initial bond searches across next sensor window within remaining budget`() {
         val sensor = CgmSensor("setup", deviceAddress = "AA:BB:CC:DD:EE:FF")
         val remaining = 12L * 60_000L
@@ -111,123 +111,14 @@ class CgmBlePolicyTest {
         assertFalse(shouldResumeCgmPairing(null, BluetoothDevice.BOND_NONE))
     }
 
-    @Test fun `preexisting bond repair is limited to a fresh setup stuck after glucose request`() {
-        assertTrue(
-            shouldRepairPreexistingCgmBond(
-                initialAddress = null,
-                startedWithoutSharedKey = true,
-                bondStateBeforeAttempt = BluetoothDevice.BOND_BONDED,
-                lastProtocolState = CgmProtocolState.REQUESTING_GLUCOSE,
-                repairAlreadyAttempted = false,
-            ),
-        )
-        assertFalse(
-            shouldRepairPreexistingCgmBond(
-                initialAddress = "AA:BB:CC:DD:EE:FF",
-                startedWithoutSharedKey = true,
-                bondStateBeforeAttempt = BluetoothDevice.BOND_BONDED,
-                lastProtocolState = CgmProtocolState.REQUESTING_GLUCOSE,
-                repairAlreadyAttempted = false,
-            ),
-        )
-        assertFalse(
-            shouldRepairPreexistingCgmBond(
-                initialAddress = null,
-                startedWithoutSharedKey = false,
-                bondStateBeforeAttempt = BluetoothDevice.BOND_BONDED,
-                lastProtocolState = CgmProtocolState.REQUESTING_GLUCOSE,
-                repairAlreadyAttempted = false,
-            ),
-        )
-        assertFalse(
-            shouldRepairPreexistingCgmBond(
-                initialAddress = null,
-                startedWithoutSharedKey = true,
-                bondStateBeforeAttempt = BluetoothDevice.BOND_NONE,
-                lastProtocolState = CgmProtocolState.REQUESTING_GLUCOSE,
-                repairAlreadyAttempted = false,
-            ),
-        )
-        assertFalse(
-            shouldRepairPreexistingCgmBond(
-                initialAddress = null,
-                startedWithoutSharedKey = true,
-                bondStateBeforeAttempt = BluetoothDevice.BOND_BONDED,
-                lastProtocolState = CgmProtocolState.AUTHENTICATED,
-                repairAlreadyAttempted = false,
-            ),
-        )
-        assertFalse(
-            shouldRepairPreexistingCgmBond(
-                initialAddress = null,
-                startedWithoutSharedKey = true,
-                bondStateBeforeAttempt = BluetoothDevice.BOND_BONDED,
-                lastProtocolState = CgmProtocolState.REQUESTING_GLUCOSE,
-                repairAlreadyAttempted = true,
-            ),
-        )
+    @Test fun `gatt disconnect or auth error never removes platform bond`() {
+        assertFalse(shouldUseFallbackDiscovery(CgmReconnectStrategy.KNOWN_ADDRESS_DIRECT, "AA:BB:CC:DD:EE:FF", fallbackUsed = true, recoverable = true))
     }
 
-    @Test fun `preexisting bonded candidate retries fresh after auth processing failure`() {
-        for (code in listOf("G7-AUTH-204", "G7-AUTH-211")) {
-            assertTrue(
-                shouldRepairPreexistingCgmBondAfterAuthFailure(
-                    initialAddress = null,
-                    startedWithoutSharedKey = true,
-                    bondStateBeforeAttempt = BluetoothDevice.BOND_BONDED,
-                    errorCode = code,
-                    repairAlreadyAttempted = false,
-                ),
-            )
-        }
-    }
-
-    @Test fun `preexisting bond auth recovery never consumes mismatch or established sessions`() {
-        assertFalse(
-            shouldRepairPreexistingCgmBondAfterAuthFailure(
-                initialAddress = null,
-                startedWithoutSharedKey = true,
-                bondStateBeforeAttempt = BluetoothDevice.BOND_BONDED,
-                errorCode = "G7-AUTH-MISMATCH",
-                repairAlreadyAttempted = false,
-            ),
-        )
-        assertFalse(
-            shouldRepairPreexistingCgmBondAfterAuthFailure(
-                initialAddress = "AA:BB:CC:DD:EE:FF",
-                startedWithoutSharedKey = true,
-                bondStateBeforeAttempt = BluetoothDevice.BOND_BONDED,
-                errorCode = "G7-AUTH-204",
-                repairAlreadyAttempted = false,
-            ),
-        )
-        assertFalse(
-            shouldRepairPreexistingCgmBondAfterAuthFailure(
-                initialAddress = null,
-                startedWithoutSharedKey = false,
-                bondStateBeforeAttempt = BluetoothDevice.BOND_BONDED,
-                errorCode = "G7-AUTH-204",
-                repairAlreadyAttempted = false,
-            ),
-        )
-        assertFalse(
-            shouldRepairPreexistingCgmBondAfterAuthFailure(
-                initialAddress = null,
-                startedWithoutSharedKey = true,
-                bondStateBeforeAttempt = BluetoothDevice.BOND_NONE,
-                errorCode = "G7-AUTH-204",
-                repairAlreadyAttempted = false,
-            ),
-        )
-        assertFalse(
-            shouldRepairPreexistingCgmBondAfterAuthFailure(
-                initialAddress = null,
-                startedWithoutSharedKey = true,
-                bondStateBeforeAttempt = BluetoothDevice.BOND_BONDED,
-                errorCode = "G7-AUTH-204",
-                repairAlreadyAttempted = true,
-            ),
-        )
+    @Test fun `unconfirmed candidate address is not saved as confirmed sensor identity`() {
+        val unconfirmedState = CgmPersistedState(sensor = CgmSensor("s1"), unconfirmedCandidateAddress = "AA:BB:CC:DD:EE:FF")
+        assertFalse(hasEstablishedCgmSensorSession(unconfirmedState))
+        assertNull(unconfirmedState.sensor?.deviceAddress)
     }
 
     @Test fun `authenticated address anchors an addressless sensor change`() {

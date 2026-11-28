@@ -52,6 +52,6 @@ class CgmSettingsComposeHostTest {
     }
 
     private fun hasReadyText(view: View): Boolean =
-        (view is TextView && view.text == "ready before first composition") ||
+        (view is TextView && view.text?.toString() == "ready before first composition") ||
             (view is ViewGroup && (0 until view.childCount).any { hasReadyText(view.getChildAt(it)) })
 }

@@ -89,6 +89,7 @@ interface CgmScanner {
     suspend fun findKnownSensor(
         sensor: CgmSensor?,
         timeoutMs: Long,
+        candidateAddressHint: String? = null,
     ): CgmSensor?
 }
 

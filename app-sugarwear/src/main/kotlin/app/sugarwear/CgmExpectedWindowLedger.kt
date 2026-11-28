@@ -8,6 +8,7 @@ import android.util.Base64
 import androidx.core.content.edit
 import app.sugarlicious.sensor.protocol.CgmBackfillOutcome
 import app.sugarlicious.sensor.protocol.CgmGapRecoveryState
+import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CollectorAlarmKind
 import app.sugarlicious.sensor.protocol.CollectorCycleClassification
 import app.sugarlicious.sensor.protocol.CollectorExpectedWindow
@@ -139,11 +140,18 @@ internal class CgmExpectedWindowLedger(
 
     fun markReading(
         id: String?,
+        reading: CgmReading,
         at: Long,
     ): Boolean =
         update(id) {
+            if (it.sensorId != reading.sensorId ||
+                it.sessionId != reading.sessionId ||
+                kotlin.math.abs(it.expectedAt - reading.timestampEpochMs) > CGM_READING_IDENTITY_TOLERANCE_MS
+            ) {
+                return@update null
+            }
             it.copy(
-                readingReceivedAt = at,
+                readingReceivedAt = reading.receivedAtEpochMs,
                 finalResult = CollectorCycleClassification.SUCCESS_FRESH,
                 recoveryRequired = false,
                 terminalState = CollectorWindowTerminalState.SUCCESS_FRESH,
@@ -231,7 +239,12 @@ internal class CgmExpectedWindowLedger(
                     lastRecoveryOutcome =
                         when {
                             recoveredAt != null -> CgmBackfillOutcome.GAP_RECOVERED.name
-                            requestedAt != null && responseAt != null -> CgmBackfillOutcome.RESPONSE_DID_NOT_CONTAIN_GAP.name
+                            requestedAt != null && responseAt != null ->
+                                if (responseProcessedSuccessfully) {
+                                    CgmBackfillOutcome.RESPONSE_DID_NOT_CONTAIN_GAP.name
+                                } else {
+                                    CgmBackfillOutcome.PARTIAL_RECOVERY.name
+                                }
                             requestedAt != null -> CgmBackfillOutcome.REQUEST_FAILED.name
                             else -> window.lastRecoveryOutcome
                         },
@@ -499,13 +512,13 @@ internal class CgmExpectedWindowLedger(
 
     private fun update(
         id: String?,
-        transform: (CollectorExpectedWindow) -> CollectorExpectedWindow,
+        transform: (CollectorExpectedWindow) -> CollectorExpectedWindow?,
     ): Boolean =
         synchronized(lock) {
             val value = id ?: return@synchronized false
             val values = load()
             val existing = values.firstOrNull { it.expectedWindowId == value } ?: return@synchronized false
-            val updated = transform(existing)
+            val updated = transform(existing) ?: return@synchronized false
             if (updated != existing) saveAll(values.map { if (it.expectedWindowId == value) updated else it })
             true
         }

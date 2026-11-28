@@ -132,16 +132,19 @@ internal object CgmBottomNavigation {
                 addView(button, LinearLayout.LayoutParams(48.dp(activity), 48.dp(activity)))
             }
             if (selected == CgmNavTab.OVERVIEW) {
-                addView(ImageView(activity).apply {
-                    tag = "nav-fingerstick"
-                    contentDescription = activity.getString(R.string.fingerstick_log)
-                    setImageResource(R.drawable.ic_add)
-                    val inset = 13.dp(activity)
-                    setPadding(inset, inset, inset, inset)
-                    imageTintList = ColorStateList.valueOf(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY))
-                    isFocusable = true
-                    setOnClickListener { activity.startActivity(Intent(activity, FingerstickActivity::class.java)) }
-                }, LinearLayout.LayoutParams(48.dp(activity), 48.dp(activity)))
+                addView(
+                    ImageView(activity).apply {
+                        tag = "nav-fingerstick"
+                        contentDescription = activity.getString(R.string.fingerstick_log)
+                        setImageResource(R.drawable.ic_add)
+                        val inset = 13.dp(activity)
+                        setPadding(inset, inset, inset, inset)
+                        imageTintList = ColorStateList.valueOf(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY))
+                        isFocusable = true
+                        setOnClickListener { activity.startActivity(Intent(activity, FingerstickActivity::class.java)) }
+                    },
+                    LinearLayout.LayoutParams(48.dp(activity), 48.dp(activity)),
+                )
             }
         }
 

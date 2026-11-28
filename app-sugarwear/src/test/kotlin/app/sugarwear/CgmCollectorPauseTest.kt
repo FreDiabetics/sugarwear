@@ -3,8 +3,8 @@ package app.sugarwear
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.sugarlicious.model.DataSourceId
-import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmPersistedState
+import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmSensor
 import app.sugarlicious.sensor.protocol.CgmSessionManager
 import kotlinx.coroutines.CancellationException

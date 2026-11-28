@@ -47,6 +47,18 @@ internal fun cgmHasResumedLiveValue(state: CgmPersistedState, transition: CgmUiS
     cgmHasValidatedTransitionLiveValue(state, transition, now) &&
         (transition.connectedAt ?: state.lastSuccessfulConnectionEpochMs ?: 0L) >= transition.startedAt
 
+internal fun cgmHasResumedLiveValue(state: CgmPersistedState, startedAtEpochMs: Long, now: Long): Boolean {
+    val reading = state.lastReading ?: return false
+    return cgmReadingBelongsToSession(state, reading) &&
+        reading.status == CgmReadingStatus.VALID &&
+        !reading.displayOnly &&
+        reading.origin == CgmReadingOrigin.LIVE &&
+        reading.timestampEpochMs > startedAtEpochMs &&
+        reading.receivedAtEpochMs >= startedAtEpochMs &&
+        reading.timestampEpochMs <= now &&
+        now - reading.timestampEpochMs < CGM_SIGNAL_LOSS_AFTER_MS
+}
+
 /** Single UI projection. Alarm visibility never participates in sensor status selection. */
 internal fun cgmOverviewPresentation(
     state: CgmPersistedState,
@@ -85,10 +97,12 @@ internal fun cgmOverviewPresentation(
     if (!bluetoothEnabled) return CgmOverviewPresentation(CgmOverviewMode.BLUETOOTH_OFF)
     if (status == CgmStatusPillState.SENSOR_ERROR) return CgmOverviewPresentation(CgmOverviewMode.SENSOR_ERROR)
     val resume = transition?.takeIf { it.action in setOf(CgmUiSensorAction.RESUME, CgmUiSensorAction.PAIR) && !it.completed && it.startedAt <= now && cgmResumeMatchesSession(state, it) }
-    if (resume != null && !cgmHasResumedLiveValue(state, resume, now)) {
-        val progress = cgmPairingProgress(state, resume.startedAt)
-        if (isTerminalCgmPairingFailure(state, resume.startedAt, now)) return CgmOverviewPresentation(CgmOverviewMode.ERROR, phase = progress.message)
-        val connected = (resume.connectedAt ?: state.lastSuccessfulConnectionEpochMs ?: 0L) >= resume.startedAt
+    val pairingStartedAt = resume?.startedAt ?: state.pairingStartedAtEpochMs?.takeIf { it <= now }
+    val hasResumed = if (resume != null) cgmHasResumedLiveValue(state, resume, now) else pairingStartedAt?.let { cgmHasResumedLiveValue(state, it, now) } == true
+    if (pairingStartedAt != null && !hasResumed) {
+        val progress = cgmPairingProgress(state, pairingStartedAt)
+        if (isTerminalCgmPairingFailure(state, pairingStartedAt, now)) return CgmOverviewPresentation(CgmOverviewMode.ERROR, phase = progress.message)
+        val connected = (resume?.connectedAt ?: state.lastSuccessfulConnectionEpochMs ?: 0L) >= pairingStartedAt
         return CgmOverviewPresentation(CgmOverviewMode.CONNECTING, phase = if (connected) "Verbunden – warte auf Glukosewert" else progress.message, animate = !connected && progress.animate, connectionConfirmed = connected)
     }
     if (!state.collectorEnabled) return CgmOverviewPresentation(CgmOverviewMode.SIGNAL_LOSS)

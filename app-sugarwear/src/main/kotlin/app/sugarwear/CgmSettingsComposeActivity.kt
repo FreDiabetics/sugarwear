@@ -11,10 +11,10 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -112,22 +112,22 @@ abstract class CgmSettingsComposeActivity : ComponentActivity() {
     ) {
         settingsSources += source
         stateBindings += {
-            val value = source.collectAsStateWithLifecycle().value
+            val value = source.collectAsState().value
             val previous = remember { arrayOfNulls<Any>(1) }
-            LaunchedEffect(value) {
-                // A queued write still carries the previous persisted snapshot. Keep the
-                // user's live control until the final snapshot (or an error) arrives.
-                val pending = value as? CgmSettingsIoState<*>
-                if (pending?.loading == true && pending.snapshot != null && pending.error == null) return@LaunchedEffect
-                @Suppress("UNCHECKED_CAST")
-                val old = previous[0] as T?
+
+            @Suppress("UNCHECKED_CAST")
+            val old = previous[0] as T?
+            if (old == null || renderWhen(old, value)) {
                 previous[0] = value
+                val pending = value as? CgmSettingsIoState<*>
+                if (pending?.loading != true || pending.snapshot != null || pending.error != null) {
+                    if (pointerDown) deferredRenders += render else render()
+                }
+            }
+            LaunchedEffect(value) {
                 if (finishRequested && settingsSources.none { (it.value as? CgmSettingsIoState<*>)?.loading == true }) {
                     finishRequested = false
                     finish()
-                }
-                if (old == null || renderWhen(old, value)) {
-                    if (pointerDown) deferredRenders += render else render()
                 }
             }
         }
@@ -143,11 +143,16 @@ abstract class CgmSettingsComposeActivity : ComponentActivity() {
         installed = true
         setContent {
             stateBindings.forEach { it() }
-            val screen = content.collectAsStateWithLifecycle().value
+            val screen = content.collectAsState().value
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
-                factory = { FrameLayout(it).also { frame -> host = frame } },
-                update = { frame -> screen?.let { attach(frame, it) } },
+                factory = {
+                    FrameLayout(it).also { frame ->
+                        host = frame
+                        screen?.let { v -> attach(frame, v) }
+                    }
+                },
+                update = { frame -> screen?.let { v -> attach(frame, v) } },
             )
         }
     }

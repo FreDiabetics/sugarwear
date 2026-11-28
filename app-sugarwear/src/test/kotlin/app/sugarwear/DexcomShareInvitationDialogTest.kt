@@ -51,10 +51,16 @@ class DexcomShareInvitationDialogTest {
             fields.single { it.hint == "Name des Followers" }.setText("Test")
             val email = fields.single { it.hint == "E-Mail des Followers" }
             email.setText("invalid")
-            dialogRoot.descendants.filterIsInstance<android.widget.Button>().single { it.text == "Einladung senden" }.performClick()
+            dialogRoot.descendants
+                .filterIsInstance<android.widget.Button>()
+                .single { it.text == "Einladung senden" }
+                .performClick()
             assertTrue(dialog.isShowing)
             assertNotNull(email.error)
-            dialogRoot.descendants.filterIsInstance<android.widget.Button>().single { it.text == controller.get().getString(android.R.string.cancel) }.performClick()
+            dialogRoot.descendants
+                .filterIsInstance<android.widget.Button>()
+                .single { it.text == controller.get().getString(android.R.string.cancel) }
+                .performClick()
             shadowOf(Looper.getMainLooper()).idle()
             assertFalse(dialog.isShowing)
             assertFalse(prefs.getBoolean("enabled", false))

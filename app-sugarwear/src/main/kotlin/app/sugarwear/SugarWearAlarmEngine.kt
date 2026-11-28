@@ -15,6 +15,7 @@ internal object SugarWearAlarmEngine {
     fun evaluate(
         reading: CgmReading?,
         technicalError: CgmCollectorError?,
+        activeTechnicalSensorFault: Boolean = false,
         signalLossDurationMinutes: Long,
         sensorErrorDurationMinutes: Long,
         previousState: Map<SugarWearAlarmType, SugarWearAlarmInstance>,
@@ -48,7 +49,7 @@ internal object SugarWearAlarmEngine {
                     type = type,
                     rule = rule,
                     validReading = freshReading,
-                    sensorErrorReading = reading?.status == CgmReadingStatus.SENSOR_ERROR,
+                    activeTechnicalSensorFault = activeTechnicalSensorFault,
                     technicalError = technicalError,
                     signalLossDurationMinutes = signalLossDurationMinutes,
                     sensorErrorDurationMinutes = sensorErrorDurationMinutes,
@@ -94,7 +95,7 @@ internal object SugarWearAlarmEngine {
         type: SugarWearAlarmType,
         rule: SugarWearAlarmRule,
         validReading: CgmReading?,
-        sensorErrorReading: Boolean,
+        activeTechnicalSensorFault: Boolean,
         technicalError: CgmCollectorError?,
         signalLossDurationMinutes: Long,
         sensorErrorDurationMinutes: Long,
@@ -142,7 +143,7 @@ internal object SugarWearAlarmEngine {
             }
             SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM -> {
                 if (!rule.enabled) return false
-                sensorErrorReading && sensorErrorDurationMinutes >= rule.durationMinutes
+                activeTechnicalSensorFault && sensorErrorDurationMinutes >= rule.durationMinutes
             }
             SugarWearAlarmType.SENSOR_END_24H, SugarWearAlarmType.SENSOR_GRACE_START -> false
             SugarWearAlarmType.TECHNICAL_WARNING -> {

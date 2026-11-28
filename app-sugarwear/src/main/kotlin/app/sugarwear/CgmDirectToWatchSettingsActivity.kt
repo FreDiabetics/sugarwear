@@ -38,8 +38,8 @@ class CgmDirectToWatchSettingsActivity : CgmSettingsComposeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         bindSettingsState(navigation.state, render = ::render)
-        bindSettingsState(settings.state, render = ::render)
-        bindSettingsState(appearance.state, render = ::render)
+        bindSettingsState(settings.state, { old, new -> old.snapshot != new.snapshot || old.error != new.error }, render = ::render)
+        bindSettingsState(appearance.state, { old, new -> old.snapshot != new.snapshot || old.error != new.error }, render = ::render)
 
         onBackPressedDispatcher.addCallback(
             this,

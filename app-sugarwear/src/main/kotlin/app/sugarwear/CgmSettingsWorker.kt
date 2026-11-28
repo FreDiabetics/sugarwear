@@ -23,7 +23,7 @@ internal data class CgmSettingsIoState<T>(
 /** One ordered, lifecycle-owned queue: no preference/database/channel IO runs on the UI thread. */
 internal class CgmSettingsWorker<T>(
     scope: CoroutineScope,
-    private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val io: CoroutineDispatcher = defaultIoDispatcher,
     private val read: () -> T,
 ) {
     private data class Work(
@@ -72,4 +72,8 @@ internal class CgmSettingsWorker<T>(
     }
 
     fun snapshot(): T = checkNotNull(state.value.snapshot) { "Settings have not loaded" }
+
+    companion object {
+        internal var defaultIoDispatcher: CoroutineDispatcher = Dispatchers.IO
+    }
 }

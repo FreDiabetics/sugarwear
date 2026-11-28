@@ -163,6 +163,8 @@ enum class CollectorCycleClassification {
     MISSED_SENSOR_WINDOW,
     DEVICE_OFF_OR_REBOOT_GAP,
     GATT_NO_CALLBACK,
+    DUPLICATE_PACKET,
+    SENSOR_ERROR_PACKET,
 }
 
 @Serializable
@@ -526,5 +528,6 @@ data class CgmPersistedState(
     val otherSensorCount: Int = 0,
     val lastScanAtEpochMs: Long? = null,
     val lastAttemptCompletedAtEpochMs: Long? = null,
+    val unconfirmedCandidateAddress: String? = null,
     val health: CgmCollectorHealth = CgmCollectorHealth(),
 )

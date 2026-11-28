@@ -87,4 +87,8 @@ internal object CgmCollectorUiTransitionStore {
         val action = preferences.getString("action", null)?.let { runCatching { CgmUiSensorAction.valueOf(it) }.getOrNull() } ?: return null
         return CgmUiSensorTransition(action, preferences.getLong("started_at", 0L), preferences.getString("sensor_id", null), preferences.getString("session_id", null), preferences.getBoolean("completed", false), preferences.getLong("connected_at", 0L).takeIf { it > 0L })
     }
+
+    fun clear(context: Context) {
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE).edit { clear() }
+    }
 }

@@ -21,11 +21,12 @@ enum class SugarWearAlarmType(
     ;
 
     val lifetimeDescription: String?
-        get() = when (this) {
-            SENSOR_END_24H -> "Dann erhalten Sie eine Toleranzzeit von 12 Stunden, um den Sensor zu wechseln."
-            SENSOR_GRACE_START -> "Sensor befindet sich nun in der Toleranzzeit und läuft in 12h endgültig ab."
-            else -> null
-        }
+        get() =
+            when (this) {
+                SENSOR_END_24H -> "Dann erhalten Sie eine Toleranzzeit von 12 Stunden, um den Sensor zu wechseln."
+                SENSOR_GRACE_START -> "Sensor befindet sich nun in der Toleranzzeit und läuft in 12h endgültig ab."
+                else -> null
+            }
 
     val isSensorLifetime: Boolean
         get() = this == SENSOR_END_24H || this == SENSOR_GRACE_START
@@ -121,11 +122,22 @@ data class SugarWearAlarmInstance(
 )
 
 @Serializable
+data class SugarWearTechnicalSensorState(
+    val sensorId: String,
+    val sessionId: String,
+    val state: app.sugarlicious.sensor.protocol.CgmSensorState = app.sugarlicious.sensor.protocol.CgmSensorState.UNKNOWN,
+    val stateTimestampEpochMs: Long,
+    val receivedAtEpochMs: Long,
+    val episodeStartEpochMs: Long,
+)
+
+@Serializable
 data class SugarWearAlarmSnapshot(
     val sensorId: String? = null,
     val sessionId: String? = null,
     val alarms: List<SugarWearAlarmInstance> = emptyList(),
     val sensorErrorSinceEpochMs: Long? = null,
+    val technicalSensorState: SugarWearTechnicalSensorState? = null,
     val activeProfile: ActiveSugarWearAlarmProfile = ActiveSugarWearAlarmProfile(SugarWearAlarmProfile.DAY),
     val glucoseProfileStartedAtEpochMs: Long? = null,
 )

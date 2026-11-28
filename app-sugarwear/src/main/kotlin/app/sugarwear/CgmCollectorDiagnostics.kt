@@ -500,6 +500,20 @@ internal const val CGM_SLOT_INTERVAL_MS = 5L * 60_000L
 
 internal fun cgmSlotRetentionDurationMs(): Long = CGM_SLOT_RETENTION_COUNT * CGM_SLOT_INTERVAL_MS
 
+internal fun classifyStoredCgmPacket(
+    status: CgmReadingStatus,
+    inserted: Boolean,
+    published: Boolean,
+    acceptedSensorError: Boolean,
+): CollectorCycleClassification =
+    when {
+        published -> CollectorCycleClassification.SUCCESS_FRESH
+        status == CgmReadingStatus.SENSOR_ERROR && acceptedSensorError -> CollectorCycleClassification.SENSOR_ERROR_PACKET
+        status != CgmReadingStatus.VALID -> CollectorCycleClassification.INVALID_PACKET
+        !inserted -> CollectorCycleClassification.DUPLICATE_PACKET
+        else -> CollectorCycleClassification.SUCCESS_AGED
+    }
+
 internal fun classifyCgmCycleFailure(
     errorCode: String?,
     cycle: CollectorCycleTiming?,
@@ -525,10 +539,23 @@ internal fun isFreshCgmCycleReading(
     nowEpochMs: Long,
 ): Boolean {
     if (reading.status != CgmReadingStatus.VALID) return false
-    val measurementAgeMs = (nowEpochMs - reading.timestampEpochMs).coerceAtLeast(0L)
-    val reportedAgeMs = reading.sensorAgeSeconds?.coerceAtLeast(0L)?.times(1_000L)
-    return measurementAgeMs <= FRESH_CYCLE_MAX_AGE_MS &&
-        (reportedAgeMs == null || reportedAgeMs <= FRESH_CYCLE_MAX_AGE_MS)
+    if (reading.origin != app.sugarlicious.sensor.protocol.CgmReadingOrigin.LIVE) return false
+    if (reading.displayOnly) return false
+    if (!reading.glucoseMgDl.isFinite() || reading.glucoseMgDl !in 20.0..1_000.0) return false
+    if (reading.timestampEpochMs <= 0L || reading.timestampEpochMs > nowEpochMs) return false
+    val sensorAgeSec = reading.sensorAgeSeconds
+    if (sensorAgeSec != null && sensorAgeSec < 0L) return false
+
+    val measurementAgeMs = nowEpochMs - reading.timestampEpochMs
+    if (measurementAgeMs > FRESH_CYCLE_MAX_AGE_MS) return false
+
+    if (sensorAgeSec != null) {
+        if (sensorAgeSec > Long.MAX_VALUE / 1_000L) return false
+        val reportedAgeMs = sensorAgeSec * 1_000L
+        if (reportedAgeMs > FRESH_CYCLE_MAX_AGE_MS) return false
+    }
+
+    return true
 }
 
 internal data class CgmReadingHistorySummary(

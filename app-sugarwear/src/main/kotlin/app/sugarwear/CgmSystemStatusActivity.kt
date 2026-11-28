@@ -41,6 +41,8 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
         get() = status.state.value.diagnosticsExpanded
         set(value) = status.expandDiagnostics(value)
     private var scrollView: ScrollView? = null
+    private val repairBondAccess by lazy { CgmCompanionBondAccess(this) }
+    private var bondRepairInFlight = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -548,7 +550,7 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
                             ?.sensor ?: state,
                     )
                 ) {
-                    status.recordUnlink { pairing.unlink() }
+                    showBondRepairConfirmation(detach = true)
                 } else {
                     startActivity(Intent(this, CgmWatchActivity::class.java).putExtra(CgmWatchActivity.EXTRA_OPEN_PAIRING, true))
                 }
@@ -565,12 +567,19 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
             )
             target.addView(
                 pill("Entkopplung erneut versuchen", palette) {
-                    status.recordUnlink { pairing.unlink() }
+                    showBondRepairConfirmation(detach = true)
                 },
                 buttonParams(),
             )
         }
         unlinkFailureReason?.let { target.addView(label(it, 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY))) }
+        if (associated) {
+            target.addView(
+                pill("Bluetooth-Kopplung erneuern", palette) { showBondRepairConfirmation() }
+                    .apply { isEnabled = !unlinkInFlight && !bondRepairInFlight },
+                buttonParams(),
+            )
+        }
         if (associated || state.collectorEnabled) {
             target.addView(
                 pill(if (state.collectorEnabled) "Pausieren" else "Fortsetzen", palette) {
@@ -583,6 +592,79 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
                 }.apply { isEnabled = !unlinkInFlight },
                 buttonParams(),
             )
+        }
+    }
+
+    private fun showBondRepairConfirmation(detach: Boolean = false) {
+        if (bondRepairInFlight || unlinkInFlight) return
+        bondRepairInFlight = true
+        lifecycleScope.launch {
+            val controller = CgmBondRecoveryController(applicationContext)
+            val candidate = controller.repairTarget()
+            val confirmedAddress = controller.currentRepairAddress()
+            if (candidate == null && !detach) {
+                showBondRepairResult("Keine eindeutige Bluetooth-Kopplung für den aktuellen G7 gefunden.")
+                return@launch
+            }
+            android.app.AlertDialog
+                .Builder(this@CgmSystemStatusActivity)
+                .setTitle(if (detach) "Sensor trennen?" else "Kopplung erneuern?")
+                .setMessage("${candidate?.advertisedName ?: "G7"} auf dieser Uhr entkoppeln? Messwerte und Sensorlaufzeit bleiben erhalten.")
+                .setNegativeButton("Abbrechen") { _, _ -> bondRepairInFlight = false }
+                .setOnCancelListener { bondRepairInFlight = false }
+                .setPositiveButton(if (detach) "Trennen" else "Erneuern") { _, _ ->
+                    val perform = {
+                        lifecycleScope.launch {
+                            if (detach) {
+                                val result =
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        unlinkCgmSensor(applicationContext, requireBondRemoval = true, confirmedAddress = confirmedAddress)
+                                    }
+                                showBondRepairResult(
+                                    if (result.detached) {
+                                        "Sensor von dieser Uhr getrennt. Messhistorie bleibt erhalten."
+                                    } else {
+                                        "Android konnte den Bond nicht entfernen. Die Sensorzuordnung bleibt erhalten."
+                                    },
+                                )
+                            } else if (candidate != null) {
+                                when (val result = controller.repairBond(candidate, userConfirmed = true)) {
+                                    CgmRecoveryResult.AwaitingAuthentication ->
+                                        showBondRepairResult("Neue Verbindung gestartet. SugarWear wartet auf den Sensor.")
+                                    is CgmRecoveryResult.Failed -> showBondRepairResult(result.reason)
+                                    else -> showBondRepairResult("Android erlaubt SugarWear nicht, diese Kopplung zu entfernen.")
+                                }
+                            }
+                        }
+                    }
+                    if (candidate == null) {
+                        perform()
+                    } else {
+                        repairBondAccess.ensureForBondRepair(
+                            candidate.address,
+                            onReady = { perform() },
+                            onFailure = { showBondRepairResult(it) },
+                        )
+                    }
+                }.show()
+        }
+    }
+
+    private fun showBondRepairResult(message: String) {
+        bondRepairInFlight = false
+        if (isFinishing || isDestroyed) return
+        render()
+        android.app.AlertDialog
+            .Builder(this)
+            .setMessage(message)
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    @Deprecated("Companion Device Manager delivers consent through Activity results.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!repairBondAccess.onActivityResult(requestCode, resultCode)) {
+            super.onActivityResult(requestCode, resultCode, data)
         }
     }
 
@@ -704,6 +786,7 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
     override fun onDestroy() {
         pairing.platformDetached()
         super.onDestroy()
+        repairBondAccess.cancel()
     }
 
     private fun formatTimestamp(value: Long?): String = value?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) } ?: "—"

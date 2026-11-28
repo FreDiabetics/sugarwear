@@ -11,6 +11,7 @@ import app.sugarlicious.sensor.protocol.CgmPersistedState
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import app.sugarlicious.sensor.protocol.CgmSensor
+import app.sugarlicious.sensor.protocol.CgmSensorState
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -42,7 +43,7 @@ class CgmTimedAlarmDeliveryTest {
         CgmAlertPolicyStore.setLocalEnabled(app, true)
         val settings = SugarWearAlarmDefaults.defaultSettings()
         CgmAlarmSettingsStore.write(app, settings.copy(rules = settings.rules.mapValues { (_, rule) -> rule.copy(enabled = rule.type in setOf(SugarWearAlarmType.SIGNAL_LOSS, SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM), durationMinutes = 20, deliveryMode = SugarWearAlertDeliveryMode.SOUND) }))
-        save(sample(0))
+        save(sample(-1))
         manager.cancelAll()
         drainServices()
     }
@@ -51,16 +52,18 @@ class CgmTimedAlarmDeliveryTest {
     fun `verified lifetime deadlines persist across restore until acknowledged or sensor replaced`() {
         val day = 86_400_000L
         val end = start + 2 * day
-        val sensor = CgmSensor(
-            sensorId = "sensor",
-            sessionId = "first",
-            sensorStartEpochMs = start,
-            sensorEndEpochMs = end,
-            graceEndEpochMs = end + day / 2,
-        )
+        val sensor =
+            CgmSensor(
+                sensorId = "sensor",
+                sessionId = "first",
+                sensorStartEpochMs = start,
+                sensorEndEpochMs = end,
+                graceEndEpochMs = end + day / 2,
+            )
         val store = CgmSensorStateStore(app)
         val state = CgmPersistedState(sensor = sensor, collectorEnabled = true)
         store.save(state)
+
         fun notices() = CgmAlarmCoordinator.pendingNotices(app).filter { it.type.isSensorLifetime }
 
         assertEquals(end - day, CgmAlarmCoordinator.reconcileSensorLifetime(app, end - day - 1))
@@ -94,11 +97,21 @@ class CgmTimedAlarmDeliveryTest {
 
     @Test fun `signal loss uses the same notification and alarm audio pipeline as glucose alerts`() {
         val last = sample(0)
+        save(last)
         CgmAlarmCoordinator.onReading(app, last, start)
         CgmAlarmCoordinator.onSignalLoss(app, last, start + 20 * 60_000L - 1)
         assertNull(shadowOf(manager).getNotification(7107))
         CgmAlarmCoordinator.onSignalLoss(app, last, start + 20 * 60_000L)
         assertDelivered(SugarWearAlarmType.SIGNAL_LOSS, 7107, CgmAlarmArtwork.SIGNAL_LOSS)
+    }
+
+    @Test fun `a newly received sensor error counts as contact during the same evaluation`() {
+        val error = sample(0, CgmReadingStatus.SENSOR_ERROR).copy(receivedAtEpochMs = start + 20 * 60_000L)
+        save(error)
+        CgmAlarmCoordinator.onReading(app, error, error.receivedAtEpochMs)
+
+        assertNull(shadowOf(manager).getNotification(7107))
+        assertDelivered(SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM, 7108, CgmAlarmArtwork.SENSOR_ERROR)
     }
 
     @Test fun `error deadline survives restoring before another fresh error packet`() {
@@ -137,6 +150,7 @@ class CgmTimedAlarmDeliveryTest {
 
     @Test fun `monitor schedules a twenty minute alarm rather than waiting until minute thirty one`() {
         val last = sample(0)
+        save(last)
         CgmAlarmCoordinator.onReading(app, last, start)
         CgmSignalLossMonitor.scheduleFromState(app, CgmSensorStateStore(app).read(), start + 16 * 60_000L)
         val scheduled = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.single { shadowOf(it.operation).savedIntent.component?.className == CgmSignalLossReceiver::class.java.name }
@@ -196,6 +210,7 @@ class CgmTimedAlarmDeliveryTest {
 
     @Test fun `broadcast evaluates a due sensor error before sixteen minutes even without another packet`() {
         start = System.currentTimeMillis() - 5 * 60_000L
+        save(sample(-1))
         val settings = CgmAlarmSettingsStore.read(app)
         val type = SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM
         CgmAlarmSettingsStore.write(app, settings.copy(rules = settings.rules + (type to settings.ruleFor(type).copy(durationMinutes = 5))))
@@ -310,7 +325,19 @@ class CgmTimedAlarmDeliveryTest {
 
     private fun sample(minute: Int, status: CgmReadingStatus = CgmReadingStatus.VALID) = CgmReading("reading-$minute-$status", DataSourceId.DEXCOM_G7_WATCH, "sensor", "session", 120.0, start + minute * 60_000L, start + minute * 60_000L, status = status)
 
-    private fun save(reading: CgmReading) = CgmSensorStateStore(app).save(CgmPersistedState(sensor = CgmSensor(reading.sensorId, reading.sessionId, deviceAddress = "AA:BB:CC:DD:EE:FF"), collectorEnabled = true, authenticationState = CgmAuthenticationState.AUTHENTICATED, lastReading = reading))
+    private fun save(reading: CgmReading) {
+        val existing = CgmSensorStateStore(app).read()
+        val validReading = if (reading.status == CgmReadingStatus.VALID) reading else existing.lastReading?.takeIf { it.status == CgmReadingStatus.VALID }
+        val sensorState = if (reading.status == CgmReadingStatus.SENSOR_ERROR) CgmSensorState.ERROR else CgmSensorState.ACTIVE
+        CgmSensorStateStore(app).save(
+            CgmPersistedState(
+                sensor = CgmSensor(reading.sensorId, reading.sessionId, deviceAddress = "AA:BB:CC:DD:EE:FF", state = sensorState),
+                collectorEnabled = true,
+                authenticationState = CgmAuthenticationState.AUTHENTICATED,
+                lastReading = validReading,
+            ),
+        )
+    }
 
     private fun drainServices(): List<android.content.Intent> {
         val services = mutableListOf<android.content.Intent>()

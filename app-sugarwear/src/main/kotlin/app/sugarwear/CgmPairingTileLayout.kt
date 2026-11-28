@@ -13,6 +13,7 @@ internal class CgmPairingTileLayout(
     init {
         orientation = VERTICAL
         gravity = Gravity.CENTER
+        minimumHeight = TILE_HEIGHT_DP.dp
         setPadding(HORIZONTAL_PADDING_DP.dp, VERTICAL_PADDING_DP.dp, HORIZONTAL_PADDING_DP.dp, VERTICAL_PADDING_DP.dp)
     }
 

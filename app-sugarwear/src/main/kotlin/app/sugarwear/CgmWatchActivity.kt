@@ -349,8 +349,9 @@ class CgmWatchActivity : ComponentActivity() {
                     }.apply { isEnabled = !pairingModel.state.value.unlinkInFlight && !pairingStartInFlight },
                 )
             }
+            val cancelLabel = if (state.sensor != null) "Zurück" else "Abbrechen"
             content.addView(
-                pairingPill("Abbrechen") {
+                pairingPill(cancelLabel) {
                     if (pairingAccessPending) {
                         pairingModel.cancelPendingAccess()
                     } else {
@@ -367,10 +368,10 @@ class CgmWatchActivity : ComponentActivity() {
                     setColorFilter(palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY), PorterDuff.Mode.SRC_IN)
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 },
-                LinearLayout.LayoutParams(40.dp, 40.dp).apply {
+                LinearLayout.LayoutParams(28.dp, 28.dp).apply {
                     gravity = Gravity.CENTER_HORIZONTAL
-                    topMargin = 5.dp
-                    bottomMargin = 5.dp
+                    topMargin = PAIRING_CODE_OUTER_GAP_DP.dp
+                    bottomMargin = PAIRING_CODE_ICON_GAP_DP.dp
                 },
             )
             pairingFailureMessage?.let { message ->
@@ -380,6 +381,11 @@ class CgmWatchActivity : ComponentActivity() {
                 EditText(this).apply {
                     hint = "0000"
                     inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                    isSingleLine = true
+                    maxLines = 1
+                    includeFontPadding = false
+                    minHeight = 0
+                    minimumHeight = 0
                     filters = arrayOf(android.text.InputFilter.LengthFilter(4))
                     gravity = Gravity.CENTER
                     textSize = 24f
@@ -414,7 +420,7 @@ class CgmWatchActivity : ComponentActivity() {
                     )
                     contentDescription = "Vierstelliger G7 Verbindungscode"
                 }
-            content.addView(code, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 44.dp).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            content.addView(code, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 28.dp).apply { gravity = Gravity.CENTER_HORIZONTAL })
             content.addView(
                 pairingPill("Verbinden") {
                     val entered = code.text?.toString().orEmpty()
@@ -426,6 +432,8 @@ class CgmWatchActivity : ComponentActivity() {
                     code.isEnabled = false
                     pairingModel.start(entered)
                     refreshScreen()
+                }.apply {
+                    (layoutParams as LinearLayout.LayoutParams).topMargin = PAIRING_CODE_OUTER_GAP_DP.dp
                 },
             )
         }
@@ -503,28 +511,38 @@ class CgmWatchActivity : ComponentActivity() {
             tag = "glucose-tile-alarm"
             minimumHeight = WearGlucoseCardStyle.CARD_HEIGHT_DP.dp
             setPadding(16.dp, 14.dp, 16.dp, 12.dp)
-            background = rounded(
-                palette.argb(CgmAppearanceRole.MENU_SURFACE),
-                palette.argb(CgmAppearanceRole.MENU_BORDER),
-                WearGlucoseCardStyle.CARD_RADIUS_DP,
-            )
+            background =
+                rounded(
+                    palette.argb(CgmAppearanceRole.MENU_SURFACE),
+                    palette.argb(CgmAppearanceRole.MENU_BORDER),
+                    WearGlucoseCardStyle.CARD_RADIUS_DP,
+                )
             if (alarm.type == SugarWearAlarmType.SENSOR_END_24H) {
-                addView(ImageView(this@CgmWatchActivity).apply {
-                    setImageResource(R.drawable.ic_sensorend)
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                }, LinearLayout.LayoutParams(48.dp, 48.dp))
+                addView(
+                    ImageView(this@CgmWatchActivity).apply {
+                        setImageResource(R.drawable.ic_sensorend)
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    },
+                    LinearLayout.LayoutParams(48.dp, 48.dp),
+                )
             }
-            addView(label(alarm.type.titleGerman, 18f, palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true).apply {
-                gravity = Gravity.CENTER
-            })
-            addView(label(requireNotNull(alarm.type.lifetimeDescription), 12f, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY)).apply {
-                gravity = Gravity.CENTER
-                setPadding(0, 4.dp, 0, 6.dp)
-            })
-            addView(pill("OK") {
-                CgmAlarmCoordinator.acknowledgeEpisode(this@CgmWatchActivity, alarm)
-                overviewModel.retry()
-            })
+            addView(
+                label(alarm.type.titleGerman, 18f, palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true).apply {
+                    gravity = Gravity.CENTER
+                },
+            )
+            addView(
+                label(requireNotNull(alarm.type.lifetimeDescription), 12f, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY)).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, 4.dp, 0, 6.dp)
+                },
+            )
+            addView(
+                pill("OK") {
+                    CgmAlarmCoordinator.acknowledgeEpisode(this@CgmWatchActivity, alarm)
+                    overviewModel.retry()
+                },
+            )
         }
 
     private fun buildAlarmCard(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette): View {
@@ -584,7 +602,7 @@ class CgmWatchActivity : ComponentActivity() {
     }
 
     private fun glucoseTile(
-        transition: CgmUiSensorTransition?,
+        snapshot: CgmOverviewSnapshot,
         warningText: String?,
         palette: CgmAppearancePalette,
     ): LinearLayout {
@@ -607,11 +625,13 @@ class CgmWatchActivity : ComponentActivity() {
                     )
             }
 
-        val now = overviewState.now
-        val persisted = overviewState.snapshot?.persisted ?: CgmPersistedState()
-        val bluetoothPermission = overviewState.snapshot?.bluetoothPermission == true
-        val bluetoothEnabled = overviewState.snapshot?.bluetoothEnabled == true
-        val display = cgmOverviewPresentation(persisted, overviewState.snapshot?.credentialsPresent == true, transition, now, bluetoothEnabled, bluetoothPermission, overviewState.snapshot?.lastValidReading)
+        val transition = snapshot.transition
+        val now = if (overviewState.now > 0L) overviewState.now else System.currentTimeMillis()
+        val persisted = snapshot.persisted
+        val credentialsPresent = snapshot.credentialsPresent
+        val bluetoothPermission = snapshot.bluetoothPermission
+        val bluetoothEnabled = snapshot.bluetoothEnabled
+        val display = cgmOverviewPresentation(persisted, credentialsPresent, transition, now, bluetoothEnabled, bluetoothPermission, snapshot.lastValidReading)
         val isPaused = display.mode == CgmOverviewMode.PAUSED
         val noActiveSensor = display.mode == CgmOverviewMode.NO_SENSOR
         val isResumeInFlight = display.mode == CgmOverviewMode.CONNECTING
@@ -672,9 +692,10 @@ class CgmWatchActivity : ComponentActivity() {
                 }
             }
 
-            val statusIconLayout = cgmStatusIconLayout(iconRes)
+            val isFixed48Icon = noActiveSensor || isPaused || isSignalLoss
+            val statusIconLayout = if (isFixed48Icon) null else cgmStatusIconLayout(iconRes)
             val iconDensity = resources.displayMetrics.density * if (iconRes == R.drawable.ic_status_bluetooth) 0.65f else 1f
-            val fallbackIconSize = if (noActiveSensor || isPaused || isSignalLoss) 48.dp else 66.dp
+            val fallbackIconSize = if (isFixed48Icon) 48.dp else 66.dp
             tile.addView(
                 LinearLayout(this@CgmWatchActivity).apply {
                     orientation = LinearLayout.VERTICAL
@@ -777,16 +798,21 @@ class CgmWatchActivity : ComponentActivity() {
                     },
                 )
             } else if (noActiveSensor) {
-                val credentialsPresent = overviewState.snapshot?.credentialsPresent == true
+                val credentialsPresent = snapshot.credentialsPresent
+                val hasEstablishedSession = hasCgmSessionValue(persisted, snapshot.lastValidReading ?: persisted.lastReading)
+                val unlinkCompleted = pairingModel.state.value.unlinkCompleted
                 val canRetrySetup =
-                    persisted.sensor != null &&
+                    !unlinkCompleted &&
+                        persisted.sensor != null &&
                         persisted.sensor?.state != CgmSensorState.ENDED &&
-                        credentialsPresent
-                val requiresExplicitUnlink = !canRetrySetup && (persisted.sensor != null || credentialsPresent)
+                        (credentialsPresent || hasEstablishedSession)
+                val requiresExplicitUnlink = !unlinkCompleted && !canRetrySetup && (persisted.sensor != null || credentialsPresent)
                 tile.addView(
                     pill(if (requiresExplicitUnlink) "Sensor trennen" else "Sensor verbinden") {
+                        if (pairingModel.state.value.unlinkInFlight) return@pill
                         when {
-                            requiresExplicitUnlink -> performSensorUnlink()
+                            pairingModel.state.value.unlinkCompleted -> pairingModel.open(CgmPairingScreenStep.ENTER_CODE)
+                            requiresExplicitUnlink -> startActivity(Intent(this, CgmSystemStatusActivity::class.java))
                             canRetrySetup -> {
                                 pairingModel.open(CgmPairingScreenStep.CONNECTING, System.currentTimeMillis())
                                 sensorStatusModel.resumeCollector()
@@ -794,7 +820,7 @@ class CgmWatchActivity : ComponentActivity() {
                             else -> pairingModel.open(CgmPairingScreenStep.ENTER_CODE)
                         }
                         refreshScreen()
-                    },
+                    }.apply { isEnabled = !pairingModel.state.value.unlinkInFlight },
                 )
             }
 
@@ -1027,17 +1053,16 @@ class CgmWatchActivity : ComponentActivity() {
             return
         }
         preserveScrollPosition(preserveScroll) {
-            val snapshot = overviewState.snapshot ?: if (pairingStep != null) CgmOverviewSnapshot(CgmPersistedState(), false, emptyList(), null, bluetoothPermission = false, bluetoothEnabled = false) else return
+            val snapshot = overviewState.snapshot ?: fallbackOverviewSnapshot()
             val state = snapshot.persisted
             val lastReading = state.lastReading
-            val effectiveNow = maxOf(overviewState.now, lastReading?.timestampEpochMs ?: 0L)
-            val pillState = deriveCgmStatusPillState(state, snapshot.credentialsPresent, effectiveNow, snapshot.lastValidReading)
+            val pillState = deriveCgmStatusPillState(state, snapshot.credentialsPresent, overviewState.now, snapshot.lastValidReading)
 
             statusHost.removeAllViews()
             val warning =
                 if (overviewState.failed) {
                     "Anzeigedaten konnten nicht geladen werden"
-                } else if (state.sensor != null && state.lastReading?.status == CgmReadingStatus.VALID && pillState != CgmStatusPillState.PAUSED) {
+                } else if (state.sensor != null && state.lastReading?.status == CgmReadingStatus.VALID && pillState != CgmStatusPillState.PAUSED && pillState != CgmStatusPillState.SENSOR_ERROR) {
                     null
                 } else {
                     cgmSensorWarning(pillState, state.lastReading?.status == CgmReadingStatus.VALID)
@@ -1114,7 +1139,7 @@ class CgmWatchActivity : ComponentActivity() {
                         )
                     CgmGlucoseTileMode.SENSOR ->
                         if (warmup is CgmWarmupPresentation.NotWarmingUp) {
-                            glucoseHost.addView(glucoseTile(snapshot.transition, warning, palette))
+                            glucoseHost.addView(glucoseTile(snapshot, warning, palette))
                         } else {
                             glucoseHost.addView(warmupTile(warmup, palette))
                         }
@@ -1130,8 +1155,33 @@ class CgmWatchActivity : ComponentActivity() {
         }
     }
 
+    private fun fallbackOverviewSnapshot(): CgmOverviewSnapshot {
+        val persisted = CgmSensorStateStore(this).read()
+        val credentials = CgmCredentialStore(this).read()
+        val bluetoothPermission = CgmSystemAccess.missingBluetoothPermissions(this).isEmpty()
+        val bluetoothEnabled =
+            if (checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.isEnabled == true
+            } else {
+                false
+            }
+        return CgmOverviewSnapshot(
+            persisted = persisted,
+            credentialsPresent = credentials != null,
+            pairingCode = credentials?.pairingCode,
+            graphReadings = emptyList(),
+            lastValidReading = persisted.lastReading?.takeIf { it.status == CgmReadingStatus.VALID && cgmReadingBelongsToSession(persisted, it) },
+            transition = CgmCollectorUiTransitionStore.read(this),
+            activeHistoryIdentity = null,
+            pendingAlarms = CgmAlarmCoordinator.pendingNotices(this),
+            bluetoothPermission = bluetoothPermission,
+            bluetoothEnabled = bluetoothEnabled,
+        )
+    }
+
     internal fun performSensorUnlink(closePairing: Boolean = false) {
         pairingModel.unlink(closePairing)
+        buildScreen(activePalette ?: appearanceStore.load())
     }
 
     private fun consumePairingEffect(effect: CgmPairingEffect?) {
@@ -1395,6 +1445,8 @@ class CgmWatchActivity : ComponentActivity() {
 
     companion object {
         private const val PAIRING_PROGRESS_GAP_DP = 10
+        private const val PAIRING_CODE_OUTER_GAP_DP = 12
+        private const val PAIRING_CODE_ICON_GAP_DP = 8
         internal const val EXTRA_SENSOR_UNLINKED = "g7.sensor_unlinked"
         internal const val EXTRA_OPEN_PAIRING = "g7.open_pairing"
         const val PERMISSION_REQUEST = 7

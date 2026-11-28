@@ -194,14 +194,11 @@ class CgmSettingsPresentationTest {
     }
 
     private fun awaitReady(activity: android.app.Activity) {
-        val deadline =
-            System.nanoTime() +
-                java.util.concurrent.TimeUnit.SECONDS
-                    .toNanos(5)
-        while (System.nanoTime() < deadline) {
+        var attempts = 0
+        while (attempts++ < 200) {
             org.robolectric.Shadows
                 .shadowOf(android.os.Looper.getMainLooper())
-                .idleFor(java.time.Duration.ofMillis(16))
+                .idle()
             val decor = activity.window.decorView
             decor.measure(View.MeasureSpec.makeMeasureSpec(454, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(454, View.MeasureSpec.EXACTLY))
             decor.layout(0, 0, 454, 454)
@@ -210,7 +207,6 @@ class CgmSettingsPresentationTest {
             ) {
                 return
             }
-            Thread.sleep(2)
         }
         throw AssertionError("Settings snapshot must load in its Compose host")
     }

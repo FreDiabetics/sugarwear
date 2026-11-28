@@ -110,9 +110,10 @@ internal object CgmSignalLossMonitor {
             return
         }
         val lifetimeCheck = CgmAlarmCoordinator.reconcileSensorLifetime(context, nowEpochMs)
-        val healthCheck = state.lastReading?.timestampEpochMs?.let {
-            nextCgmSignalLossMonitorAt(it + CGM_SIGNAL_LOSS_AFTER_MS, nowEpochMs)
-        }
+        val healthCheck =
+            state.lastReading?.timestampEpochMs?.let {
+                nextCgmSignalLossMonitorAt(it + CGM_SIGNAL_LOSS_AFTER_MS, nowEpochMs)
+            }
         val alarmCheck = CgmAlarmCoordinator.nextTimedEvaluationAt(context, state, nowEpochMs)
         val next = listOfNotNull(healthCheck, alarmCheck, lifetimeCheck).minOrNull()
         if (next == null) cancel(context) else schedule(context, next, nowEpochMs)
@@ -182,12 +183,6 @@ class CgmSignalLossReceiver : BroadcastReceiver() {
         CgmReceiverWork
             .dispatcher { app, _ ->
                 try {
-                    val state = CgmSensorStateStore(app).read()
-                    if (!state.collectorEnabled) {
-                        return@dispatcher
-                    }
-
-                    val lastReadingAt = state.lastReading?.timestampEpochMs
                     val now = System.currentTimeMillis()
                     // The signal-loss alarm is an independent, already proven wake path. Let it
                     // repair a dead collector chain, but keep it out of the primary collection
@@ -197,11 +192,17 @@ class CgmSignalLossReceiver : BroadcastReceiver() {
                         CgmRuntimeEntryPoint.SIGNAL_LOSS,
                         nowEpochMs = now,
                     )
+                    val updatedState = CgmSensorStateStore(app).read()
+                    if (!updatedState.collectorEnabled || updatedState.sensor == null) {
+                        return@dispatcher
+                    }
+                    val updatedLastReadingAt = updatedState.lastReading?.timestampEpochMs
+
                     // Configured alarm deadlines can precede or fall between UI/health checks.
                     // Both technical alarms use the same coordinator/notifier/audio as HIGH.
-                    CgmAlarmCoordinator.onSignalLoss(app, state.lastReading, now)
-                    CgmSignalLossMonitor.scheduleFromState(app, CgmSensorStateStore(app).read(), now)
-                    if (!isCgmSignalLoss(lastReadingAt, now)) {
+                    CgmAlarmCoordinator.onSignalLoss(app, updatedState.lastReading, now)
+                    CgmSignalLossMonitor.scheduleFromState(app, updatedState, now)
+                    if (!isCgmSignalLoss(updatedLastReadingAt, now)) {
                         return@dispatcher
                     }
 
@@ -214,7 +215,7 @@ class CgmSignalLossReceiver : BroadcastReceiver() {
                                 code = "G7-SIGNAL-LOSS-SUPPRESSED",
                                 message = "Direct G7 signal loss suppressed because another canonical source is active",
                                 severity = DiagnosticSeverity.INFO,
-                                metadata = mapOf("lastReadingEpochMs" to lastReadingAt),
+                                metadata = mapOf("lastReadingEpochMs" to updatedLastReadingAt),
                             )
                         }
                         return@dispatcher

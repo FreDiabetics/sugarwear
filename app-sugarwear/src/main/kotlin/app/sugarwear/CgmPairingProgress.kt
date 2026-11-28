@@ -28,25 +28,26 @@ internal fun cgmPairingProgress(
             state.protocolState == CgmProtocolState.RECOVERING
     val phase =
         when {
-            overviewPairing -> when (state.protocolState) {
-                CgmProtocolState.AUTHENTICATION_START,
-                CgmProtocolState.AUTHENTICATION_ROUND_1,
-                CgmProtocolState.AUTHENTICATION_ROUND_2,
-                CgmProtocolState.AUTHENTICATION_ROUND_3,
-                CgmProtocolState.CHALLENGE,
-                CgmProtocolState.CERTIFICATE_EXCHANGE,
-                CgmProtocolState.KEY_EXCHANGE,
-                CgmProtocolState.AUTHENTICATING,
-                -> "Authentifiziere"
-                CgmProtocolState.BONDING -> "Kopplungsanfrage"
-                CgmProtocolState.AUTHENTICATED,
-                CgmProtocolState.REQUESTING_GLUCOSE,
-                CgmProtocolState.RECEIVING_GLUCOSE,
-                CgmProtocolState.BACKFILL,
-                CgmProtocolState.WAITING_FOR_NEXT_READING,
-                -> "Verbinde"
-                else -> "Suche Sensor"
-            }
+            overviewPairing ->
+                when (state.protocolState) {
+                    CgmProtocolState.AUTHENTICATION_START,
+                    CgmProtocolState.AUTHENTICATION_ROUND_1,
+                    CgmProtocolState.AUTHENTICATION_ROUND_2,
+                    CgmProtocolState.AUTHENTICATION_ROUND_3,
+                    CgmProtocolState.CHALLENGE,
+                    CgmProtocolState.CERTIFICATE_EXCHANGE,
+                    CgmProtocolState.KEY_EXCHANGE,
+                    CgmProtocolState.AUTHENTICATING,
+                    -> "Authentifiziere"
+                    CgmProtocolState.BONDING -> "Kopplungsanfrage"
+                    CgmProtocolState.AUTHENTICATED,
+                    CgmProtocolState.REQUESTING_GLUCOSE,
+                    CgmProtocolState.RECEIVING_GLUCOSE,
+                    CgmProtocolState.BACKFILL,
+                    CgmProtocolState.WAITING_FOR_NEXT_READING,
+                    -> "Verbinde"
+                    else -> "Suche Sensor"
+                }
             recoverableRadioRetry -> "Sensor suchen"
             else -> cgmProtocolPhaseName(state.protocolState)
         }

@@ -32,7 +32,13 @@ class CgmBottomNavigationTest {
             assertEquals(4, root.childCount)
             val plus = root.findViewWithTag<View>("nav-fingerstick")
             plus.performClick()
-            assertEquals(FingerstickActivity::class.java.name, Shadows.shadowOf(activity).nextStartedActivity.component?.className)
+            assertEquals(
+                FingerstickActivity::class.java.name,
+                Shadows
+                    .shadowOf(activity)
+                    .nextStartedActivity.component
+                    ?.className,
+            )
             assertFalse(descendants(pill).any { it is TextView })
             val labels = listOf("Übersicht", "Verbindungen", "Profil")
             val destinations =

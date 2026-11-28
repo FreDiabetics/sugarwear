@@ -49,8 +49,12 @@ internal fun deriveCgmStatusPillState(
     lastValidReading: app.sugarlicious.sensor.protocol.CgmReading? = null,
 ): CgmStatusPillState {
     val sensor = state.sensor
-    if (sensor == null || !credentialsPresent || sensor.state == CgmSensorState.ENDED) {
+    val isConnectingOrPairing = (state.pairingStartedAtEpochMs ?: 0L) > 0L
+    if (sensor == null || (!credentialsPresent && !isConnectingOrPairing) || sensor.state == CgmSensorState.ENDED) {
         return CgmStatusPillState.NO_ACTIVE_SENSOR
+    }
+    if (sensor.state == CgmSensorState.ERROR || (cgmReadingBelongsToSession(state, state.lastReading) && state.lastReading?.status == CgmReadingStatus.SENSOR_ERROR)) {
+        return CgmStatusPillState.SENSOR_ERROR
     }
     if (!state.collectorEnabled) {
         return if (hasCgmSessionValue(state, lastValidReading)) {
@@ -58,9 +62,6 @@ internal fun deriveCgmStatusPillState(
         } else {
             CgmStatusPillState.NO_ACTIVE_SENSOR
         }
-    }
-    if (sensor.state == CgmSensorState.ERROR || (cgmReadingBelongsToSession(state, state.lastReading) && state.lastReading?.status == CgmReadingStatus.SENSOR_ERROR)) {
-        return CgmStatusPillState.SENSOR_ERROR
     }
     val reading = state.lastReading?.takeIf { cgmReadingBelongsToSession(state, it) }
     return when (

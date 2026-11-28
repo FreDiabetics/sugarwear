@@ -281,6 +281,46 @@ class CgmCollectorDiagnosticsTest {
     }
 
     @Test
+    fun `isFreshCgmCycleReading rejects future timestamps negative age backfill displayOnly and non-valid readings`() {
+        val now = 2_000_000L
+        val validFresh = readingAt(now - 5 * 60_000L, now, sensorAgeSeconds = 5 * 60L)
+        assertTrue(isFreshCgmCycleReading(validFresh, now))
+
+        val futureTimestamp = validFresh.copy(timestampEpochMs = now + 60_000L)
+        assertFalse(isFreshCgmCycleReading(futureTimestamp, now))
+
+        val negativeAge = validFresh.copy(sensorAgeSeconds = -10L)
+        assertFalse(isFreshCgmCycleReading(negativeAge, now))
+
+        val backfill = validFresh.copy(origin = app.sugarlicious.sensor.protocol.CgmReadingOrigin.BACKFILL)
+        assertFalse(isFreshCgmCycleReading(backfill, now))
+
+        val displayOnly = validFresh.copy(displayOnly = true)
+        assertFalse(isFreshCgmCycleReading(displayOnly, now))
+
+        val sensorError = validFresh.copy(status = CgmReadingStatus.SENSOR_ERROR)
+        assertFalse(isFreshCgmCycleReading(sensorError, now))
+
+        val invalidGlucose = validFresh.copy(glucoseMgDl = Double.NaN)
+        assertFalse(isFreshCgmCycleReading(invalidGlucose, now))
+
+        val zeroGlucose = validFresh.copy(glucoseMgDl = 0.0)
+        assertFalse(isFreshCgmCycleReading(zeroGlucose, now))
+
+        val zeroTimestamp = validFresh.copy(timestampEpochMs = 0L)
+        assertFalse(isFreshCgmCycleReading(zeroTimestamp, now))
+
+        val overflowAge = validFresh.copy(sensorAgeSeconds = Long.MAX_VALUE)
+        assertFalse(isFreshCgmCycleReading(overflowAge, now))
+
+        val highGlucose = validFresh.copy(glucoseMgDl = 1001.0)
+        assertFalse(isFreshCgmCycleReading(highGlucose, now))
+
+        val lowGlucose = validFresh.copy(glucoseMgDl = 19.0)
+        assertFalse(isFreshCgmCycleReading(lowGlucose, now))
+    }
+
+    @Test
     fun `failure classification separates missed advertisement GATT auth packet and store errors`() {
         assertEquals(
             CollectorCycleClassification.NO_ADVERTISEMENT,
