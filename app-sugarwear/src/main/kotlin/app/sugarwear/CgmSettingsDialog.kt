@@ -3,7 +3,6 @@ package app.sugarwear
 import android.app.Activity
 import android.app.Dialog
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -11,6 +10,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.graphics.drawable.toDrawable
 import app.sugarlicious.uishared.SystemTypography
 import app.sugarlicious.uishared.WearSettingsUi
 
@@ -73,7 +73,7 @@ internal fun Activity.showCgmSettingsDialog(
             }.applyCgmEdgeFade(),
     )
     dialog.window?.apply {
-        setBackgroundDrawable(ColorDrawable(Color.BLACK))
+        setBackgroundDrawable(Color.BLACK.toDrawable())
         setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         if (secure) addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)

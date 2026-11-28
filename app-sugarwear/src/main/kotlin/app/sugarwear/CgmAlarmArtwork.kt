@@ -370,8 +370,9 @@ internal fun cgmAlarmTrendIcon(context: Context, reading: CgmReading?, type: Sug
     val bitmap = createBitmap(width * count + gap * (count - 1) + inset * 2, height + inset * 2)
     val canvas = android.graphics.Canvas(bitmap)
     val drawable =
-        context
+        androidx.core.content.ContextCompat
             .getDrawable(
+                context,
                 app.sugarlicious.uishared.TrendDrawableResources
                     .forAsset(spec.asset),
             )!!

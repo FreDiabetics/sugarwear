@@ -32,8 +32,8 @@ internal class DexcomShareSettingsViewModel
     constructor(
         app: Application,
     ) : AndroidViewModel(app) {
-        private val context = app.applicationContext
-        private val store = DexcomShareUploadStore(context)
+        private val context get() = getApplication<Application>()
+        private val store = DexcomShareUploadStore(app)
         private val mutableState = MutableStateFlow(DexcomShareSettingsUiState(store.status()))
         val state = mutableState.asStateFlow()
         private var followersJob: Job? = null

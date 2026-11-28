@@ -16,6 +16,7 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.GetPasswordOption
 import androidx.credentials.PasswordCredential
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.lifecycle.lifecycleScope
 import app.sugarlicious.uishared.WearSettingsUi
 import kotlinx.coroutines.CancellationException
@@ -66,7 +67,7 @@ class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
                     app.sugarlicious.uishared.ScrollSafeSwitch(this@CgmShareSettingsActivity).apply {
                         app.sugarlicious.uishared.WearSettingsUi
                             .toggle(this, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), white)
-                        text = "Dexcom Share aktivieren"
+                        setText(R.string.dexcom_share_enable)
                         setTextColor(white)
                         textSize = 15f
                         isChecked = status.enabled
@@ -387,16 +388,18 @@ class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
                     } else {
                         if (password == null) selectedPassword = passwordCredential.password else password.setText(passwordCredential.password)
                         account.setText(passwordCredential.id)
-                        credentialPicker.text = "Passwort sicher ausgewählt"
+                        credentialPicker.setText(R.string.dexcom_password_selected)
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
+                } catch (_: NoCredentialException) {
+                    Toast.makeText(this@CgmShareSettingsActivity, R.string.dexcom_password_not_found, Toast.LENGTH_LONG).show()
                 } catch (error: GetCredentialException) {
                     android.util.Log.i("SugarWearShare", "Credential selection unavailable: ${error.javaClass.simpleName}")
                     Toast
                         .makeText(
                             this@CgmShareSettingsActivity,
-                            "Keine passenden gespeicherten Zugangsdaten.",
+                            R.string.dexcom_password_not_found,
                             Toast.LENGTH_LONG,
                         ).show()
                 } catch (error: Exception) {

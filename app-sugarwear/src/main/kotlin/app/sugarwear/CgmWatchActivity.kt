@@ -26,6 +26,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.edit
+import androidx.core.view.isEmpty
+import androidx.core.view.isNotEmpty
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sugarlicious.model.CgmQuality
 import app.sugarlicious.model.CgmRangeClass
@@ -236,7 +238,7 @@ class CgmWatchActivity : ComponentActivity() {
                             setOnClickListener { overviewModel.retry() }
                         },
                     )
-                } else if (screenHost.childCount > 0) {
+                } else if (screenHost.isNotEmpty()) {
                     screenHost.removeAllViews()
                 }
                 return
@@ -1147,7 +1149,7 @@ class CgmWatchActivity : ComponentActivity() {
                 renderedTileMode = mode
             }
 
-            if (graphHost.childCount == 0) {
+            if (graphHost.isEmpty()) {
                 graphHost.addView(graphHeader(palette))
                 graphHost.addView(graphTile(snapshot.graphReadings, palette))
             }
@@ -1238,7 +1240,7 @@ class CgmWatchActivity : ComponentActivity() {
         val palette = activePalette ?: return
         preserveScrollPosition(preserveScroll) {
             val hours = directSettings.graphHours()
-            graphPeriodPill.text = "Glukoseverlauf · ${hours}h"
+            graphPeriodPill.text = getString(R.string.cgm_graph_period_hours, hours)
             val readings = overviewState.snapshot?.graphReadings.orEmpty()
             graphView.bind(
                 readings = readings,

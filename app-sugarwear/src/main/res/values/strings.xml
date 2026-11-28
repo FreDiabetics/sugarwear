@@ -7,4 +7,9 @@
     <string name="settings_retry">Erneut versuchen</string>
     <string name="cgm_action_stop_app">App Stoppen</string>
     <string name="cgm_action_resume">Fortsetzen</string>
+    <string name="dexcom_share_enable">Dexcom Share aktivieren</string>
+    <string name="dexcom_password_selected">Passwort sicher ausgewählt</string>
+    <string name="dexcom_password_not_found">Keine passenden gespeicherten Zugangsdaten.</string>
+    <string name="settings_load_failed">Einstellungen konnten nicht geladen werden.</string>
+    <string name="cgm_graph_period_hours">Glukoseverlauf · %1$dh</string>
 </resources>

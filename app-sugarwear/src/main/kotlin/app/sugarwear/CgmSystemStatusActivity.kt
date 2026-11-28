@@ -41,7 +41,11 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
         get() = status.state.value.diagnosticsExpanded
         set(value) = status.expandDiagnostics(value)
     private var scrollView: ScrollView? = null
-    private val repairBondAccess by lazy { CgmCompanionBondAccess(this) }
+    private val repairBondAccess: CgmCompanionBondAccess by lazy { CgmCompanionBondAccess(this, launchConsent = repairConsent::launch) }
+    private val repairConsent: CgmCompanionConsentLauncher =
+        CgmCompanionConsentLauncher(this) { request, result ->
+            repairBondAccess.onActivityResult(request, result)
+        }
     private var bondRepairInFlight = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -659,13 +663,6 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
             .setMessage(message)
             .setPositiveButton("OK", null)
             .show()
-    }
-
-    @Deprecated("Companion Device Manager delivers consent through Activity results.")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (!repairBondAccess.onActivityResult(requestCode, resultCode)) {
-            super.onActivityResult(requestCode, resultCode, data)
-        }
     }
 
     internal fun pauseCollectorWithExitOffer() {

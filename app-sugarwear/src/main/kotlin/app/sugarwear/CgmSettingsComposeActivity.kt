@@ -67,7 +67,7 @@ abstract class CgmSettingsComposeActivity : ComponentActivity() {
                 setBackgroundColor(android.graphics.Color.BLACK)
                 addView(
                     TextView(this@CgmSettingsComposeActivity).apply {
-                        text = "Einstellungen konnten nicht geladen werden."
+                        setText(R.string.settings_load_failed)
                         textSize =
                             app.sugarlicious.uishared.WearSettingsUi
                                 .textSize(12f)
