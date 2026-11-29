@@ -129,11 +129,12 @@ class StandaloneBuildTest {
                     assertEquals((0..12).map { "delta-tick-$it" }, marks.map { it.attr("name") })
                     val thresholds = listOf(-10, -9, -7, -5, -4, -2, 0, 2, 4, 5, 7, 9, 10)
                     marks.zip(thresholds).forEach { (mark, threshold) ->
-                        val comparison = when {
-                            threshold < 0 -> "<= $threshold"
-                            threshold > 0 -> ">= $threshold"
-                            else -> "!= 0"
-                        }
+                        val comparison =
+                            when {
+                                threshold < 0 -> "<= $threshold"
+                                threshold > 0 -> ">= $threshold"
+                                else -> "!= 0"
+                            }
                         assertEquals("$stepExpression $comparison ? 255 : 0", mark.need("Transform[@target='alpha']").attr("value"))
                     }
                     assertEquals(13, ticks.all("PartDraw/Line").size)
@@ -141,10 +142,11 @@ class StandaloneBuildTest {
                     val centerX = arc.attr("centerX").toDouble()
                     val centerY = arc.attr("centerY").toDouble()
                     val railEdge = (arc.attr("width").toDouble() + arc.need("Stroke").attr("thickness").toDouble()) / 2
-                    val angles = marks.map {
-                        val line = it.need("Line")
-                        kotlin.math.atan2(line.attr("endY").toDouble() - centerY, line.attr("endX").toDouble() - centerX)
-                    }
+                    val angles =
+                        marks.map {
+                            val line = it.need("Line")
+                            kotlin.math.atan2(line.attr("endY").toDouble() - centerY, line.attr("endX").toDouble() - centerX)
+                        }
                     angles.zip(angles.asReversed()).forEach { (left, right) ->
                         assertEquals(angles[6], (left + right) / 2, 0.000001)
                     }
@@ -152,15 +154,16 @@ class StandaloneBuildTest {
                     angles.zipWithNext().forEach { (left, right) ->
                         assertEquals(angularStep, right - left, 0.000001)
                     }
-                    val lengths = marks.map {
-                        val line = it.need("Line")
-                        val outerRadius = kotlin.math.hypot(line.attr("endX").toDouble() - centerX, line.attr("endY").toDouble() - centerY)
-                        val roundedEdge = outerRadius + line.need("Stroke").attr("thickness").toDouble() / 2
-                        assertEquals(railEdge, roundedEdge, 0.001)
-                        val dx = line.attr("endX").toDouble() - line.attr("startX").toDouble()
-                        val dy = line.attr("endY").toDouble() - line.attr("startY").toDouble()
-                        kotlin.math.hypot(dx, dy)
-                    }
+                    val lengths =
+                        marks.map {
+                            val line = it.need("Line")
+                            val outerRadius = kotlin.math.hypot(line.attr("endX").toDouble() - centerX, line.attr("endY").toDouble() - centerY)
+                            val roundedEdge = outerRadius + line.need("Stroke").attr("thickness").toDouble() / 2
+                            assertEquals(railEdge, roundedEdge, 0.001)
+                            val dx = line.attr("endX").toDouble() - line.attr("startX").toDouble()
+                            val dy = line.attr("endY").toDouble() - line.attr("startY").toDouble()
+                            kotlin.math.hypot(dx, dy)
+                        }
                     val major = lengths.indices.filter { lengths[it] > lengths.min() * 1.5 }
                     assertEquals(listOf(0, 3, 6, 9, 12), major)
                 } else {
