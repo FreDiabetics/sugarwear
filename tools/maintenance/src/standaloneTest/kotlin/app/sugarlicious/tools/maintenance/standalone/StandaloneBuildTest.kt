@@ -169,6 +169,28 @@ class StandaloneBuildTest {
                 } else {
                     val ageMarks = ticks.all("PartDraw")
                     assertEquals((1..10).map { "age-tick-$it" }, ageMarks.map { it.attr("name") })
+                    // Ten half-minute intervals occupy the same centered angular bins
+                    // as the regular ranged-value scale; no offset or doubled marks.
+                    val genericMarks = ranged.need("Group[@name='outer-$position-ticks']").all("PartDraw")
+                    assertEquals(ageMarks.size, genericMarks.size)
+                    val rail = track.need("PartDraw/Arc")
+                    val cx = rail.attr("centerX").toDouble()
+                    val cy = rail.attr("centerY").toDouble()
+                    val start = rail.attr("startAngle").toDouble()
+                    val end = rail.attr("endAngle").toDouble()
+                    val step = (end - start) / ageMarks.size
+                    ageMarks.zip(genericMarks).forEachIndexed { index, (ageMark, genericMark) ->
+                        val ageLine = ageMark.need("Line")
+                        val genericLine = genericMark.need("Line")
+                        for (coordinate in listOf("startX", "startY", "endX", "endY")) {
+                            assertEquals(genericLine.attr(coordinate), ageLine.attr(coordinate))
+                        }
+                        val angle = Math.toDegrees(kotlin.math.atan2(
+                            ageLine.attr("endX").toDouble() - cx,
+                            cy - ageLine.attr("endY").toDouble()
+                        ))
+                        assertEquals(start + (index + 0.5) * step, angle, 0.0001)
+                    }
                     ageMarks.forEachIndexed { index, mark ->
                         assertContains(mark.need("Transform[@target='alpha']").attr("value"), "$stepExpression >= ${index + 1}")
                     }
