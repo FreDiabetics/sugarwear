@@ -106,8 +106,8 @@ jobs:
       - name: Enforce Kotlin static analysis and formatting
         run: ./gradlew detekt ktlintCheck
 
-      - name: Test and build SugarWear and Vigil
-        run: ./gradlew test assembleDebug :watchfaces:vigil:assembleRelease
+      - name: Test and build SugarWear and its watch faces
+        run: ./gradlew test assembleDebug :watchfaces:vigil:assembleRelease :watchfaces:apex:assembleRelease :watchfaces:orbit:assembleRelease
 
       - name: Upload collector visual QA previews
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -120,10 +120,10 @@ jobs:
       - name: Lint Android modules
         run: ./gradlew lint
 
-      - name: Validate Vigil Watch Face Format XML
+      - name: Validate Watch Face Format XML
         shell: pwsh
         run: |
-          ./tools/wff-validator/validate.ps1 -WatchfaceFiles @((Join-Path $PWD 'watchfaces/vigil/src/main/res/raw/watchface.xml'))
+          ./tools/wff-validator/validate.ps1 -WatchfaceFiles @('vigil', 'apex', 'orbit' | ForEach-Object { Join-Path $PWD "watchfaces/$_/src/main/res/raw/watchface.xml" })
 
       - name: Verify code-free Vigil APK
         run: ./gradlew :tools:maintenance:run --args=verify-codefree-vigil

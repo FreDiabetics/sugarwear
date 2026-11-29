@@ -125,7 +125,7 @@ internal fun normalizeCgmGraphHistory(readings: List<CgmReading>): List<CgmReadi
         .flatMap(::normalizeCgmLocalHistory)
         .sortedBy(CgmReading::timestampEpochMs)
 
-private fun CgmReading.toCgmGraphSample() =
+internal fun CgmReading.toCgmGraphSample() =
     GlucoseSample(
         valueMgDl = glucoseMgDl,
         measuredAtEpochMs = timestampEpochMs,

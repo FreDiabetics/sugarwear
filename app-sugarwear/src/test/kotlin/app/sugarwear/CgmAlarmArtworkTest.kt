@@ -305,7 +305,7 @@ class CgmAlarmArtworkTest {
             assertFalse(texts.any { it.contains("mg/dL") || it.contains("202") })
             assertFalse(children.any { it.tag?.toString()?.startsWith("alarm-trend-") == true })
         }
-        CgmAlarmNotifier.show(context, SugarWearAlarmInstance(SugarWearAlarmType.TECHNICAL_WARNING, SugarWearAlarmState.ACTIVE), SugarWearAlarmDefaults.defaultSettings(), onlyAlertOnce = true, reading = reading)
+        CgmAlarmNotifier.show(context, SugarWearAlarmInstance(SugarWearAlarmType.TECHNICAL_WARNING, SugarWearAlarmState.ACTIVE), SugarWearAlarmDefaults.defaultSettings(), onlyAlertOnce = true)
         val notification =
             org.robolectric.Shadows
                 .shadowOf(context.getSystemService(android.app.NotificationManager::class.java))

@@ -183,6 +183,8 @@ class CgmWatchActivityLayoutTest {
         assertEquals(before.sensor, store.read().sensor)
         assertEquals(before.lastReading, store.read().lastReading)
         assertEquals(CgmUiSensorAction.RESUME, CgmCollectorUiTransitionStore.read(context)?.action)
+        assertNull(findText(root, "Sensorcode korrigieren"))
+        assertNull(findText(root, "Zurück"))
     }
 
     @Test
@@ -516,9 +518,10 @@ class CgmWatchActivityLayoutTest {
                         .get()
                         .awaitUi()
                         .window.decorView,
-                    "Sensor trennen",
+                    "Sensor vollständig trennen",
                 ),
             )
+            assertNotNull(findText(sensor.get().window.decorView, "Für andere Uhr freigeben"))
             assertTrue(
                 findText(
                     sensor
@@ -680,9 +683,9 @@ class CgmWatchActivityLayoutTest {
                 assertTrue(description.bottom <= code.top)
                 assertEquals("0123", code.text.toString())
                 assertEquals(android.graphics.Color.WHITE, code.currentTextColor)
-                assertTrue(findText(card, "Abbrechen") is CgmTileActionButton)
-                assertNull(findText(card, "Code ändern"))
-                assertNull(findText(card, "Zurück"))
+                assertTrue(findText(card, "Zurück") is CgmTileActionButton)
+                assertNull(findText(card, "Sensorcode korrigieren"))
+                assertNull(findText(card, "Abbrechen"))
             }
             if (step == CgmPairingScreenStep.CONNECTED) {
                 val check = (0 until card.childCount).map { card.getChildAt(it) }.filterIsInstance<ImageView>().single()
@@ -709,7 +712,7 @@ class CgmWatchActivityLayoutTest {
         val errorIcon = (0 until errorContent.childCount).map { errorContent.getChildAt(it) }.filterIsInstance<ImageView>().single()
         assertEquals((30 * activity.resources.displayMetrics.density).toInt(), errorIcon.layoutParams.width)
         val retry = findText(errorTile, "Erneut versuchen") as CgmTileActionButton
-        val cancel = findText(errorTile, "Abbrechen") as CgmTileActionButton
+        val cancel = findText(errorTile, "Zurück") as CgmTileActionButton
         assertEquals(cancel.width, retry.width)
         assertEquals(cancel.height, retry.height)
         assertEquals(cancel.textSize, retry.textSize, 0.01f)
@@ -1644,7 +1647,7 @@ class CgmWatchActivityLayoutTest {
             assertTrue(texts.contains("Systemstatus"))
             assertFalse(texts.contains("GATT verbunden"))
             assertFalse(texts.contains("Sensorcode"))
-            assertTrue(texts.any { it == "Sensor verbinden" || it == "Sensor trennen" })
+            assertTrue(texts.any { it == "Sensor verbinden" || it == "Sensor vollständig trennen" })
             val pages =
                 mapOf(
                     "Sensor" to listOf("Sensorcode", "GTIN", "Seriennummer", "Sensorstart · berechnet", "Sensorende · berechnet", "Kulanzende · berechnet"),

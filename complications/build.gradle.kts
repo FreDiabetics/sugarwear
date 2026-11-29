@@ -25,6 +25,7 @@ tasks.configureEach {
 }
 dependencies {
     api(project(":wear-storage"))
+    implementation(project(":cgm-protocol"))
     implementation(project(":wear-protocol"))
     implementation(project(":ui-shared"))
     api("androidx.wear.watchface:watchface-complications-data-source-ktx:1.3.0")

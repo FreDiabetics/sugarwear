@@ -30,7 +30,13 @@ class OrbitDailyTirComplication : SuspendingComplicationDataSourceService() {
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData {
         val now = System.currentTimeMillis()
         val store = TherapyStateStore(this)
-        val resolved = DirectSensorReadingResolver.resolve(this, store.state.first())
+        val resolved =
+            if (packageName == "app.sugarwear") {
+                DirectSensorReadingResolver.resolveWatchDirect(this, now)
+            } else {
+                DirectSensorReadingResolver.resolve(this, store.state.first(), now)
+            }
+        ActiveProviderUpdates.activate(this, javaClass, request.complicationInstanceId)
         val history = store.recordHistory(resolved, now)
         val days = DailyTimeInRange.calculate(history, now, ZoneId.systemDefault(), complicationCgmThresholds())
         return payload(days)

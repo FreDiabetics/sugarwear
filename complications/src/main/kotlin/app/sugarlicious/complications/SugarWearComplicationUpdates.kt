@@ -2,7 +2,7 @@ package app.sugarlicious.complications
 
 import android.content.Context
 
-/** Standalone SugarWear's public text/ranged providers, separate from Vigil bitmap internals. */
+/** Standalone SugarWear providers, separate from Vigil bitmap internals. */
 object SugarWearComplicationUpdates {
     internal val providers: List<Class<*>> =
         listOf(
@@ -14,6 +14,13 @@ object SugarWearComplicationUpdates {
             GlucoseTrendRangedValueComplication::class.java,
             TrendOnlyComplication::class.java,
             GlucoseDeltaComplication::class.java,
+            CgmDeltaRangedComplication::class.java,
+            CgmValueAgeRangedComplication::class.java,
+            NativeApexGraphComplication::class.java,
+            NativeOrbitGraphComplication::class.java,
+            TirRangedValueComplication::class.java,
+            OrbitDailyTirComplication::class.java,
+            DateComplication::class.java,
         )
 
     fun request(context: Context) = request(context, ActiveProviderUpdates::request)

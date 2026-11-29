@@ -9,22 +9,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
@@ -47,8 +34,6 @@ internal fun cgmAlarmValue(reading: CgmReading?, now: Long = System.currentTimeM
     val value = "${kotlin.math.round(reading.glucoseMgDl).toInt()} mg/dL"
     return if ((now - reading.timestampEpochMs) in 0 until (15 * 60_000L)) value else "Letzter Wert: $value"
 }
-
-internal fun cgmAlarmReadingText(context: Context): String = cgmAlarmValue(CgmSensorStateStore(context).read().lastReading)
 
 /** Delivery choices apply to this alarm occurrence, never to other alarm types or sensor data. */
 internal object CgmAlarmDelivery {
@@ -79,7 +64,7 @@ internal object CgmAlarmDelivery {
     fun pending(context: Context, type: SugarWearAlarmType, operation: String, episode: String? = CgmAlarmCoordinator.pendingNotices(context).firstOrNull { it.type == type }?.let(::cgmAlarmEpisodeKey)): PendingIntent =
         PendingIntent.getBroadcast(
             context,
-            7_600 + SugarWearAlarmDefaults.priority(type) * 4 + listOf("snooze", "mute", "vibrate", "ack").indexOf(operation),
+            7_600 + SugarWearAlarmDefaults.priority(type) * 5 + listOf("snooze", "mute", "vibrate", "ack", "snooze_configured").indexOf(operation),
             Intent(context, CgmAlarmAcknowledgeReceiver::class.java)
                 .setAction(ACTION)
                 .setData("sugarwear:delivery/${android.net.Uri.encode(episode.orEmpty())}/$operation".toUri())
@@ -96,6 +81,7 @@ internal object CgmAlarmDelivery {
             when (operation) {
                 "ack" -> CgmAlarmCoordinator.acknowledge(context, type, episodeKey = episode)
                 "snooze" -> CgmAlarmCoordinator.snooze(context, type)
+                "snooze_configured" -> CgmAlarmCoordinator.snooze(context, type, useConfiguredDuration = true)
                 "mute", "vibrate" -> {
                     prefs(context).edit { putString(type.id, operation) }
                     CgmAlarmAudioService.stop(context, type)
@@ -141,8 +127,6 @@ internal data class CgmAlarmScreenState(
     val triggerGlucose: Double? = null,
     val triggerTrend: Trend? = null,
     val triggeredAtEpochMs: Long = 0L,
-    val currentReading: CgmReading? = null,
-    val snoozeMinutes: Int = 10,
     val episode: String? = null,
     val glucoseColor: Int = android.graphics.Color.WHITE,
     val trendStyle: app.sugarlicious.model.TrendArrowRenderSpec? = null,
@@ -159,11 +143,11 @@ class CgmAlarmViewModel
         private var selected: SugarWearAlarmType? = null
         private var selectedEpisode: String? = null
         private var refreshRevision = 0L
-        private val preferences = listOf("g7_cgm_alarm_state", "g7_collector_state", "cgm_alarm_delivery").map { app.getSharedPreferences(it, Context.MODE_PRIVATE) }
+        private val preferences = app.getSharedPreferences(CgmAlarmCoordinator.PREFERENCES, Context.MODE_PRIVATE)
         private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refresh() }
 
         init {
-            preferences.forEach { it.registerOnSharedPreferenceChangeListener(listener) }
+            preferences.registerOnSharedPreferenceChangeListener(listener)
         }
 
         internal fun select(type: SugarWearAlarmType, episode: String? = null) {
@@ -182,14 +166,11 @@ class CgmAlarmViewModel
                     withContext(Dispatchers.IO) {
                         val pending = CgmAlarmCoordinator.pendingNotices(context).firstOrNull { it.type == type }
                         val active = CgmAlarmCoordinator.isActive(context, type)
-                        val visible = pending != null && (selectedEpisode == null || selectedEpisode == cgmAlarmEpisodeKey(pending))
-                        val sensorState = CgmSensorStateStore(context).read()
-                        val now = System.currentTimeMillis()
-                        val currentReading = sensorState.lastReading?.takeIf { cgmReadingBelongsToSession(sensorState, it) && it.status == app.sugarlicious.sensor.protocol.CgmReadingStatus.VALID && !it.displayOnly && it.timestampEpochMs <= now && now - it.timestampEpochMs < CGM_SIGNAL_LOSS_AFTER_MS }
+                        val visible = pending != null && (selection == null || selection == cgmAlarmEpisodeKey(pending))
                         val appearance = CgmAppearanceStore(context)
                         val palette = appearance.load()
                         val thresholds = CgmGraphColorStore(context).readThresholds()
-                        val role = cgmAlarmColorRole(type, currentReading?.let { thresholds.classify(it.glucoseMgDl) })
+                        val role = cgmAlarmColorRole(type, pending?.triggerGlucoseMgDl?.takeIf(Double::isFinite)?.let(thresholds::classify))
                         CgmAlarmScreenState(
                             type = type,
                             episode = pending?.let(::cgmAlarmEpisodeKey),
@@ -200,19 +181,18 @@ class CgmAlarmViewModel
                             triggerGlucose = pending?.triggerGlucoseMgDl,
                             triggerTrend = pending?.triggerTrend?.let { name -> Trend.entries.firstOrNull { it.name == name } },
                             triggeredAtEpochMs = pending?.triggeredAtEpochMs ?: 0L,
-                            currentReading = currentReading,
-                            snoozeMinutes = CgmAlarmDelivery.snoozeMinutes(context, type),
                         )
                     }
                 if (selected == type && selectedEpisode == selection && revision == refreshRevision) mutable.value = next
             }
         }
 
-        internal fun act(operation: String): Boolean {
+        internal fun snoozeCurrentEpisode(): Boolean {
+            if (!state.value.visible) return false
             val type = selected ?: return false
             val episode = state.value.episode ?: return false
             return try {
-                CgmAlarmDelivery.pending(getApplication(), type, operation, episode).send()
+                CgmAlarmDelivery.pending(getApplication(), type, "snooze_configured", episode).send()
                 true
             } catch (error: PendingIntent.CanceledException) {
                 android.util.Log.e("CgmAlarmAction", "Alarm action could not be delivered", error)
@@ -220,17 +200,8 @@ class CgmAlarmViewModel
             }
         }
 
-        internal fun adjustSnooze(delta: Int) {
-            val type = selected ?: return
-            viewModelScope.launch(Dispatchers.IO) {
-                synchronized(CgmSensorStateStore.lifecycleLock) {
-                    CgmAlarmDelivery.setSnoozeMinutes(getApplication(), type, CgmAlarmDelivery.snoozeMinutes(getApplication(), type) + delta)
-                }
-            }
-        }
-
         override fun onCleared() {
-            preferences.forEach { it.unregisterOnSharedPreferenceChangeListener(listener) }
+            preferences.unregisterOnSharedPreferenceChangeListener(listener)
         }
     }
 
@@ -260,103 +231,27 @@ internal fun trendDrawableRes(trend: Trend?): Int? =
 @androidx.compose.runtime.Composable
 internal fun CgmAlarmScreenContent(
     state: CgmAlarmScreenState,
-    onAcknowledge: () -> Unit,
     onSnooze: () -> Unit,
-    onAdjustSnooze: (Int) -> Unit,
-    onMute: () -> Unit,
-    onVibrate: () -> Unit,
-    visualStyle: app.sugarwear.ui.visual.AlarmVisualStyle =
-        app.sugarwear.ui.visual.VisualStyleDefaults
-            .alarm(),
 ) {
     val type = state.type ?: return
-    val screenHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(androidx.compose.ui.graphics.Color.Black)
-            .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        val artwork = cgmAlarmArtwork(type) ?: return
-        // Only the full-screen high/low alarm uses the persisted trigger snapshot.
-        // The live glucose tile and all other alert surfaces retain their own data flow.
-        val frozenThresholdAlert =
-            type in
-                setOf(
-                    SugarWearAlarmType.HIGH,
-                    SugarWearAlarmType.LOW,
-                    SugarWearAlarmType.URGENT_LOW,
-                    SugarWearAlarmType.URGENT_LOW_SOON,
+    val artwork = cgmAlarmArtwork(type) ?: return
+    val currentSnooze = androidx.compose.runtime.rememberUpdatedState(onSnooze)
+    androidx.compose.runtime.key(type, artwork, state.triggerGlucose, state.triggerTrend, state.glucoseColor, state.trendStyle) {
+        androidx.compose.ui.viewinterop.AndroidView(
+            factory = {
+                CgmAlarmFullBleedView(
+                    it,
+                    artwork,
+                    glucoseColor = state.glucoseColor,
+                    trendStyle = state.trendStyle,
+                    onAcknowledge = { currentSnooze.value() },
+                    titleOverride = if (type == SugarWearAlarmType.TECHNICAL_WARNING) cgmAlarmHeadline(type) else null,
+                    frozenGlucoseMgDl = state.triggerGlucose,
+                    frozenTrend = state.triggerTrend,
                 )
-        val artworkReading = if (frozenThresholdAlert) null else state.currentReading
-        androidx.compose.runtime.key(type, artwork, artworkReading, state.triggerGlucose, state.triggerTrend, state.glucoseColor, state.trendStyle) {
-            androidx.compose.ui.viewinterop.AndroidView(
-                factory = {
-                    CgmAlarmFullBleedView(
-                        it,
-                        artwork,
-                        artworkReading,
-                        state.glucoseColor,
-                        state.trendStyle,
-                        titleOverride = if (type == SugarWearAlarmType.TECHNICAL_WARNING) cgmAlarmHeadline(type) else null,
-                        frozenGlucoseMgDl = if (frozenThresholdAlert) state.triggerGlucose else null,
-                        frozenTrend = if (frozenThresholdAlert) state.triggerTrend else null,
-                    )
-                },
-                modifier = Modifier.fillMaxWidth().height(screenHeight),
-            )
-        }
-
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = visualStyle.contentPaddingDp)
-                .padding(bottom = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(visualStyle.buttonSpacingDp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf("−" to -5, "+" to 5).forEachIndexed { index, (label, delta) ->
-                    if (index == 1) BasicText("${state.snoozeMinutes} Min.", style = TextStyle(color = visualStyle.primaryTextColor, fontSize = 16.sp, fontWeight = FontWeight.Bold))
-                    BasicText(
-                        label,
-                        Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(visualStyle.buttonBackgroundColor)
-                            .clickable { onAdjustSnooze(delta) }
-                            .padding(vertical = 10.dp),
-                        style = TextStyle(color = visualStyle.primaryTextColor, fontSize = 20.sp, textAlign = TextAlign.Center),
-                    )
-                }
-            }
-            BasicText(
-                "Schlummern · ${state.snoozeMinutes} Min.",
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(visualStyle.buttonCornerRadiusDp))
-                    .background(visualStyle.snoozeButtonBackgroundColor)
-                    .clickable { onSnooze() }
-                    .padding(vertical = 12.dp),
-                style = TextStyle(color = visualStyle.snoozeTextColor, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Stumm" to onMute, "Vibrieren" to onVibrate).forEach { (label, action) ->
-                    BasicText(
-                        label,
-                        Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(visualStyle.buttonCornerRadiusDp))
-                            .background(visualStyle.buttonBackgroundColor)
-                            .clickable { action() }
-                            .padding(vertical = 12.dp),
-                        style = TextStyle(color = visualStyle.primaryTextColor, fontSize = 14.sp, textAlign = TextAlign.Center),
-                    )
-                }
-            }
-        }
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 
@@ -373,21 +268,26 @@ class CgmAlarmActivity : ComponentActivity() {
         select(intent)
         setContent {
             val state = model.state.collectAsStateWithLifecycle().value
-            LaunchedEffect(state.type, state.visible) { if (state.type != null && !state.visible) finish() }
-            LaunchedEffect(state.currentReading) {
-                state.currentReading?.let {
-                    kotlinx.coroutines.delay((it.timestampEpochMs + CGM_SIGNAL_LOSS_AFTER_MS - System.currentTimeMillis()).coerceAtLeast(1L))
-                    model.refresh()
+            if (state.type != null && !state.visible) {
+                DisposableEffect(state.type) {
+                    val dialog =
+                        showCgmSettingsDialog(
+                            title = "Alarm nicht mehr verfügbar",
+                            cancel = null,
+                            confirm = getString(android.R.string.ok),
+                        ) { it.dismiss() }
+                    dialog.setOnDismissListener { finish() }
+                    onDispose {
+                        dialog.setOnDismissListener(null)
+                        dialog.dismiss()
+                    }
                 }
+            } else {
+                CgmAlarmScreenContent(
+                    state = state,
+                    onSnooze = { if (model.snoozeCurrentEpisode()) finish() },
+                )
             }
-            CgmAlarmScreenContent(
-                state = state,
-                onAcknowledge = { if (model.act("ack")) finish() },
-                onSnooze = { if (model.act("snooze")) finish() },
-                onAdjustSnooze = { model.adjustSnooze(it) },
-                onMute = { if (model.act("mute")) finish() },
-                onVibrate = { if (model.act("vibrate")) finish() },
-            )
         }
     }
 

@@ -547,14 +547,14 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
     ) {
         val associated = hasCgmSensorAssociation(state)
         target.addView(
-            pill(if (associated) "Sensor trennen" else "Sensor verbinden", palette) {
-                if (unlinkInFlight) return@pill
+            pill(if (associated) "Sensor vollständig trennen" else "Sensor verbinden", palette) {
+                if (unlinkInFlight || bondRepairInFlight) return@pill
                 if (hasCgmSensorAssociation(
                         status.state.value.snapshot
                             ?.sensor ?: state,
                     )
                 ) {
-                    showBondRepairConfirmation(detach = true)
+                    showSensorReleaseConfirmation(detach = true)
                 } else {
                     startActivity(Intent(this, CgmWatchActivity::class.java).putExtra(CgmWatchActivity.EXTRA_OPEN_PAIRING, true))
                 }
@@ -571,7 +571,7 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
             )
             target.addView(
                 pill("Entkopplung erneut versuchen", palette) {
-                    showBondRepairConfirmation(detach = true)
+                    showSensorReleaseConfirmation(detach = true)
                 },
                 buttonParams(),
             )
@@ -579,7 +579,7 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
         unlinkFailureReason?.let { target.addView(label(it, 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY))) }
         if (associated) {
             target.addView(
-                pill("Bluetooth-Kopplung erneuern", palette) { showBondRepairConfirmation() }
+                pill("Für andere Uhr freigeben", palette) { showSensorReleaseConfirmation() }
                     .apply { isEnabled = !unlinkInFlight && !bondRepairInFlight },
                 buttonParams(),
             )
@@ -587,7 +587,7 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
         if (associated || state.collectorEnabled) {
             target.addView(
                 pill(if (state.collectorEnabled) "Pausieren" else "Fortsetzen", palette) {
-                    if (unlinkInFlight) return@pill
+                    if (unlinkInFlight || bondRepairInFlight) return@pill
                     val enabled =
                         status.state.value.snapshot
                             ?.sensor
@@ -599,7 +599,7 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
         }
     }
 
-    private fun showBondRepairConfirmation(detach: Boolean = false) {
+    private fun showSensorReleaseConfirmation(detach: Boolean = false) {
         if (bondRepairInFlight || unlinkInFlight) return
         bondRepairInFlight = true
         lifecycleScope.launch {
@@ -610,13 +610,21 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
                 showBondRepairResult("Keine eindeutige Bluetooth-Kopplung für den aktuellen G7 gefunden.")
                 return@launch
             }
-            android.app.AlertDialog
-                .Builder(this@CgmSystemStatusActivity)
-                .setTitle(if (detach) "Sensor trennen?" else "Kopplung erneuern?")
-                .setMessage("${candidate?.advertisedName ?: "G7"} auf dieser Uhr entkoppeln? Messwerte und Sensorlaufzeit bleiben erhalten.")
-                .setNegativeButton("Abbrechen") { _, _ -> bondRepairInFlight = false }
-                .setOnCancelListener { bondRepairInFlight = false }
-                .setPositiveButton(if (detach) "Trennen" else "Erneuern") { _, _ ->
+            if (isFinishing || isDestroyed) return@launch
+            var confirmed = false
+            showCgmSettingsDialog(
+                title = if (detach) "Sensor vollständig trennen?" else "Für andere Uhr freigeben?",
+                message =
+                    if (detach) {
+                        "${candidate?.advertisedName ?: "G7"} entkoppeln und Setup löschen? Messwerte und Sensorlaufzeit bleiben."
+                    } else {
+                        "${candidate?.advertisedName ?: "G7"} entkoppeln? Setup, Freigabe, Messwerte und Sensorlaufzeit bleiben."
+                    },
+                cancel = "Abbrechen",
+                confirm = if (detach) "Trennen" else "Freigeben",
+                onConfirm = { dialog ->
+                    confirmed = true
+                    dialog.dismiss()
                     val perform = {
                         lifecycleScope.launch {
                             if (detach) {
@@ -632,9 +640,9 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
                                     },
                                 )
                             } else if (candidate != null) {
-                                when (val result = controller.repairBond(candidate, userConfirmed = true)) {
-                                    CgmRecoveryResult.AwaitingAuthentication ->
-                                        showBondRepairResult("Neue Verbindung gestartet. SugarWear wartet auf den Sensor.")
+                                when (val result = controller.releaseForOtherWatch(candidate, userConfirmed = true)) {
+                                    CgmRecoveryResult.ReleasedForOtherWatch ->
+                                        showBondRepairResult("Sensor freigegeben. Auf der anderen Uhr verbinden. Für den Rückwechsel hier „Fortsetzen“ wählen.")
                                     is CgmRecoveryResult.Failed -> showBondRepairResult(result.reason)
                                     else -> showBondRepairResult("Android erlaubt SugarWear nicht, diese Kopplung zu entfernen.")
                                 }
@@ -650,7 +658,8 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
                             onFailure = { showBondRepairResult(it) },
                         )
                     }
-                }.show()
+                },
+            ).setOnDismissListener { if (!confirmed) bondRepairInFlight = false }
         }
     }
 
@@ -658,31 +667,34 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
         bondRepairInFlight = false
         if (isFinishing || isDestroyed) return
         render()
-        android.app.AlertDialog
-            .Builder(this)
-            .setMessage(message)
-            .setPositiveButton("OK", null)
-            .show()
+        showCgmSettingsDialog(
+            title = "Sensor verwalten",
+            message = message,
+            cancel = null,
+            confirm = getString(android.R.string.ok),
+        ) { dialog -> dialog.dismiss() }
     }
 
     internal fun pauseCollectorWithExitOffer() {
-        status.pause { if (!isFinishing && !isDestroyed) showConfirmedPauseDialog() }
+        showCgmSettingsDialog(
+            title = "Sensor-Empfang pausieren?",
+            message = "Bis zum Fortsetzen empfängt die Uhr keine neuen Sensorwerte. Kopplung und Messhistorie bleiben erhalten.",
+            cancel = "Abbrechen",
+            confirm = "Pausieren",
+        ) { dialog ->
+            dialog.dismiss()
+            status.pause { if (!isFinishing && !isDestroyed) showConfirmedPauseDialog() }
+        }
     }
 
     private fun showConfirmedPauseDialog() {
-        val dialog = android.app.Dialog(this)
-        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
-        dialog.setContentView(
-            CgmAlarmFullBleedView(this, CgmAlarmArtwork.PAUSED, onStop = {
-                dialog.dismiss()
-                finishAffinity()
-            }),
-        )
-        dialog.show()
-        dialog.window?.apply {
-            setBackgroundDrawableResource(android.R.color.black)
-            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            applyCgmAlarmFullBleedChrome(this)
+        showCgmSettingsDialog(
+            title = "Datenempfang pausiert",
+            cancel = getString(android.R.string.ok),
+            confirm = getString(R.string.cgm_action_stop_app),
+        ) { dialog ->
+            dialog.dismiss()
+            finishAffinity()
         }
     }
 

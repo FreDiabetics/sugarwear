@@ -22,11 +22,43 @@ class SugarWearProviderVisibilityTest {
                 .services
                 .orEmpty()
                 .filter { it.permission == "com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER" }
-        val internal = services.filter { it.name.substringAfterLast('.').startsWith("DirectToWatch") }
+        val nativeFaces = setOf("NativeApexGraphComplication", "NativeOrbitGraphComplication", "OrbitDailyTirComplication")
+        val internal =
+            services.filter {
+                val name = it.name.substringAfterLast('.')
+                name.startsWith("DirectToWatch") || name in nativeFaces
+            }
+        assertEquals(nativeFaces, internal.map { it.name.substringAfterLast('.') }.filter { it in nativeFaces }.toSet())
         val ordinary = services - internal.toSet()
-        assertEquals(12, internal.size)
-        assertEquals(8, ordinary.size)
+        assertEquals(15, internal.size)
+        assertEquals(12, ordinary.size)
         assertTrue(internal.all { it.exported && it.enabled && it.metaData.getBoolean("android.support.wearable.complications.HIDDEN") })
         assertTrue(ordinary.all { it.exported && it.enabled && it.metaData?.getBoolean("android.support.wearable.complications.HIDDEN") != true })
+    }
+
+    @Test fun `Vigil is bundled as the validated SugarWear default`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+
+        @Suppress("DEPRECATION")
+        val app = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
+        val token = app.metaData.getString("com.google.android.wearable.marketplace.DEFAULT_WATCHFACE_VALIDATION_TOKEN")
+        assertFalse(token.isNullOrBlank())
+        val entries =
+            java.util.zip.ZipInputStream(context.assets.open("default_watchface.apk")).use { apk ->
+                generateSequence { apk.nextEntry }.map { it.name }.toList()
+            }
+        assertTrue("AndroidManifest.xml" in entries)
+        assertFalse(entries.any { it.endsWith(".dex") })
+    }
+
+    @Test fun `only SugarWear face popup links select the two native graph profiles`() {
+        fun parse(value: String) = GraphPopupTarget.parse(android.net.Uri.parse(value))
+
+        assertEquals(app.sugarlicious.complications.WatchfaceGraphProfile.APEX, parse("app://sugarwear.watchface-graph/apex?color=FF001122")?.profile)
+        val orbit = requireNotNull(parse("app://sugarwear.watchface-graph/orbit?color=FF001122&inRange=FF334455&outline=FF667788"))
+        assertEquals(app.sugarlicious.complications.WatchfaceGraphProfile.ORBIT, orbit.profile)
+        assertEquals(0xFF334455.toInt(), orbit.inRangeArgb)
+        assertEquals(0xFF667788.toInt(), orbit.outlineArgb)
+        assertNull(parse("app://sugarlicious.watchface-graph/orbit?color=FF001122"))
     }
 }

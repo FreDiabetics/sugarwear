@@ -351,9 +351,8 @@ class CgmWatchActivity : ComponentActivity() {
                     }.apply { isEnabled = !pairingModel.state.value.unlinkInFlight && !pairingStartInFlight },
                 )
             }
-            val cancelLabel = if (state.sensor != null) "Zurück" else "Abbrechen"
             content.addView(
-                pairingPill(cancelLabel) {
+                pairingPill("Zurück") {
                     if (pairingAccessPending) {
                         pairingModel.cancelPendingAccess()
                     } else {
@@ -548,32 +547,17 @@ class CgmWatchActivity : ComponentActivity() {
         }
 
     private fun buildAlarmCard(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette): View {
-        val persisted = overviewState.snapshot?.persisted ?: CgmPersistedState()
-        val reading =
-            persisted.lastReading?.takeIf {
-                (alarm.sensorId == null || alarm.sensorId == it.sensorId) &&
-                    (alarm.sessionId == null || alarm.sessionId == it.sessionId) &&
-                    cgmReadingBelongsToSession(persisted, it) &&
-                    it.status == CgmReadingStatus.VALID &&
-                    !it.displayOnly &&
-                    it.glucoseMgDl.isFinite() &&
-                    overviewState.now - it.timestampEpochMs in 0 until CGM_SIGNAL_LOSS_AFTER_MS
-            }
+        val trigger = alarm.triggerGlucoseMgDl?.takeIf(Double::isFinite)
         val thresholds = CgmGraphColorStore(this).readThresholds()
-        val role =
-            when (reading?.let { thresholds.classify(it.glucoseMgDl) }) {
-                CgmRangeClass.VERY_HIGH, CgmRangeClass.HIGH -> CgmAppearanceRole.GLUCOSE_HIGH
-                CgmRangeClass.VERY_LOW, CgmRangeClass.LOW -> CgmAppearanceRole.GLUCOSE_LOW
-                CgmRangeClass.IN_RANGE -> CgmAppearanceRole.GLUCOSE_IN_RANGE
-                null -> CgmAppearanceRole.GLUCOSE_NO_SOURCE
-            }
+        val role = cgmAlarmColorRole(alarm.type, trigger?.let(thresholds::classify))
         return CgmAlarmFullBleedView(
             this,
             cgmAlarmArtwork(alarm.type) ?: CgmAlarmArtwork.SENSOR_ERROR,
-            reading,
-            palette.argb(role),
-            appearanceStore.trendArrowStyle().renderSpec(),
+            glucoseColor = palette.argb(role),
+            trendStyle = appearanceStore.trendArrowStyle().renderSpec(),
             mode = CgmAlarmContentMode.IN_GLUCOSE_TILE,
+            frozenGlucoseMgDl = trigger,
+            frozenTrend = alarm.triggerTrend?.let { name -> Trend.entries.firstOrNull { it.name == name } },
             titleOverride = if (alarm.type == SugarWearAlarmType.TECHNICAL_WARNING) cgmAlarmHeadline(alarm.type) else null,
             onAcknowledge = {
                 CgmAlarmCoordinator.acknowledgeEpisode(this, alarm)
@@ -768,14 +752,9 @@ class CgmWatchActivity : ComponentActivity() {
                     inlineProgress,
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
                 )
-                tile.addView(
-                    pill("Sensorcode korrigieren") {
-                        companionBondAccess.cancel()
-                        pairingModel.correctCode()
-                        refreshScreen()
-                    },
-                )
-                tile.addView(pill("Zurück") { sensorStatusModel.pause() })
+                if (transition?.action != CgmUiSensorAction.RESUME || !cgmResumeMatchesSession(persisted, transition)) {
+                    tile.addView(pill("Zurück") { sensorStatusModel.pause() })
+                }
             } else if (isPaused) {
                 addPausedValue(
                     tile,
@@ -810,7 +789,7 @@ class CgmWatchActivity : ComponentActivity() {
                         (credentialsPresent || hasEstablishedSession)
                 val requiresExplicitUnlink = !unlinkCompleted && !canRetrySetup && (persisted.sensor != null || credentialsPresent)
                 tile.addView(
-                    pill(if (requiresExplicitUnlink) "Sensor trennen" else "Sensor verbinden") {
+                    pill(if (requiresExplicitUnlink) "Sensor verwalten" else "Sensor verbinden") {
                         if (pairingModel.state.value.unlinkInFlight) return@pill
                         when {
                             pairingModel.state.value.unlinkCompleted -> pairingModel.open(CgmPairingScreenStep.ENTER_CODE)

@@ -37,6 +37,21 @@ class CgmOverviewPresentationPolicyTest {
         ).forEach { assertEquals(CgmOverviewMode.CONNECTING, display(state.copy(lastReading = it)).mode) }
     }
 
+    @Test fun `fresh resume reading ends progress even when connection marker was missed`() {
+        val noConnectionMarker = state.copy(lastSuccessfulConnectionEpochMs = null)
+        assertEquals(CgmOverviewMode.LIVE, display(noConnectionMarker).mode)
+        assertEquals(CgmOverviewMode.CONNECTING, display(noConnectionMarker, resume.copy(action = CgmUiSensorAction.PAIR)).mode)
+    }
+
+    @Test fun `completed resume ignores an older pairing marker`() {
+        val stalePairing =
+            state.copy(
+                lastReading = null,
+                pairingStartedAtEpochMs = start - 1,
+            )
+        assertEquals(CgmOverviewMode.SIGNAL_LOSS, display(stalePairing, resume.copy(completed = true)).mode)
+    }
+
     @Test fun `pause deadline is exact and survives reconstruction`() {
         val pause = resume.copy(action = CgmUiSensorAction.PAUSE)
         val paused = state.copy(collectorEnabled = false)

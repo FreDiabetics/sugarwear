@@ -218,6 +218,7 @@ internal fun removeConfirmedCgmCompanionBond(
     confirmGone: () -> Boolean,
     disassociate: (Int) -> Unit,
     alreadyGone: Boolean = false,
+    keepAssociation: Boolean = false,
 ): CgmBondRemovalStatus {
     val owned = associations.filter { it.address.equals(address, ignoreCase = true) }
     return try {
@@ -226,7 +227,7 @@ internal fun removeConfirmedCgmCompanionBond(
             if (!requestRemoval(owned.first().id)) return CgmBondRemovalStatus.FAILED
         }
         if (!confirmGone()) return CgmBondRemovalStatus.FAILED
-        owned.forEach { disassociate(it.id) }
+        if (!keepAssociation) owned.forEach { disassociate(it.id) }
         CgmBondRemovalStatus.REMOVED
     } catch (_: Exception) {
         CgmBondRemovalStatus.FAILED
@@ -234,7 +235,7 @@ internal fun removeConfirmedCgmCompanionBond(
 }
 
 @SuppressLint("NewApi", "MissingPermission")
-internal fun removeCgmBondThroughCompanion(context: Context, address: String, device: BluetoothDevice): CgmBondRemovalStatus {
+internal fun removeCgmBondThroughCompanion(context: Context, address: String, device: BluetoothDevice, keepAssociation: Boolean): CgmBondRemovalStatus {
     val manager = context.getSystemService(CompanionDeviceManager::class.java) ?: return CgmBondRemovalStatus.FAILED
     val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter ?: return CgmBondRemovalStatus.FAILED
     val readState = { readableCgmBondState({ adapter.state }, { device.bondState }) }
@@ -246,5 +247,6 @@ internal fun removeCgmBondThroughCompanion(context: Context, address: String, de
         { awaitCgmBondRemoval(readBondState = readState) },
         manager::disassociate,
         alreadyGone = initialState == BluetoothDevice.BOND_NONE,
+        keepAssociation = keepAssociation,
     )
 }

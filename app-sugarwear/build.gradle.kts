@@ -1,3 +1,5 @@
+import java.io.ByteArrayOutputStream
+
 plugins {
     id("com.google.dagger.hilt.android")
     id("com.google.devtools.ksp")
@@ -73,4 +75,67 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("androidx.test:core:1.7.0")
     testImplementation("org.robolectric:robolectric:4.18.1")
+}
+
+abstract class PrepareVigilWatchFace : DefaultTask() {
+    @get:Classpath
+    abstract val validator: ConfigurableFileCollection
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val apk: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val resources: DirectoryProperty
+
+    @get:javax.inject.Inject
+    abstract val execOperations: org.gradle.process.ExecOperations
+
+    @TaskAction
+    fun prepare() {
+        val output = ByteArrayOutputStream()
+        val result =
+            execOperations.javaexec {
+                classpath(validator)
+                mainClass.set("com.google.android.wearable.watchface.validator.cli.DwfValidation")
+                args("--apk_path=${apk.get().asFile.absolutePath}", "--package_name=app.sugarwear")
+                standardOutput = output
+                errorOutput = output
+                isIgnoreExitValue = true
+            }
+        val report = output.toString(Charsets.UTF_8)
+        check(result.exitValue == 0) { report }
+        val token =
+            Regex("""(?im)(?:validation token:|generated token:)\s*([A-Za-z0-9+/=:]+)""")
+                .find(report)
+                ?.groupValues
+                ?.get(1) ?: error("Vigil validation token is missing:\n$report")
+        apk.get().asFile.copyTo(assets.file("default_watchface.apk").get().asFile, overwrite = true)
+        resources.file("values/vigil_watchface_token.xml").get().asFile.apply {
+            parentFile.mkdirs()
+            writeText("""<resources><string name="vigil_watchface_token" translatable="false">$token</string></resources>""")
+        }
+    }
+}
+
+val vigilValidator = configurations.create("vigilWatchFaceValidator") { isTransitive = false }
+dependencies {
+    vigilValidator("com.google.android.wearable.watchface.validator:validator-push-cli:1.0.0-alpha09")
+}
+
+val prepareVigilWatchFace =
+    tasks.register<PrepareVigilWatchFace>("prepareVigilWatchFace") {
+        dependsOn(":watchfaces:vigil:assembleRelease")
+        validator.from(vigilValidator)
+        apk.set(rootProject.layout.projectDirectory.file("watchfaces/vigil/build/outputs/apk/release/vigil-release.apk"))
+        assets.set(layout.buildDirectory.dir("generated/defaultVigil/assets"))
+        resources.set(layout.buildDirectory.dir("generated/defaultVigil/res"))
+    }
+
+androidComponents.onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(prepareVigilWatchFace, PrepareVigilWatchFace::assets)
+    variant.sources.res?.addGeneratedSourceDirectory(prepareVigilWatchFace, PrepareVigilWatchFace::resources)
 }

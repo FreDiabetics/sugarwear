@@ -301,7 +301,8 @@ class CgmAlarmsTest {
         val notification = shadowOf(notificationManager).getNotification(LOW_NOTIFICATION_ID)
         assertNull(notification.fullScreenIntent)
         assertNotNull(notification.contentIntent)
-        assertEquals(listOf("Schlummerzeit · 10 Min.", "Stumm", "Vibrieren"), notification.actions.map { it.title.toString() })
+        val minutes = CgmAlarmSettingsStore.readActive(context, NOW).ruleFor(SugarWearAlarmType.LOW).snoozeMinutes
+        assertEquals(listOf("Schlummerzeit · $minutes Min.", "Stumm", "Vibrieren"), notification.actions.map { it.title.toString() })
         CgmSensorStateStore(context).save(CgmSensorStateStore(context).read().copy(collectorEnabled = false))
         assertFalse(CgmAlertPolicyStore.alarmsEnabled(context))
     }
@@ -311,12 +312,20 @@ class CgmAlarmsTest {
         CgmAlarmCoordinator.onReading(context, reading("sensor-a", "session-a", 65.0), NOW)
         CgmAlarmCoordinator.snooze(context, SugarWearAlarmType.LOW, NOW)
         assertNull(shadowOf(notificationManager).getNotification(LOW_NOTIFICATION_ID))
-        val next = reading("sensor-a", "session-a", 65.0).copy(timestampEpochMs = NOW + 9 * 60_000L)
+        val next = reading("sensor-a", "session-a", 70.0).copy(timestampEpochMs = NOW + 9 * 60_000L)
         CgmAlarmCoordinator.onReading(context, next, NOW + 9 * 60_000L)
         assertFalse(CgmAlarmCoordinator.isActive(context, SugarWearAlarmType.LOW))
         CgmAlarmCoordinator.onReading(context, next.copy(timestampEpochMs = NOW + 60 * 60_000L), NOW + 60 * 60_000L)
         assertTrue(CgmAlarmCoordinator.isActive(context, SugarWearAlarmType.LOW))
-        assertNotNull(shadowOf(notificationManager).getNotification(LOW_NOTIFICATION_ID))
+        val notification = shadowOf(notificationManager).getNotification(LOW_NOTIFICATION_ID)
+        assertEquals(
+            "65 mg/dL",
+            notification.extras
+                .getCharSequence(android.app.Notification.EXTRA_TEXT)
+                .toString()
+                .substringAfterLast('\n'),
+        )
+        assertEquals(65.0, CgmAlarmCoordinator.pendingNotices(context).first { it.type == SugarWearAlarmType.LOW }.triggerGlucoseMgDl)
     }
 
     @Test
@@ -355,20 +364,36 @@ class CgmAlarmsTest {
     }
 
     @Test
-    fun `selected snooze duration updates notification and controls actual wake time`() {
+    fun `fullscreen alarm uses the configured profile duration`() {
+        val type = SugarWearAlarmType.LOW
+        val settings = CgmAlarmSettingsStore.read(context)
+        CgmAlarmSettingsStore.write(context, settings.copy(rules = settings.rules + (type to settings.ruleFor(type).copy(snoozeMinutes = 25))))
         CgmAlarmCoordinator.onReading(context, reading("sensor-a", "session-a", 65.0), NOW)
-        CgmAlarmDelivery.setSnoozeMinutes(context, SugarWearAlarmType.LOW, 20)
+        CgmAlarmDelivery.setSnoozeMinutes(context, type, 20)
         val notification = shadowOf(notificationManager).getNotification(LOW_NOTIFICATION_ID)
         assertEquals(
-            "Schlummerzeit · 20 Min.",
+            "Schlummerzeit · 25 Min.",
             notification.actions
                 .first()
                 .title
                 .toString(),
         )
         assertEquals(notification.contentIntent, notification.actions.first().actionIntent)
-        CgmAlarmCoordinator.snooze(context, SugarWearAlarmType.LOW, NOW)
-        CgmAlarmDelivery.reset(context, SugarWearAlarmType.LOW)
+        val episode = cgmAlarmEpisodeKey(CgmAlarmCoordinator.pendingNotices(context).first { it.type == type })
+        val before = System.currentTimeMillis()
+        val fullscreen =
+            CgmAlarmFullBleedView(context, CgmAlarmArtwork.LOW, frozenGlucoseMgDl = 65.0, onAcknowledge = {
+                CgmAlarmDelivery.perform(context, type, "snooze_configured", episode)
+            })
+        val button = fullscreen.findViewWithTag<android.widget.Button>("alarm-acknowledge")
+        assertEquals(context.getString(android.R.string.ok), button.text.toString())
+        assertEquals(1, (0 until fullscreen.childCount).count { fullscreen.getChildAt(it) is android.widget.Button })
+        assertTrue(button.performClick())
+        val alarm = CgmAlarmCoordinator.read(context).alarms.first { it.type == type }
+        assertEquals(SugarWearAlarmState.SNOOZED, alarm.state)
+        assertTrue(requireNotNull(alarm.snoozedUntilEpochMs) in (before + 25 * 60_000L)..(System.currentTimeMillis() + 25 * 60_000L))
+        assertFalse(CgmAlarmCoordinator.isVisible(context, type))
+        CgmAlarmDelivery.reset(context, type)
         assertEquals(20, CgmAlarmDelivery.snoozeMinutes(context, SugarWearAlarmType.LOW))
         assertEquals(10, CgmAlarmDelivery.snoozeMinutes(context, SugarWearAlarmType.HIGH))
     }

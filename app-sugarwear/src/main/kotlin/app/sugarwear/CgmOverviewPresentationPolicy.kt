@@ -36,6 +36,7 @@ internal fun cgmHasValidatedTransitionLiveValue(
         cgmReadingBelongsToSession(state, reading) &&
         reading.status == CgmReadingStatus.VALID &&
         !reading.displayOnly &&
+        reading.glucoseMgDl.isFinite() &&
         reading.origin == CgmReadingOrigin.LIVE &&
         reading.timestampEpochMs > transition.startedAt &&
         reading.receivedAtEpochMs >= transition.startedAt &&
@@ -45,13 +46,14 @@ internal fun cgmHasValidatedTransitionLiveValue(
 
 internal fun cgmHasResumedLiveValue(state: CgmPersistedState, transition: CgmUiSensorTransition, now: Long): Boolean =
     cgmHasValidatedTransitionLiveValue(state, transition, now) &&
-        (transition.connectedAt ?: state.lastSuccessfulConnectionEpochMs ?: 0L) >= transition.startedAt
+        (transition.action == CgmUiSensorAction.RESUME || maxOf(transition.connectedAt ?: 0L, state.lastSuccessfulConnectionEpochMs ?: 0L) >= transition.startedAt)
 
 internal fun cgmHasResumedLiveValue(state: CgmPersistedState, startedAtEpochMs: Long, now: Long): Boolean {
     val reading = state.lastReading ?: return false
     return cgmReadingBelongsToSession(state, reading) &&
         reading.status == CgmReadingStatus.VALID &&
         !reading.displayOnly &&
+        reading.glucoseMgDl.isFinite() &&
         reading.origin == CgmReadingOrigin.LIVE &&
         reading.timestampEpochMs > startedAtEpochMs &&
         reading.receivedAtEpochMs >= startedAtEpochMs &&
@@ -97,7 +99,8 @@ internal fun cgmOverviewPresentation(
     if (!bluetoothEnabled) return CgmOverviewPresentation(CgmOverviewMode.BLUETOOTH_OFF)
     if (status == CgmStatusPillState.SENSOR_ERROR) return CgmOverviewPresentation(CgmOverviewMode.SENSOR_ERROR)
     val resume = transition?.takeIf { it.action in setOf(CgmUiSensorAction.RESUME, CgmUiSensorAction.PAIR) && !it.completed && it.startedAt <= now && cgmResumeMatchesSession(state, it) }
-    val pairingStartedAt = resume?.startedAt ?: state.pairingStartedAtEpochMs?.takeIf { it <= now }
+    val completedResume = transition?.takeIf { it.action == CgmUiSensorAction.RESUME && it.completed && cgmResumeMatchesSession(state, it) }
+    val pairingStartedAt = resume?.startedAt ?: state.pairingStartedAtEpochMs?.takeIf { it <= now && (completedResume == null || it > completedResume.startedAt) }
     val hasResumed = if (resume != null) cgmHasResumedLiveValue(state, resume, now) else pairingStartedAt?.let { cgmHasResumedLiveValue(state, it, now) } == true
     if (pairingStartedAt != null && !hasResumed) {
         val progress = cgmPairingProgress(state, pairingStartedAt)

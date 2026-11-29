@@ -17,6 +17,8 @@ internal sealed interface CgmRecoveryResult {
 
     data object AwaitingAuthentication : CgmRecoveryResult
 
+    data object ReleasedForOtherWatch : CgmRecoveryResult
+
     data object AwaitingSystemConsent : CgmRecoveryResult
 
     data object SystemSettingsRequired : CgmRecoveryResult
@@ -135,7 +137,7 @@ internal class CgmBondRecoveryController(
         return cgmBondRepairAddress(cgmRecordedSensorAddresses(app), state.unconfirmedCandidateAddress)
     }
 
-    suspend fun repairBond(
+    suspend fun releaseForOtherWatch(
         candidate: CgmBondCandidate,
         userConfirmed: Boolean,
     ): CgmRecoveryResult =
@@ -161,8 +163,8 @@ internal class CgmBondRecoveryController(
             val generation = store.collectorGeneration()
             var removed = false
             try {
-                removed = removeCgmBond(app, candidate.address) == CgmBondRemovalStatus.REMOVED
-                if (removed) CgmRecoveryResult.AwaitingAuthentication else CgmRecoveryResult.SystemSettingsRequired
+                removed = removeCgmBond(app, candidate.address, keepAssociation = true) == CgmBondRemovalStatus.REMOVED
+                if (removed) CgmRecoveryResult.ReleasedForOtherWatch else CgmRecoveryResult.SystemSettingsRequired
             } finally {
                 synchronized(CgmSensorStateStore.lifecycleLock) {
                     val current = store.read()
@@ -175,7 +177,7 @@ internal class CgmBondRecoveryController(
                                 ),
                             )
                         }
-                        if (removed || before.collectorEnabled) CgmCollectorService.start(app)
+                        if (!removed && before.collectorEnabled) CgmCollectorService.start(app)
                     }
                 }
             }

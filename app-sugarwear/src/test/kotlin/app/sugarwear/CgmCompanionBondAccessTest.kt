@@ -72,6 +72,23 @@ class CgmCompanionBondAccessTest {
         assertTrue(backend.requested.isEmpty())
     }
 
+    @Test fun `watch handoff removes only the named bond and keeps the reusable association`() {
+        val owned = listOf(CgmOwnedCompanionAssociation(7, first), CgmOwnedCompanionAssociation(8, second))
+        val removed = mutableListOf<Int>()
+        val result =
+            removeConfirmedCgmCompanionBond(
+                first,
+                owned,
+                requestRemoval = { removed.add(it) },
+                confirmGone = { true },
+                disassociate = { error("The confirmed association must survive a watch handoff") },
+                keepAssociation = true,
+            )
+
+        assertEquals(CgmBondRemovalStatus.REMOVED, result)
+        assertEquals(listOf(7), removed)
+    }
+
     private val first = "AA:BB:CC:DD:EE:01"
     private val second = "AA:BB:CC:DD:EE:02"
 

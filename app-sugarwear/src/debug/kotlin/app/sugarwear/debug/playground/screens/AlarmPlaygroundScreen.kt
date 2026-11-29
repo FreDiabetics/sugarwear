@@ -72,19 +72,9 @@ fun AlarmPlaygroundScreen(
         Box(Modifier.weight(1f)) {
             CgmAlarmScreenContent(
                 state = alarmState,
-                onAcknowledge = {
-                    // Safe test feedback without real alarm side effects
-                    alarmState = alarmState.copy(visible = false)
-                },
                 onSnooze = {
                     alarmState = alarmState.copy(visible = false)
                 },
-                onAdjustSnooze = { delta ->
-                    alarmState = alarmState.copy(snoozeMinutes = (alarmState.snoozeMinutes + delta).coerceIn(5, 120))
-                },
-                onMute = {},
-                onVibrate = {},
-                visualStyle = state.styleOverrides.alarmStyle,
             )
         }
     }

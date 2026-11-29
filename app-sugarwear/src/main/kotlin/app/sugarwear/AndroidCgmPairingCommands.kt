@@ -15,7 +15,11 @@ internal class AndroidCgmPairingCommands(
 ) : CgmPairingCommands {
     private val app = context.applicationContext
     internal var connectCommand: (String) -> Unit = { connectCgmSensorToThisWatch(app, it) }
-    internal var unlinkCommand: () -> CgmUnlinkResult = { unlinkCgmSensor(app) }
+
+    // Pairing retry may clear a failed local setup. Only the confirmed sensor actions remove bonds.
+    internal var unlinkCommand: () -> CgmUnlinkResult = {
+        unlinkCgmSensor(app, bondRemover = CgmBondRemover { _, _ -> CgmBondRemovalStatus.NOT_REQUIRED })
+    }
 
     @Volatile
     private var lastUnlinkFailure: String? = null

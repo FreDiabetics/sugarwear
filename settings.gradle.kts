@@ -24,6 +24,6 @@ sharedModules.forEach { module ->
     include(":$module")
     project(":$module").projectDir = sharedRoot.resolve(module)
 }
-include(":app-sugarwear", ":watchfaces:vigil")
+include(":app-sugarwear", ":watchfaces:vigil", ":watchfaces:apex", ":watchfaces:orbit")
 include(":tools:maintenance")
 project(":tools:maintenance").projectDir = sharedRoot.resolve("tools/maintenance")

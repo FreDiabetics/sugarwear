@@ -71,7 +71,7 @@ internal fun moveCgmSensorToThisWatch(
     // Explicit unlink must authorize and confirm the previous bond removal first.
     val previous = CgmSensorStateStore(context.applicationContext).read()
     check(previous.sensor == null && !CgmCredentialStore(context.applicationContext).hasSetupMaterial()) {
-        "Bitte den bisherigen Sensor zuerst über 'Sensor trennen' vollständig entkoppeln"
+        "Bitte den bisherigen Sensor zuerst über 'Sensor vollständig trennen' entkoppeln"
     }
     saveSetup(payload)
     val sensorId = "G7-${java.util.UUID.randomUUID().toString().take(8)}"
@@ -98,7 +98,7 @@ internal fun connectCgmSensorToThisWatch(
 /** Destructive only for the explicit sensor/auth association; history and user settings remain. */
 internal fun unlinkCgmSensor(
     context: Context,
-    bondRemover: CgmBondRemover = CgmBondRemover(::removeCgmBond),
+    bondRemover: CgmBondRemover = CgmBondRemover { app, address -> removeCgmBond(app, address) },
     requireBondRemoval: Boolean = false,
     confirmedAddress: String? = null,
 ): CgmUnlinkResult {
@@ -185,6 +185,7 @@ internal fun cgmSensorUnlinkAddresses(context: Context): Set<String> =
 internal fun removeCgmBond(
     context: Context,
     address: String?,
+    keepAssociation: Boolean = false,
 ): CgmBondRemovalStatus {
     if (address.isNullOrBlank()) return CgmBondRemovalStatus.NOT_REQUIRED
     if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
@@ -195,8 +196,6 @@ internal fun removeCgmBond(
         if (adapter.state != BluetoothAdapter.STATE_ON) return@runCatching CgmBondRemovalStatus.FAILED
         val bonded = adapter.bondedDevices ?: return@runCatching CgmBondRemovalStatus.FAILED
         val device = bonded.firstOrNull { it.address.equals(address, ignoreCase = true) } ?: adapter.getRemoteDevice(address)
-        val initialBondState = readableCgmBondState({ adapter.state }, { device.bondState }) ?: return@runCatching CgmBondRemovalStatus.FAILED
-        if (initialBondState == BluetoothDevice.BOND_NONE) return@runCatching CgmBondRemovalStatus.REMOVED
 
         if (Build.VERSION.SDK_INT >= 36) {
             val ownsAssociation =
@@ -206,7 +205,7 @@ internal fun removeCgmBond(
                     .orEmpty()
                     .any { it.deviceMacAddress?.toString().equals(address, ignoreCase = true) }
             if (ownsAssociation) {
-                return@runCatching removeCgmBondThroughCompanion(context, address, device)
+                return@runCatching removeCgmBondThroughCompanion(context, address, device, keepAssociation)
             }
         }
         val after = readableCgmBondState({ adapter.state }, { device.bondState })

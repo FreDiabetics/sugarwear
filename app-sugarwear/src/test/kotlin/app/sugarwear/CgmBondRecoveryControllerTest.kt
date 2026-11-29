@@ -28,7 +28,7 @@ class CgmBondRecoveryControllerTest {
             val context = ApplicationProvider.getApplicationContext<Context>()
             val controller = CgmBondRecoveryController(context)
             val candidate = CgmBondCandidate("AA:BB:CC:DD:EE:FF", "DXCM1234", isBonded = true)
-            val result = controller.repairBond(candidate, userConfirmed = false)
+            val result = controller.releaseForOtherWatch(candidate, userConfirmed = false)
             assertTrue(result is CgmRecoveryResult.Failed)
         }
 
@@ -53,7 +53,7 @@ class CgmBondRecoveryControllerTest {
             val before = store.read().copy(collectorEnabled = true)
             store.save(before)
             val candidate = CgmBondCandidate("AA:BB:CC:DD:EE:FF", "DXCM1234", isBonded = true)
-            val result = CgmBondRecoveryController(context).repairBond(candidate, userConfirmed = true)
+            val result = CgmBondRecoveryController(context).releaseForOtherWatch(candidate, userConfirmed = true)
             assertTrue(result is CgmRecoveryResult.Failed)
             assertEquals(before, store.read())
         }

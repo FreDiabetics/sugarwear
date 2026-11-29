@@ -14,6 +14,20 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
+enum class WatchfaceGraphLayer {
+    ALL,
+    OUTSIDE_RANGE,
+    IN_RANGE,
+    ;
+
+    internal fun accepts(value: Double, thresholds: CgmThresholds): Boolean =
+        when (this) {
+            ALL -> true
+            OUTSIDE_RANGE -> value < thresholds.lowMgDl || value > thresholds.highMgDl
+            IN_RANGE -> value >= thresholds.lowMgDl && value <= thresholds.highMgDl
+        }
+}
+
 /** Transparent, monochrome complication artwork. The receiving watchface owns color and framing. */
 object WatchfaceCgmGraphRenderer {
     fun render(
@@ -27,6 +41,11 @@ object WatchfaceCgmGraphRenderer {
         targetLines: Boolean = true,
         semicircle: Boolean = false,
         showThresholdLabels: Boolean = semicircle,
+        activeIdentity: app.sugarlicious.model.CgmGraphSensorIdentity? =
+            app.sugarlicious.model.CgmGraphHistoryPresentation
+                .latestIdentity(history),
+        inRangeColor: Int? = null,
+        layer: WatchfaceGraphLayer = WatchfaceGraphLayer.ALL,
     ) {
         if (width <= 0 || height <= 0 || !thresholds.isValid) return
         val displayWindow = GraphTimeWindow.live(window.endEpochMs, 5_400_000L)
@@ -73,7 +92,7 @@ object WatchfaceCgmGraphRenderer {
             val tone = level / 255f
             return Color.argb(Color.alpha(color), (Color.red(color) * tone).roundToInt(), (Color.green(color) * tone).roundToInt(), (Color.blue(color) * tone).roundToInt())
         }
-        if (targetLines) {
+        if (targetLines && layer != WatchfaceGraphLayer.IN_RANGE) {
             val guide =
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     strokeWidth = 1.4f * unit
@@ -112,6 +131,7 @@ object WatchfaceCgmGraphRenderer {
         val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
 
         fun pointColor(value: Double): Int {
+            if (inRangeColor != null) return if (WatchfaceGraphLayer.IN_RANGE.accepts(value, thresholds)) inRangeColor else color
             val tone =
                 when {
                     value < thresholds.lowMgDl -> 120
@@ -120,16 +140,32 @@ object WatchfaceCgmGraphRenderer {
                 }
             return toneColor(tone)
         }
-        val current = samples.last()
+        val current =
+            samples.lastOrNull {
+                !app.sugarlicious.model.CgmGraphHistoryPresentation
+                    .isRetired(it, activeIdentity)
+            }
         canvas.withSave {
-            canvas.clipOutPath(Path().apply { addCircle(x(current), y(current.valueMgDl), 4.4f * unit, Path.Direction.CW) })
-            samples.forEachIndexed { index, sample ->
-                if (index != samples.lastIndex) {
+            if (current != null) canvas.clipOutPath(Path().apply { addCircle(x(current), y(current.valueMgDl), 4.4f * unit, Path.Direction.CW) })
+            samples.forEach { sample ->
+                if (sample != current && layer.accepts(sample.valueMgDl, thresholds)) {
                     dot.color = pointColor(sample.valueMgDl)
+                    val retired =
+                        app.sugarlicious.model.CgmGraphHistoryPresentation
+                            .isRetired(sample, activeIdentity)
+                    dot.style = if (retired) Paint.Style.STROKE else Paint.Style.FILL
+                    if (retired) {
+                        dot.strokeWidth = app.sugarlicious.model.CgmGraphHistoryPresentation.RETIRED_OUTLINE_WIDTH_DP * unit
+                        dot.color =
+                            androidx.core.graphics.ColorUtils
+                                .setAlphaComponent(dot.color, app.sugarlicious.model.CgmGraphHistoryPresentation.RETIRED_ALPHA)
+                    }
                     canvas.drawCircle(x(sample), y(sample.valueMgDl), 3.1f * unit, dot)
                 }
             }
         }
+        dot.style = Paint.Style.FILL
+        if (current == null || !layer.accepts(current.valueMgDl, thresholds)) return
         // Orbit's opaque center hides guide labels beneath the newest sample; preserve its ring.
         if (semicircle) {
             dot.color = Color.BLACK

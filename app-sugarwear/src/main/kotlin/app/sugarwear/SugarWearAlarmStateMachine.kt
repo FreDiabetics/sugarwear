@@ -111,7 +111,6 @@ internal object SugarWearAlarmStateMachine {
                             triggeredAtEpochMs = nowEpochMs,
                             lastNotifiedAtEpochMs = nowEpochMs,
                             snoozedUntilEpochMs = null,
-                            triggerGlucoseMgDl = glucoseMgDl ?: current.triggerGlucoseMgDl,
                         )
                     } else {
                         current

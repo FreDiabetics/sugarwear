@@ -25,9 +25,11 @@ extra["productPhoneApks"] = emptyList<String>()
 extra["productWatchApks"] = listOf(
     "app-sugarwear/build/outputs/apk/debug/app-sugarwear-debug.apk",
     "watchfaces/vigil/build/outputs/apk/debug/vigil-debug.apk",
+    "watchfaces/apex/build/outputs/apk/debug/apex-debug.apk",
+    "watchfaces/orbit/build/outputs/apk/debug/orbit-debug.apk",
 )
 apply(from = sharedRoot.resolve("gradle/product-installer.gradle"))
 tasks.named("installSugarWearDebug") {
-    description = "Builds and installs SugarWear and Vigil on exactly one connected Wear OS watch."
-    dependsOn(":app-sugarwear:assembleDebug", ":watchfaces:vigil:assembleDebug")
+    description = "Builds and installs SugarWear, Vigil, ApeX and Orbit on exactly one connected Wear OS watch."
+    dependsOn(":app-sugarwear:assembleDebug", ":watchfaces:vigil:assembleDebug", ":watchfaces:apex:assembleDebug", ":watchfaces:orbit:assembleDebug")
 }
