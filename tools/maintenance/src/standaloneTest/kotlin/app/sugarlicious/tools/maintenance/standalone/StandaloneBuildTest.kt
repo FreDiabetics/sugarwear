@@ -18,7 +18,7 @@ class StandaloneBuildTest {
         val modules = Regex("\"([^\" ]+)\"").findAll(moduleText).map { it.groupValues[1] }.toSet()
         assertEquals(setOf("core-model", "cgm-protocol", "wear-protocol", "wear-storage", "ui-shared", "complications"), modules)
         assertContains(settings, "project(\":\$module\").projectDir = sharedRoot.resolve(module)")
-        assertContains(settings, "include(\":app-sugarwear\", \":watchfaces:vigil\")")
+        assertContains(settings, "include(\":app-sugarwear\", \":watchfaces:vigil\", \":watchfaces:apex\", \":watchfaces:orbit\")")
         assertContains(settings, "?: file(\".\")")
         assertEquals(root, shared)
         modules.forEach { assertTrue(root.resolve("$it/build.gradle.kts").isRegularFile(), "Local module missing: $it") }
@@ -30,18 +30,34 @@ class StandaloneBuildTest {
 
     @Test fun installerOnlyBuildsOwnedWatchPackages() {
         val build = root.resolve("build.gradle.kts").readText()
-        assertContains(build, "dependsOn(\":app-sugarwear:assembleDebug\", \":watchfaces:vigil:assembleDebug\")")
+        val installTasks = assertNotNull(Regex("dependsOn\\(([^\\n]+)\\)").find(build)).groupValues[1]
+        assertEquals(
+            setOf(":app-sugarwear:assembleDebug", ":watchfaces:vigil:assembleDebug", ":watchfaces:apex:assembleDebug", ":watchfaces:orbit:assembleDebug"),
+            Regex("\"([^\"]+)\"").findAll(installTasks).map { it.groupValues[1] }.toSet(),
+        )
         assertContains(build, "extra[\"productPhoneApks\"] = emptyList<String>()")
-        assertEquals(2, Regex("\"[^\"\\n]+/build/outputs/apk/debug/[^\"\\n]+\\.apk\"").findAll(build).count())
+        assertEquals(
+            setOf(
+                "app-sugarwear/build/outputs/apk/debug/app-sugarwear-debug.apk",
+                "watchfaces/vigil/build/outputs/apk/debug/vigil-debug.apk",
+                "watchfaces/apex/build/outputs/apk/debug/apex-debug.apk",
+                "watchfaces/orbit/build/outputs/apk/debug/orbit-debug.apk",
+            ),
+            Regex("\"([^\"\\n]+/build/outputs/apk/debug/[^\"\\n]+\\.apk)\"").findAll(build).map { it.groupValues[1] }.toSet(),
+        )
         assertContains(build, "sharedRoot.resolve(\"gradle/product-installer.gradle\")")
         val installer = shared.resolve("gradle/product-installer.gradle").readText()
         listOf("watches.size() != 1", "devices.findAll { isWatch(it) }", "unique { physicalId(it) }", "'-s', serial, 'install', '-r', '-t'", "equalsIgnoreCase('Success')").forEach { assertContains(installer, it) }
         listOf("app-mobile", "app-wear", "uninstall").forEach { assertFalse(it in build) }
     }
 
-    @Test fun ciBuildsAndValidatesOnlySugarWearAndVigil() {
+    @Test fun ciBuildsAndValidatesOwnedWatchFaces() {
         val workflow = root.resolve(".github/workflows/build.yml").readText()
-        listOf(":watchfaces:vigil:assembleRelease", "-WatchfaceFiles", "watchfaces/vigil/src/main/res/raw/watchface.xml").forEach { assertContains(workflow, it) }
+        listOf("vigil", "apex", "orbit").forEach { face ->
+            assertContains(workflow, ":watchfaces:$face:assembleRelease")
+        }
+        assertContains(workflow, "-WatchfaceFiles @('vigil', 'apex', 'orbit'")
+        assertContains(workflow, "watchfaces/\$_/src/main/res/raw/watchface.xml")
         listOf("app-mobile", "app-wear", "verify-codefree-watchfaces.ps1", "submodules: recursive").forEach { assertFalse(it in workflow) }
         // The original Python checks are now executed by their canonical Kotlin module.
         assertContains(workflow, ":tools:maintenance:test")
