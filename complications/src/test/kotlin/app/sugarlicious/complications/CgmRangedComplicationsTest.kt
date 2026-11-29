@@ -2,6 +2,10 @@ package app.sugarlicious.complications
 
 import androidx.wear.watchface.complications.data.NoDataComplicationData
 import androidx.wear.watchface.complications.data.RangedValueComplicationData
+import app.sugarlicious.model.CgmQuality
+import app.sugarlicious.model.GlucoseState
+import app.sugarlicious.model.GlucoseUnit
+import app.sugarlicious.model.TherapyDisplayState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,6 +27,27 @@ class CgmRangedComplicationsTest {
         }
         assertTrue(cgmDeltaProgress(context, null) is NoDataComplicationData)
         assertTrue(cgmDeltaProgress(context, Double.NaN) is NoDataComplicationData)
+    }
+
+    @Test fun `last validated delta remains visible and is marked when not current`() {
+        val now = 2_000_000L
+        val reading = GlucoseState(120.0, GlucoseUnit.MG_DL, measuredAtEpochMs = now, deltaMgDl = -1.0)
+        val state = TherapyDisplayState(receivedAtEpochMs = now, glucose = reading)
+        val current = cgmDeltaForState(context, state, now) as RangedValueComplicationData
+        assertEquals(-1f, current.value)
+        assertEquals("-1", current.text?.getTextAt(context.resources, java.time.Instant.ofEpochMilli(now)).toString())
+        for (age in listOf(360_001L, 720_001L, 960_000L)) {
+            val later = now + age
+            val last = cgmDeltaForState(context, state, later) as RangedValueComplicationData
+            assertEquals(-1f, last.value)
+            assertEquals("-1*", last.text?.getTextAt(context.resources, java.time.Instant.ofEpochMilli(later)).toString())
+        }
+        val next = state.copy(glucose = reading.copy(measuredAtEpochMs = now + 300_000L, deltaMgDl = 1.0))
+        assertEquals(1f, (cgmDeltaForState(context, next, now + 300_000L) as RangedValueComplicationData).value)
+        assertTrue(cgmDeltaForState(context, state, now - 1L) is NoDataComplicationData)
+        assertTrue(cgmDeltaForState(context, null, now) is NoDataComplicationData)
+        assertTrue(cgmDeltaForState(context, state.copy(glucose = reading.copy(deltaMgDl = null)), now) is NoDataComplicationData)
+        assertTrue(cgmDeltaForState(context, state.copy(glucose = reading.copy(quality = CgmQuality.SENSOR_ERROR)), now) is NoDataComplicationData)
     }
 
     @Test fun `age fills for one measurement cycle and resets on a new reading`() {

@@ -127,7 +127,7 @@ class StandaloneBuildTest {
                     val marks = ticks.all("PartDraw")
                     assertEquals(13, marks.size)
                     assertEquals((0..12).map { "delta-tick-$it" }, marks.map { it.attr("name") })
-                    val thresholds = listOf(-10, -9, -7, -5, -4, -2, 0, 2, 4, 5, 7, 9, 10)
+                    val thresholds = listOf(-10, -9, -7, -5, -4, -1, 0, 1, 4, 5, 7, 9, 10)
                     marks.zip(thresholds).forEach { (mark, threshold) ->
                         val comparison =
                             when {

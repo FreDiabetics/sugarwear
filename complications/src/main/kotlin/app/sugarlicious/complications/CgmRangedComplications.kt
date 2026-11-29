@@ -14,7 +14,9 @@ import androidx.wear.watchface.complications.datasource.SuspendingTimelineCompli
 import androidx.wear.watchface.complications.datasource.TimeInterval
 import androidx.wear.watchface.complications.datasource.TimelineEntry
 import app.sugarlicious.model.CgmQuality
-import app.sugarlicious.model.FreshnessPolicy
+import app.sugarlicious.model.Freshness
+import app.sugarlicious.model.TherapyDisplayFormatter
+import app.sugarlicious.model.TherapyDisplayState
 import app.sugarlicious.sensor.protocol.CgmReconnectScheduler
 import java.time.Instant
 import kotlin.math.roundToInt
@@ -30,9 +32,8 @@ class CgmDeltaRangedComplication : TrackedComplicationService() {
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData {
         ActiveProviderUpdates.activate(this, javaClass, request.complicationInstanceId)
         val now = System.currentTimeMillis()
-        val reading = DirectSensorReadingResolver.resolveWatchDirect(this, now)?.glucose
-        val delta = reading?.takeIf { it.quality == CgmQuality.VALID && now - it.measuredAtEpochMs in 0..FreshnessPolicy.CURRENT_MAX_MS }?.deltaMgDl
-        return cgmDeltaProgress(this, delta)
+        val state = DirectSensorReadingResolver.resolveWatchDirect(this, now)
+        return cgmDeltaForState(this, state, now)
     }
 }
 
@@ -84,17 +85,31 @@ internal fun cgmAgeTimeline(context: Context, measuredAtMs: Long?, nowMs: Long):
     return ComplicationDataTimeline(current, entries + completed)
 }
 
-internal fun cgmDeltaProgress(context: Context, deltaMgDl: Double?): ComplicationData {
+internal fun cgmDeltaForState(context: Context, state: TherapyDisplayState?, nowMs: Long): ComplicationData {
+    val reading = state?.glucose ?: return NoDataComplicationData()
+    if (reading.measuredAtEpochMs !in 1..nowMs || !TherapyDisplayFormatter.isGlucoseDisplayable(state, nowMs)) {
+        return NoDataComplicationData()
+    }
+    return cgmDeltaProgress(context, reading.deltaMgDl, TherapyDisplayFormatter.freshness(state, nowMs))
+}
+
+internal fun cgmDeltaProgress(
+    context: Context,
+    deltaMgDl: Double?,
+    freshness: Freshness = Freshness.CURRENT,
+): ComplicationData {
     if (deltaMgDl == null || !deltaMgDl.isFinite()) return NoDataComplicationData()
     val rounded = deltaMgDl.roundToInt()
     val signed = if (rounded > 0) "+$rounded" else rounded.toString()
+    val text = if (freshness == Freshness.CURRENT) signed else "$signed*"
+    val status = TherapyDisplayFormatter.freshnessLabel(freshness)
     return RangedValueComplicationData
         .Builder(
-            deltaMgDl.coerceIn(-DELTA_LIMIT.toDouble(), DELTA_LIMIT.toDouble()).toFloat(),
+            rounded.toFloat().coerceIn(-DELTA_LIMIT, DELTA_LIMIT),
             -DELTA_LIMIT,
             DELTA_LIMIT,
-            PlainComplicationText.Builder("Glukose-Delta $signed mg/dL").build(),
-        ).setText(PlainComplicationText.Builder(signed).build())
+            PlainComplicationText.Builder("Glukose-Delta $signed mg/dL – $status").build(),
+        ).setText(PlainComplicationText.Builder(text).build())
         .setTitle(PlainComplicationText.Builder("Delta").build())
         .setMonochromaticImage(metadataIcon(context, R.drawable.ic_delta))
         .build()
