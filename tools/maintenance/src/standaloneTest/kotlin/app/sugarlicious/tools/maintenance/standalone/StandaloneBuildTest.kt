@@ -1,6 +1,11 @@
 package app.sugarlicious.tools.maintenance.standalone
 
 import app.sugarlicious.tools.maintenance.migration.verifyCodefreeVigil
+import app.sugarlicious.tools.maintenance.watchface.all
+import app.sugarlicious.tools.maintenance.watchface.attr
+import app.sugarlicious.tools.maintenance.watchface.need
+import app.sugarlicious.tools.maintenance.watchface.one
+import app.sugarlicious.tools.maintenance.watchface.parseXml
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipEntry
@@ -63,6 +68,126 @@ class StandaloneBuildTest {
         assertContains(workflow, ":tools:maintenance:test")
         assertContains(workflow, "verify-codefree-vigil")
         assertFalse("python3 tools/verify_codefree_vigil.py" in workflow)
+    }
+
+    @Test fun cgmProgressDefaultsUseNewSlotIdsInEveryStyle() {
+        val providers = mapOf("10" to "CgmDeltaRangedComplication", "11" to "CgmValueAgeRangedComplication")
+        for (name in listOf("apex", "orbit")) {
+            val face = parseXml(root.resolve("watchfaces/$name/src/main/res/raw/watchface.xml"))
+            // Wear OS persists the selected provider and data type against the slot ID.
+            for (legacyId in listOf("0", "2")) {
+                assertNull(face.one(".//ComplicationSlot[@slotId='$legacyId']"))
+            }
+            for ((id, provider) in providers) {
+                val slot = "ComplicationSlot[@slotId='$id']"
+                val sceneSlot = face.need("Scene/$slot")
+                val ranged = sceneSlot.need("Complication[@type='RANGED_VALUE']")
+                val position = if (id == "10") "upper_left" else "lower_right"
+                val config = face.need("UserConfigurations/ListConfiguration[@id='outer_progress_$position']")
+                assertEquals(listOf("gap", "indicator", "ticks"), config.all("ListOption").map { it.attr("id") })
+                val indicator = ranged.need("Group[@name='outer-$position-cgm-indicator']")
+                val fullBar = indicator.need("PartDraw[@name='full-progress-bar']")
+                assertEquals("255", fullBar.attr("alpha"))
+                assertNull(fullBar.one(".//Transform"))
+                assertEquals(2, indicator.all("PartDraw").size)
+                val marker = indicator.need("PartDraw[@name='cgm-value-indicator']/Ellipse/Transform[@target='x']")
+                val ticks = ranged.need("Group[@name='outer-$position-cgm-ticks']")
+                val track = face.need("Scene/Group[@name='outer-$position-available-track']")
+                assertEquals("77", track.need("PartDraw[@name='progress-track']").attr("alpha"))
+                assertEquals("0", track.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
+                assertNull(ticks.one("PartDraw[@name='progress-track']"))
+                assertTrue(ticks.all("PartDraw/Line").isNotEmpty())
+                val scaleType = if (id == "10") "delta" else "age"
+                val stepExpression = if (id == "10") "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] + 0.5), -10, 10)" else "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] * 2), 0, 10)"
+                assertContains(marker.attr("value"), stepExpression)
+                val filledArc = ranged.need("Group[@name='outer-$position-cgm-gap']/PartDraw[@name='filled-progress']/Arc")
+                assertContains(filledArc.need("Transform[@target='endAngle']").attr("value"), stepExpression)
+                val inactiveMarks = face.need("Scene/Group[@name='outer-$position-$scaleType-scale']").all("PartDraw")
+                val activeMarks = ticks.all("PartDraw")
+                assertEquals(activeMarks.map { it.attr("name") }, inactiveMarks.map { it.attr("name") })
+                inactiveMarks.zip(activeMarks).forEach { (inactive, active) ->
+                    assertEquals("77", inactive.attr("alpha"))
+                    val short = inactive.need("Line")
+                    val filled = active.need("Line")
+                    assertEquals(filled.attr("endX"), short.attr("endX"))
+                    assertEquals(filled.attr("endY"), short.attr("endY"))
+                    val dx = short.attr("endX").toDouble() - short.attr("startX").toDouble()
+                    val dy = short.attr("endY").toDouble() - short.attr("startY").toDouble()
+                    assertEquals(2 * short.need("Stroke").attr("thickness").toDouble(), kotlin.math.hypot(dx, dy), 0.001)
+                }
+                if (id == "10") {
+                    val marks = ticks.all("PartDraw")
+                    assertEquals(11, marks.size)
+                    assertTrue(marks.all { it.need("Transform[@target='alpha']").attr("value").endsWith("? 255 : 0") })
+                    assertContains(marks[5].need("Transform[@target='alpha']").attr("value"), "$stepExpression != 0")
+                    assertEquals(11, ticks.all("PartDraw/Line").size)
+                    val arc = track.need("PartDraw/Arc")
+                    val centerX = arc.attr("centerX").toDouble()
+                    val centerY = arc.attr("centerY").toDouble()
+                    val railEdge = (arc.attr("width").toDouble() + arc.need("Stroke").attr("thickness").toDouble()) / 2
+                    val angles = marks.map {
+                        val line = it.need("Line")
+                        kotlin.math.atan2(line.attr("endY").toDouble() - centerY, line.attr("endX").toDouble() - centerX)
+                    }
+                    angles.zip(angles.asReversed()).forEach { (left, right) ->
+                        assertEquals(angles[5], (left + right) / 2, 0.000001)
+                    }
+                    val angularStep = (angles.last() - angles.first()) / 10
+                    angles.zipWithNext().forEach { (left, right) ->
+                        assertEquals(angularStep, right - left, 0.000001)
+                    }
+                    val lengths = marks.map {
+                        val line = it.need("Line")
+                        val outerRadius = kotlin.math.hypot(line.attr("endX").toDouble() - centerX, line.attr("endY").toDouble() - centerY)
+                        val roundedEdge = outerRadius + line.need("Stroke").attr("thickness").toDouble() / 2
+                        assertEquals(railEdge, roundedEdge, 0.001)
+                        val dx = line.attr("endX").toDouble() - line.attr("startX").toDouble()
+                        val dy = line.attr("endY").toDouble() - line.attr("startY").toDouble()
+                        kotlin.math.hypot(dx, dy)
+                    }
+                    val major = lengths.indices.filter { lengths[it] > lengths.min() * 1.5 }
+                    assertEquals(listOf(0, 2, 5, 8, 10), major)
+                } else {
+                    val ageMarks = ticks.all("PartDraw")
+                    assertEquals((1..10).map { "age-tick-$it" }, ageMarks.map { it.attr("name") })
+                    ageMarks.forEachIndexed { index, mark ->
+                        assertContains(mark.need("Transform[@target='alpha']").attr("value"), "$stepExpression >= ${index + 1}")
+                    }
+                }
+                val slots = listOf(sceneSlot) + face.all(".//Flavor").map { it.need(slot) }
+                for (configuredSlot in slots) {
+                    val defaults = configuredSlot.need("DefaultProviderPolicy")
+                    assertEquals("RANGED_VALUE", defaults.attr("primaryProviderType"))
+                    assertEquals("app.sugarwear/app.sugarlicious.complications.$provider", defaults.attr("primaryProvider"))
+                }
+            }
+        }
+    }
+
+    @Test fun watchfaceEditorsKeepGraphAndOrderOuterProgressControls() {
+        for (name in listOf("apex", "orbit")) {
+            val face = parseXml(root.resolve("watchfaces/$name/src/main/res/raw/watchface.xml"))
+            val configs = face.need("UserConfigurations")
+            val order = configs.all("*[@id]").map { it.attr("id") }
+            val apex = name == "apex"
+            val first = if (apex) listOf("handStyle", "secondStyle", "materialAccent", "materialSubTheme", "indexInk") else listOf("apexHands", "secondSweep", "primary", "secondary", "tertiary")
+            assertEquals(first, order.take(5))
+            val gauges = if (apex) listOf("upper_left", "upper_right", "lower_left", "lower_right") else listOf("upper_left", "upper_right", "lower_right")
+            assertEquals(gauges.map { "outer_progress_$it" }, order.drop(5).take(gauges.size))
+            assertTrue(order.none { it in setOf("arcContent", "weatherLaunch", "progressBars", "glucoseColor", "batteryIndicator", "secondsMotion") })
+            val graph = face.need("Scene/ComplicationSlot[@slotId='${if (apex) 7 else 8}']")
+            assertEquals("FALSE", graph.attr("isCustomizable"))
+            assertEquals("LONG_TEXT", graph.need("DefaultProviderPolicy").attr("primaryProviderType"))
+            if (!apex) assertNull(face.one("Scene/ComplicationSlot[@slotId='9']"))
+            val slots = if (apex) listOf(10, 1, 3, 11) else listOf(10, 7, 11)
+            for (slot in slots) {
+                for (part in face.need("Scene/ComplicationSlot[@slotId='$slot']").all("Complication/PartImage")) {
+                    assertEquals(if (apex) "22" else "32", part.attr("width"))
+                    assertEquals(part.attr("width"), part.attr("height"))
+                    assertNull(part.one("Transform[@target='width']"))
+                }
+            }
+        }
     }
 
     @Test fun codefreeVerifierAcceptsResourcesAndRejectsDex() {

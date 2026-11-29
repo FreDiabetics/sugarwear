@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import androidx.core.graphics.withSave
 import app.sugarlicious.model.CgmQuality
 import app.sugarlicious.model.CgmThresholds
@@ -110,21 +111,25 @@ object WatchfaceCgmGraphRenderer {
                     }
                 listOf(thresholds.highMgDl to 184, thresholds.lowMgDl to 120).forEach { (value, tone) ->
                     label.color = toneColor(tone)
+                    val text = value.roundToInt().toString()
+                    val ink = Rect()
+                    label.getTextBounds(text, 0, text.length, ink)
                     val baseline =
                         if (value == thresholds.lowMgDl) {
                             minOf(y(value) + 2f * unit - label.fontMetrics.ascent, height - label.fontMetrics.descent - unit)
                         } else {
                             y(value) - 2f * unit
                         }
-                    val outerY = (baseline + label.fontMetrics.ascent).coerceAtLeast(0f)
+                    val outerY = (baseline + ink.top).coerceAtLeast(0f)
                     val edge =
                         if (semicircle) {
                             val radius = width / 2f
-                            radius + sqrt((radius * radius - (height - outerY) * (height - outerY)).coerceAtLeast(0f))
+                            radius + sqrt((radius * radius - (radius - outerY) * (radius - outerY)).coerceAtLeast(0f))
                         } else {
                             width.toFloat()
                         }
-                    canvas.drawText(value.roundToInt().toString(), edge - 2f * unit, baseline, label)
+                    val rightBearing = label.measureText(text) - ink.right
+                    canvas.drawText(text, edge + rightBearing - unit, baseline, label)
                 }
             }
         }

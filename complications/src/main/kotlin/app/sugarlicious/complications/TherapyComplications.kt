@@ -752,7 +752,6 @@ abstract class TherapyComplicationService(
                 timeWindow,
                 thresholds,
                 semicircle = true,
-                showThresholdLabels = graphProfile == WatchfaceGraphProfile.ORBIT,
                 inRangeColor = if (layer == app.sugarlicious.uishared.WatchfaceGraphLayer.ALL) null else Color.WHITE,
                 layer = layer,
                 activeIdentity =
