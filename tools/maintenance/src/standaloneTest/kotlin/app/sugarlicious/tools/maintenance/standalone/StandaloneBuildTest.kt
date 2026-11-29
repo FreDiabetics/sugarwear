@@ -105,7 +105,7 @@ class StandaloneBuildTest {
                 val inactiveMarks = face.need("Scene/Group[@name='outer-$position-$scaleType-scale']").all("PartDraw")
                 val activeMarks = ticks.all("PartDraw")
                 assertEquals(activeMarks.map { it.attr("name") }, inactiveMarks.map { it.attr("name") })
-                inactiveMarks.zip(activeMarks).forEach { (inactive, active) ->
+                inactiveMarks.zip(activeMarks).forEachIndexed { index, (inactive, active) ->
                     assertEquals("77", inactive.attr("alpha"))
                     val short = inactive.need("Line")
                     val filled = active.need("Line")
@@ -113,14 +113,30 @@ class StandaloneBuildTest {
                     assertEquals(filled.attr("endY"), short.attr("endY"))
                     val dx = short.attr("endX").toDouble() - short.attr("startX").toDouble()
                     val dy = short.attr("endY").toDouble() - short.attr("startY").toDouble()
-                    assertEquals(2 * short.need("Stroke").attr("thickness").toDouble(), kotlin.math.hypot(dx, dy), 0.001)
+                    val expectedLength =
+                        if (id == "10" && index == 6) {
+                            val filledDx = filled.attr("endX").toDouble() - filled.attr("startX").toDouble()
+                            val filledDy = filled.attr("endY").toDouble() - filled.attr("startY").toDouble()
+                            kotlin.math.hypot(filledDx, filledDy)
+                        } else {
+                            2 * short.need("Stroke").attr("thickness").toDouble()
+                        }
+                    assertEquals(expectedLength, kotlin.math.hypot(dx, dy), 0.001)
                 }
                 if (id == "10") {
                     val marks = ticks.all("PartDraw")
-                    assertEquals(11, marks.size)
-                    assertTrue(marks.all { it.need("Transform[@target='alpha']").attr("value").endsWith("? 255 : 0") })
-                    assertContains(marks[5].need("Transform[@target='alpha']").attr("value"), "$stepExpression != 0")
-                    assertEquals(11, ticks.all("PartDraw/Line").size)
+                    assertEquals(13, marks.size)
+                    assertEquals((0..12).map { "delta-tick-$it" }, marks.map { it.attr("name") })
+                    val thresholds = listOf(-10, -9, -7, -5, -4, -2, 0, 2, 4, 5, 7, 9, 10)
+                    marks.zip(thresholds).forEach { (mark, threshold) ->
+                        val comparison = when {
+                            threshold < 0 -> "<= $threshold"
+                            threshold > 0 -> ">= $threshold"
+                            else -> "!= 0"
+                        }
+                        assertEquals("$stepExpression $comparison ? 255 : 0", mark.need("Transform[@target='alpha']").attr("value"))
+                    }
+                    assertEquals(13, ticks.all("PartDraw/Line").size)
                     val arc = track.need("PartDraw/Arc")
                     val centerX = arc.attr("centerX").toDouble()
                     val centerY = arc.attr("centerY").toDouble()
@@ -130,9 +146,9 @@ class StandaloneBuildTest {
                         kotlin.math.atan2(line.attr("endY").toDouble() - centerY, line.attr("endX").toDouble() - centerX)
                     }
                     angles.zip(angles.asReversed()).forEach { (left, right) ->
-                        assertEquals(angles[5], (left + right) / 2, 0.000001)
+                        assertEquals(angles[6], (left + right) / 2, 0.000001)
                     }
-                    val angularStep = (angles.last() - angles.first()) / 10
+                    val angularStep = (angles.last() - angles.first()) / 12
                     angles.zipWithNext().forEach { (left, right) ->
                         assertEquals(angularStep, right - left, 0.000001)
                     }
@@ -146,7 +162,7 @@ class StandaloneBuildTest {
                         kotlin.math.hypot(dx, dy)
                     }
                     val major = lengths.indices.filter { lengths[it] > lengths.min() * 1.5 }
-                    assertEquals(listOf(0, 2, 5, 8, 10), major)
+                    assertEquals(listOf(0, 3, 6, 9, 12), major)
                 } else {
                     val ageMarks = ticks.all("PartDraw")
                     assertEquals((1..10).map { "age-tick-$it" }, ageMarks.map { it.attr("name") })
