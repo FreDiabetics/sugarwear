@@ -50,6 +50,7 @@ internal fun cgmDeltaProgress(deltaMgDl: Double?): ComplicationData {
             DELTA_LIMIT,
             PlainComplicationText.Builder("Glukose-Delta $signed mg/dL").build(),
         ).setText(PlainComplicationText.Builder(signed).build())
+        .setTitle(PlainComplicationText.Builder("Delta").build())
         .build()
 }
 
@@ -63,5 +64,6 @@ internal fun cgmAgeProgress(ageMs: Long?): ComplicationData {
             ageLimitMinutes,
             PlainComplicationText.Builder("Glukosewert vor $minutes Minuten").build(),
         ).setText(PlainComplicationText.Builder("${minutes}m").build())
+        .setTitle(PlainComplicationText.Builder("Alter").build())
         .build()
 }
