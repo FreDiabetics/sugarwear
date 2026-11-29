@@ -15,6 +15,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -40,7 +42,16 @@ class CgmConnectionCueTest {
         CgmConnectionCue.confirmed(context, state)
         assertNull(CgmCollectorUiTransitionStore.read(context)!!.connectedAt)
         assertNull(preferences.getString("claimed", null))
-        val liveAt = System.currentTimeMillis().coerceAtLeast(transition.startedAt + 1L)
+        // A future-dated measurement must not confirm a connection.
+        val futureAt = System.currentTimeMillis() + 1L
+        CgmConnectionCue.confirmed(context, liveState(futureAt))
+        assertNull(CgmCollectorUiTransitionStore.read(context)!!.connectedAt)
+        assertNull(preferences.getString("claimed", null))
+
+        // PAUSED mode freezes the clock until explicitly advanced.
+        ShadowSystemClock.advanceBy(Duration.ofMillis(1))
+        val liveAt = System.currentTimeMillis()
+        assertTrue(liveAt > transition.startedAt)
         CgmConnectionCue.confirmed(context, liveState(liveAt))
         val confirmed = CgmCollectorUiTransitionStore.read(context)!!
         assertNotNull(confirmed.connectedAt)
@@ -70,7 +81,9 @@ class CgmConnectionCueTest {
     @Test fun `first pairing confirms once but a different session cannot claim its cue`() {
         CgmCollectorUiTransitionStore.record(context, CgmUiSensorAction.PAIR)
         val transition = CgmCollectorUiTransitionStore.read(context)!!
-        val liveAt = System.currentTimeMillis().coerceAtLeast(transition.startedAt + 1L)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(1))
+        val liveAt = System.currentTimeMillis()
+        assertTrue(liveAt > transition.startedAt)
         CgmConnectionCue.confirmed(context, liveState(liveAt).copy(sensor = CgmSensor("different", "session")))
         assertNull(preferences.getString("claimed", null))
         CgmConnectionCue.confirmed(context, liveState(liveAt))
