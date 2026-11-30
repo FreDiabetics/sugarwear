@@ -185,12 +185,18 @@ class StandaloneBuildTest {
                     val boundary = "(103 + $step * $stepExpression)"
                     val gapGroup = ranged.need("Group[@name='outer-$position-cgm-gap']")
                     val remaining = gapGroup.need("PartDraw[@name='remaining-after']")
-                    assertEquals("$stepExpression > 0 && $stepExpression < 10 ? 77 : 0",
-                        remaining.need("Transform[@target='alpha']").attr("value"))
-                    assertEquals("$boundary + $halfGapText",
-                        remaining.need("Arc/Transform[@target='startAngle']").attr("value"))
-                    assertEquals("$boundary - ($stepExpression == 10 ? 0 : $halfGapText)",
-                        filledArc.need("Transform[@target='endAngle']").attr("value"))
+                    assertEquals(
+                        "$stepExpression > 0 && $stepExpression < 10 ? 77 : 0",
+                        remaining.need("Transform[@target='alpha']").attr("value"),
+                    )
+                    assertEquals(
+                        "$boundary + $halfGapText",
+                        remaining.need("Arc/Transform[@target='startAngle']").attr("value"),
+                    )
+                    assertEquals(
+                        "$boundary - ($stepExpression == 10 ? 0 : $halfGapText)",
+                        filledArc.need("Transform[@target='endAngle']").attr("value"),
+                    )
                     assertContains(marker.attr("value"), boundary)
                     val markerY = indicator.need("PartDraw[@name='cgm-value-indicator']/Ellipse/Transform[@target='y']")
                     assertContains(markerY.attr("value"), boundary)
@@ -206,10 +212,13 @@ class StandaloneBuildTest {
                         for (coordinate in listOf("startX", "startY", "endX", "endY")) {
                             assertEquals(genericLine.attr(coordinate), ageLine.attr(coordinate))
                         }
-                        val angle = Math.toDegrees(kotlin.math.atan2(
-                            ageLine.attr("endX").toDouble() - cx,
-                            cy - ageLine.attr("endY").toDouble()
-                        ))
+                        val angle =
+                            Math.toDegrees(
+                                kotlin.math.atan2(
+                                    ageLine.attr("endX").toDouble() - cx,
+                                    cy - ageLine.attr("endY").toDouble(),
+                                ),
+                            )
                         assertEquals(start + (index + 0.5) * step, angle, 0.0001)
                     }
                     ageMarks.forEachIndexed { index, mark ->
@@ -231,8 +240,12 @@ class StandaloneBuildTest {
         val ageBranch = "[COMPLICATION.TITLE] == \"Alter\" ? "
         for (name in listOf("apex", "orbit")) {
             val face = parseXml(root.resolve("watchfaces/$name/src/main/res/raw/watchface.xml"))
-            val slots = if (name == "apex") mapOf("10" to "upper_left", "1" to "upper_right", "3" to "lower_left")
-                else mapOf("10" to "upper_left", "7" to "upper_right")
+            val slots =
+                if (name == "apex") {
+                    mapOf("10" to "upper_left", "1" to "upper_right", "3" to "lower_left")
+                } else {
+                    mapOf("10" to "upper_left", "7" to "upper_right")
+                }
             val halfGap = if (name == "apex") "3.5" else "3"
             for ((id, position) in slots) {
                 val ranged = face.need("Scene/ComplicationSlot[@slotId='$id']/Complication[@type='RANGED_VALUE']")
@@ -244,13 +257,13 @@ class StandaloneBuildTest {
                 val end = rail.attr("endAngle").toDouble()
                 val step = (end - start.toDouble()) / 10
                 val boundary = "($start + $step * $age)"
-                assertTrue(remaining.need("Transform[@target='alpha']").attr("value").startsWith("${ageBranch}($age < 10 ? 77 : 0) : ("))
-                assertTrue(filled.need("Transform[@target='alpha']").attr("value").startsWith("${ageBranch}($age > 0 ? 255 : 0) : ("))
-                assertTrue(rail.need("Transform[@target='startAngle']").attr("value").startsWith("${ageBranch}($boundary + ($age == 0 ? 0 : $halfGap)) : ("))
-                assertTrue(filled.need("Arc/Transform[@target='startAngle']").attr("value").startsWith("${ageBranch}($start) : ("))
-                assertTrue(filled.need("Arc/Transform[@target='endAngle']").attr("value").startsWith("${ageBranch}($boundary - ($age == 10 ? 0 : $halfGap)) : ("))
+                assertTrue(remaining.need("Transform[@target='alpha']").attr("value").startsWith("$ageBranch($age < 10 ? 77 : 0) : ("))
+                assertTrue(filled.need("Transform[@target='alpha']").attr("value").startsWith("$ageBranch($age > 0 ? 255 : 0) : ("))
+                assertTrue(rail.need("Transform[@target='startAngle']").attr("value").startsWith("$ageBranch($boundary + ($age == 0 ? 0 : $halfGap)) : ("))
+                assertTrue(filled.need("Arc/Transform[@target='startAngle']").attr("value").startsWith("$ageBranch($start) : ("))
+                assertTrue(filled.need("Arc/Transform[@target='endAngle']").attr("value").startsWith("$ageBranch($boundary - ($age == 10 ? 0 : $halfGap)) : ("))
                 if (position == "upper_left") {
-                    assertTrue(gap.need("PartDraw[@name='remainder-before-delta']/Transform[@target='alpha']").attr("value").startsWith("${ageBranch}(0) : ("))
+                    assertTrue(gap.need("PartDraw[@name='remainder-before-delta']/Transform[@target='alpha']").attr("value").startsWith("$ageBranch(0) : ("))
                 }
                 val marker = ranged.need("Group[@name='outer-$position-indicator']/PartDraw[@name='value-indicator']/Ellipse")
                 for (axis in listOf("x", "y")) {
