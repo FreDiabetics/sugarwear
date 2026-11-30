@@ -225,6 +225,51 @@ class StandaloneBuildTest {
         }
     }
 
+    @Test fun ageGapAndIndicatorRemainSymmetricWhenMovingTheProviderToOtherOuterSlots() {
+        val age = "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] * 2), 0, 10)"
+        val ageBranch = "[COMPLICATION.TITLE] == \"Alter\" ? "
+        for (name in listOf("apex", "orbit")) {
+            val face = parseXml(root.resolve("watchfaces/$name/src/main/res/raw/watchface.xml"))
+            val slots = if (name == "apex") mapOf("10" to "upper_left", "1" to "upper_right", "3" to "lower_left")
+                else mapOf("10" to "upper_left", "7" to "upper_right")
+            val halfGap = if (name == "apex") "3.5" else "3"
+            for ((id, position) in slots) {
+                val ranged = face.need("Scene/ComplicationSlot[@slotId='$id']/Complication[@type='RANGED_VALUE']")
+                val gap = ranged.need("Group[@name='outer-$position-gap']")
+                val remaining = gap.need("PartDraw[@name='remainder-after-progress']")
+                val filled = gap.need("PartDraw[@name='filled-progress']")
+                val rail = remaining.need("Arc")
+                val start = rail.attr("startAngle")
+                val end = rail.attr("endAngle").toDouble()
+                val step = (end - start.toDouble()) / 10
+                val boundary = "($start + $step * $age)"
+                assertTrue(remaining.need("Transform[@target='alpha']").attr("value").startsWith("${ageBranch}($age < 10 ? 77 : 0) : ("))
+                assertTrue(filled.need("Transform[@target='alpha']").attr("value").startsWith("${ageBranch}($age > 0 ? 255 : 0) : ("))
+                assertTrue(rail.need("Transform[@target='startAngle']").attr("value").startsWith("${ageBranch}($boundary + ($age == 0 ? 0 : $halfGap)) : ("))
+                assertTrue(filled.need("Arc/Transform[@target='startAngle']").attr("value").startsWith("${ageBranch}($start) : ("))
+                assertTrue(filled.need("Arc/Transform[@target='endAngle']").attr("value").startsWith("${ageBranch}($boundary - ($age == 10 ? 0 : $halfGap)) : ("))
+                if (position == "upper_left") {
+                    assertTrue(gap.need("PartDraw[@name='remainder-before-delta']/Transform[@target='alpha']").attr("value").startsWith("${ageBranch}(0) : ("))
+                }
+                val marker = ranged.need("Group[@name='outer-$position-indicator']/PartDraw[@name='value-indicator']/Ellipse")
+                for (axis in listOf("x", "y")) {
+                    val expression = marker.need("Transform[@target='$axis']").attr("value")
+                    assertTrue(expression.startsWith(ageBranch))
+                    assertContains(expression.substringBefore(") : ("), boundary)
+                }
+                for (count in 1..9) {
+                    val filledSweep = count * step - halfGap.toDouble()
+                    val mirroredRemaining = end - start.toDouble() - (10 - count) * step - halfGap.toDouble()
+                    assertTrue(filledSweep > 0)
+                    assertEquals(filledSweep, mirroredRemaining, 0.000001)
+                }
+            }
+        }
+        // Vigil does not expose ranged-value progress bars, so no age-style override is needed.
+        val vigil = parseXml(root.resolve("watchfaces/vigil/src/main/res/raw/watchface.xml"))
+        assertTrue(vigil.all(".//Complication[@type='RANGED_VALUE']").isEmpty())
+    }
+
     @Test fun watchfaceEditorsKeepGraphAndOrderOuterProgressControls() {
         for (name in listOf("apex", "orbit")) {
             val face = parseXml(root.resolve("watchfaces/$name/src/main/res/raw/watchface.xml"))
