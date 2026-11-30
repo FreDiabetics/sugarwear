@@ -89,21 +89,22 @@ class StandaloneBuildTest {
                 val fullBar = indicator.need("PartDraw[@name='full-progress-bar']")
                 assertEquals("255", fullBar.attr("alpha"))
                 assertNull(fullBar.one(".//Transform"))
-                assertEquals(2, indicator.all("PartDraw").size)
+                assertEquals(2, indicator.all("PartDraw[not(contains(@name,'-local-gradient'))]").size)
+                assertNotNull(indicator.one("PartDraw[@name='full-progress-bar-local-gradient']/Arc/Stroke/SweepGradient"))
                 val marker = indicator.need("PartDraw[@name='cgm-value-indicator']/Ellipse/Transform[@target='x']")
                 val ticks = ranged.need("Group[@name='outer-$position-cgm-ticks']")
                 val track = face.need("Scene/Group[@name='outer-$position-available-track']")
                 assertEquals("77", track.need("PartDraw[@name='progress-track']").attr("alpha"))
                 assertEquals("0", track.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
                 assertNull(ticks.one("PartDraw[@name='progress-track']"))
-                assertTrue(ticks.all("PartDraw/Line").isNotEmpty())
+                assertTrue(ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]/Line").isNotEmpty())
                 val scaleType = if (id == "10") "delta" else "age"
                 val stepExpression = if (id == "10") "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] + 0.5), -10, 10)" else "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] * 2), 0, 10)"
                 assertContains(marker.attr("value"), stepExpression)
                 val filledArc = ranged.need("Group[@name='outer-$position-cgm-gap']/PartDraw[@name='filled-progress']/Arc")
                 assertContains(filledArc.need("Transform[@target='endAngle']").attr("value"), stepExpression)
-                val inactiveMarks = face.need("Scene/Group[@name='outer-$position-$scaleType-scale']").all("PartDraw")
-                val activeMarks = ticks.all("PartDraw")
+                val inactiveMarks = face.need("Scene/Group[@name='outer-$position-$scaleType-scale']").all("PartDraw[not(contains(@name,'-local-gradient'))]")
+                val activeMarks = ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]")
                 assertEquals(activeMarks.map { it.attr("name") }, inactiveMarks.map { it.attr("name") })
                 inactiveMarks.zip(activeMarks).forEachIndexed { index, (inactive, active) ->
                     assertEquals("77", inactive.attr("alpha"))
@@ -124,7 +125,7 @@ class StandaloneBuildTest {
                     assertEquals(expectedLength, kotlin.math.hypot(dx, dy), 0.001)
                 }
                 if (id == "10") {
-                    val marks = ticks.all("PartDraw")
+                    val marks = ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]")
                     assertEquals(13, marks.size)
                     assertEquals((0..12).map { "delta-tick-$it" }, marks.map { it.attr("name") })
                     val thresholds = listOf(-10, -9, -7, -5, -4, -1, 0, 1, 4, 5, 7, 9, 10)
@@ -137,7 +138,7 @@ class StandaloneBuildTest {
                             }
                         assertEquals("$stepExpression $comparison ? 255 : 0", mark.need("Transform[@target='alpha']").attr("value"))
                     }
-                    assertEquals(13, ticks.all("PartDraw/Line").size)
+                    assertEquals(13, ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]/Line").size)
                     val arc = track.need("PartDraw/Arc")
                     val centerX = arc.attr("centerX").toDouble()
                     val centerY = arc.attr("centerY").toDouble()
@@ -167,11 +168,11 @@ class StandaloneBuildTest {
                     val major = lengths.indices.filter { lengths[it] > lengths.min() * 1.5 }
                     assertEquals(listOf(0, 3, 6, 9, 12), major)
                 } else {
-                    val ageMarks = ticks.all("PartDraw")
+                    val ageMarks = ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]")
                     assertEquals((1..10).map { "age-tick-$it" }, ageMarks.map { it.attr("name") })
                     // Ten half-minute intervals occupy the same centered angular bins
                     // as the regular ranged-value scale; no offset or doubled marks.
-                    val genericMarks = ranged.need("Group[@name='outer-$position-ticks']").all("PartDraw")
+                    val genericMarks = ranged.need("Group[@name='outer-$position-ticks']").all("PartDraw[not(contains(@name,'-local-gradient'))]")
                     assertEquals(ageMarks.size, genericMarks.size)
                     val rail = track.need("PartDraw/Arc")
                     val cx = rail.attr("centerX").toDouble()
@@ -280,6 +281,8 @@ class StandaloneBuildTest {
             assertEquals(first, order.take(5))
             val gauges = if (apex) listOf("upper_left", "upper_right", "lower_left", "lower_right") else listOf("upper_left", "upper_right", "lower_right")
             assertEquals(gauges.map { "outer_progress_$it" }, order.drop(5).take(gauges.size))
+            assertEquals("progressGradient", order[5 + gauges.size])
+            assertEquals("FALSE", configs.need("BooleanConfiguration[@id='progressGradient']").attr("defaultValue"))
             assertTrue(order.none { it in setOf("arcContent", "weatherLaunch", "progressBars", "glucoseColor", "batteryIndicator", "secondsMotion") })
             val graph = face.need("Scene/ComplicationSlot[@slotId='${if (apex) 7 else 8}']")
             assertEquals("FALSE", graph.attr("isCustomizable"))
