@@ -40,9 +40,10 @@ class SugarWearProgressGradientTest {
                     assertEquals("#FFFFFFFF", overlay.need("Line/Stroke").attr("color"))
                 }
             }
-            val centers = xml.all("Scene//Group").filter {
-                it.attr("name").matches(Regex("progress-(gradient|solid)-[456]|(inner-[45]|round(-goal)?)-(gradient|solid)"))
-            }
+            val centers =
+                xml.all("Scene//Group").filter {
+                    it.attr("name").matches(Regex("progress-(gradient|solid)-[456]|(inner-[45]|round(-goal)?)-(gradient|solid)"))
+                }
             assertEquals(if (face == "apex") 6 else 8, centers.size)
             for (group in centers) {
                 val alpha = group.need("Transform[@target='alpha']").attr("value")
@@ -66,11 +67,12 @@ class SugarWearProgressGradientTest {
                 if (overlays.isEmpty()) continue
                 tickGroups++
                 assertEquals(ticks.map { it.attr("name") + "-local-gradient" }, overlays.map { it.attr("name") }, face)
-                val strengths = overlays.map { overlay ->
-                    assertEquals("#FFFFFFFF", overlay.need("Line/Stroke").attr("color"))
-                    val value = overlay.need("Transform[@target='alpha']").attr("value")
-                    assertNotNull(alphaPattern.find(value)).groupValues[1].toDouble()
-                }
+                val strengths =
+                    overlays.map { overlay ->
+                        assertEquals("#FFFFFFFF", overlay.need("Line/Stroke").attr("color"))
+                        val value = overlay.need("Transform[@target='alpha']").attr("value")
+                        assertNotNull(alphaPattern.find(value)).groupValues[1].toDouble()
+                    }
                 assertEquals(0.0, strengths.first(), 0.000001)
                 assertEquals(0.4, strengths.last(), 0.000001)
                 assertTrue(strengths.zipWithNext().all { (a, b) -> a <= b }, face)
