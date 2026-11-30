@@ -248,4 +248,5 @@
   <string name="native_profile_polar">Polar</string>
   <string name="native_profile_aurora">Aurora</string>
   <string name="native_profile_solar">Solarsturm</string>
+<string name="progress_gradient_toggle">Farbverlauf</string>
 </resources>
