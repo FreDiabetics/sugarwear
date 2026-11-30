@@ -32,9 +32,12 @@ class SugarWearProgressGradientTest {
                         assertEquals(originalArc.attr(key), sweep.attr(key))
                     }
                     assertEquals("0 1", sweep.attr("positions"))
+                    assertEquals("#00FFFFFF #66FFFFFF", sweep.attr("colors"))
+                    assertEquals("#FFFFFFFF", arc.need("Stroke").attr("color"))
                     assertTrue(sweep.attr("endAngle").toDouble() - sweep.attr("startAngle").toDouble() < 360.0)
                 } else {
                     assertEquals(original.need("Line").attrs(), overlay.need("Line").attrs())
+                    assertEquals("#FFFFFFFF", overlay.need("Line/Stroke").attr("color"))
                 }
             }
             val centers = xml.all("Scene//Group").filter {
@@ -45,6 +48,51 @@ class SugarWearProgressGradientTest {
                 val alpha = group.need("Transform[@target='alpha']").attr("value")
                 val expected = if (group.attr("name").contains("gradient")) "255 : 0" else "0 : 255"
                 assertTrue(alpha.contains("[CONFIGURATION.progressGradient]") && alpha.endsWith(expected))
+            }
+        }
+    }
+
+    @Test
+    fun gradientsLiftRatherThanDarkenSelectedColors() {
+        for (face in listOf("apex", "orbit")) {
+            val xml = parseXml(root.resolve("watchfaces/$face/src/main/res/raw/watchface.xml"))
+            val tickPattern = Regex("(?:delta-tick|age-tick|tick)-[0-9]+")
+            val alphaPattern = Regex("[*] ([0-9.]+)[)] : 0$")
+            var tickGroups = 0
+            for (group in xml.all("Scene//Group")) {
+                val ticks = group.all("PartDraw").filter { tickPattern.matches(it.attr("name")) }
+                if (ticks.isEmpty()) continue
+                val overlays = group.all("PartDraw").filter { it.attr("name").endsWith("-local-gradient") && it.one("Line") != null }
+                if (overlays.isEmpty()) continue
+                tickGroups++
+                assertEquals(ticks.map { it.attr("name") + "-local-gradient" }, overlays.map { it.attr("name") }, face)
+                val strengths = overlays.map { overlay ->
+                    assertEquals("#FFFFFFFF", overlay.need("Line/Stroke").attr("color"))
+                    val value = overlay.need("Transform[@target='alpha']").attr("value")
+                    assertNotNull(alphaPattern.find(value)).groupValues[1].toDouble()
+                }
+                assertEquals(0.0, strengths.first(), 0.000001)
+                assertEquals(0.4, strengths.last(), 0.000001)
+                assertTrue(strengths.zipWithNext().all { (a, b) -> a <= b }, face)
+            }
+            assertTrue(tickGroups > 0, face)
+            for (gradient in xml.all("Scene//SweepGradient")) {
+                assertTrue(gradient.attr("colors") in setOf("#00FFFFFF #66FFFFFF", "#66FFFFFF #00FFFFFF"), face)
+            }
+            val fixed = xml.all("Scene//Group[@name='fixed-gradient-content']")
+            assertEquals(if (face == "apex") 3 else 4, fixed.size)
+            for (group in fixed) {
+                val base = group.need("PartDraw/Arc/Stroke").attr("color")
+                assertTrue(base.endsWith(if (face == "apex") ".1]" else ".2]"))
+                val gradient = group.need("PartDraw/Arc/Stroke/SweepGradient")
+                val overlay = gradient.parentNode.parentNode.parentNode as Element
+                assertTrue(overlay.attr("tintColor").isEmpty())
+                for (end in listOf("start", "end")) {
+                    assertEquals(base, group.need("PartDraw[@name='$end-rounded-cap-base']/Ellipse/Fill").attr("color"))
+                    val light = group.need("PartDraw[@name='$end-rounded-cap-light']")
+                    assertEquals("#FFFFFFFF", light.need("Ellipse/Fill").attr("color"))
+                    assertTrue(light.need("Transform[@target='alpha']").attr("value").startsWith("102 * "))
+                }
             }
         }
     }
