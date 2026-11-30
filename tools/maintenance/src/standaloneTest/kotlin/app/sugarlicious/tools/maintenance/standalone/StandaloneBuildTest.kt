@@ -179,6 +179,26 @@ class StandaloneBuildTest {
                     val start = rail.attr("startAngle").toDouble()
                     val end = rail.attr("endAngle").toDouble()
                     val step = (end - start) / ageMarks.size
+                    val halfGap = if (name == "apex") 3.5 else 3.0
+                    val halfGapText = if (name == "apex") "3.5" else "3"
+                    val boundary = "(103 + $step * $stepExpression)"
+                    val gapGroup = ranged.need("Group[@name='outer-$position-cgm-gap']")
+                    val remaining = gapGroup.need("PartDraw[@name='remaining-after']")
+                    assertEquals("$stepExpression > 0 && $stepExpression < 10 ? 77 : 0",
+                        remaining.need("Transform[@target='alpha']").attr("value"))
+                    assertEquals("$boundary + $halfGapText",
+                        remaining.need("Arc/Transform[@target='startAngle']").attr("value"))
+                    assertEquals("$boundary - ($stepExpression == 10 ? 0 : $halfGapText)",
+                        filledArc.need("Transform[@target='endAngle']").attr("value"))
+                    assertContains(marker.attr("value"), boundary)
+                    val markerY = indicator.need("PartDraw[@name='cgm-value-indicator']/Ellipse/Transform[@target='y']")
+                    assertContains(markerY.attr("value"), boundary)
+                    for (count in 1..9) {
+                        val filledLength = count * step - halfGap
+                        val mirroredRemainingLength = (end - start) - (10 - count) * step - halfGap
+                        assertTrue(filledLength > 0)
+                        assertEquals(filledLength, mirroredRemainingLength, 0.000001)
+                    }
                     ageMarks.zip(genericMarks).forEachIndexed { index, (ageMark, genericMark) ->
                         val ageLine = ageMark.need("Line")
                         val genericLine = genericMark.need("Line")
