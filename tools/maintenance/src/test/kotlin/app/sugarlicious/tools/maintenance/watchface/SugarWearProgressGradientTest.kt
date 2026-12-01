@@ -17,26 +17,22 @@ class SugarWearProgressGradientTest {
             assertEquals("FALSE", setting.attr("defaultValue"))
             val groups = xml.all("Scene//Group").filter { it.attr("name").startsWith("outer-") }
             val overlays = groups.flatMap { it.all("PartDraw") }.filter { it.attr("name").endsWith("-local-gradient") }
-            val minimumOverlayCount = if (face == "apex") 70 else 80
-            assertTrue(overlays.size > minimumOverlayCount, face)
-            if (face == "apex") {
-                val referenceGroups =
-                    xml.all("Scene/Group").filter {
-                        it.attr("name").matches(Regex("outer-(upper_left|lower_right)-(available-track|delta-scale|age-scale)"))
-                    }
-                assertEquals(4, referenceGroups.size)
-                for (group in referenceGroups) {
-                    assertTrue(group.all("PartDraw").none { it.attr("name").endsWith("-local-gradient") })
+            assertEquals(if (face == "apex") 78 else 68, overlays.size, face)
+            val referenceGroups =
+                xml.all("Scene/Group").filter {
+                    it.attr("name").matches(Regex("outer-(upper_left|lower_right)-(available-track|delta-scale|age-scale)"))
                 }
+            assertEquals(4, referenceGroups.size)
+            for (group in referenceGroups) {
+                assertTrue(group.all("PartDraw").none { it.attr("name").endsWith("-local-gradient") })
             }
+            val accent = if (face == "apex") "materialAccent" else "secondary"
             for (overlay in overlays) {
                 val original = assertNotNull(overlay.previousSibling as? Element)
                 assertEquals(original.attr("name") + "-local-gradient", overlay.attr("name"))
-                if (face == "apex") {
-                    assertEquals("[CONFIGURATION.materialAccent.1]", overlay.attr("tintColor"))
-                    val stroke = original.need("Arc/Stroke | Line/Stroke")
-                    assertTrue(stroke.attr("color").endsWith(".0]") || stroke.attr("color").endsWith(".2]"))
-                }
+                assertEquals("[CONFIGURATION.$accent.1]", overlay.attr("tintColor"))
+                val stroke = original.need("Arc/Stroke | Line/Stroke")
+                assertTrue(stroke.attr("color").endsWith(".0]") || stroke.attr("color").endsWith(".2]"))
                 assertTrue(overlay.need("Transform[@target='alpha']").attr("value").contains("[CONFIGURATION.progressGradient]"))
                 val arc = overlay.one("Arc")
                 if (arc != null) {
@@ -48,7 +44,7 @@ class SugarWearProgressGradientTest {
                         assertEquals(originalArc.attr(key), sweep.attr(key))
                     }
                     assertEquals("0 1", sweep.attr("positions"))
-                    assertEquals(if (face == "apex") "#00FFFFFF #A0FFFFFF" else "#00FFFFFF #66FFFFFF", sweep.attr("colors"))
+                    assertEquals("#00FFFFFF #A0FFFFFF", sweep.attr("colors"))
                     assertEquals("#FFFFFFFF", arc.need("Stroke").attr("color"))
                     assertTrue(sweep.attr("endAngle").toDouble() - sweep.attr("startAngle").toDouble() < 360.0)
                 } else {
@@ -90,30 +86,26 @@ class SugarWearProgressGradientTest {
                         assertNotNull(alphaPattern.find(value)).groupValues[1].toDouble()
                     }
                 assertEquals(0.0, strengths.first(), 0.000001)
-                assertEquals(if (face == "apex") 0.55 else 0.4, strengths.last(), 0.000001)
+                assertEquals(0.55, strengths.last(), 0.000001)
                 assertTrue(strengths.zipWithNext().all { (a, b) -> a <= b }, face)
             }
             assertTrue(tickGroups > 0, face)
-            for (gradient in xml.all("Scene//SweepGradient")) {
-                val colors = if (face == "apex") setOf("#00FFFFFF #A0FFFFFF", "#00FFFFFF #99FFFFFF") else setOf("#00FFFFFF #66FFFFFF", "#66FFFFFF #00FFFFFF")
-                assertTrue(gradient.attr("colors") in colors, face)
-            }
             val fixed = xml.all("Scene//Group[@name='fixed-gradient-content']")
             assertEquals(if (face == "apex") 3 else 4, fixed.size)
             for (group in fixed) {
                 val base = group.need("PartDraw/Arc/Stroke").attr("color")
                 assertTrue(base.endsWith(if (face == "apex") ".1]" else ".2]"))
                 val gradient = group.need("PartDraw/Arc/Stroke/SweepGradient")
+                assertTrue(gradient.attr("colors") in setOf("#00FFFFFF #99FFFFFF", "#99FFFFFF #00FFFFFF"), face)
                 val overlay = gradient.parentNode.parentNode.parentNode as Element
-                val tint = if (face == "apex") base.replace(".1]", ".0]") else ""
+                val tint = if (face == "apex") base.replace(".1]", ".0]") else base.replace(".2]", ".1]")
                 assertEquals(tint, overlay.attr("tintColor"))
                 for (end in listOf("start", "end")) {
                     assertEquals(base, group.need("PartDraw[@name='$end-rounded-cap-base']/Ellipse/Fill").attr("color"))
                     val light = group.need("PartDraw[@name='$end-rounded-cap-light']")
                     assertEquals("#FFFFFFFF", light.need("Ellipse/Fill").attr("color"))
                     assertEquals(tint, light.attr("tintColor"))
-                    val alpha = if (face == "apex") "153" else "102"
-                    assertTrue(light.need("Transform[@target='alpha']").attr("value").startsWith("$alpha * "))
+                    assertTrue(light.need("Transform[@target='alpha']").attr("value").startsWith("153 * "))
                 }
             }
         }
