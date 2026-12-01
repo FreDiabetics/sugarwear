@@ -9,7 +9,6 @@ import app.sugarlicious.model.Trend
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -117,34 +116,13 @@ class CgmCollectorGraphViewTest {
     }
 
     @Test
-    fun `first high reading turns on configured high area`() {
-        val oneHigh = render(listOf(reading("1", 166.0, now)))
-        val twoHigh =
-            render(
-                listOf(
-                    reading("1", 166.0, now - 5 * 60_000L),
-                    reading("2", 171.0, now),
-                ),
-            )
-
-        val x = 137
-        val y = 12
-        assertEquals(highArea, oneHigh.getPixel(x, y))
-        assertEquals(highArea, twoHigh.getPixel(x, y))
-    }
-
-    @Test
-    fun `return to target immediately removes high area`() {
-        val graph =
-            render(
-                listOf(
-                    reading("1", 166.0, now - 10 * 60_000L),
-                    reading("2", 171.0, now - 5 * 60_000L),
-                    reading("3", 150.0, now),
-                ),
-            )
-
-        assertNotEquals(highArea, graph.getPixel(137, 12))
+    fun `high and low excursions leave the plot background neutral`() {
+        for (values in listOf(listOf(166.0), listOf(166.0, 171.0), listOf(68.0), listOf(68.0, 63.0))) {
+            val readings = values.mapIndexed { index, value -> reading("$index", value, now - index * 5 * 60_000L) }
+            val graph = render(readings)
+            assertEquals(background, graph.getPixel(137, 12))
+            assertEquals(background, graph.getPixel(137, 120))
+        }
     }
 
     @Test
@@ -210,8 +188,8 @@ class CgmCollectorGraphViewTest {
     }
 
     @Test
-    fun `scale and age contrast follows rendered high area including transparency`() {
-        for ((area, expected) in listOf(Color.YELLOW to Color.BLACK, Color.DKGRAY to Color.WHITE, 0x10FFFF00 to Color.WHITE)) {
+    fun `scale and age contrast ignores configured excursion colors`() {
+        for (area in listOf(Color.YELLOW, Color.DKGRAY, 0x10FFFF00)) {
             val palette =
                 CgmAppearancePalette(
                     CgmAppearanceRole.entries.associateWith {
@@ -224,7 +202,7 @@ class CgmCollectorGraphViewTest {
                 )
             var actual: Int? = null
             render(listOf(reading("high", 210.0, now)), 3, now, palette) { actual = it }
-            assertEquals("High-area color $area", expected, actual)
+            assertEquals("High-area color $area", Color.WHITE, actual)
             render(listOf(reading("target", 110.0, now)), 3, now, palette) { actual = it }
             assertEquals("Target reading must remove high-area contrast", Color.WHITE, actual)
         }
@@ -299,6 +277,7 @@ class CgmCollectorGraphViewTest {
             CgmAppearanceRole.entries.associateWith { it.defaultArgb }.toMutableMap().apply {
                 this[CgmAppearanceRole.GRAPH_BACKGROUND] = background
                 this[CgmAppearanceRole.GRAPH_HIGH_AREA] = highArea
+                this[CgmAppearanceRole.GRAPH_LOW_AREA] = Color.BLUE
                 this[CgmAppearanceRole.GRAPH_TARGET_AREA] = Color.rgb(88, 88, 88)
                 this[CgmAppearanceRole.GRAPH_HIGH_LINE] = Color.YELLOW
                 this[CgmAppearanceRole.GRAPH_LOW_LINE] = Color.RED

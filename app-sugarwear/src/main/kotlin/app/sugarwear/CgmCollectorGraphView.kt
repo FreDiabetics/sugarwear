@@ -9,9 +9,7 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewOutlineProvider
-import app.sugarlicious.model.CgmGraphPolicy
 import app.sugarlicious.model.GraphTimeWindow
-import app.sugarlicious.model.RangeExcursion
 import app.sugarlicious.model.RelativeGraphTimeAxis
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.uishared.SharedWearCgmGraphRenderer
@@ -116,23 +114,7 @@ internal class CgmCollectorGraphView
                 ) ?: return
             // Match the surface underneath the centre of the scale/age control.
             val labelY = (CgmGraphOverlayStyle.INSET_DP + CgmGraphOverlayStyle.MIN_HEIGHT_DP / 2f) * density
-            val visibleHistory =
-                input.history.filter {
-                    it.measuredAtEpochMs in input.timeWindow.startEpochMs..input.timeWindow.endEpochMs &&
-                        !app.sugarlicious.model.CgmGraphHistoryPresentation
-                            .isRetired(it, input.activeIdentity)
-                }
-            val area =
-                when {
-                    labelY in metrics.highY..metrics.lowY -> input.palette.targetArea
-                    labelY < metrics.highY &&
-                        input.style.rangeBackgroundEnabled &&
-                        CgmGraphPolicy.rangeExcursion(visibleHistory, input.thresholds) == RangeExcursion.HIGH -> input.palette.highArea
-                    labelY > metrics.lowY &&
-                        input.style.rangeBackgroundEnabled &&
-                        CgmGraphPolicy.rangeExcursion(visibleHistory, input.thresholds) == RangeExcursion.LOW -> input.palette.lowArea
-                    else -> Color.TRANSPARENT
-                }
+            val area = if (labelY in metrics.highY..metrics.lowY) input.palette.targetArea else Color.TRANSPARENT
             val color = graphTextContrast(input.palette.background, area)
             if (headerColor != color) {
                 headerColor = color

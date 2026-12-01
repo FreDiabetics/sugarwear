@@ -81,6 +81,8 @@ class WatchfaceGraphPopupViewTest {
                 }
             val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             view.draw(Canvas(image))
+            assertEquals(Color.BLACK, image.getPixel(20, 40))
+            assertEquals(Color.BLACK, image.getPixel(20, image.height - 35))
             val centers =
                 listOf(20..84, 105..182, 198..255).map { columns ->
                     val rows = (25 until image.height).filter { y -> columns.any { x -> image.getPixel(x, y) == Color.CYAN } }

@@ -376,6 +376,7 @@ class CgmAppearanceStore(
     fun inAppGraphStyle(): SharedWearCgmGraphStyle =
         DirectToWatchGraphDefaults.style().copy(
             scaleEndpointsEnabled = true,
+            rangeBackgroundEnabled = false,
             timeAxisBottomInsetDp = 3f,
             historicalDotOutlineEnabled = historicalDotOutlineEnabled(),
             currentDotOutlineEnabled = true,
