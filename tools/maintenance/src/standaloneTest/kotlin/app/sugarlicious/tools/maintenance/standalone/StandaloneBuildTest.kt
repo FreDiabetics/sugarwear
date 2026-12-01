@@ -106,7 +106,7 @@ class StandaloneBuildTest {
                 val inactiveMarks = face.need("Scene/Group[@name='outer-$position-$scaleType-scale']").all("PartDraw[not(contains(@name,'-local-gradient'))]")
                 val activeMarks = ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]")
                 assertEquals(activeMarks.map { it.attr("name") }, inactiveMarks.map { it.attr("name") })
-                inactiveMarks.zip(activeMarks).forEachIndexed { index, (inactive, active) ->
+                inactiveMarks.zip(activeMarks).forEach { (inactive, active) ->
                     assertEquals("77", inactive.attr("alpha"))
                     val short = inactive.need("Line")
                     val filled = active.need("Line")
@@ -114,17 +114,12 @@ class StandaloneBuildTest {
                     assertEquals(filled.attr("endY"), short.attr("endY"))
                     val dx = short.attr("endX").toDouble() - short.attr("startX").toDouble()
                     val dy = short.attr("endY").toDouble() - short.attr("startY").toDouble()
-                    val expectedLength =
-                        if (id == "10" && index == 6) {
-                            val filledDx = filled.attr("endX").toDouble() - filled.attr("startX").toDouble()
-                            val filledDy = filled.attr("endY").toDouble() - filled.attr("startY").toDouble()
-                            kotlin.math.hypot(filledDx, filledDy)
-                        } else {
-                            2 * short.need("Stroke").attr("thickness").toDouble()
-                        }
+                    val expectedLength = 2 * short.need("Stroke").attr("thickness").toDouble()
                     assertEquals(expectedLength, kotlin.math.hypot(dx, dy), 0.001)
                 }
                 if (id == "10") {
+                    val deltaScale = face.need("Scene/Group[@name='outer-$position-delta-scale']")
+                    assertTrue(deltaScale.all("PartDraw[contains(@name,'-local-gradient')]").isEmpty())
                     val marks = ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]")
                     assertEquals(13, marks.size)
                     assertEquals((0..12).map { "delta-tick-$it" }, marks.map { it.attr("name") })
