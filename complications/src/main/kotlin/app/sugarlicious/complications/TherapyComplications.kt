@@ -754,7 +754,6 @@ abstract class TherapyComplicationService(
                 semicircle = true,
                 maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(this),
                 displayUnit = DirectToWatchPreferences.glucoseUnit(this),
-                showMaximum = true,
                 inRangeColor = if (layer == app.sugarlicious.uishared.WatchfaceGraphLayer.ALL) null else Color.WHITE,
                 layer = layer,
                 activeIdentity =

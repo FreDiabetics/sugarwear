@@ -47,6 +47,22 @@ class CgmCollectorGraphViewTest {
     }
 
     @Test
+    fun `in app scale places both gray endpoints below the rounded edge in one column`() {
+        val bitmap = render(listOf(reading("1", 120.0, now)))
+        val gray = Color.rgb(160, 160, 160)
+
+        fun columns(rows: IntRange) =
+            (330 until bitmap.width).filter { x ->
+                rows.any { y -> bitmap.getPixel(x, y) == gray }
+            }
+
+        val top = columns(15..42)
+        val bottom = columns(90..126)
+        assertTrue(top.isNotEmpty() && bottom.isNotEmpty())
+        assertTrue(kotlin.math.abs(top.first() - bottom.first()) <= 3)
+    }
+
+    @Test
     fun `range fill in label gutter uses configured focus opacity`() {
         val graph =
             render(

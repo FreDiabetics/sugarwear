@@ -238,7 +238,7 @@ class WatchfaceCgmGraphRendererTest {
     }
 
     @Test
-    fun `chosen ceiling stays visible on an empty popup in the right column`() {
+    fun `empty popup shows both muted scale endpoints in the same right column`() {
         fun image(maximum: Int): Bitmap {
             val result = Bitmap.createBitmap(320, 220, Bitmap.Config.ARGB_8888)
             WatchfaceCgmGraphRenderer.render(
@@ -258,8 +258,15 @@ class WatchfaceCgmGraphRendererTest {
         val low = image(200)
         assertTrue(!high.sameAs(low))
         for (image in listOf(high, low)) {
-            assertTrue((270 until image.width).any { x -> (0 until 40).any { y -> Color.alpha(image.getPixel(x, y)) > 128 } })
-            assertTrue((0 until image.width).all { x -> (45 until image.height).all { y -> Color.alpha(image.getPixel(x, y)) == 0 } })
+            fun ink(rows: IntRange) =
+                (250 until image.width).filter { x ->
+                    rows.any { y -> image.getPixel(x, y) == Color.rgb(160, 160, 160) }
+                }
+            val top = ink(18..46)
+            val bottom = ink(175..210)
+            assertTrue(top.isNotEmpty() && bottom.isNotEmpty())
+            assertTrue(kotlin.math.abs(top.first() - bottom.first()) <= 3)
+            assertTrue((0 until image.width).all { x -> (55..165).all { y -> Color.alpha(image.getPixel(x, y)) == 0 } })
         }
     }
 

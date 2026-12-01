@@ -1064,7 +1064,7 @@ open class DirectToWatchGraphComplication : DirectToWatchComplicationService() {
         val baseStyle = DirectToWatchPreferences.graphStyle(this)
         val graphStyle =
             baseStyle.copy(
-                maximumScaleEnabled = true,
+                maximumScaleEnabled = false,
                 axisTextSizeSp = baseStyle.axisTextSizeSp * if (DirectToWatchPreferences.scaleSizeEnabled(this)) DirectToWatchPreferences.scaleSizePercent(this) / 100f else 1f,
                 timeAxisVisible = !ambient,
                 timeHoursBold = false,

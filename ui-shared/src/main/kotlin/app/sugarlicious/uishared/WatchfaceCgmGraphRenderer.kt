@@ -62,7 +62,7 @@ object WatchfaceCgmGraphRenderer {
                         it.measuredAtEpochMs in displayWindow.startEpochMs..displayWindow.endEpochMs
                 }.sortedBy(GlucoseSample::measuredAtEpochMs)
                 .distinctBy { listOf(it.sensorId, it.sessionId, it.source, it.measuredAtEpochMs) }
-        val drawMaximum = showMaximum && layer != WatchfaceGraphLayer.IN_RANGE
+        val drawMaximum = showMaximum && !semicircle && layer != WatchfaceGraphLayer.IN_RANGE
         if (samples.isEmpty() && !drawMaximum) return
 
         // The user-selected bounds do not change as history or sensor sessions change.
@@ -79,13 +79,25 @@ object WatchfaceCgmGraphRenderer {
             }
 
         fun labelText(value: Double) = TherapyDisplayFormatter.glucose(value, displayUnit)
-        val maximumLabel = labelText(WearCgmGraphScale.normalizeMaximumMgDl(maximumMgDl).toDouble())
+        val scaleMinimum = WearCgmGraphScale.MINIMUM_MG_DL
+        val scaleMaximum = WearCgmGraphScale.normalizeMaximumMgDl(maximumMgDl).toDouble()
+        val maximumLabel = labelText(scaleMaximum)
+        val minimumLabel = labelText(scaleMinimum)
+        val endpointPaint =
+            Paint(label).apply {
+                SystemTypography.apply(this, emphasized = false)
+                textAlign = Paint.Align.LEFT
+                this.color = graphScaleEndpointColor(Color.BLACK)
+            }
         val labelHeight = label.descent() - label.ascent() + 4f * unit
+        val endpointBaselineOffset = -(endpointPaint.ascent() + endpointPaint.descent()) / 2f
+        val maximumBaseline = labelHeight + 3f * unit + endpointBaselineOffset
+        val minimumBaseline = height - labelHeight + endpointBaselineOffset
         val top =
             if (semicircle) {
                 height * .36f
             } else if (popupLabels) {
-                if (showMaximum) 2f * labelHeight else labelHeight
+                if (drawMaximum) 2.5f * labelHeight else labelHeight
             } else {
                 0f
             }
@@ -100,7 +112,12 @@ object WatchfaceCgmGraphRenderer {
         val left = inset
         val bottom =
             when {
-                popupLabels -> height - labelHeight
+                popupLabels -> {
+                    val ordinaryBottom = height - labelHeight
+                    val lowRatio = WearCgmGraphScale.ratio(thresholds.lowMgDl, maximumMgDl).toFloat()
+                    val lowY = ordinaryBottom - lowRatio * (ordinaryBottom - top)
+                    if (drawMaximum && lowY + labelHeight > height - 1.5f * labelHeight) height - 2.5f * labelHeight else ordinaryBottom
+                }
                 semicircle -> {
                     val usualBottom = height * .92f
                     val lowY = usualBottom - WearCgmGraphScale.ratio(thresholds.lowMgDl, maximumMgDl).toFloat() * (usualBottom - top)
@@ -126,6 +143,7 @@ object WatchfaceCgmGraphRenderer {
         val visibleThresholds =
             listOf(thresholds.highMgDl to 184, thresholds.lowMgDl to 120)
                 .filter { (value, _) -> WearCgmGraphScale.contains(value, maximumMgDl) }
+                .filterNot { (value, _) -> drawMaximum && (value == scaleMinimum || value == scaleMaximum) }
         val popupColumnLeft =
             if (popupLabels) {
                 val cornerRadius = width * .13f
@@ -144,9 +162,11 @@ object WatchfaceCgmGraphRenderer {
                         cornerInsetAt(labelBaseline(value, ink))
                     } ?: 0f
                 val limitWidth = visibleThresholds.maxOfOrNull { (value, _) -> label.measureText(labelText(value)) } ?: 0f
-                label.getTextBounds(maximumLabel, 0, maximumLabel.length, ink)
-                val widest = if (drawMaximum) maxOf(limitWidth, label.measureText(maximumLabel)) else limitWidth
-                val cornerInset = if (drawMaximum) maxOf(limitInset, cornerInsetAt(labelHeight - 2f * unit)) else limitInset
+                val widest = if (drawMaximum) maxOf(limitWidth, endpointPaint.measureText(maximumLabel), endpointPaint.measureText(minimumLabel)) else limitWidth
+                endpointPaint.getTextBounds(maximumLabel, 0, maximumLabel.length, ink)
+                val upperInset = cornerInsetAt(maximumBaseline)
+                endpointPaint.getTextBounds(minimumLabel, 0, minimumLabel.length, ink)
+                val cornerInset = if (drawMaximum) maxOf(limitInset, upperInset, cornerInsetAt(minimumBaseline)) else limitInset
                 width - cornerInset - widest - 2f * unit
             } else {
                 width.toFloat()
@@ -161,11 +181,8 @@ object WatchfaceCgmGraphRenderer {
             return Color.argb(Color.alpha(color), (Color.red(color) * tone).roundToInt(), (Color.green(color) * tone).roundToInt(), (Color.blue(color) * tone).roundToInt())
         }
         if (drawMaximum) {
-            label.color = color
-            label.textAlign = if (popupLabels) Paint.Align.LEFT else Paint.Align.CENTER
-            val labelX = if (popupLabels) popupColumnLeft else width / 2f
-            val baseline = (if (popupLabels) labelHeight else top) - 2f * unit
-            canvas.drawText(maximumLabel, labelX, baseline, label)
+            canvas.drawText(maximumLabel, popupColumnLeft, maximumBaseline, endpointPaint)
+            canvas.drawText(minimumLabel, popupColumnLeft, minimumBaseline, endpointPaint)
         }
         if (samples.isEmpty()) return
         if (targetLines && layer != WatchfaceGraphLayer.IN_RANGE) {
