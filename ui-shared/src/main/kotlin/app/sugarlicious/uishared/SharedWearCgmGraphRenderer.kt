@@ -301,6 +301,16 @@ object SharedWearCgmGraphRenderer {
             if (highLayoutScale?.includes(thresholds.highMgDl) == true && dotInset + (1f - highRatio) * ordinaryHeight < highReserve) maxOf(dotInset, highReserve) else dotInset
         val bottomReserve =
             when {
+                compact && style.timeAxisEnabled && style.timeAxisVisible -> {
+                    if (lowRatio > 0f && lowRatio < 1f) {
+                        val labelSpace = 1.3f * labelHeight
+                        val spaceInsidePlot = lowRatio * (visualBottom - top)
+                        val spaceBelowPlot = (labelSpace - spaceInsidePlot) / (1f - lowRatio)
+                        minOf(maxOf(dotInset, spaceBelowPlot), visualBottom / 3f)
+                    } else {
+                        dotInset
+                    }
+                }
                 compact -> minOf(1.5f * labelHeight, visualBottom / 3f)
                 yScale.includes(thresholds.lowMgDl) && dotInset + lowRatio * (visualBottom - dotInset - top) < endpointSpacing -> minOf(endpointSpacing, visualBottom / 3f)
                 else -> dotInset
@@ -561,18 +571,21 @@ object SharedWearCgmGraphRenderer {
             val baselineOffset = -(endpointText.ascent() + endpointText.descent()) / 2f
             canvas.drawText(maximumLabel, columnX, 1.15f * labelHeight + baselineOffset, endpointText)
             val preferredBaseline = visual.bottom - 0.75f * labelHeight + baselineOffset
+            val minimumInk = endpointText.graphLabelInk(minimumLabel)
+            val baselineAboveTimeAxis = visual.bottom - dp(1f) - minimumInk.bottom
             val minimumBaseline =
-                if (input.compactLowRange) {
-                    val lowLabelBottom =
-                        if (metrics.yScale.includes(input.thresholds.lowMgDl) && input.thresholds.lowMgDl != scaleMinimum) {
-                            targetLabelBaseline(metrics.lowY, false, density, targetText, input.style) + targetText.graphLabelInk(lowLabel).bottom
-                        } else {
-                            plot.bottom
-                        }
-                    val ink = endpointText.graphLabelInk(minimumLabel)
-                    minOf(visual.bottom - dp(1f) - ink.bottom, maxOf(plot.bottom, lowLabelBottom) + dp(1f) - ink.top)
-                } else {
-                    preferredBaseline
+                when {
+                    !input.compactLowRange -> preferredBaseline
+                    input.style.timeAxisEnabled && input.style.timeAxisVisible -> baselineAboveTimeAxis
+                    else -> {
+                        val lowLabelBottom =
+                            if (metrics.yScale.includes(input.thresholds.lowMgDl) && input.thresholds.lowMgDl != scaleMinimum) {
+                                targetLabelBaseline(metrics.lowY, false, density, targetText, input.style) + targetText.graphLabelInk(lowLabel).bottom
+                            } else {
+                                plot.bottom
+                            }
+                        minOf(baselineAboveTimeAxis, maxOf(plot.bottom, lowLabelBottom) + dp(1f) - minimumInk.top)
+                    }
                 }
             canvas.drawText(minimumLabel, columnX, minimumBaseline, endpointText)
         } else if (input.style.maximumScaleEnabled) {
