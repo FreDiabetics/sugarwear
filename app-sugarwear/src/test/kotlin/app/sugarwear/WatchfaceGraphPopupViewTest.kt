@@ -1,0 +1,72 @@
+package app.sugarwear
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
+import app.sugarlicious.model.CgmThresholds
+import app.sugarlicious.model.DataSourceId
+import app.sugarlicious.sensor.protocol.CgmPersistedState
+import app.sugarlicious.sensor.protocol.CgmReading
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class WatchfaceGraphPopupViewTest {
+    @Test
+    fun `editor colors use popup range settings while guide lines use display thresholds`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val displayThresholds = CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0)
+        assertTrue(CgmDirectToWatchSettingsStore(context).saveThresholds(displayThresholds))
+        val colorStore = CgmGraphColorStore(context)
+        val now = 50_000_000L
+        val samples = listOf(reading(165.0, now - 60 * 60_000L), reading(165.0, now))
+        val snapshot = CgmOverviewSnapshot(CgmPersistedState(), false, samples, null)
+        val target = requireNotNull(GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/orbit?color=FFFFFF00&inRange=FFFF00FF&outline=FF00FFFF")))
+        val view =
+            WatchfaceGraphPopupView(context, target).apply {
+                layout(0, 0, 320, 220)
+                update(CgmOverviewState(snapshot, now))
+            }
+
+        fun render(pointHigh: Double): Bitmap {
+            colorStore.saveThresholds(displayThresholds.copy(highMgDl = pointHigh))
+            val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(image))
+            return image
+        }
+
+        fun containsColor(image: Bitmap, columns: IntRange, color: Int) =
+            columns.any { x -> (40..180).any { y -> image.getPixel(x, y) == color } }
+
+        val inRange = render(180.0)
+        val outside = render(160.0)
+        for (columns in listOf(50..150, 210..310)) {
+            assertTrue("Editor in-range color on dot or ring", containsColor(inRange, columns, Color.MAGENTA))
+            assertTrue("Editor base color on dot or ring", containsColor(outside, columns, Color.YELLOW))
+        }
+        val highGuide = Color.rgb(184, 184, 0)
+        val guideRows = (0 until view.height).filter { inRange.getPixel(20, it) == highGuide }
+        assertTrue(guideRows.isNotEmpty())
+        assertEquals(guideRows, (0 until view.height).filter { outside.getPixel(20, it) == highGuide })
+    }
+
+    private fun reading(value: Double, measuredAt: Long) =
+        CgmReading(
+            id = "popup-$measuredAt",
+            source = DataSourceId.DEXCOM_G7_WATCH,
+            sensorId = "sensor",
+            sessionId = "session",
+            glucoseMgDl = value,
+            timestampEpochMs = measuredAt,
+            receivedAtEpochMs = measuredAt,
+        )
+}

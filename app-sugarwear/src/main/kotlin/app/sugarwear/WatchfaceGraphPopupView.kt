@@ -62,6 +62,7 @@ internal class WatchfaceGraphPopupView(
     context: Context,
     private val target: GraphPopupTarget,
 ) : View(context) {
+    private val pointColorStore = CgmGraphColorStore(context)
     private var state = CgmOverviewState()
     private var samples: List<GlucoseSample> = emptyList()
     private val border =
@@ -119,6 +120,7 @@ internal class WatchfaceGraphPopupView(
             maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(context),
             displayUnit = DirectToWatchPreferences.glucoseUnit(context),
             showMaximum = true,
+            pointColorThresholds = pointColorStore.readThresholds(),
             activeIdentity = state.snapshot?.activeHistoryIdentity?.let { (sensor, session) -> CgmGraphSensorIdentity(DataSourceId.DEXCOM_G7_WATCH, sensor, session) },
         )
         if (message != null) {

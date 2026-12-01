@@ -50,6 +50,7 @@ object WatchfaceCgmGraphRenderer {
         maximumMgDl: Int = WearCgmGraphScale.MAXIMUM_MG_DL.toInt(),
         displayUnit: GlucoseUnit = GlucoseUnit.MG_DL,
         showMaximum: Boolean = false,
+        pointColorThresholds: CgmThresholds = thresholds,
     ) {
         if (width <= 0 || height <= 0 || !thresholds.isValid) return
         val displayWindow = GraphTimeWindow.live(window.endEpochMs, 5_400_000L)
@@ -223,11 +224,11 @@ object WatchfaceCgmGraphRenderer {
         val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
 
         fun pointColor(value: Double): Int {
-            if (inRangeColor != null) return if (WatchfaceGraphLayer.IN_RANGE.accepts(value, thresholds)) inRangeColor else color
+            if (inRangeColor != null) return if (WatchfaceGraphLayer.IN_RANGE.accepts(value, pointColorThresholds)) inRangeColor else color
             val tone =
                 when {
-                    value < thresholds.lowMgDl -> 120
-                    value > thresholds.highMgDl -> 184
+                    value < pointColorThresholds.lowMgDl -> 120
+                    value > pointColorThresholds.highMgDl -> 184
                     else -> 255
                 }
             return toneColor(tone)
