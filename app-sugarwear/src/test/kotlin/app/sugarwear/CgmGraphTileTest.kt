@@ -48,6 +48,32 @@ class CgmGraphTileTest {
         }
     }
 
+    @Test fun `graph maximum survives store recreation and changes the tile cache key`() {
+        val settings = CgmDirectToWatchSettingsStore(context)
+        val palette = CgmAppearanceStore(context).load()
+        val snapshot = CgmGraphTileSnapshot(emptyList(), palette, CgmStatusPillState.CONNECTED, 2, now)
+        listOf(200, 250, 300, 350, 400).forEach { maximum ->
+            settings.saveGraphMaximumMgDl(maximum)
+            val recreated = CgmDirectToWatchSettingsStore(context)
+            assertEquals(maximum, recreated.graphMaximumMgDl())
+            assertEquals(maximum, cgmSharedGraphInput(emptyList(), palette, recreated, 2, now).maximumMgDl)
+            val changed = snapshot.copy(maximumMgDl = maximum)
+            assertEquals(maximum, cgmGraphTileGraphInput(changed, recreated).maximumMgDl)
+            if (maximum != snapshot.maximumMgDl) assertTrue(changed.resourceVersion != snapshot.resourceVersion)
+        }
+    }
+
+    @Test fun `in app graph settings target is visually empty and accessible`() {
+        var opened = false
+        val target = cgmGraphMaximumSettingsButton(context) { opened = true }
+        assertEquals(null, target.background)
+        assertEquals("", target.text.toString())
+        assertEquals(context.getString(R.string.cgm_graph_maximum_title), target.contentDescription)
+        assertTrue(target.isClickable)
+        assertTrue(target.performClick())
+        assertTrue(opened)
+    }
+
     @Test fun `graph tile header contains scale and latest CGM age`() {
         assertEquals("Verlauf 2h · 3m", cgmGraphTileHeaderLabel(2, now - 3 * 60_000L, now))
         assertEquals("Verlauf 2h", cgmGraphTileHeaderLabel(2, null, now))

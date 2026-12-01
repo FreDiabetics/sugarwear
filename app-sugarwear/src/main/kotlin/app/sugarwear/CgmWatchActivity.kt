@@ -1,6 +1,7 @@
 package app.sugarwear
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -12,6 +13,7 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -44,8 +46,23 @@ import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import app.sugarlicious.sensor.protocol.CgmSensorState
 import app.sugarlicious.uishared.TrendDrawableResources
+import app.sugarlicious.uishared.WearCgmGraphScale
+import app.sugarlicious.uishared.WearSettingsUi
 import app.sugarlicious.uishared.centerOnGlucoseMetadata
 import kotlin.math.roundToInt
+
+internal fun cgmGraphMaximumSettingsButton(context: Context, action: () -> Unit): Button =
+    Button(context).apply {
+        background = null
+        stateListAnimator = null
+        text = ""
+        contentDescription = context.getString(R.string.cgm_graph_maximum_title)
+        tag = "graph-maximum-settings"
+        isFocusable = true
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        setPadding(0, 0, 0, 0)
+        setOnClickListener { action() }
+    }
 
 internal fun nextDirectGraphHours(current: Int): Int {
     val options = CgmDirectToWatchSettingsStore.HOUR_OPTIONS
@@ -1272,7 +1289,37 @@ class CgmWatchActivity : ComponentActivity() {
                     )
                 }
             addView(graphView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 150.dp))
+            addView(
+                cgmGraphMaximumSettingsButton(this@CgmWatchActivity) { showGraphMaximumSettings() },
+                FrameLayout.LayoutParams(48.dp, 48.dp, Gravity.TOP or Gravity.END),
+            )
         }
+    }
+
+    private fun showGraphMaximumSettings() {
+        val palette = appearanceStore.load()
+        val current = directSettings.graphMaximumMgDl()
+        lateinit var dialog: android.app.Dialog
+        val choices =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                WearCgmGraphScale.maximumOptionsMgDl.forEach { maximum ->
+                    addView(
+                        WearSettingsUi.choice(
+                            context,
+                            getString(R.string.cgm_graph_maximum_option, maximum),
+                            selected = maximum == current,
+                            accent = palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY),
+                            surface = palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE),
+                        ) {
+                            directSettings.saveGraphMaximumMgDl(maximum)
+                            updateGraphOnly()
+                            dialog.dismiss()
+                        },
+                    )
+                }
+            }
+        dialog = showCgmSettingsDialog(getString(R.string.cgm_graph_maximum_title), content = choices)
     }
 
     private fun advanceGraphScale(current: Int) {

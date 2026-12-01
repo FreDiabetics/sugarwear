@@ -7,10 +7,10 @@ import android.graphics.RectF
 import app.sugarlicious.model.CgmGraphHistoryPresentation
 import app.sugarlicious.model.CgmGraphPolicy
 import app.sugarlicious.model.CgmGraphSensorIdentity
+import app.sugarlicious.model.CgmGraphYScale
 import app.sugarlicious.model.CgmQuality
 import app.sugarlicious.model.CgmRangeClass
 import app.sugarlicious.model.CgmThresholds
-import app.sugarlicious.model.GlucoseGraphScale
 import app.sugarlicious.model.GlucosePrediction
 import app.sugarlicious.model.GlucoseSample
 import app.sugarlicious.model.GraphAxisLayoutSpec
@@ -96,11 +96,18 @@ object DirectToWatchGraphDefaults {
         )
 }
 
-/** One canonical glucose Y scale for Mobile, SugarWear, Wear, complications and previews. */
+/** SugarWear display bounds are independent of history and stored in mg/dL. */
 object WearCgmGraphScale {
-    const val MAXIMUM_MG_DL = 400.0
+    const val MINIMUM_MG_DL = CgmGraphYScale.DEFAULT_MINIMUM_MG_DL
+    const val MAXIMUM_MG_DL = CgmGraphYScale.DEFAULT_MAXIMUM_MG_DL
+    val maximumOptionsMgDl = listOf(200, 250, 300, 350, 400)
 
-    fun ratio(valueMgDl: Double): Double = GlucoseGraphScale.ratio(valueMgDl)
+    fun normalizeMaximumMgDl(value: Int): Int = value.takeIf { it in maximumOptionsMgDl } ?: MAXIMUM_MG_DL.toInt()
+
+    fun contains(valueMgDl: Double, maximumMgDl: Int): Boolean = valueMgDl in MINIMUM_MG_DL..normalizeMaximumMgDl(maximumMgDl).toDouble()
+
+    fun ratio(valueMgDl: Double, maximumMgDl: Int = MAXIMUM_MG_DL.toInt()): Double =
+        ((valueMgDl - MINIMUM_MG_DL) / (normalizeMaximumMgDl(maximumMgDl) - MINIMUM_MG_DL)).coerceIn(0.0, 1.0)
 }
 
 internal fun effectiveDotOutlineWidthDp(
@@ -127,6 +134,7 @@ data class SharedWearCgmGraphInput(
     val topLeftLabel: String = "",
     val outsideClipColor: Int = palette.background,
     val activeIdentity: CgmGraphSensorIdentity? = CgmGraphHistoryPresentation.latestIdentity(history),
+    val maximumMgDl: Int = WearCgmGraphScale.MAXIMUM_MG_DL.toInt(),
 )
 
 data class SharedWearCgmGraphMetrics(
@@ -137,6 +145,7 @@ data class SharedWearCgmGraphMetrics(
     val lowY: Float,
     val liveX: Float,
     val sampleContourOffsetPx: Float = 0f,
+    val maximumMgDl: Int = WearCgmGraphScale.MAXIMUM_MG_DL.toInt(),
 ) {
     fun xFor(
         window: GraphTimeWindow,
@@ -145,7 +154,7 @@ data class SharedWearCgmGraphMetrics(
 
     fun sampleXFor(window: GraphTimeWindow, timestampEpochMs: Long): Float = xFor(window, timestampEpochMs) - sampleContourOffsetPx
 
-    fun yFor(valueMgDl: Double): Float = plot.bottom - WearCgmGraphScale.ratio(valueMgDl).toFloat() * plot.height()
+    fun yFor(valueMgDl: Double): Float = plot.bottom - WearCgmGraphScale.ratio(valueMgDl, maximumMgDl).toFloat() * plot.height()
 }
 
 internal data class WearMaximumScaleLayout(
@@ -185,6 +194,7 @@ object SharedWearCgmGraphRenderer {
         density: Float,
         thresholds: CgmThresholds,
         style: SharedWearCgmGraphStyle = SharedWearCgmGraphStyle(),
+        maximumMgDl: Int = WearCgmGraphScale.MAXIMUM_MG_DL.toInt(),
     ): SharedWearCgmGraphMetrics {
         fun dp(value: Float) = value * density
         val dotInset =
@@ -208,7 +218,7 @@ object SharedWearCgmGraphRenderer {
         val rightInset = if (style.currentDotContourAtLiveEdge) 0f else dotInset
         val plot = RectF(left, top, axisLeft - dp(style.plotToScaleGapDp.coerceAtLeast(0f)) - rightInset, bottom)
 
-        fun y(value: Double): Float = plot.bottom - WearCgmGraphScale.ratio(value).toFloat() * plot.height()
+        fun y(value: Double): Float = plot.bottom - WearCgmGraphScale.ratio(value, maximumMgDl).toFloat() * plot.height()
         return SharedWearCgmGraphMetrics(
             visualBounds = RectF(0f, 0f, widthPx.toFloat(), visualBottom),
             plot = plot,
@@ -216,6 +226,7 @@ object SharedWearCgmGraphRenderer {
             highY = y(thresholds.highMgDl),
             lowY = y(thresholds.lowMgDl),
             liveX = plot.right,
+            maximumMgDl = WearCgmGraphScale.normalizeMaximumMgDl(maximumMgDl),
             sampleContourOffsetPx = if (style.currentDotContourAtLiveEdge) dp(style.dotRadiusDp.coerceIn(1.5f, 6f) + (effectiveDotOutlineWidthDp(style, true) ?: 0f)) else 0f,
         )
     }
@@ -252,7 +263,7 @@ object SharedWearCgmGraphRenderer {
                 textAlign = Paint.Align.CENTER
                 textSize = 10f * scaledDensity
             }
-        val metrics = metrics(widthPx, heightPx, density, input.thresholds, input.style)
+        val metrics = metrics(widthPx, heightPx, density, input.thresholds, input.style, input.maximumMgDl)
         val plot = metrics.plot
         val visual = metrics.visualBounds
         if (plot.width() <= 0f || plot.height() <= 0f) return null
@@ -330,43 +341,46 @@ object SharedWearCgmGraphRenderer {
         line.pathEffect = null
         line.strokeWidth = dp(0.8f)
         line.strokeCap = Paint.Cap.BUTT
-        line.color = palette.highLine
-        canvas.drawLine(visual.left, metrics.highY, metrics.axisLeftPx, metrics.highY, line)
-        line.color = laneColor(palette.highLine)
-        canvas.drawLine(metrics.axisLeftPx, metrics.highY, visual.right, metrics.highY, line)
-        line.color = palette.lowLine
-        canvas.drawLine(visual.left, metrics.lowY, metrics.axisLeftPx, metrics.lowY, line)
-        line.color = laneColor(palette.lowLine)
-        canvas.drawLine(metrics.axisLeftPx, metrics.lowY, visual.right, metrics.lowY, line)
-        line.strokeCap = Paint.Cap.ROUND
-
         val targetText = Paint(axisText).apply { color = palette.targetText }
-        drawTargetLabel(
-            canvas,
-            input.thresholds.highMgDl,
-            metrics.highY,
-            true,
-            metrics.axisLeftPx,
-            widthPx,
-            density,
-            targetText,
-            line,
-            palette.axisTick,
-            input.style,
-        )
-        drawTargetLabel(
-            canvas,
-            input.thresholds.lowMgDl,
-            metrics.lowY,
-            false,
-            metrics.axisLeftPx,
-            widthPx,
-            density,
-            targetText,
-            line,
-            palette.axisTick,
-            input.style,
-        )
+        if (WearCgmGraphScale.contains(input.thresholds.highMgDl, metrics.maximumMgDl)) {
+            line.color = palette.highLine
+            canvas.drawLine(visual.left, metrics.highY, metrics.axisLeftPx, metrics.highY, line)
+            line.color = laneColor(palette.highLine)
+            canvas.drawLine(metrics.axisLeftPx, metrics.highY, visual.right, metrics.highY, line)
+            drawTargetLabel(
+                canvas,
+                input.thresholds.highMgDl,
+                metrics.highY,
+                true,
+                metrics.axisLeftPx,
+                widthPx,
+                density,
+                targetText,
+                line,
+                palette.axisTick,
+                input.style,
+            )
+        }
+        if (WearCgmGraphScale.contains(input.thresholds.lowMgDl, metrics.maximumMgDl)) {
+            line.color = palette.lowLine
+            canvas.drawLine(visual.left, metrics.lowY, metrics.axisLeftPx, metrics.lowY, line)
+            line.color = laneColor(palette.lowLine)
+            canvas.drawLine(metrics.axisLeftPx, metrics.lowY, visual.right, metrics.lowY, line)
+            drawTargetLabel(
+                canvas,
+                input.thresholds.lowMgDl,
+                metrics.lowY,
+                false,
+                metrics.axisLeftPx,
+                widthPx,
+                density,
+                targetText,
+                line,
+                palette.axisTick,
+                input.style,
+            )
+        }
+        line.strokeCap = Paint.Cap.ROUND
 
         val liveX = metrics.xFor(input.timeWindow, input.timeWindow.liveEdgeEpochMs)
         val radius = input.style.dotRadiusDp.coerceIn(1.5f, 6f) * density
@@ -566,7 +580,7 @@ object SharedWearCgmGraphRenderer {
         oneDp: Float,
         text: Paint,
     ) {
-        val label = WearCgmGraphScale.MAXIMUM_MG_DL.toInt().toString()
+        val label = metrics.maximumMgDl.toString()
         val layout = wearMaximumScaleLayout(metrics, widthPx, oneDp, text.measureText(label), input.style)
         val baseline = layout.centerY - (text.ascent() + text.descent()) / 2f
         text.color = input.palette.axisText

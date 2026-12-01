@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import app.sugarlicious.model.CgmThresholds
-import app.sugarlicious.model.GlucoseGraphScale
 import app.sugarlicious.model.GraphAxisLayoutSpec
 import app.sugarlicious.model.GraphTimeWindow
 import app.sugarlicious.model.RelativeGraphTimeAxis
@@ -57,18 +56,21 @@ class SharedWearCgmGraphRendererTest {
     }
 
     @Test
-    fun `Wear and Mobile use the identical canonical glucose scale`() {
-        listOf(0.0, 40.0, 70.0, 80.0, 120.0, 160.0, 250.0, 400.0).forEach { value ->
-            assertEquals(GlucoseGraphScale.ratio(value), WearCgmGraphScale.ratio(value), 0.000001)
+    fun `all supported fixed scales have exact endpoints and linear glucose geometry`() {
+        assertEquals(listOf(200, 250, 300, 350, 400), WearCgmGraphScale.maximumOptionsMgDl)
+        WearCgmGraphScale.maximumOptionsMgDl.forEach { maximum ->
+            assertEquals(0.0, WearCgmGraphScale.ratio(40.0, maximum), 0.0)
+            assertEquals(1.0, WearCgmGraphScale.ratio(maximum.toDouble(), maximum), 0.0)
+            assertEquals(0.5, WearCgmGraphScale.ratio((40.0 + maximum) / 2.0, maximum), 0.000001)
+            assertEquals(0.0, WearCgmGraphScale.ratio(20.0, maximum), 0.0)
+            assertEquals(1.0, WearCgmGraphScale.ratio(1000.0, maximum), 0.0)
+            val metrics = SharedWearCgmGraphRenderer.metrics(320, 180, 2f, CgmThresholds.DEFAULT, maximumMgDl = maximum)
+            assertEquals(metrics.plot.top, metrics.yFor(maximum.toDouble()), 0.001f)
+            assertEquals(metrics.plot.bottom, metrics.yFor(40.0), 0.001f)
+            assertEquals(metrics.yFor(CgmThresholds.DEFAULT.highMgDl), metrics.highY, 0.001f)
+            assertEquals(metrics.yFor(CgmThresholds.DEFAULT.lowMgDl), metrics.lowY, 0.001f)
         }
-    }
-
-    @Test
-    fun `shared scale preserves canonical lower padding and four hundred ceiling`() {
-        assertEquals(GlucoseGraphScale.ratio(0.0), WearCgmGraphScale.ratio(0.0), 0.0)
-        assertEquals(GlucoseGraphScale.ratio(40.0), WearCgmGraphScale.ratio(40.0), 0.0)
-        assertEquals(1.0, WearCgmGraphScale.ratio(400.0), 0.0)
-        assertEquals(1.0, WearCgmGraphScale.ratio(401.0), 0.0)
+        assertEquals(400, WearCgmGraphScale.normalizeMaximumMgDl(275))
     }
 
     @Test

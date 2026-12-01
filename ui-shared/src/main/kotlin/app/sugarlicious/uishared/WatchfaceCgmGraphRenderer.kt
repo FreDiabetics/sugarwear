@@ -10,8 +10,6 @@ import app.sugarlicious.model.CgmQuality
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.GlucoseSample
 import app.sugarlicious.model.GraphTimeWindow
-import kotlin.math.ceil
-import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -47,6 +45,7 @@ object WatchfaceCgmGraphRenderer {
                 .latestIdentity(history),
         inRangeColor: Int? = null,
         layer: WatchfaceGraphLayer = WatchfaceGraphLayer.ALL,
+        maximumMgDl: Int = WearCgmGraphScale.MAXIMUM_MG_DL.toInt(),
     ) {
         if (width <= 0 || height <= 0 || !thresholds.isValid) return
         val displayWindow = GraphTimeWindow.live(window.endEpochMs, 5_400_000L)
@@ -61,12 +60,7 @@ object WatchfaceCgmGraphRenderer {
                 .distinctBy { listOf(it.sensorId, it.sessionId, it.source, it.measuredAtEpochMs) }
         if (samples.isEmpty()) return
 
-        // Include the target interval and round outward: no per-pixel auto-zoom or fabricated smoothing.
-        val minimum = minOf(thresholds.lowMgDl, samples.minOf(GlucoseSample::valueMgDl))
-        val maximum = maxOf(thresholds.highMgDl, samples.maxOf(GlucoseSample::valueMgDl))
-        val margin = maxOf(20.0, (maximum - minimum) * .15)
-        val lower = floor((minimum - margin) / 20) * 20
-        val upper = ceil((maximum + margin) / 20) * 20
+        // The user-selected bounds do not change as history or sensor sessions change.
         val unit = minOf(width / 200f, height / 70f)
         // Keep genuine samples inside the semicircle's inscribed plot rectangle. Clipping an
         // ordinary edge-to-edge rectangular plot would silently hide the oldest/newest dots.
@@ -87,7 +81,7 @@ object WatchfaceCgmGraphRenderer {
 
         fun x(sample: GlucoseSample) = displayWindow.plotX(sample.measuredAtEpochMs, left, right - left)
 
-        fun y(value: Double) = bottom - ((value - lower) / (upper - lower)).toFloat() * (bottom - top)
+        fun y(value: Double) = bottom - WearCgmGraphScale.ratio(value, maximumMgDl).toFloat() * (bottom - top)
 
         fun toneColor(level: Int): Int {
             val tone = level / 255f
@@ -98,10 +92,14 @@ object WatchfaceCgmGraphRenderer {
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     strokeWidth = 1.4f * unit
                 }
-            guide.color = toneColor(184)
-            canvas.drawLine(0f, y(thresholds.highMgDl), width.toFloat(), y(thresholds.highMgDl), guide)
-            guide.color = toneColor(120)
-            canvas.drawLine(0f, y(thresholds.lowMgDl), width.toFloat(), y(thresholds.lowMgDl), guide)
+            if (WearCgmGraphScale.contains(thresholds.highMgDl, maximumMgDl)) {
+                guide.color = toneColor(184)
+                canvas.drawLine(0f, y(thresholds.highMgDl), width.toFloat(), y(thresholds.highMgDl), guide)
+            }
+            if (WearCgmGraphScale.contains(thresholds.lowMgDl, maximumMgDl)) {
+                guide.color = toneColor(120)
+                canvas.drawLine(0f, y(thresholds.lowMgDl), width.toFloat(), y(thresholds.lowMgDl), guide)
+            }
             if (semicircle && showThresholdLabels) {
                 val label =
                     Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -110,6 +108,7 @@ object WatchfaceCgmGraphRenderer {
                         SystemTypography.apply(this, emphasized = true)
                     }
                 listOf(thresholds.highMgDl to 184, thresholds.lowMgDl to 120).forEach { (value, tone) ->
+                    if (!WearCgmGraphScale.contains(value, maximumMgDl)) return@forEach
                     label.color = toneColor(tone)
                     val text = value.roundToInt().toString()
                     val ink = Rect()

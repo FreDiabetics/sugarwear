@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
 import android.view.View
+import app.sugarlicious.complications.DirectToWatchPreferences
 import app.sugarlicious.complications.WatchfaceGraphProfile
 import app.sugarlicious.model.CgmGraphSensorIdentity
 import app.sugarlicious.model.DataSourceId
@@ -119,6 +120,7 @@ internal class WatchfaceGraphPopupView(
             color = target.argb,
             inRangeColor = target.inRangeArgb,
             semicircle = false,
+            maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(context),
             activeIdentity = state.snapshot?.activeHistoryIdentity?.let { (sensor, session) -> CgmGraphSensorIdentity(DataSourceId.DEXCOM_G7_WATCH, sensor, session) },
         )
     }

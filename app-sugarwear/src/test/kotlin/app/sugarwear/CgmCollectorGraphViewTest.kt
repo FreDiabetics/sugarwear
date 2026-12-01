@@ -56,7 +56,7 @@ class CgmCollectorGraphViewTest {
                 palette = testPalette(),
             )
 
-        val gutter = graph.getPixel(380, 75)
+        val gutter = graph.getPixel(380, 95)
         assertEquals(255, Color.alpha(gutter))
         assertTrue(gutter != background)
     }

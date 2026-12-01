@@ -9,12 +9,12 @@ import android.view.View
 import app.sugarlicious.model.CgmGraphPolicy
 import app.sugarlicious.model.CgmQuality
 import app.sugarlicious.model.CgmRangeClass
-import app.sugarlicious.model.GlucoseGraphScale
 import app.sugarlicious.model.GlucoseSample
 import app.sugarlicious.model.GraphTimeWindow
 import app.sugarlicious.model.RangeExcursion
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmSensor
+import app.sugarlicious.uishared.WearCgmGraphScale
 import kotlin.math.max
 
 internal fun currentCgmSessionReadings(
@@ -106,6 +106,7 @@ internal class CgmGlucoseChart
                 paint.alpha = 255
             }
 
+            val maximumMgDl = app.sugarlicious.complications.DirectToWatchPreferences.graphMaximumMgDl(context)
             val left = 16f * density
             val right = width - 16f * density
             val top = 10f * density
@@ -113,17 +114,17 @@ internal class CgmGlucoseChart
             paint.strokeWidth = max(1f, density)
             paint.alpha = 100
             paint.color = colors.lowLine
-            val lowY = bottom - GlucoseGraphScale.ratio(thresholds.lowMgDl).toFloat() * (bottom - top)
-            canvas.drawLine(left, lowY, right, lowY, paint)
+            val lowY = bottom - WearCgmGraphScale.ratio(thresholds.lowMgDl, maximumMgDl).toFloat() * (bottom - top)
+            if (WearCgmGraphScale.contains(thresholds.lowMgDl, maximumMgDl)) canvas.drawLine(left, lowY, right, lowY, paint)
             paint.color = colors.highLine
-            val highY = bottom - GlucoseGraphScale.ratio(thresholds.highMgDl).toFloat() * (bottom - top)
-            canvas.drawLine(left, highY, right, highY, paint)
+            val highY = bottom - WearCgmGraphScale.ratio(thresholds.highMgDl, maximumMgDl).toFloat() * (bottom - top)
+            if (WearCgmGraphScale.contains(thresholds.highMgDl, maximumMgDl)) canvas.drawLine(left, highY, right, highY, paint)
             paint.alpha = 255
 
             val timeWindow = GraphTimeWindow.live(nowEpochMs, WINDOW_MS)
             readings.forEachIndexed { index, reading ->
                 val x = timeWindow.plotX(reading.timestampEpochMs, left, right - left)
-                val y = bottom - GlucoseGraphScale.ratio(reading.glucoseMgDl).toFloat() * (bottom - top)
+                val y = bottom - WearCgmGraphScale.ratio(reading.glucoseMgDl, maximumMgDl).toFloat() * (bottom - top)
                 paint.style = Paint.Style.FILL
                 paint.color =
                     when (thresholds.classify(reading.glucoseMgDl)) {

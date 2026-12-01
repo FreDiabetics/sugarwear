@@ -12,4 +12,6 @@
     <string name="dexcom_password_not_found">Keine passenden gespeicherten Zugangsdaten.</string>
     <string name="settings_load_failed">Einstellungen konnten nicht geladen werden.</string>
     <string name="cgm_graph_period_hours">Glukoseverlauf · %1$dh</string>
+    <string name="cgm_graph_maximum_title">Graph-Höchstwert</string>
+    <string name="cgm_graph_maximum_option">%1$d mg/dl</string>
 </resources>

@@ -42,6 +42,7 @@ import app.sugarlicious.uishared.SharedWearCgmGraphInput
 import app.sugarlicious.uishared.SharedWearCgmGraphPalette
 import app.sugarlicious.uishared.SharedWearCgmGraphRenderer
 import app.sugarlicious.uishared.SharedWearCgmGraphStyle
+import app.sugarlicious.uishared.WearCgmGraphScale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Date
@@ -78,7 +79,7 @@ internal fun vigilStatusContrastColor(state: TherapyDisplayState?, nowEpochMs: L
             .rangeExcursion(history, DirectToWatchPreferences.thresholds(context)) == app.sugarlicious.model.RangeExcursion.HIGH
 
     val style = DirectToWatchPreferences.graphStyle(context)
-    val metrics = SharedWearCgmGraphRenderer.metrics(450, 205, 2f, DirectToWatchPreferences.thresholds(context), style)
+    val metrics = SharedWearCgmGraphRenderer.metrics(450, 205, 2f, DirectToWatchPreferences.thresholds(context), style, DirectToWatchPreferences.graphMaximumMgDl(context))
     val labelY = 23f
     val area =
         if (labelY in metrics.highY..metrics.lowY) {
@@ -245,6 +246,7 @@ internal object DirectToWatchPresentationFormatter {
 object DirectToWatchPreferences {
     const val NAME = "direct_to_watch"
     private const val KEY_GRAPH_HOURS = "graph.hours"
+    private const val KEY_GRAPH_MAXIMUM = "graph.maximum_mg_dl"
     private const val KEY_GRAPH_DOT_RADIUS = "graph_style_dot_radius"
     private const val KEY_GRAPH_DOT_OUTLINE_ENABLED = "graph_style_dot_outline_enabled"
     private const val KEY_GRAPH_HISTORICAL_DOT_OUTLINE_ENABLED = "graph_style_historical_dot_outline_enabled"
@@ -271,6 +273,32 @@ object DirectToWatchPreferences {
             .preferences(context, NAME)
             .getInt(KEY_GRAPH_HOURS, 2)
             .takeIf { it in graphHourOptions } ?: 2
+
+    fun graphMaximumMgDl(context: Context): Int =
+        WearCgmGraphScale.normalizeMaximumMgDl(
+            app.sugarlicious.uishared.SugarWearDisplayDefaults
+                .preferences(context, NAME)
+                .getInt(KEY_GRAPH_MAXIMUM, WearCgmGraphScale.MAXIMUM_MG_DL.toInt()),
+        )
+
+    fun saveGraphMaximumMgDl(context: Context, value: Int) {
+        require(value in WearCgmGraphScale.maximumOptionsMgDl)
+        app.sugarlicious.uishared.SugarWearDisplayDefaults
+            .preferences(context, NAME)
+            .edit()
+            .putInt(KEY_GRAPH_MAXIMUM, value)
+            .apply()
+        listOf(
+            DirectToWatchGraphComplication::class.java,
+            DirectToWatchAmbientGraphComplication::class.java,
+            DirectToWatchStatusComplication::class.java,
+            NativeApexGraphComplication::class.java,
+            NativeOrbitGraphComplication::class.java,
+            GlucoseGraphComplication::class.java,
+            OrbitGlucoseGraphComplication::class.java,
+            GlucoseGraphLargeComplication::class.java,
+        ).forEach { service -> ActiveProviderUpdates.request(context, service) }
+    }
 
     fun glucoseUnit(context: Context): GlucoseUnit =
         runCatching {
@@ -1062,6 +1090,7 @@ open class DirectToWatchGraphComplication : DirectToWatchComplicationService() {
                     thresholds = thresholds,
                     palette = colors.toSharedPalette().let { if (ambient) it else it.copy(axisText = Color.WHITE, targetText = Color.WHITE) },
                     style = graphStyle,
+                    maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(this),
                     emptyLabel = "",
                 ),
         )
