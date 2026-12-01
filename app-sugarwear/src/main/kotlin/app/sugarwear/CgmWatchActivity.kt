@@ -1,7 +1,6 @@
 package app.sugarwear
 
 import android.Manifest
-import android.app.Dialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -154,8 +153,6 @@ class CgmWatchActivity : ComponentActivity() {
     private lateinit var graphHost: LinearLayout
     private lateinit var graphView: CgmCollectorGraphView
     private lateinit var graphPeriodPill: TextView
-    private var graphPopup: Dialog? = null
-    private var popupGraphView: CgmCollectorGraphView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -1242,7 +1239,6 @@ class CgmWatchActivity : ComponentActivity() {
             val hours = directSettings.graphHours()
             graphPeriodPill.text = getString(R.string.cgm_graph_period_hours, hours)
             val readings = overviewState.snapshot?.graphReadings.orEmpty()
-            popupGraphView?.bind(readings, palette, hours, activeHistoryIdentity = overviewState.snapshot?.activeHistoryIdentity)
             graphView.bind(
                 readings = readings,
                 palette = palette,
@@ -1280,8 +1276,6 @@ class CgmWatchActivity : ComponentActivity() {
     ): FrameLayout {
         val hours = directSettings.graphHours()
         return FrameLayout(this).apply {
-            contentDescription = getString(R.string.cgm_graph_open)
-            setOnClickListener { showGraphPopup() }
             graphView =
                 CgmCollectorGraphView(this@CgmWatchActivity).apply {
                     bind(
@@ -1297,36 +1291,6 @@ class CgmWatchActivity : ComponentActivity() {
                 FrameLayout.LayoutParams(48.dp, 48.dp, Gravity.TOP or Gravity.END),
             )
         }
-    }
-
-    private fun showGraphPopup() {
-        if (graphPopup?.isShowing == true) return
-        val palette = activePalette ?: return
-        val configuration = resources.configuration
-        val size = graphPopupGeometry(configuration.screenWidthDp, configuration.screenHeightDp)
-        val dialog = Dialog(this)
-        val graph =
-            CgmCollectorGraphView(this).apply {
-                showUnitLegend = true
-                bind(overviewState.snapshot?.graphReadings.orEmpty(), palette, directSettings.graphHours(), activeHistoryIdentity = overviewState.snapshot?.activeHistoryIdentity)
-                contentDescription = getString(R.string.cgm_graph_close)
-                setOnClickListener { dialog.dismiss() }
-            }
-        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
-        dialog.setContentView(graph)
-        requireNotNull(dialog.window).apply {
-            setBackgroundDrawableResource(android.R.color.transparent)
-            setLayout(size.widthDp.roundToInt().dp, size.heightDp.roundToInt().dp)
-            configureGraphPopupBackground()
-        }
-        dialog.setCanceledOnTouchOutside(true)
-        dialog.setOnDismissListener {
-            graphPopup = null
-            popupGraphView = null
-        }
-        graphPopup = dialog
-        popupGraphView = graph
-        dialog.show()
     }
 
     private fun showGraphMaximumSettings() {
@@ -1435,7 +1399,6 @@ class CgmWatchActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        graphPopup?.dismiss()
         onBackInvokedDispatcher.unregisterOnBackInvokedCallback(systemBackCallback)
         pairingModel.platformDetached()
         companionAccessClosed = true

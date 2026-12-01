@@ -239,18 +239,8 @@ class CgmWatchActivityLayoutTest {
         assertEquals(700, pill.typeface.weight)
         assertTrue(pill.measuredWidth >= pill.paint.measureText(pill.text.toString()) + pill.paddingLeft + pill.paddingRight)
         val oldText = pill.text.toString()
-        tile.performClick()
-        val popup =
-            org.robolectric.shadows.ShadowDialog
-                .getLatestDialog()
-        assertTrue(popup.isShowing)
+        assertFalse(tile.performClick())
         assertEquals(oldText, pill.text.toString())
-        val content = popup.findViewById<ViewGroup>(android.R.id.content)
-        assertTrue(content.getChildAt(0) is CgmCollectorGraphView)
-        val attributes = requireNotNull(popup.window).attributes
-        assertTrue(attributes.flags and android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND != 0)
-        content.getChildAt(0).performClick()
-        assertFalse(popup.isShowing)
         val settings = CgmDirectToWatchSettingsStore(activity)
         settings.saveGlucoseUnit(GlucoseUnit.MMOL_L)
         button.performClick()

@@ -14,7 +14,4 @@
     <string name="cgm_graph_period_hours">Glukoseverlauf · %1$dh</string>
     <string name="cgm_graph_maximum_title">Graph-Höchstwert</string>
     <string name="cgm_graph_maximum_option">%1$s %2$s</string>
-    <string name="cgm_graph_open">Glukoseverlauf vergrößern</string>
-    <string name="cgm_graph_close">Glukoseverlauf schließen</string>
-    <string name="cgm_graph_empty">Keine Messwerte</string>
 </resources>
