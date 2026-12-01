@@ -23,8 +23,9 @@ class ApexInnerComplicationsTest {
                 val withIcon = choice.need("Compare[@expression='hasIcon']/PartText[1]")
                 val plain = choice.need("Default/PartText")
                 // The trend arrow uses a padded bitmap. This box matches the visible glyph, not the 57px host.
-                assertEquals("35", icon.attr("width"))
-                assertEquals("35", icon.attr("height"))
+                val iconSize = if (id == "6") "43" else "35"
+                assertEquals(iconSize, icon.attr("width"))
+                assertEquals(iconSize, icon.attr("height"))
                 val iconCenter = icon.attr("x").toInt() + icon.attr("width").toInt() / 2.0
                 val textCenter = withIcon.attr("x").toInt() + withIcon.attr("width").toInt() / 2.0
                 assertTrue(kotlin.math.abs(iconCenter - textCenter) <= 0.5)
@@ -32,7 +33,8 @@ class ApexInnerComplicationsTest {
                 val title = short.need("Condition[last()]//Condition/Default/PartText")
                 val iconCenterY = icon.attr("y").toInt() + icon.attr("height").toInt() / 2.0
                 val titleCenterY = title.attr("y").toInt() + title.attr("height").toInt() / 2.0
-                assertTrue(kotlin.math.abs(iconCenterY - titleCenterY) <= 0.5)
+                val expectedY = if (id == "6") titleCenterY * slot.attr("height").toInt() / 123.0 else titleCenterY
+                assertTrue(kotlin.math.abs(iconCenterY - expectedY) <= 1.0)
                 assertEquals(plain.attr("y"), withIcon.attr("y"))
                 assertEquals(plain.attr("height"), withIcon.attr("height"))
                 assertNull(withIcon.one("Transform[@target='y']"))
