@@ -104,7 +104,7 @@ internal class CgmCollectorGraphView
                     now,
                     styleOverride = appearanceStore.inAppGraphStyle(),
                     activeIdentity = activeHistoryIdentity?.let { app.sugarlicious.model.CgmGraphSensorIdentity(app.sugarlicious.model.DataSourceId.DEXCOM_G7_WATCH, it.first, it.second) },
-                )
+                ).copy(compactLowRange = true)
             val metrics =
                 SharedWearCgmGraphRenderer.render(
                     canvas,

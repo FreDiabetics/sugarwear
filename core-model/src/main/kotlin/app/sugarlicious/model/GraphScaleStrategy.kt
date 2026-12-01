@@ -25,11 +25,13 @@ enum class LogarithmicDomain { POSITIVE, SIGNED }
 /**
  * One immutable vertical scale for one axis and one render. STATIC and LOGARITHMIC differ only
  * by their transform; DYNAMIC and LOGARITHMIC_DYNAMIC differ only by their transform as well.
+ * A linear axis can render values below [halfScaleBelow] at half the height per unit.
  */
 data class GraphAxisScale(
     val mode: CgmGraphScaleMode,
     val bounds: GraphBounds,
     val logarithmicDomain: LogarithmicDomain = LogarithmicDomain.SIGNED,
+    val halfScaleBelow: Double? = null,
 ) {
     private val linearThreshold = ((bounds.maximum - bounds.minimum) * 0.01).coerceAtLeast(0.000001)
 
@@ -50,14 +52,14 @@ data class GraphAxisScale(
 
     private fun transform(value: Double): Double =
         when {
-            !mode.isLogarithmic -> value
+            !mode.isLogarithmic -> halfScaleBelow?.let { value + (it - value).coerceAtLeast(0.0) / 2.0 } ?: value
             logarithmicDomain == LogarithmicDomain.POSITIVE -> ln(value.coerceAtLeast(bounds.minimum.coerceAtLeast(0.000001)))
             else -> sign(value) * ln(1.0 + abs(value) / linearThreshold)
         }
 
     private fun inverseTransform(value: Double): Double =
         when {
-            !mode.isLogarithmic -> value
+            !mode.isLogarithmic -> halfScaleBelow?.let { value - (it - value).coerceAtLeast(0.0) } ?: value
             logarithmicDomain == LogarithmicDomain.POSITIVE -> kotlin.math.exp(value)
             else -> sign(value) * linearThreshold * (kotlin.math.exp(abs(value)) - 1.0)
         }

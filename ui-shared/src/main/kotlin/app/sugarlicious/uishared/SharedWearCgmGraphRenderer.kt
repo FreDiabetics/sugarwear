@@ -110,6 +110,7 @@ object WearCgmGraphScale {
     const val MINIMUM_MG_DL = CgmGraphYScale.DEFAULT_MINIMUM_MG_DL
     const val MAXIMUM_MG_DL = CgmGraphYScale.DEFAULT_MAXIMUM_MG_DL
     val maximumOptionsMgDl = listOf(200, 250, 300, 350, 400)
+    private const val COMPACT_LOW_RANGE_BREAKPOINT_MG_DL = 80.0
     private const val COMPLICATION_RANGE_STEP_MG_DL = 20.0
     private const val COMPLICATION_RANGE_PADDING_FRACTION = 0.15
 
@@ -120,8 +121,15 @@ object WearCgmGraphScale {
     fun ratio(valueMgDl: Double, maximumMgDl: Int = MAXIMUM_MG_DL.toInt()): Double =
         ((valueMgDl - MINIMUM_MG_DL) / (normalizeMaximumMgDl(maximumMgDl) - MINIMUM_MG_DL)).coerceIn(0.0, 1.0)
 
-    internal fun fixedAxis(maximumMgDl: Int = MAXIMUM_MG_DL.toInt()): GraphAxisScale =
-        GraphAxisScale(CgmGraphScaleMode.STATIC, GraphBounds(MINIMUM_MG_DL, normalizeMaximumMgDl(maximumMgDl).toDouble()))
+    internal fun fixedAxis(
+        maximumMgDl: Int = MAXIMUM_MG_DL.toInt(),
+        compactLowRange: Boolean = false,
+    ): GraphAxisScale =
+        GraphAxisScale(
+            CgmGraphScaleMode.STATIC,
+            GraphBounds(MINIMUM_MG_DL, normalizeMaximumMgDl(maximumMgDl).toDouble()),
+            halfScaleBelow = COMPACT_LOW_RANGE_BREAKPOINT_MG_DL.takeIf { compactLowRange },
+        )
 
     /** Pad the visible readings and configured guides, then round outward to a 20 mg/dL interval. */
     fun complicationAxis(visibleSamples: List<GlucoseSample>, thresholds: CgmThresholds): GraphAxisScale {
@@ -165,6 +173,7 @@ data class SharedWearCgmGraphInput(
     val maximumMgDl: Int = WearCgmGraphScale.MAXIMUM_MG_DL.toInt(),
     val displayUnit: GlucoseUnit = GlucoseUnit.MG_DL,
     val dynamicScale: Boolean = false,
+    val compactLowRange: Boolean = false,
 )
 
 data class SharedWearCgmGraphMetrics(
@@ -323,7 +332,7 @@ object SharedWearCgmGraphRenderer {
             if (input.dynamicScale) {
                 WearCgmGraphScale.complicationAxis(history, input.thresholds)
             } else {
-                WearCgmGraphScale.fixedAxis(input.maximumMgDl)
+                WearCgmGraphScale.fixedAxis(input.maximumMgDl, compactLowRange = input.compactLowRange)
             }
         val metrics = metrics(widthPx, heightPx, density, input.thresholds, input.style, scaledDensity = scaledDensity, yScale = yScale)
         val plot = metrics.plot

@@ -67,6 +67,41 @@ class CgmCollectorGraphViewTest {
     }
 
     @Test
+    fun `in app plot compresses 40 to 80 relative to 80 to 120`() {
+        val palette =
+            CgmAppearancePalette(
+                CgmAppearanceRole.entries.associateWith {
+                    when (it) {
+                        CgmAppearanceRole.GRAPH_DOT_LOW, CgmAppearanceRole.GRAPH_DOT_IN_RANGE -> Color.CYAN
+                        else -> testPalette().argb(it)
+                    }
+                },
+            )
+        val bitmap =
+            render(
+                listOf(
+                    reading("low", 40.0, now - 150 * 60_000L),
+                    reading("break", 80.0, now - 90 * 60_000L),
+                    reading("above", 120.0, now - 30 * 60_000L),
+                    reading("latest", 120.0, now),
+                ),
+                3,
+                now,
+                palette,
+            )
+        val centers =
+            listOf(20..103, 140..215, 260..345).map { columns ->
+                val rows = (25 until bitmap.height).filter { y -> columns.any { x -> bitmap.getPixel(x, y) == Color.CYAN } }
+                assertTrue(rows.isNotEmpty())
+                rows.average()
+            }
+        val lower = centers[0] - centers[1]
+        val upper = centers[1] - centers[2]
+        assertTrue("The lower interval must remain visible", lower > 0)
+        assertEquals(upper / 2, lower, 1.0)
+    }
+
+    @Test
     fun `range fill in label gutter uses configured focus opacity`() {
         val graph =
             render(
