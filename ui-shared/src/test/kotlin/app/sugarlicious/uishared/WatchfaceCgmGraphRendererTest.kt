@@ -237,6 +237,32 @@ class WatchfaceCgmGraphRendererTest {
         assertTrue((0 until low - 4).all { y -> Color.alpha(hidden.getPixel(10, y)) == 0 })
     }
 
+    @Test
+    fun `chosen ceiling stays visible on an empty popup in the right column`() {
+        fun image(maximum: Int): Bitmap {
+            val result = Bitmap.createBitmap(320, 220, Bitmap.Config.ARGB_8888)
+            WatchfaceCgmGraphRenderer.render(
+                Canvas(result),
+                result.width,
+                result.height,
+                emptyList(),
+                GraphTimeWindow.live(now, 90 * minute),
+                CgmThresholds.DEFAULT,
+                maximumMgDl = maximum,
+                showThresholdLabels = true,
+                showMaximum = true,
+            )
+            return result
+        }
+        val high = image(400)
+        val low = image(200)
+        assertTrue(!high.sameAs(low))
+        for (image in listOf(high, low)) {
+            assertTrue((270 until image.width).any { x -> (0 until 40).any { y -> Color.alpha(image.getPixel(x, y)) > 128 } })
+            assertTrue((0 until image.width).all { x -> (45 until image.height).all { y -> Color.alpha(image.getPixel(x, y)) == 0 } })
+        }
+    }
+
     private fun render(history: List<GlucoseSample>, duration: Long = 60 * minute): Bitmap {
         val bitmap = Bitmap.createBitmap(400, 140, Bitmap.Config.ARGB_8888)
         WatchfaceCgmGraphRenderer.render(Canvas(bitmap), 400, 140, history, GraphTimeWindow.live(now, duration), CgmThresholds())

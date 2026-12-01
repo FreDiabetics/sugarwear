@@ -115,9 +115,12 @@ internal class CgmGlucoseChart
             val highLabel = TherapyDisplayFormatter.glucose(thresholds.highMgDl, displayUnit)
             val lowLabel = TherapyDisplayFormatter.glucose(thresholds.lowMgDl, displayUnit)
             val labelRight = width - left
-            val right = labelRight - maxOf(paint.measureText(highLabel), paint.measureText(lowLabel)) - 6f * density
-            val top = paint.descent() - paint.ascent() + 4f * density
-            val bottom = height - top
+            val maximumLabel = TherapyDisplayFormatter.glucose(maximumMgDl.toDouble(), displayUnit)
+            val column = labelRight - maxOf(paint.measureText(highLabel), paint.measureText(lowLabel), paint.measureText(maximumLabel))
+            val right = column - 6f * density
+            val labelHeight = paint.descent() - paint.ascent() + 4f * density
+            val top = 2f * labelHeight
+            val bottom = height - labelHeight
             paint.strokeWidth = max(1f, density)
             paint.alpha = 100
             paint.color = colors.lowLine
@@ -128,10 +131,11 @@ internal class CgmGlucoseChart
             if (WearCgmGraphScale.contains(thresholds.highMgDl, maximumMgDl)) canvas.drawLine(left, highY, right, highY, paint)
             paint.alpha = 255
 
-            paint.textAlign = Paint.Align.RIGHT
+            paint.textAlign = Paint.Align.LEFT
             paint.color = colors.targetValue
-            if (WearCgmGraphScale.contains(thresholds.highMgDl, maximumMgDl)) canvas.drawText(highLabel, labelRight, highY - paint.descent() - density, paint)
-            if (WearCgmGraphScale.contains(thresholds.lowMgDl, maximumMgDl)) canvas.drawText(lowLabel, labelRight, lowY - paint.ascent() + density, paint)
+            canvas.drawText(maximumLabel, column, labelHeight - density - paint.descent(), paint)
+            if (WearCgmGraphScale.contains(thresholds.highMgDl, maximumMgDl)) canvas.drawText(highLabel, column, highY - paint.descent() - density, paint)
+            if (WearCgmGraphScale.contains(thresholds.lowMgDl, maximumMgDl)) canvas.drawText(lowLabel, column, lowY - paint.ascent() + density, paint)
             val timeWindow = GraphTimeWindow.live(nowEpochMs, WINDOW_MS)
             readings.forEachIndexed { index, reading ->
                 val x = timeWindow.plotX(reading.timestampEpochMs, left, right - left)

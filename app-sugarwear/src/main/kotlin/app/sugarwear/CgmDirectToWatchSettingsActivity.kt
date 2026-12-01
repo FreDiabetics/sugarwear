@@ -142,12 +142,6 @@ class CgmDirectToWatchSettingsActivity : CgmSettingsComposeActivity() {
             )
         }
         val graphStyle = settings.graphStyle()
-        root.addView(
-            toggle("Skalenmaximum anzeigen", graphStyle.maximumScaleEnabled, palette) {
-                settings.saveGraphStyle(settings.graphStyle().copy(maximumScaleEnabled = it))
-            },
-            params(5),
-        )
         section(root, "GRAPH · PUNKTE", palette)
         root.addView(
             slider("Punktgröße", 15, 60, (graphStyle.dotRadiusDp * 10).roundToInt(), palette, { "Punktgröße · ${it / 10f} dp" }) {

@@ -53,6 +53,8 @@ class CgmGraphTileTest {
         val palette = CgmAppearanceStore(context).load()
         val snapshot = CgmGraphTileSnapshot(emptyList(), palette, CgmStatusPillState.CONNECTED, 2, now)
         assertEquals(400, settings.graphMaximumMgDl())
+        assertTrue(cgmSharedGraphInput(emptyList(), palette, settings, 2, now).style.maximumScaleEnabled)
+        assertTrue(cgmGraphTileGraphInput(snapshot, settings).style.maximumScaleEnabled)
         val mmol = app.sugarlicious.model.GlucoseUnit.MMOL_L
         settings.saveGlucoseUnit(mmol)
         assertEquals(mmol, cgmSharedGraphInput(emptyList(), palette, settings, 2, now).displayUnit)

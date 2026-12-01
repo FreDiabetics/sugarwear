@@ -105,16 +105,11 @@ internal class WatchfaceGraphPopupView(
                 samples.none { it.measuredAtEpochMs in (state.now - HISTORY_MS)..state.now } -> "Keine Messwerte"
                 else -> null
             }
-        if (message != null) {
-            messagePaint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12f, resources.displayMetrics)
-            canvas.drawText(message, width / 2f, height / 2f - (messagePaint.ascent() + messagePaint.descent()) / 2f, messagePaint)
-            return
-        }
         WatchfaceCgmGraphRenderer.render(
             canvas,
             width,
             height,
-            samples,
+            if (message == null) samples else emptyList(),
             GraphTimeWindow.live(state.now, HISTORY_MS),
             DirectToWatchPreferences.thresholds(context),
             color = target.argb,
@@ -123,8 +118,13 @@ internal class WatchfaceGraphPopupView(
             showThresholdLabels = true,
             maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(context),
             displayUnit = DirectToWatchPreferences.glucoseUnit(context),
+            showMaximum = true,
             activeIdentity = state.snapshot?.activeHistoryIdentity?.let { (sensor, session) -> CgmGraphSensorIdentity(DataSourceId.DEXCOM_G7_WATCH, sensor, session) },
         )
+        if (message != null) {
+            messagePaint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12f, resources.displayMetrics)
+            canvas.drawText(message, width / 2f, height / 2f - (messagePaint.ascent() + messagePaint.descent()) / 2f, messagePaint)
+        }
     }
 
     private companion object {

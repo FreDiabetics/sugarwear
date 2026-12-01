@@ -91,6 +91,7 @@ internal fun cgmSharedGraphInput(
             ),
         style =
             (styleOverride ?: settings.graphStyle()).copy(
+                maximumScaleEnabled = true,
                 dotOutlineWidthDp = 0.95f,
                 historicalDotOutlineWidthDp = 0.95f,
                 currentDotOutlineWidthDp = 0.95f,
