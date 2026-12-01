@@ -3,6 +3,10 @@
 Stand: 2026-09-20. Diese Datei beschreibt ausschließlich den aktuellen Stand;
 historische Prüfergebnisse stehen in `TEST_REPORT.md`.
 
+## Graph-Popup
+
+Beim Antippen des Graphen bleibt die Kachel scharf. Wear OS zeichnet den Hintergrund weich, wenn die Uhr Fensterunschärfe unterstützt und aktiviert hat. Andernfalls wird der Hintergrund stärker abgedunkelt, auch beim Wechsel in den Energiesparmodus.
+
 ## Plattform und Veröffentlichung
 
 - Der Foreground-Service erhöht mit einer sichtbaren Benachrichtigung die
