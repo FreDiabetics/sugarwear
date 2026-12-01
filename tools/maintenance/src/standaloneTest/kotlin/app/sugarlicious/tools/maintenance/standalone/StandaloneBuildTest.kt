@@ -279,22 +279,26 @@ class StandaloneBuildTest {
         assertTrue(vigil.all(".//Complication[@type='RANGED_VALUE']").isEmpty())
     }
 
-    @Test fun apexOuterProgressMarkersKeepTheirCenterWhenResized() {
-        val face = parseXml(root.resolve("watchfaces/apex/src/main/res/raw/watchface.xml"))
-        val groups = face.all("Scene//Group[starts-with(@name,'outer-')]")
-        val markers = groups.flatMap { it.all("PartDraw[@name='value-indicator' or @name='cgm-value-indicator']/Ellipse") }
+    @Test fun outerProgressMarkersKeepTheirCenterWhenResized() {
         val offsets = Regex(""" - ([0-9.]+)(?=\)?$|\) : \()""")
-        assertEquals(6, markers.size)
-        for (marker in markers) {
-            assertEquals("20.984", marker.attr("width"))
-            assertEquals(marker.attr("width"), marker.attr("height"))
-            assertEquals("4.964", marker.need("Stroke").attr("thickness"))
-            val halfDiameter = marker.attr("width").toDouble() / 2
-            for (axis in listOf("x", "y")) {
-                val expression = marker.need("Transform[@target='$axis']").attr("value")
-                val radii = offsets.findAll(expression).map { it.groupValues[1].toDouble() }.toList()
-                assertEquals(if (expression.startsWith("[COMPLICATION.TITLE]")) 2 else 1, radii.size)
-                assertTrue(radii.all { it == halfDiameter })
+        for (name in listOf("apex", "orbit")) {
+            val face = parseXml(root.resolve("watchfaces/$name/src/main/res/raw/watchface.xml"))
+            val groups = face.all("Scene//Group[starts-with(@name,'outer-')]")
+            val markers = groups.flatMap { it.all("PartDraw[@name='value-indicator' or @name='cgm-value-indicator']/Ellipse") }
+            val diameter = if (name == "apex") "20.984" else "19.528"
+            val stroke = if (name == "apex") "4.964" else "4.506"
+            assertEquals(if (name == "apex") 6 else 5, markers.size)
+            for (marker in markers) {
+                assertEquals(diameter, marker.attr("width"))
+                assertEquals(diameter, marker.attr("height"))
+                assertEquals(stroke, marker.need("Stroke").attr("thickness"))
+                val halfDiameter = diameter.toDouble() / 2
+                for (axis in listOf("x", "y")) {
+                    val expression = marker.need("Transform[@target='$axis']").attr("value")
+                    val centerOffsets = offsets.findAll(expression).map { it.groupValues[1].toDouble() }.toList()
+                    assertEquals(if (expression.startsWith("[COMPLICATION.TITLE]")) 2 else 1, centerOffsets.size)
+                    assertTrue(centerOffsets.all { it == halfDiameter })
+                }
             }
         }
     }
