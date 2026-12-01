@@ -246,7 +246,7 @@ internal object DirectToWatchPresentationFormatter {
 object DirectToWatchPreferences {
     const val NAME = "direct_to_watch"
     private const val KEY_GRAPH_HOURS = "graph.hours"
-    private const val KEY_GRAPH_MAXIMUM = "graph.maximum_mg_dl"
+    internal const val KEY_GRAPH_MAXIMUM = "graph.maximum_mg_dl"
     private const val KEY_GRAPH_DOT_RADIUS = "graph_style_dot_radius"
     private const val KEY_GRAPH_DOT_OUTLINE_ENABLED = "graph_style_dot_outline_enabled"
     private const val KEY_GRAPH_HISTORICAL_DOT_OUTLINE_ENABLED = "graph_style_historical_dot_outline_enabled"

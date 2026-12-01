@@ -380,6 +380,17 @@ class DirectToWatchComplicationsTest {
         assertEquals(0xFF010203.toInt(), shared.getInt("graph_color_background", 0))
     }
 
+    @Test fun `older Vigil snapshots cannot clear or replace the local graph ceiling`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        DirectToWatchPreferences.saveGraphMaximumMgDl(context, 250)
+        val old = Bundle().apply { putInt(DirectToWatchPreferences.KEY_GRAPH_MAXIMUM, 400) }
+        listOf(Bundle(), old).forEach { snapshot ->
+            val intent = Intent(DirectToWatchSettingsContract.ACTION_APPLY).putExtra(DirectToWatchSettingsContract.EXTRA_VALUES, snapshot)
+            DirectToWatchSettingsReceiver().onReceive(context, intent)
+            assertEquals(250, DirectToWatchPreferences.graphMaximumMgDl(context))
+        }
+    }
+
     @Test fun `explicit settings handoff is consumed by runtime preferences`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context

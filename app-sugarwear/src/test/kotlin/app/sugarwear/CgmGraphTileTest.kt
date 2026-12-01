@@ -315,6 +315,30 @@ class CgmGraphTileTest {
         assertTrue(base.resourceVersion != withBackfill.resourceVersion)
     }
 
+    @Test fun `light dark and pure black tiles keep stale samples at the measured time on every ceiling`() {
+        val appearance = CgmAppearanceStore(context)
+        val dark = appearance.tileGraphPalette(app.sugarlicious.model.AppearanceMode.DARK)
+        val light = appearance.tileGraphPalette(app.sugarlicious.model.AppearanceMode.LIGHT)
+        val black = CgmAppearancePalette(mapOf(CgmAppearanceRole.GRAPH_BACKGROUND to Color.BLACK))
+        val settings = CgmDirectToWatchSettingsStore(context)
+        val sample = reading("sensor", "session", 1, now - 20 * 60_000L, CgmReadingOrigin.LIVE)
+        val service = Robolectric.buildService(CgmGraphTileService::class.java).create().get()
+        for (palette in listOf(light, dark, black)) {
+            for (ceiling in listOf(200, 250, 300, 350, 400)) {
+                val snapshot = CgmGraphTileSnapshot(listOf(sample), palette, CgmStatusPillState.SIGNAL_LOSS, 2, now, maximumMgDl = ceiling)
+                val input = cgmGraphTileGraphInput(snapshot, settings)
+                val metrics = SharedWearCgmGraphRenderer.metrics(240, 150, 1f, input.thresholds, input.style, ceiling)
+                val x = metrics.sampleXFor(input.timeWindow, sample.timestampEpochMs).toInt()
+                val y = metrics.yFor(sample.glucoseMgDl).toInt()
+                val image = service.renderGraphBitmap(snapshot, 240, 150, 1f)
+                assertEquals(input.palette.dotInRange, image.getPixel(x, y))
+                assertTrue(x < metrics.plot.right - 10)
+                image.recycle()
+            }
+        }
+        service.onDestroy()
+    }
+
     @Test fun `stored history produces visible graph dots at small and Galaxy round sizes`() {
         val palette = CgmAppearanceStore(context).load()
         val snapshot =

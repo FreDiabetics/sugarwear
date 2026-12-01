@@ -1339,17 +1339,18 @@ class CgmWatchActivity : ComponentActivity() {
                 orientation = LinearLayout.VERTICAL
                 WearCgmGraphScale.maximumOptionsMgDl.forEach { maximum ->
                     addView(
-                        WearSettingsUi.choice(
-                            context,
-                            getString(R.string.cgm_graph_maximum_option, TherapyDisplayFormatter.glucose(maximum.toDouble(), unit), if (unit == GlucoseUnit.MMOL_L) "mmol/L" else "mg/dL"),
-                            selected = maximum == current,
-                            accent = palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY),
-                            surface = palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE),
-                        ) {
-                            directSettings.saveGraphMaximumMgDl(maximum)
-                            updateGraphOnly()
-                            dialog.dismiss()
-                        },
+                        WearSettingsUi
+                            .choice(
+                                context,
+                                getString(R.string.cgm_graph_maximum_option, TherapyDisplayFormatter.glucose(maximum.toDouble(), unit), if (unit == GlucoseUnit.MMOL_L) "mmol/L" else "mg/dL"),
+                                selected = maximum == current,
+                                accent = palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY),
+                                surface = palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE),
+                            ) {
+                                directSettings.saveGraphMaximumMgDl(maximum)
+                                updateGraphOnly()
+                                dialog.dismiss()
+                            }.apply { setTextColor(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)) },
                     )
                 }
             }

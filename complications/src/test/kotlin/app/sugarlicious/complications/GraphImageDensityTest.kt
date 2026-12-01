@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import androidx.wear.watchface.complications.data.ComplicationType
+import androidx.wear.watchface.complications.data.LongTextComplicationData
+import androidx.wear.watchface.complications.data.PhotoImageComplicationData
 import androidx.wear.watchface.complications.data.SmallImageComplicationData
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,6 +46,36 @@ class GraphImageDensityTest {
             assertTrue("fixed pixel image changed with physical DPI: $normal to $dense", abs(normal - dense) <= normal * .05)
         } finally {
             RuntimeEnvironment.setQualifiers("mdpi")
+        }
+    }
+
+    @Test
+    fun `changing only the ceiling redraws watchface layers and generic previews`() {
+        val services =
+            listOf(
+                NativeApexGraphComplication::class.java to ComplicationType.LONG_TEXT,
+                NativeOrbitGraphComplication::class.java to ComplicationType.LONG_TEXT,
+                GlucoseGraphComplication::class.java to ComplicationType.SMALL_IMAGE,
+                OrbitGlucoseGraphComplication::class.java to ComplicationType.SMALL_IMAGE,
+                GlucoseGraphLargeComplication::class.java to ComplicationType.PHOTO_IMAGE,
+            )
+        services.forEach { (provider, type) ->
+            val service = Robolectric.buildService(provider).create().get()
+
+            fun images(maximum: Int): List<Bitmap> {
+                DirectToWatchPreferences.saveGraphMaximumMgDl(service, maximum)
+                val icons =
+                    when (val data = service.getPreviewData(type)) {
+                        is LongTextComplicationData -> listOf(requireNotNull(data.monochromaticImage).image, requireNotNull(data.smallImage).image)
+                        is PhotoImageComplicationData -> listOf(data.photoImage)
+                        is SmallImageComplicationData -> listOf(data.smallImage.image)
+                        else -> error("Missing graph preview for ${provider.simpleName}")
+                    }
+                return icons.map { (it.loadDrawable(service) as BitmapDrawable).bitmap }
+            }
+            val large = images(400)
+            val small = images(200)
+            assertTrue(provider.simpleName, large.zip(small).all { (a, b) -> !a.sameAs(b) })
         }
     }
 

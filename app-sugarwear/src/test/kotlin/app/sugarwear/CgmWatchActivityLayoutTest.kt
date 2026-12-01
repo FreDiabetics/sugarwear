@@ -251,6 +251,16 @@ class CgmWatchActivityLayoutTest {
         assertTrue(attributes.flags and android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND != 0)
         content.getChildAt(0).performClick()
         assertFalse(popup.isShowing)
+        val settings = CgmDirectToWatchSettingsStore(activity)
+        settings.saveGlucoseUnit(GlucoseUnit.MMOL_L)
+        button.performClick()
+        val choices =
+            org.robolectric.shadows.ShadowDialog
+                .getLatestDialog()
+        checkNotNull(findText(requireNotNull(choices.window).decorView, "13.9 mmol/L")).performClick()
+        assertFalse(choices.isShowing)
+        assertEquals(250, CgmDirectToWatchSettingsStore(activity).graphMaximumMgDl())
+        assertEquals(oldText, pill.text.toString())
         pill.performClick()
         assertFalse(oldText == pill.text.toString())
         assertTrue(pill.text.matches(Regex("Glukoseverlauf · [0-9]+h")))
