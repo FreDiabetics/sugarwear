@@ -76,10 +76,7 @@ object WatchfaceCgmGraphRenderer {
                 SystemTypography.apply(this, emphasized = true)
             }
 
-        fun labelText(value: Double): String {
-            val number = TherapyDisplayFormatter.glucose(value, displayUnit)
-            return if (popupLabels) "$number " + (if (displayUnit == GlucoseUnit.MMOL_L) "mmol/L" else "mg/dL") else number
-        }
+        fun labelText(value: Double) = TherapyDisplayFormatter.glucose(value, displayUnit)
         val labelHeight = label.descent() - label.ascent() + 4f * unit
         val top =
             if (semicircle) {
@@ -98,9 +95,6 @@ object WatchfaceCgmGraphRenderer {
                 4.5f * unit
             }
         val left = inset
-        val popupInset = if (popupLabels) width * .13f else 0f
-        val labelLane = if (popupLabels) maxOf(label.measureText(labelText(thresholds.highMgDl)), label.measureText(labelText(thresholds.lowMgDl))) + popupInset else 0f
-        val right = width - inset - labelLane
         val bottom =
             when {
                 popupLabels -> height - labelHeight
@@ -115,11 +109,43 @@ object WatchfaceCgmGraphRenderer {
                 }
                 else -> height.toFloat()
             }
-        if (right <= left || bottom <= top) return
-
-        fun x(sample: GlucoseSample) = displayWindow.plotX(sample.measuredAtEpochMs, left, right - left)
+        if (bottom <= top) return
 
         fun y(value: Double) = bottom - WearCgmGraphScale.ratio(value, maximumMgDl).toFloat() * (bottom - top)
+
+        fun labelBaseline(value: Double, ink: Rect): Float =
+            if (value == thresholds.lowMgDl) {
+                minOf(y(value) + 2f * unit - ink.top, height - ink.bottom - unit)
+            } else {
+                y(value) - 2f * unit
+            }
+
+        val visibleThresholds =
+            listOf(thresholds.highMgDl to 184, thresholds.lowMgDl to 120)
+                .filter { (value, _) -> WearCgmGraphScale.contains(value, maximumMgDl) }
+        val popupColumnLeft =
+            if (popupLabels && targetLines && layer != WatchfaceGraphLayer.IN_RANGE && visibleThresholds.isNotEmpty()) {
+                // Both labels share the space needed by the widest number and the nearest rounded corner.
+                val cornerRadius = width * .13f
+                val ink = Rect()
+                val cornerInset =
+                    visibleThresholds.maxOf { (value, _) ->
+                        val text = labelText(value)
+                        label.getTextBounds(text, 0, text.length, ink)
+                        val baseline = labelBaseline(value, ink)
+                        val edgeDistance = minOf(baseline + ink.top, height - baseline - ink.bottom)
+                        val offset = (cornerRadius - edgeDistance).coerceIn(0f, cornerRadius)
+                        cornerRadius - sqrt((cornerRadius * cornerRadius - offset * offset).coerceAtLeast(0f))
+                    }
+                val widest = visibleThresholds.maxOf { (value, _) -> label.measureText(labelText(value)) }
+                width - cornerInset - widest - 2f * unit
+            } else {
+                width.toFloat()
+            }
+        val right = popupColumnLeft - inset
+        if (right <= left) return
+
+        fun x(sample: GlucoseSample) = displayWindow.plotX(sample.measuredAtEpochMs, left, right - left)
 
         fun toneColor(level: Int): Int {
             val tone = level / 255f
@@ -139,28 +165,24 @@ object WatchfaceCgmGraphRenderer {
                 canvas.drawLine(0f, y(thresholds.lowMgDl), width.toFloat(), y(thresholds.lowMgDl), guide)
             }
             if (showThresholdLabels) {
-                listOf(thresholds.highMgDl to 184, thresholds.lowMgDl to 120).forEach { (value, tone) ->
-                    if (!WearCgmGraphScale.contains(value, maximumMgDl)) return@forEach
+                label.textAlign = if (popupLabels) Paint.Align.LEFT else Paint.Align.RIGHT
+                visibleThresholds.forEach { (value, tone) ->
                     label.color = toneColor(tone)
                     val text = labelText(value)
                     val ink = Rect()
                     label.getTextBounds(text, 0, text.length, ink)
-                    val baseline =
-                        if (value == thresholds.lowMgDl) {
-                            minOf(y(value) + 2f * unit - ink.top, height - ink.bottom - unit)
+                    val baseline = labelBaseline(value, ink)
+                    val labelX =
+                        if (popupLabels) {
+                            popupColumnLeft
                         } else {
-                            y(value) - 2f * unit
-                        }
-                    val outerY = (baseline + ink.top).coerceAtLeast(0f)
-                    val edge =
-                        if (semicircle) {
+                            val outerY = (baseline + ink.top).coerceAtLeast(0f)
                             val radius = width / 2f
-                            radius + sqrt((radius * radius - (radius - outerY) * (radius - outerY)).coerceAtLeast(0f))
-                        } else {
-                            width - popupInset
+                            val edge = radius + sqrt((radius * radius - (radius - outerY) * (radius - outerY)).coerceAtLeast(0f))
+                            val rightBearing = label.measureText(text) - ink.right
+                            edge + rightBearing - unit
                         }
-                    val rightBearing = label.measureText(text) - ink.right
-                    canvas.drawText(text, edge + rightBearing - unit, baseline, label)
+                    canvas.drawText(text, labelX, baseline, label)
                 }
             }
         }

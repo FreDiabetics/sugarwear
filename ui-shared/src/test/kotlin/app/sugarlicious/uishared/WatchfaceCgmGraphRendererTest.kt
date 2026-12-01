@@ -224,6 +224,15 @@ class WatchfaceCgmGraphRendererTest {
         fun labelDiff(rows: IntRange) = rows.any { y -> (210 until mg.width).any { x -> mg.getPixel(x, y) != mmol.getPixel(x, y) } }
         assertTrue(labelDiff(0 until high))
         assertTrue(labelDiff(low + 1 until mg.height))
+
+        fun labelColumns(rows: IntRange) =
+            (260 until mg.width).filter { x -> rows.any { y -> Color.alpha(mg.getPixel(x, y)) > 128 } }
+
+        val highColumns = labelColumns(0 until high)
+        val lowColumns = labelColumns(low + 1 until mg.height)
+        assertTrue(kotlin.math.abs(highColumns.first() - lowColumns.first()) <= 3)
+        assertTrue(highColumns.last() > lowColumns.last() + 5)
+        assertTrue(highColumns.last() > mg.width - 12)
         val hidden = image(220.0, app.sugarlicious.model.GlucoseUnit.MG_DL)
         assertTrue((0 until low - 4).all { y -> Color.alpha(hidden.getPixel(10, y)) == 0 })
     }
