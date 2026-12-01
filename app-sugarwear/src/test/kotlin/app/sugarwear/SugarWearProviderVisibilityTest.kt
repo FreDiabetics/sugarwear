@@ -1,8 +1,12 @@
 package app.sugarwear
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
+import app.sugarlicious.complications.GlucoseComplication
+import app.sugarlicious.complications.GlucoseLongTextComplication
+import app.sugarlicious.complications.GlucoseRangedValueComplication
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +38,16 @@ class SugarWearProviderVisibilityTest {
         assertEquals(12, ordinary.size)
         assertTrue(internal.all { it.exported && it.enabled && it.metaData.getBoolean("android.support.wearable.complications.HIDDEN") })
         assertTrue(ordinary.all { it.exported && it.enabled && it.metaData?.getBoolean("android.support.wearable.complications.HIDDEN") != true })
+    }
+
+    @Test fun `plain glucose providers declare the glucose drop in the picker`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val providers = listOf(GlucoseComplication::class.java, GlucoseLongTextComplication::class.java, GlucoseRangedValueComplication::class.java)
+        providers.forEach { provider ->
+            @Suppress("DEPRECATION")
+            val service = context.packageManager.getServiceInfo(ComponentName(context, provider), PackageManager.GET_META_DATA)
+            assertEquals(provider.simpleName, app.sugarlicious.complications.R.drawable.ic_complication_glucose, service.icon)
+        }
     }
 
     @Test fun `Vigil is bundled as the validated SugarWear default`() {
