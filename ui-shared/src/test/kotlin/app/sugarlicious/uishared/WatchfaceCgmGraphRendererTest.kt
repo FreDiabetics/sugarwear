@@ -198,6 +198,36 @@ class WatchfaceCgmGraphRendererTest {
         }
     }
 
+    @Test
+    fun `popup shows converted labels on opposite sides and omits a guide above the ceiling`() {
+        fun image(high: Double, unit: app.sugarlicious.model.GlucoseUnit): Bitmap {
+            val result = Bitmap.createBitmap(320, 220, Bitmap.Config.ARGB_8888)
+            WatchfaceCgmGraphRenderer.render(
+                Canvas(result),
+                320,
+                220,
+                listOf(GlucoseSample(115.0, now)),
+                GraphTimeWindow.live(now, 90 * minute),
+                CgmThresholds(lowMgDl = 75.0, highMgDl = high),
+                maximumMgDl = 200,
+                showThresholdLabels = true,
+                displayUnit = unit,
+            )
+            return result
+        }
+        val mg = image(190.0, app.sugarlicious.model.GlucoseUnit.MG_DL)
+        val mmol = image(190.0, app.sugarlicious.model.GlucoseUnit.MMOL_L)
+        val guideRows = (0 until mg.height).filter { Color.alpha(mg.getPixel(10, it)) > 100 }
+        val high = guideRows.first()
+        val low = guideRows.last()
+
+        fun labelDiff(rows: IntRange) = rows.any { y -> (210 until mg.width).any { x -> mg.getPixel(x, y) != mmol.getPixel(x, y) } }
+        assertTrue(labelDiff(0 until high))
+        assertTrue(labelDiff(low + 1 until mg.height))
+        val hidden = image(220.0, app.sugarlicious.model.GlucoseUnit.MG_DL)
+        assertTrue((0 until low - 4).all { y -> Color.alpha(hidden.getPixel(10, y)) == 0 })
+    }
+
     private fun render(history: List<GlucoseSample>, duration: Long = 60 * minute): Bitmap {
         val bitmap = Bitmap.createBitmap(400, 140, Bitmap.Config.ARGB_8888)
         WatchfaceCgmGraphRenderer.render(Canvas(bitmap), 400, 140, history, GraphTimeWindow.live(now, duration), CgmThresholds())

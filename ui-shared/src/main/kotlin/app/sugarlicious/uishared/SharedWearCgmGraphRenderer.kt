@@ -198,6 +198,7 @@ object SharedWearCgmGraphRenderer {
         thresholds: CgmThresholds,
         style: SharedWearCgmGraphStyle = SharedWearCgmGraphStyle(),
         maximumMgDl: Int = WearCgmGraphScale.MAXIMUM_MG_DL.toInt(),
+        scaledDensity: Float = density,
     ): SharedWearCgmGraphMetrics {
         fun dp(value: Float) = value * density
         val dotInset =
@@ -213,9 +214,15 @@ object SharedWearCgmGraphRenderer {
         // Keep the target-value lane only as wide as a three-digit value needs. The live edge
         // remains visibly separate from that (invisible) lane boundary.
         val axisLeft = widthPx - dp(style.scaleLaneWidthDp)
-        val top = dotInset
         val visualBottom = heightPx - dp(if (style.timeAxisEnabled) 20f else 6f)
-        val bottom = visualBottom - dotInset
+        val labelHeight = style.axisTextSizeSp * scaledDensity * 1.25f + dp(3f)
+        // Keep the label above/below its guide even for a threshold at a scale endpoint.
+        val ordinaryHeight = (visualBottom - 2f * dotInset).coerceAtLeast(0f)
+        val highRatio = WearCgmGraphScale.ratio(thresholds.highMgDl, maximumMgDl).toFloat()
+        val lowRatio = WearCgmGraphScale.ratio(thresholds.lowMgDl, maximumMgDl).toFloat()
+        val highReserve = minOf(labelHeight, visualBottom / 3f)
+        val top = if (WearCgmGraphScale.contains(thresholds.highMgDl, maximumMgDl) && dotInset + (1f - highRatio) * ordinaryHeight < highReserve) maxOf(dotInset, highReserve) else dotInset
+        val bottom = if (WearCgmGraphScale.contains(thresholds.lowMgDl, maximumMgDl) && dotInset + lowRatio * (visualBottom - dotInset - top) < labelHeight) visualBottom - minOf(labelHeight, visualBottom / 3f) else visualBottom - dotInset
         // Contour anchoring already subtracts the current radius when drawing the samples.
         // Reserving it here as well left a second gap between the live edge and the scale.
         val rightInset = if (style.currentDotContourAtLiveEdge) 0f else dotInset
@@ -266,7 +273,7 @@ object SharedWearCgmGraphRenderer {
                 textAlign = Paint.Align.CENTER
                 textSize = 10f * scaledDensity
             }
-        val metrics = metrics(widthPx, heightPx, density, input.thresholds, input.style, input.maximumMgDl)
+        val metrics = metrics(widthPx, heightPx, density, input.thresholds, input.style, input.maximumMgDl, scaledDensity)
         val plot = metrics.plot
         val visual = metrics.visualBounds
         if (plot.width() <= 0f || plot.height() <= 0f) return null
@@ -588,6 +595,10 @@ object SharedWearCgmGraphRenderer {
         val baseline = layout.centerY - (text.ascent() + text.descent()) / 2f
         text.color = input.palette.axisText
         text.textAlign = Paint.Align.LEFT
-        canvas.drawText(label, layout.labelX, baseline, text)
+        val collidesWithHigh =
+            WearCgmGraphScale.contains(input.thresholds.highMgDl, metrics.maximumMgDl) &&
+                metrics.highY - 2f * oneDp - (text.descent() - text.ascent()) < baseline + text.descent()
+        val x = if (collidesWithHigh) layout.labelX - text.measureText(label) - 3f * oneDp else layout.labelX
+        canvas.drawText(label, x, baseline, text)
     }
 }

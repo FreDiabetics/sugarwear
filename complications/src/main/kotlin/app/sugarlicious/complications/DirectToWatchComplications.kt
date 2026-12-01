@@ -624,6 +624,9 @@ object DirectToWatchPreferences {
     fun requestUpdates(context: Context) {
         SugarWearComplicationUpdates.request(context)
         listOf(
+            GlucoseGraphComplication::class.java,
+            OrbitGlucoseGraphComplication::class.java,
+            GlucoseGraphLargeComplication::class.java,
             DirectToWatchHeaderComplication::class.java,
             DirectToWatchAnalogHeaderComplication::class.java,
             DirectToWatchGraphComplication::class.java,

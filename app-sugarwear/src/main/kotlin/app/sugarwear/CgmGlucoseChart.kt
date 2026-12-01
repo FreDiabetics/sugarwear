@@ -13,6 +13,7 @@ import app.sugarlicious.model.CgmRangeClass
 import app.sugarlicious.model.GlucoseSample
 import app.sugarlicious.model.GraphTimeWindow
 import app.sugarlicious.model.RangeExcursion
+import app.sugarlicious.model.TherapyDisplayFormatter
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmSensor
 import app.sugarlicious.uishared.WearCgmGraphScale
@@ -44,7 +45,7 @@ internal class CgmGlucoseChart
         private var samples: List<GlucoseSample> = emptyList()
         private var nowEpochMs: Long = System.currentTimeMillis()
         private var colors = colorStore.read()
-        private var thresholds = colorStore.readThresholds()
+        private var thresholds = DirectToWatchPreferences.thresholds(context)
 
         fun update(
             values: List<CgmReading>,
@@ -75,7 +76,7 @@ internal class CgmGlucoseChart
                 }
             this.nowEpochMs = nowEpochMs
             colors = colorStore.read()
-            thresholds = colorStore.readThresholds()
+            thresholds = DirectToWatchPreferences.thresholds(context)
             invalidate()
         }
 
@@ -109,9 +110,14 @@ internal class CgmGlucoseChart
 
             val maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(context)
             val left = 16f * density
-            val right = width - 16f * density
-            val top = 10f * density
-            val bottom = height - 12f * density
+            val displayUnit = DirectToWatchPreferences.glucoseUnit(context)
+            paint.textSize = 12f * density
+            val highLabel = TherapyDisplayFormatter.glucose(thresholds.highMgDl, displayUnit)
+            val lowLabel = TherapyDisplayFormatter.glucose(thresholds.lowMgDl, displayUnit)
+            val labelRight = width - left
+            val right = labelRight - maxOf(paint.measureText(highLabel), paint.measureText(lowLabel)) - 6f * density
+            val top = paint.descent() - paint.ascent() + 4f * density
+            val bottom = height - top
             paint.strokeWidth = max(1f, density)
             paint.alpha = 100
             paint.color = colors.lowLine
@@ -122,6 +128,10 @@ internal class CgmGlucoseChart
             if (WearCgmGraphScale.contains(thresholds.highMgDl, maximumMgDl)) canvas.drawLine(left, highY, right, highY, paint)
             paint.alpha = 255
 
+            paint.textAlign = Paint.Align.RIGHT
+            paint.color = colors.targetValue
+            if (WearCgmGraphScale.contains(thresholds.highMgDl, maximumMgDl)) canvas.drawText(highLabel, labelRight, highY - paint.descent() - density, paint)
+            if (WearCgmGraphScale.contains(thresholds.lowMgDl, maximumMgDl)) canvas.drawText(lowLabel, labelRight, lowY - paint.ascent() + density, paint)
             val timeWindow = GraphTimeWindow.live(nowEpochMs, WINDOW_MS)
             readings.forEachIndexed { index, reading ->
                 val x = timeWindow.plotX(reading.timestampEpochMs, left, right - left)

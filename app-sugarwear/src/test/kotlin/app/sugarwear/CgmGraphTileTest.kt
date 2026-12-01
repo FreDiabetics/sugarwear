@@ -58,6 +58,9 @@ class CgmGraphTileTest {
         assertEquals(mmol, cgmSharedGraphInput(emptyList(), palette, settings, 2, now).displayUnit)
         assertEquals(mmol, cgmGraphTileGraphInput(snapshot.copy(displayUnit = mmol), settings).displayUnit)
         assertTrue(snapshot.resourceVersion != snapshot.copy(displayUnit = mmol).resourceVersion)
+        val adjusted = snapshot.copy(thresholds = snapshot.thresholds.copy(highMgDl = 190.0))
+        assertEquals(190.0, cgmGraphTileGraphInput(adjusted, settings).thresholds.highMgDl, 0.0)
+        assertTrue(snapshot.resourceVersion != adjusted.resourceVersion)
         listOf(200, 250, 300, 350, 400).forEach { maximum ->
             settings.saveGraphMaximumMgDl(maximum)
             val recreated = CgmDirectToWatchSettingsStore(context)

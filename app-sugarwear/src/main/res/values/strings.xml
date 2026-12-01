@@ -16,4 +16,5 @@
     <string name="cgm_graph_maximum_option">%1$s %2$s</string>
     <string name="cgm_graph_open">Glukoseverlauf vergrößern</string>
     <string name="cgm_graph_close">Glukoseverlauf schließen</string>
+    <string name="cgm_graph_empty">Keine Messwerte</string>
 </resources>

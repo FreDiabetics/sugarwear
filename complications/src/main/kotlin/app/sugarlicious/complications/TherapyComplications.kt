@@ -720,7 +720,7 @@ abstract class TherapyComplicationService(
         val width = canvas.width
         val colors = readGraphColors()
         val graphStyle = readGraphStyle()
-        val thresholds = readCgmThresholds()
+        val thresholds = DirectToWatchPreferences.thresholds(this)
         // This is a fixed-pixel image, not a physical watch View. Device DPI otherwise
         // inflates text/dots and consumes the short chart's entire plot area.
         val density = width / 200f

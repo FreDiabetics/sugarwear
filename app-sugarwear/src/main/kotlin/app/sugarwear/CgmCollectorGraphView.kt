@@ -10,6 +10,7 @@ import android.util.TypedValue
 import android.view.View
 import android.view.ViewOutlineProvider
 import app.sugarlicious.model.CgmGraphPolicy
+import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.GraphTimeWindow
 import app.sugarlicious.model.RangeExcursion
 import app.sugarlicious.model.RelativeGraphTimeAxis
@@ -29,6 +30,7 @@ internal class CgmCollectorGraphView
         context: Context,
         attrs: AttributeSet? = null,
     ) : View(context, attrs) {
+        var showUnitLegend = false
         var onHeaderColorChanged: ((Int) -> Unit)? = null
         private var headerColor: Int? = null
 
@@ -95,6 +97,7 @@ internal class CgmCollectorGraphView
             val now = nowOverrideEpochMs ?: System.currentTimeMillis()
             val graphHours = boundGraphHours
             val palette = boundPalette ?: CgmAppearanceStore(context).load()
+            val unit = directSettings.glucoseUnit()
             val input =
                 cgmSharedGraphInput(
                     readings,
@@ -103,6 +106,14 @@ internal class CgmCollectorGraphView
                     graphHours,
                     now,
                     styleOverride = appearanceStore.inAppGraphStyle(),
+                    displayUnit = unit,
+                    topLeftLabel =
+                        when {
+                            !showUnitLegend -> ""
+                            unit == GlucoseUnit.MMOL_L -> "mmol/L"
+                            else -> "mg/dL"
+                        },
+                    emptyLabel = if (showUnitLegend) context.getString(R.string.cgm_graph_empty) else "",
                     activeIdentity = activeHistoryIdentity?.let { app.sugarlicious.model.CgmGraphSensorIdentity(app.sugarlicious.model.DataSourceId.DEXCOM_G7_WATCH, it.first, it.second) },
                 )
             val metrics =

@@ -48,7 +48,10 @@ class CgmDirectToWatchSettingsStore(
             GlucoseUnit.valueOf(preferences.getString(KEY_GLUCOSE_UNIT, GlucoseUnit.MG_DL.name)!!)
         }.getOrDefault(GlucoseUnit.MG_DL)
 
-    fun saveGlucoseUnit(value: GlucoseUnit) = update { putString(KEY_GLUCOSE_UNIT, value.name) }
+    fun saveGlucoseUnit(value: GlucoseUnit) {
+        update { putString(KEY_GLUCOSE_UNIT, value.name) }
+        CgmCollectorTileService.requestUpdate(context)
+    }
 
     fun glucoseBold(): Boolean = preferences.getBoolean(KEY_GLUCOSE_BOLD, true)
 
@@ -121,6 +124,7 @@ class CgmDirectToWatchSettingsStore(
             putFloat(KEY_TARGET_LOW, value.lowMgDl.toFloat())
             putFloat(KEY_TARGET_HIGH, value.highMgDl.toFloat())
         }
+        CgmCollectorTileService.requestUpdate(context)
         return true
     }
 

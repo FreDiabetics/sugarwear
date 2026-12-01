@@ -93,6 +93,16 @@ class SharedWearCgmGraphRendererTest {
     }
 
     @Test
+    fun `endpoint guides leave space for high and low text on a compact display`() {
+        val style = DirectToWatchGraphDefaults.style()
+        val thresholds = CgmThresholds(veryLowMgDl = 30.0, lowMgDl = 40.0, highMgDl = 200.0, veryHighMgDl = 250.0)
+        val metrics = SharedWearCgmGraphRenderer.metrics(240, 150, 1f, thresholds, style, 200)
+        assertTrue(metrics.highY >= style.axisTextSizeSp)
+        assertTrue(metrics.visualBounds.bottom - metrics.lowY >= style.axisTextSizeSp)
+        assertTrue(metrics.lowY > metrics.highY)
+    }
+
+    @Test
     fun `timestamp positioning is stable for all supported periods`() {
         val now = 2_000_000_000_000L
         listOf(1, 2, 3, 6, 12, 24).forEach { hours ->

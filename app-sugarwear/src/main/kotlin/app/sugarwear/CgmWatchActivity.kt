@@ -1307,6 +1307,7 @@ class CgmWatchActivity : ComponentActivity() {
         val dialog = Dialog(this)
         val graph =
             CgmCollectorGraphView(this).apply {
+                showUnitLegend = true
                 bind(overviewState.snapshot?.graphReadings.orEmpty(), palette, directSettings.graphHours(), activeHistoryIdentity = overviewState.snapshot?.activeHistoryIdentity)
                 contentDescription = getString(R.string.cgm_graph_close)
                 setOnClickListener { dialog.dismiss() }

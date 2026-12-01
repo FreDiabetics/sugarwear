@@ -68,7 +68,27 @@ object WatchfaceCgmGraphRenderer {
         // Keep genuine samples inside the semicircle's inscribed plot rectangle. Clipping an
         // ordinary edge-to-edge rectangular plot would silently hide the oldest/newest dots.
         // Both axes remain linear; never bend equal glucose levels to follow the curved mask.
-        val top = if (semicircle) height * .36f else 0f
+        val popupLabels = showThresholdLabels && !semicircle
+        val label =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = 12f * unit
+                textAlign = Paint.Align.RIGHT
+                SystemTypography.apply(this, emphasized = true)
+            }
+
+        fun labelText(value: Double): String {
+            val number = TherapyDisplayFormatter.glucose(value, displayUnit)
+            return if (popupLabels) "$number " + (if (displayUnit == GlucoseUnit.MMOL_L) "mmol/L" else "mg/dL") else number
+        }
+        val labelHeight = label.descent() - label.ascent() + 4f * unit
+        val top =
+            if (semicircle) {
+                height * .36f
+            } else if (popupLabels) {
+                labelHeight
+            } else {
+                0f
+            }
         val inset =
             if (semicircle) {
                 val radius = width / 2f
@@ -78,8 +98,23 @@ object WatchfaceCgmGraphRenderer {
                 4.5f * unit
             }
         val left = inset
-        val right = width - inset
-        val bottom = if (semicircle) height * .92f else height.toFloat()
+        val popupInset = if (popupLabels) width * .13f else 0f
+        val labelLane = if (popupLabels) maxOf(label.measureText(labelText(thresholds.highMgDl)), label.measureText(labelText(thresholds.lowMgDl))) + popupInset else 0f
+        val right = width - inset - labelLane
+        val bottom =
+            when {
+                popupLabels -> height - labelHeight
+                semicircle -> {
+                    val usualBottom = height * .92f
+                    val lowY = usualBottom - WearCgmGraphScale.ratio(thresholds.lowMgDl, maximumMgDl).toFloat() * (usualBottom - top)
+                    val lowText = labelText(thresholds.lowMgDl)
+                    val ink = Rect()
+                    label.getTextBounds(lowText, 0, lowText.length, ink)
+                    val reserve = ink.height() + 3f * unit
+                    if (showThresholdLabels && lowY + reserve > height) minOf(usualBottom, height - reserve) else usualBottom
+                }
+                else -> height.toFloat()
+            }
         if (right <= left || bottom <= top) return
 
         fun x(sample: GlucoseSample) = displayWindow.plotX(sample.measuredAtEpochMs, left, right - left)
@@ -103,22 +138,16 @@ object WatchfaceCgmGraphRenderer {
                 guide.color = toneColor(120)
                 canvas.drawLine(0f, y(thresholds.lowMgDl), width.toFloat(), y(thresholds.lowMgDl), guide)
             }
-            if (semicircle && showThresholdLabels) {
-                val label =
-                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        textSize = 12f * unit
-                        textAlign = Paint.Align.RIGHT
-                        SystemTypography.apply(this, emphasized = true)
-                    }
+            if (showThresholdLabels) {
                 listOf(thresholds.highMgDl to 184, thresholds.lowMgDl to 120).forEach { (value, tone) ->
                     if (!WearCgmGraphScale.contains(value, maximumMgDl)) return@forEach
                     label.color = toneColor(tone)
-                    val text = TherapyDisplayFormatter.glucose(value, displayUnit)
+                    val text = labelText(value)
                     val ink = Rect()
                     label.getTextBounds(text, 0, text.length, ink)
                     val baseline =
                         if (value == thresholds.lowMgDl) {
-                            minOf(y(value) + 2f * unit - label.fontMetrics.ascent, height - label.fontMetrics.descent - unit)
+                            minOf(y(value) + 2f * unit - ink.top, height - ink.bottom - unit)
                         } else {
                             y(value) - 2f * unit
                         }
@@ -128,7 +157,7 @@ object WatchfaceCgmGraphRenderer {
                             val radius = width / 2f
                             radius + sqrt((radius * radius - (radius - outerY) * (radius - outerY)).coerceAtLeast(0f))
                         } else {
-                            width.toFloat()
+                            width - popupInset
                         }
                     val rightBearing = label.measureText(text) - ink.right
                     canvas.drawText(text, edge + rightBearing - unit, baseline, label)

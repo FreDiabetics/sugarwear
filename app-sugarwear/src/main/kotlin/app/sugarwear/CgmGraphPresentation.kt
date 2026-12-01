@@ -33,6 +33,7 @@ internal fun cgmSharedGraphInput(
     activeIdentity: app.sugarlicious.model.CgmGraphSensorIdentity? = null,
     maximumMgDl: Int = settings.graphMaximumMgDl(),
     displayUnit: app.sugarlicious.model.GlucoseUnit = settings.glucoseUnit(),
+    thresholds: app.sugarlicious.model.CgmThresholds = settings.thresholds(),
 ): SharedWearCgmGraphInput {
     val colors =
         settings.graphColors().copy(
@@ -62,7 +63,7 @@ internal fun cgmSharedGraphInput(
                 .latestIdentity(history),
         timeWindow = cgmCollectorGraphWindow(nowEpochMs, hours),
         nowEpochMs = nowEpochMs,
-        thresholds = settings.thresholds(),
+        thresholds = thresholds,
         palette =
             SharedWearCgmGraphPalette(
                 background = colors.graphBackground,
