@@ -70,10 +70,10 @@ object WatchfaceCgmGraphRenderer {
 
         // The base and tinted layers share bounds from every visible sample before color filtering.
         val yScale =
-            if (dynamicScale) {
-                WearCgmGraphScale.complicationAxis(samples, thresholds)
-            } else {
-                WearCgmGraphScale.fixedAxis(maximumMgDl, compactLowRange = compactLowRange)
+            when {
+                dynamicScale -> WearCgmGraphScale.complicationAxis(samples, thresholds)
+                compactLowRange -> WearCgmGraphScale.popupAxis(maximumMgDl)
+                else -> WearCgmGraphScale.fixedAxis(maximumMgDl)
             }
         val unit = minOf(width / 200f, height / 70f)
         // Keep genuine samples inside the semicircle's inscribed plot rectangle. Clipping an
@@ -101,7 +101,7 @@ object WatchfaceCgmGraphRenderer {
         val labelHeight = label.descent() - label.ascent() + 4f * unit
         val endpointBaselineOffset = -(endpointPaint.ascent() + endpointPaint.descent()) / 2f
         val maximumBaseline = labelHeight + 3f * unit + endpointBaselineOffset
-        val minimumBaseline = height - labelHeight + endpointBaselineOffset
+        val preferredMinimumBaseline = height - labelHeight + endpointBaselineOffset
         val top =
             if (semicircle) {
                 height * .36f
@@ -121,6 +121,7 @@ object WatchfaceCgmGraphRenderer {
         val left = inset
         val bottom =
             when {
+                popupLabels && yScale.anchors.isNotEmpty() -> height - 1.6f * labelHeight
                 popupLabels -> {
                     val ordinaryBottom = height - labelHeight
                     val lowRatio = yScale.ratio(thresholds.lowMgDl).toFloat()
@@ -153,6 +154,20 @@ object WatchfaceCgmGraphRenderer {
             listOf(thresholds.highMgDl to 184, thresholds.lowMgDl to 120)
                 .filter { (value, _) -> yScale.includes(value) }
                 .filterNot { (value, _) -> drawMaximum && (value == scaleMinimum || value == scaleMaximum) }
+        val minimumBaseline =
+            if (compactLowRange && popupLabels && drawMaximum) {
+                val lowLabelBottom =
+                    if (visibleThresholds.any { (value, _) -> value == thresholds.lowMgDl }) {
+                        val ink = label.graphLabelInk(labelText(thresholds.lowMgDl))
+                        labelBaseline(thresholds.lowMgDl, ink) + ink.bottom
+                    } else {
+                        bottom
+                    }
+                val ink = endpointPaint.graphLabelInk(minimumLabel)
+                minOf(height - 4f * unit - ink.bottom, maxOf(bottom, lowLabelBottom) + unit - ink.top)
+            } else {
+                preferredMinimumBaseline
+            }
         val popupColumnLeft =
             if (popupLabels) {
                 val cornerRadius = width * .13f

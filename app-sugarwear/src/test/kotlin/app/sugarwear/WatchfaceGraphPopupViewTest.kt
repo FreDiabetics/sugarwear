@@ -92,7 +92,7 @@ class WatchfaceGraphPopupViewTest {
             val lower = centers[0] - centers[1]
             val upper = centers[1] - centers[2]
             assertTrue("$profile: 40 and 80 have separate positions", lower > 0)
-            assertEquals("$profile: compact interval", upper / 2, lower, 1.0)
+            assertEquals("$profile: compact interval", upper * (0.03 * 320.0 / (0.97 * 40.0)), lower, 1.0)
         }
     }
 

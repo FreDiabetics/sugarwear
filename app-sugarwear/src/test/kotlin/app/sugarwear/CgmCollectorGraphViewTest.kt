@@ -66,7 +66,7 @@ class CgmCollectorGraphViewTest {
     }
 
     @Test
-    fun `in app plot compresses 40 to 80 relative to 80 to 120`() {
+    fun `in app plot reserves the reference share for 40 to 80`() {
         val palette =
             CgmAppearancePalette(
                 CgmAppearanceRole.entries.associateWith {
@@ -97,7 +97,9 @@ class CgmCollectorGraphViewTest {
         val lower = centers[0] - centers[1]
         val upper = centers[1] - centers[2]
         assertTrue("The lower interval must remain visible", lower > 0)
-        assertEquals(upper / 2, lower, 1.0)
+        val lowShare = 35.0 / 260.0
+        val halfTargetShare = (75.0 / 260.0) / 2.0
+        assertEquals(upper * (lowShare / halfTargetShare), lower, 1.0)
     }
 
     @Test

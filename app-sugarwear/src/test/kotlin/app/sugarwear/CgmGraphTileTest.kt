@@ -9,6 +9,7 @@ import app.sugarlicious.model.CgmGraphScaleMode
 import app.sugarlicious.model.DataSourceId
 import app.sugarlicious.model.GraphAxisScale
 import app.sugarlicious.model.GraphBounds
+import app.sugarlicious.model.GraphScaleAnchor
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingOrigin
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
@@ -40,7 +41,16 @@ class CgmGraphTileTest {
             view.draw(android.graphics.Canvas(bitmap))
             val input = cgmSharedGraphInput(listOf(active), palette, CgmDirectToWatchSettingsStore(context), 3, now, styleOverride = CgmAppearanceStore(context).inAppGraphStyle())
             val density = context.resources.displayMetrics.density
-            val scale = GraphAxisScale(CgmGraphScaleMode.STATIC, GraphBounds(WearCgmGraphScale.MINIMUM_MG_DL, input.maximumMgDl.toDouble()), halfScaleBelow = 80.0)
+            val scale =
+                GraphAxisScale(
+                    CgmGraphScaleMode.STATIC,
+                    GraphBounds(WearCgmGraphScale.MINIMUM_MG_DL, input.maximumMgDl.toDouble()),
+                    anchors =
+                        listOf(
+                            GraphScaleAnchor(input.thresholds.lowMgDl, 35.0 / 260.0),
+                            GraphScaleAnchor(input.thresholds.highMgDl, 110.0 / 260.0),
+                        ),
+                )
             val metrics = SharedWearCgmGraphRenderer.metrics(454, 220, density, input.thresholds, input.style, yScale = scale)
             val x = metrics.sampleXFor(input.timeWindow, retired.timestampEpochMs).toInt()
             val y = metrics.yFor(retired.glucoseMgDl).toInt()
