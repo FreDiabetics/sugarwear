@@ -86,6 +86,9 @@ internal class CgmAlarmFullBleedView(
     )
 
     private val placements = mutableListOf<Placement>()
+    private val noticeIcon: ImageView
+    private val noticeCenterX: Float
+    private val noticeCenterY: Float
     private val longTitle = artwork in setOf(CgmAlarmArtwork.RAPID_RISE, CgmAlarmArtwork.RAPID_FALL)
     private val artboardHeight = if (mode == CgmAlarmContentMode.IN_GLUCOSE_TILE || onAcknowledge != null) 520f else CgmAlarmDesignTokens.SIZE
 
@@ -110,17 +113,10 @@ internal class CgmAlarmFullBleedView(
                 CgmAlarmArtwork.PAUSED -> floatArrayOf(193.14f, 53.51f, 83.37f, 101.23f)
                 else -> floatArrayOf(185.01f, 68.59f, 80f, 72.83f)
             }
-        place(
-            ImageView(context).apply {
-                setImageResource(icon)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                tag = "original-alarm-artwork"
-            },
-            box[0],
-            box[1],
-            box[2],
-            box[3],
-        )
+        noticeCenterX = box[0] + box[2] / 2f
+        noticeCenterY = box[1] + box[3] / 2f
+        noticeIcon = cgmNoticeIcon(context, icon).apply { tag = "original-alarm-artwork" }
+        addView(noticeIcon)
         when (artwork) {
             CgmAlarmArtwork.HIGH, CgmAlarmArtwork.LOW, CgmAlarmArtwork.LOW_SOON, CgmAlarmArtwork.RAPID_RISE, CgmAlarmArtwork.RAPID_FALL -> {
                 val rapid = artwork == CgmAlarmArtwork.RAPID_RISE || artwork == CgmAlarmArtwork.RAPID_FALL
@@ -311,6 +307,9 @@ internal class CgmAlarmFullBleedView(
         val w = MeasureSpec.getSize(widthMeasureSpec)
         val h = if (mode == CgmAlarmContentMode.IN_GLUCOSE_TILE) (w * artboardHeight / CgmAlarmDesignTokens.SIZE).roundToInt() else MeasureSpec.getSize(heightMeasureSpec)
         val scale = if (mode == CgmAlarmContentMode.IN_GLUCOSE_TILE) w / CgmAlarmDesignTokens.SIZE else minOf(w / CgmAlarmDesignTokens.SIZE, h / artboardHeight)
+        val iconSize = (CGM_NOTICE_ICON_SIZE_DP * resources.displayMetrics.density).roundToInt().coerceAtMost((140f * scale).roundToInt())
+        val iconSpec = MeasureSpec.makeMeasureSpec(iconSize, MeasureSpec.EXACTLY)
+        noticeIcon.measure(iconSpec, iconSpec)
         placements.forEach {
             if (it.child is TextView) {
                 val size = it.textSize * scale * resources.configuration.fontScale
@@ -330,6 +329,9 @@ internal class CgmAlarmFullBleedView(
         val scale = if (mode == CgmAlarmContentMode.IN_GLUCOSE_TILE) width / CgmAlarmDesignTokens.SIZE else minOf(width / CgmAlarmDesignTokens.SIZE, height / artboardHeight)
         val ox = (width - CgmAlarmDesignTokens.SIZE * scale) / 2f
         val oy = if (mode == CgmAlarmContentMode.IN_GLUCOSE_TILE) 0f else (height - artboardHeight * scale) / 2f
+        val iconX = (ox + noticeCenterX * scale - noticeIcon.measuredWidth / 2f).roundToInt()
+        val iconY = (oy + noticeCenterY * scale - noticeIcon.measuredHeight / 2f).roundToInt()
+        noticeIcon.layout(iconX, iconY, iconX + noticeIcon.measuredWidth, iconY + noticeIcon.measuredHeight)
         placements.forEach {
             val x = (ox + it.x * scale).roundToInt()
             val y = (oy + it.y * scale).roundToInt() - if (it.baseline) (it.child as TextView).baseline else 0

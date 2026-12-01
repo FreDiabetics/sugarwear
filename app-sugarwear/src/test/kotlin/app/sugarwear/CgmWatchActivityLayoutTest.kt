@@ -155,8 +155,8 @@ class CgmWatchActivityLayoutTest {
         assertEquals(View.VISIBLE, resume.visibility)
         val warningIcon = ((resume.parent as ViewGroup).getChildAt(0) as ViewGroup).getChildAt(0) as ImageView
         assertEquals(R.drawable.ic_status_paused, Shadows.shadowOf(warningIcon.drawable).createdFromResId)
-        assertEquals((48 * activity.resources.displayMetrics.density).toInt(), warningIcon.layoutParams.width)
-        assertEquals((48 * activity.resources.displayMetrics.density).toInt(), warningIcon.layoutParams.height)
+        assertEquals((CGM_NOTICE_ICON_SIZE_DP * activity.resources.displayMetrics.density).toInt(), warningIcon.layoutParams.width)
+        assertEquals((CGM_NOTICE_ICON_SIZE_DP * activity.resources.displayMetrics.density).toInt(), warningIcon.layoutParams.height)
         val card = resume.parent as ViewGroup
         val lastValue = findText(card, "Letzter Messwert: ${kotlin.math.round(before.lastReading!!.glucoseMgDl).toInt()} mg/dL")!!
         val expectedTextSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12f, activity.resources.displayMetrics)

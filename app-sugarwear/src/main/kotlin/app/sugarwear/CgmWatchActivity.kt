@@ -537,11 +537,8 @@ class CgmWatchActivity : ComponentActivity() {
                 )
             if (alarm.type == SugarWearAlarmType.SENSOR_END_24H) {
                 addView(
-                    ImageView(this@CgmWatchActivity).apply {
-                        setImageResource(R.drawable.ic_sensorend)
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    },
-                    LinearLayout.LayoutParams(48.dp, 48.dp),
+                    cgmNoticeIcon(this@CgmWatchActivity, R.drawable.ic_sensorend),
+                    LinearLayout.LayoutParams(CGM_NOTICE_ICON_SIZE_DP.dp, CGM_NOTICE_ICON_SIZE_DP.dp),
                 )
             }
             addView(
@@ -695,32 +692,17 @@ class CgmWatchActivity : ComponentActivity() {
                 }
             }
 
-            val isFixed48Icon = noActiveSensor || isPaused || isSignalLoss
-            val statusIconLayout = if (isFixed48Icon) null else cgmStatusIconLayout(iconRes)
-            val iconDensity = resources.displayMetrics.density * if (iconRes == R.drawable.ic_status_bluetooth) 0.65f else 1f
-            val fallbackIconSize = if (isFixed48Icon) 48.dp else 66.dp
+            val iconSize = CGM_NOTICE_ICON_SIZE_DP.dp
             tile.addView(
                 LinearLayout(this@CgmWatchActivity).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
                     setPadding(0, 4.dp, 0, 4.dp)
                     addView(
-                        ImageView(this@CgmWatchActivity).apply {
-                            setImageResource(iconRes)
+                        cgmNoticeIcon(this@CgmWatchActivity, iconRes, iconTint).apply {
                             visibility = if (isResumeInFlight) View.GONE else View.VISIBLE
-                            if (iconTint != null) {
-                                imageTintList =
-                                    android.content.res.ColorStateList
-                                        .valueOf(iconTint)
-                            } else {
-                                imageTintList = null
-                            }
-                            adjustViewBounds = statusIconLayout == null
-                            scaleType = if (statusIconLayout == null) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.MATRIX
-                            if (statusIconLayout != null) imageMatrix = statusIconLayout.matrix(iconDensity, drawable.intrinsicWidth)
-                            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                         },
-                        LinearLayout.LayoutParams(statusIconLayout?.width(iconDensity) ?: fallbackIconSize, statusIconLayout?.height(iconDensity) ?: fallbackIconSize).apply {
+                        LinearLayout.LayoutParams(iconSize, iconSize).apply {
                             bottomMargin = 8.dp
                             gravity = Gravity.CENTER_HORIZONTAL
                         },
