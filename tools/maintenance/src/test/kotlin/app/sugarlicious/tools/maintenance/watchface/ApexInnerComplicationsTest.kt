@@ -9,7 +9,7 @@ class ApexInnerComplicationsTest {
     private val face = parseXml(watchfaceRepositoryRoot().resolve("watchfaces/apex/src/main/res/raw/watchface.xml"))
 
     @Test
-    fun shortTextCentersTheTrendSizedProviderIconAboveTheValue() {
+    fun shortTextCentersTheCompactProviderIconAboveTheValue() {
         for (id in listOf("4", "5", "6")) {
             val slot = face.need("Scene/ComplicationSlot[@slotId='$id']")
             val short = slot.need("Complication[@type='SHORT_TEXT']")
@@ -22,16 +22,9 @@ class ApexInnerComplicationsTest {
                 assertEquals("[COMPLICATION.MONOCHROMATIC_IMAGE] != null", choice.need("Expressions/Expression[@name='hasIcon']").textContent)
                 val withIcon = choice.need("Compare[@expression='hasIcon']/PartText[1]")
                 val plain = choice.need("Default/PartText")
-                val rangedIcon = face.need("Scene/ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']/PartImage")
-                for (dimension in listOf("width", "height")) {
-                    val trendSize =
-                        rangedIcon
-                            .need("Transform[@target='$dimension']")
-                            .attr("value")
-                            .substringAfter("? ")
-                            .substringBefore(" :")
-                    assertEquals(trendSize, icon.attr(dimension))
-                }
+                // The trend arrow uses a padded bitmap. This box matches the visible glyph, not the 57px host.
+                assertEquals("35", icon.attr("width"))
+                assertEquals("35", icon.attr("height"))
                 val iconCenter = icon.attr("x").toInt() + icon.attr("width").toInt() / 2.0
                 val textCenter = withIcon.attr("x").toInt() + withIcon.attr("width").toInt() / 2.0
                 assertTrue(kotlin.math.abs(iconCenter - textCenter) <= 0.5)
