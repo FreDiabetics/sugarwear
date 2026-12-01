@@ -9,28 +9,29 @@ class ApexInnerComplicationsTest {
     private val face = parseXml(watchfaceRepositoryRoot().resolve("watchfaces/apex/src/main/res/raw/watchface.xml"))
 
     @Test
-    fun shortTextUsesOptionalInlineIconInAllThreeInnerSlots() {
+    fun shortTextRendersAnIndependentProviderImageInAllThreeInnerSlots() {
         for (id in listOf("4", "5", "6")) {
             val short = face.need("Scene/ComplicationSlot[@slotId='$id']/Complication[@type='SHORT_TEXT']")
-            assertEquals(2, short.all("Condition/Compare/Condition | Condition/Default/Condition").size)
-            for (choice in short.all("Condition/Compare/Condition | Condition/Default/Condition")) {
+            val icon = short.need("PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
+            assertEquals("0", icon.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
+            assertNull(short.one(".//InlineImage"))
+            val branches = short.all("Condition/Compare/Condition | Condition/Default/Condition")
+            assertEquals(2, branches.size)
+            for (choice in branches) {
                 assertEquals("[COMPLICATION.MONOCHROMATIC_IMAGE] != null", choice.need("Expressions/Expression[@name='hasIcon']").textContent)
                 val withIcon = choice.need("Compare[@expression='hasIcon']/PartText[1]")
                 val plain = choice.need("Default/PartText")
-                val icon = withIcon.need("Text/Font/InlineImage")
-                assertEquals("COMPLICATION.MONOCHROMATIC_IMAGE", icon.attr("source"))
-                assertEquals("inline_image_empty", icon.attr("resource"))
+                assertTrue(icon.attr("x").toInt() + icon.attr("width").toInt() <= withIcon.attr("x").toInt())
+                assertEquals(plain.all(".//Parameter").map { it.attr("expression") }, withIcon.all(".//Parameter").map { it.attr("expression") })
+                assertEquals(plain.need("Text/Font").attr("color"), icon.attr("tintColor"))
                 assertEquals("TRUE", withIcon.need("Text").attr("isAutoSize"))
                 assertEquals("1", withIcon.need("Text").attr("maxLines"))
-                assertEquals(plain.all(".//Parameter").map { it.attr("expression") }, withIcon.all(".//Parameter").map { it.attr("expression") })
-                assertEquals(plain.need("Text/Font").attr("color"), icon.attr("color"))
-                assertNull(plain.one(".//InlineImage"))
                 if (id == "6") {
                     assertEquals("0", withIcon.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
                     val ambient = choice.need("Compare[@expression='hasIcon']/PartText[2]")
                     assertEquals("0", ambient.attr("alpha"))
                     assertEquals("255", ambient.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
-                    assertNull(ambient.one(".//InlineImage"))
+                    assertEquals(plain.attr("x"), ambient.attr("x"))
                 }
             }
         }
