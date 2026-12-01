@@ -9,19 +9,40 @@ class ApexInnerComplicationsTest {
     private val face = parseXml(watchfaceRepositoryRoot().resolve("watchfaces/apex/src/main/res/raw/watchface.xml"))
 
     @Test
-    fun shortTextRendersAnIndependentProviderImageInAllThreeInnerSlots() {
+    fun shortTextCentersTheTrendSizedProviderIconAboveTheValue() {
         for (id in listOf("4", "5", "6")) {
-            val short = face.need("Scene/ComplicationSlot[@slotId='$id']/Complication[@type='SHORT_TEXT']")
+            val slot = face.need("Scene/ComplicationSlot[@slotId='$id']")
+            val short = slot.need("Complication[@type='SHORT_TEXT']")
             val icon = short.need("PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
             assertEquals("0", icon.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
             assertNull(short.one(".//InlineImage"))
-            val branches = short.all("Condition/Compare/Condition | Condition/Default/Condition")
+            val branches = short.all("Condition[1]/Compare/Condition | Condition[1]/Default/Condition")
             assertEquals(2, branches.size)
             for (choice in branches) {
                 assertEquals("[COMPLICATION.MONOCHROMATIC_IMAGE] != null", choice.need("Expressions/Expression[@name='hasIcon']").textContent)
                 val withIcon = choice.need("Compare[@expression='hasIcon']/PartText[1]")
                 val plain = choice.need("Default/PartText")
-                assertTrue(icon.attr("x").toInt() + icon.attr("width").toInt() <= withIcon.attr("x").toInt())
+                val rangedIcon = face.need("Scene/ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']/PartImage")
+                for (dimension in listOf("width", "height")) {
+                    val trendSize =
+                        rangedIcon
+                            .need("Transform[@target='$dimension']")
+                            .attr("value")
+                            .substringAfter("? ")
+                            .substringBefore(" :")
+                    assertEquals(trendSize, icon.attr(dimension))
+                }
+                val iconCenter = icon.attr("x").toInt() + icon.attr("width").toInt() / 2.0
+                val textCenter = withIcon.attr("x").toInt() + withIcon.attr("width").toInt() / 2.0
+                assertTrue(kotlin.math.abs(iconCenter - textCenter) <= 0.5)
+                assertTrue(kotlin.math.abs(iconCenter - slot.attr("width").toInt() / 2.0) <= 0.5)
+                val title = short.need("Condition[last()]//Condition/Default/PartText")
+                val iconCenterY = icon.attr("y").toInt() + icon.attr("height").toInt() / 2.0
+                val titleCenterY = title.attr("y").toInt() + title.attr("height").toInt() / 2.0
+                assertTrue(kotlin.math.abs(iconCenterY - titleCenterY) <= 0.5)
+                assertEquals(plain.attr("y"), withIcon.attr("y"))
+                assertEquals(plain.attr("height"), withIcon.attr("height"))
+                assertNull(withIcon.one("Transform[@target='y']"))
                 assertEquals(plain.all(".//Parameter").map { it.attr("expression") }, withIcon.all(".//Parameter").map { it.attr("expression") })
                 assertEquals(plain.need("Text/Font").attr("color"), icon.attr("tintColor"))
                 assertEquals("TRUE", withIcon.need("Text").attr("isAutoSize"))
