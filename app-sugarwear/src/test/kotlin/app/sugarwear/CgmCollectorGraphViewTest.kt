@@ -48,7 +48,8 @@ class CgmCollectorGraphViewTest {
 
     @Test
     fun `in app scale places both gray endpoints below the rounded edge in one column`() {
-        val bitmap = render(listOf(reading("1", 120.0, now)))
+        val timeColor = Color.BLUE
+        val bitmap = render(listOf(reading("1", 120.0, now)), graphHours = 3, nowEpochMs = now, palette = testPalette(timeColor))
         val gray = Color.rgb(160, 160, 160)
 
         fun columns(rows: IntRange) =
@@ -60,6 +61,9 @@ class CgmCollectorGraphViewTest {
         val bottom = columns(90..126)
         assertTrue(top.isNotEmpty() && bottom.isNotEmpty())
         assertTrue(kotlin.math.abs(top.first() - bottom.first()) <= 3)
+        val floorTextBottom = (90..126).last { y -> bottom.any { x -> bitmap.getPixel(x, y) == gray } }
+        val timeTextTop = (75 until bitmap.height).first { y -> (0 until 340).any { x -> bitmap.getPixel(x, y) == timeColor } }
+        assertTrue("The time axis belongs below the floor label", timeTextTop > floorTextBottom)
     }
 
     @Test
@@ -255,7 +259,7 @@ class CgmCollectorGraphViewTest {
         return bitmap
     }
 
-    private fun testPalette(): CgmAppearancePalette {
+    private fun testPalette(axisColor: Int = Color.TRANSPARENT): CgmAppearancePalette {
         val colors =
             CgmAppearanceRole.entries.associateWith { it.defaultArgb }.toMutableMap().apply {
                 this[CgmAppearanceRole.GRAPH_BACKGROUND] = background
@@ -264,7 +268,7 @@ class CgmCollectorGraphViewTest {
                 this[CgmAppearanceRole.GRAPH_HIGH_LINE] = Color.YELLOW
                 this[CgmAppearanceRole.GRAPH_LOW_LINE] = Color.RED
                 this[CgmAppearanceRole.GRAPH_GRID] = Color.TRANSPARENT
-                this[CgmAppearanceRole.GRAPH_AXIS_TEXT] = Color.TRANSPARENT
+                this[CgmAppearanceRole.GRAPH_AXIS_TEXT] = axisColor
                 this[CgmAppearanceRole.GRAPH_TILE_BORDER] = Color.TRANSPARENT
             }
         return CgmAppearancePalette(colors)

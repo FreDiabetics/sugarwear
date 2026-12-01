@@ -12,8 +12,8 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.TherapyDisplayFormatter
 import app.sugarlicious.uishared.ScrollSafeSeekBar
@@ -36,9 +36,7 @@ internal fun ComponentActivity.showCgmGraphQuickSettings(
     val dialog = showCgmSettingsDialog(getString(R.string.cgm_graph_quick_settings_title), content = menu)
     val binding =
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                alarms.state.collect(menu::bindAlarms)
-            }
+            alarms.state.flowWithLifecycle(lifecycle, Lifecycle.State.STARTED).collect(menu::bindAlarms)
         }
     dialog.setOnDismissListener {
         binding.cancel()
