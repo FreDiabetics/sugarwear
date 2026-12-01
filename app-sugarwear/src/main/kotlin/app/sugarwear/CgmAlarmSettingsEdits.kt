@@ -66,6 +66,13 @@ internal sealed interface CgmAlarmSettingsEdit {
     object ResetAll : CgmAlarmSettingsEdit
 }
 
+internal fun SugarWearAlarmType.thresholdEditRangeMgDl(): IntRange? =
+    when (this) {
+        SugarWearAlarmType.LOW -> 60..100
+        SugarWearAlarmType.HIGH -> 120..400
+        else -> null
+    }
+
 internal fun applyCgmAlarmSettingsEdit(
     current: SugarWearAlarmSettings,
     edit: CgmAlarmSettingsEdit,
@@ -115,12 +122,8 @@ private fun editAlarmRules(current: SugarWearAlarmSettings, edit: CgmAlarmSettin
         }
         is CgmAlarmSettingsEdit.Threshold -> {
             val rule = current.ruleFor(edit.type)
-            val validated =
-                when (edit.type) {
-                    SugarWearAlarmType.LOW -> edit.value.coerceIn(60.0, 100.0)
-                    SugarWearAlarmType.HIGH -> edit.value.coerceIn(120.0, 400.0)
-                    else -> edit.value
-                }
+            val range = edit.type.thresholdEditRangeMgDl()
+            val validated = if (range == null) edit.value else edit.value.coerceIn(range.first.toDouble(), range.last.toDouble())
             val updatedRules = current.rules.toMutableMap()
             updatedRules[edit.type] = rule.copy(thresholdMgDl = validated)
             current.copy(rules = updatedRules)

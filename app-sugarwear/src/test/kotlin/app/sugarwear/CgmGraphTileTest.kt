@@ -79,7 +79,7 @@ class CgmGraphTileTest {
         val target = cgmGraphMaximumSettingsButton(context) { opened = true }
         assertEquals(null, target.background)
         assertEquals("", target.text.toString())
-        assertEquals(context.getString(R.string.cgm_graph_maximum_title), target.contentDescription)
+        assertEquals(context.getString(R.string.cgm_graph_quick_settings_title), target.contentDescription)
         assertTrue(target.isClickable)
         assertTrue(target.performClick())
         assertTrue(opened)

@@ -35,7 +35,6 @@ import app.sugarlicious.model.CgmQuality
 import app.sugarlicious.model.CgmRangeClass
 import app.sugarlicious.model.GlucoseTrendSizing
 import app.sugarlicious.model.GlucoseUnit
-import app.sugarlicious.model.TherapyDisplayFormatter
 import app.sugarlicious.model.Trend
 import app.sugarlicious.model.TrendVisuals
 import app.sugarlicious.model.WearGlucoseCardInput
@@ -47,8 +46,6 @@ import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import app.sugarlicious.sensor.protocol.CgmSensorState
 import app.sugarlicious.uishared.TrendDrawableResources
-import app.sugarlicious.uishared.WearCgmGraphScale
-import app.sugarlicious.uishared.WearSettingsUi
 import app.sugarlicious.uishared.centerOnGlucoseMetadata
 import kotlin.math.roundToInt
 
@@ -57,7 +54,7 @@ internal fun cgmGraphMaximumSettingsButton(context: Context, action: () -> Unit)
         background = null
         stateListAnimator = null
         text = ""
-        contentDescription = context.getString(R.string.cgm_graph_maximum_title)
+        contentDescription = context.getString(R.string.cgm_graph_quick_settings_title)
         tag = "graph-maximum-settings"
         isFocusable = true
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -91,6 +88,8 @@ class CgmWatchActivity : ComponentActivity() {
             refreshScreen()
         }
     private val overviewModel by viewModels<CollectorViewModel>()
+    private val graphAlarmSettings by viewModels<CgmSettingsAccessViewModel>()
+    private var graphSettingsDialog: android.app.Dialog? = null
     private val sensorStatusModel by viewModels<CgmSystemStatusViewModel>()
     private val screenHost by lazy { FrameLayout(this).apply { setBackgroundColor(Color.BLACK) } }
     private var overviewState = CgmOverviewState()
@@ -1287,38 +1286,26 @@ class CgmWatchActivity : ComponentActivity() {
                 }
             addView(graphView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 150.dp))
             addView(
-                cgmGraphMaximumSettingsButton(this@CgmWatchActivity) { showGraphMaximumSettings() },
+                cgmGraphMaximumSettingsButton(this@CgmWatchActivity) { showGraphSettings() },
                 FrameLayout.LayoutParams(48.dp, 48.dp, Gravity.TOP or Gravity.END),
             )
         }
     }
 
-    private fun showGraphMaximumSettings() {
-        val palette = appearanceStore.load()
-        val current = directSettings.graphMaximumMgDl()
-        val unit = directSettings.glucoseUnit()
-        lateinit var dialog: android.app.Dialog
-        val choices =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                WearCgmGraphScale.maximumOptionsMgDl.forEach { maximum ->
-                    addView(
-                        WearSettingsUi
-                            .choice(
-                                context,
-                                getString(R.string.cgm_graph_maximum_option, TherapyDisplayFormatter.glucose(maximum.toDouble(), unit), if (unit == GlucoseUnit.MMOL_L) "mmol/L" else "mg/dL"),
-                                selected = maximum == current,
-                                accent = palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY),
-                                surface = palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE),
-                            ) {
-                                directSettings.saveGraphMaximumMgDl(maximum)
-                                updateGraphOnly()
-                                dialog.dismiss()
-                            }.apply { setTextColor(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)) },
-                    )
-                }
-            }
-        dialog = showCgmSettingsDialog(getString(R.string.cgm_graph_maximum_title), content = choices)
+    private fun showGraphSettings() {
+        if (graphSettingsDialog != null) return
+        graphSettingsDialog =
+            showCgmGraphQuickSettings(
+                graphAlarmSettings,
+                appearanceStore.load(),
+                directSettings.glucoseUnit(),
+                directSettings.graphMaximumMgDl(),
+                onMaximumChanged = { maximum ->
+                    directSettings.saveGraphMaximumMgDl(maximum)
+                    updateGraphOnly()
+                },
+                onDismiss = { graphSettingsDialog = null },
+            )
     }
 
     private fun advanceGraphScale(current: Int) {
@@ -1399,6 +1386,7 @@ class CgmWatchActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        graphSettingsDialog?.dismiss()
         onBackInvokedDispatcher.unregisterOnBackInvokedCallback(systemBackCallback)
         pairingModel.platformDetached()
         companionAccessClosed = true

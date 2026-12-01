@@ -1,6 +1,7 @@
 package app.sugarwear
 
 import android.os.Looper
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -247,13 +248,79 @@ class CgmWatchActivityLayoutTest {
         val choices =
             org.robolectric.shadows.ShadowDialog
                 .getLatestDialog()
-        checkNotNull(findText(requireNotNull(choices.window).decorView, "13.9 mmol/L")).performClick()
-        assertFalse(choices.isShowing)
+        val graphMenu = requireNotNull(choices.window).decorView
+        graphMenu.findViewWithTag<View>("graph-quick-maximum").performClick()
+        checkNotNull(findText(graphMenu, "13.9 mmol/L")).performClick()
+        choices.dismiss()
         assertEquals(250, CgmDirectToWatchSettingsStore(activity).graphMaximumMgDl())
         assertEquals(oldText, pill.text.toString())
         pill.performClick()
         assertFalse(oldText == pill.text.toString())
         assertTrue(pill.text.matches(Regex("Glukoseverlauf · [0-9]+h")))
+    }
+
+    @Test
+    fun `graph quick alarm controls edit the displayed profile and global quiet mode`() {
+        val activity =
+            Robolectric
+                .buildActivity(CgmWatchActivity::class.java)
+                .also { activeControllers += it }
+                .setup()
+                .visible()
+                .get()
+                .awaitUi()
+        val type = SugarWearAlarmType.HIGH
+        val before = SugarWearAlarmDefaults.defaultSettings()
+        val nightRule = before.ruleFor(type).copy(enabled = true, thresholdMgDl = 190.0)
+        val configured =
+            before.copy(
+                manualProfile = SugarWearAlarmProfile.NIGHT,
+                nightRules = before.rules + (type to nightRule),
+            )
+        CgmAlarmSettingsStore.write(activity, configured)
+        val masterEnabled = CgmAlertPolicyStore.configuredEnabled(activity)
+        activity.window.decorView
+            .findViewWithTag<View>("graph-maximum-settings")
+            .performClick()
+        val menu =
+            org.robolectric.shadows.ShadowDialog
+                .getLatestDialog()
+        val decor = requireNotNull(menu.window).decorView
+        val warning = decor.findViewWithTag<android.widget.Switch>("graph-quick-warning-high")
+        val slider = decor.findViewWithTag<android.widget.SeekBar>("graph-quick-threshold-high")
+        awaitCondition(activity) { warning.isChecked && slider.progress == 190 }
+        assertEquals(configured, CgmAlarmSettingsStore.read(activity))
+
+        slider.layout(0, 0, 300, 48)
+
+        fun touch(action: Int, x: Float) {
+            MotionEvent.obtain(1L, 10L, action, x, 24f, 0).also {
+                slider.dispatchTouchEvent(it)
+                it.recycle()
+            }
+        }
+        touch(MotionEvent.ACTION_DOWN, 100f)
+        touch(MotionEvent.ACTION_MOVE, 230f)
+        assertTrue(slider.progress > 190)
+        touch(MotionEvent.ACTION_CANCEL, 230f)
+        assertEquals(190, slider.progress)
+        assertEquals(configured, CgmAlarmSettingsStore.read(activity))
+
+        val value = android.os.Bundle().apply { putFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 205f) }
+        assertTrue(slider.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, value))
+        awaitCondition(activity) { CgmAlarmSettingsStore.readActive(activity).ruleFor(type).thresholdMgDl == 205.0 }
+        warning.performClick()
+        awaitCondition(activity) { !CgmAlarmSettingsStore.readActive(activity).ruleFor(type).enabled }
+        assertEquals(configured.ruleFor(type), CgmAlarmSettingsStore.read(activity).ruleFor(type))
+        assertEquals(masterEnabled, CgmAlertPolicyStore.configuredEnabled(activity))
+
+        decor.findViewWithTag<View>("graph-quick-quiet-modes").performClick()
+        val mute = decor.findViewWithTag<android.widget.Switch>("graph-quick-mute")
+        assertTrue(mute.isShown)
+        mute.performClick()
+        awaitCondition(activity) { CgmAlarmSettingsStore.read(activity).globalMuteAll }
+        assertFalse(CgmAlarmSettingsStore.read(activity).globalVibrateOnly)
+        menu.dismiss()
     }
 
     @Test
