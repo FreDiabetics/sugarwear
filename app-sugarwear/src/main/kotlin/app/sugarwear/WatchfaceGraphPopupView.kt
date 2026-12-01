@@ -120,6 +120,7 @@ internal class WatchfaceGraphPopupView(
             maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(context),
             displayUnit = DirectToWatchPreferences.glucoseUnit(context),
             showMaximum = true,
+            compactLowRange = true,
             pointColorThresholds = pointColorStore.readThresholds(),
             activeIdentity = state.snapshot?.activeHistoryIdentity?.let { (sensor, session) -> CgmGraphSensorIdentity(DataSourceId.DEXCOM_G7_WATCH, sensor, session) },
         )

@@ -59,6 +59,41 @@ class WatchfaceGraphPopupViewTest {
         assertEquals(guideRows, (0 until view.height).filter { outside.getPixel(20, it) == highGuide })
     }
 
+    @Test
+    fun `ApeX and Orbit popup dots use the compact low range`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        assertTrue(CgmDirectToWatchSettingsStore(context).saveThresholds(CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0)))
+        val now = 50_000_000L
+        val samples =
+            listOf(
+                reading(40.0, now - 75 * 60_000L),
+                reading(80.0, now - 45 * 60_000L),
+                reading(120.0, now - 15 * 60_000L),
+                reading(120.0, now),
+            )
+        val snapshot = CgmOverviewSnapshot(CgmPersistedState(), false, samples, null)
+        for (profile in listOf("apex", "orbit")) {
+            val uri = Uri.parse("app://sugarwear.watchface-graph/$profile?color=FF00FFFF&inRange=FF00FFFF&outline=FFFFFFFF")
+            val view =
+                WatchfaceGraphPopupView(context, requireNotNull(GraphPopupTarget.parse(uri))).apply {
+                    layout(0, 0, 320, 220)
+                    update(CgmOverviewState(snapshot, now))
+                }
+            val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(image))
+            val centers =
+                listOf(20..84, 105..182, 198..255).map { columns ->
+                    val rows = (25 until image.height).filter { y -> columns.any { x -> image.getPixel(x, y) == Color.CYAN } }
+                    assertTrue("$profile: sample visible", rows.isNotEmpty())
+                    rows.average()
+                }
+            val lower = centers[0] - centers[1]
+            val upper = centers[1] - centers[2]
+            assertTrue("$profile: 40 and 80 have separate positions", lower > 0)
+            assertEquals("$profile: compact interval", upper / 2, lower, 1.0)
+        }
+    }
+
     private fun reading(value: Double, measuredAt: Long) =
         CgmReading(
             id = "popup-$measuredAt",

@@ -52,6 +52,7 @@ object WatchfaceCgmGraphRenderer {
         showMaximum: Boolean = false,
         pointColorThresholds: CgmThresholds = thresholds,
         dynamicScale: Boolean = false,
+        compactLowRange: Boolean = false,
     ) {
         if (width <= 0 || height <= 0 || !thresholds.isValid) return
         val displayWindow = GraphTimeWindow.live(window.endEpochMs, 5_400_000L)
@@ -72,12 +73,12 @@ object WatchfaceCgmGraphRenderer {
             if (dynamicScale) {
                 WearCgmGraphScale.complicationAxis(samples, thresholds)
             } else {
-                WearCgmGraphScale.fixedAxis(maximumMgDl)
+                WearCgmGraphScale.fixedAxis(maximumMgDl, compactLowRange = compactLowRange)
             }
         val unit = minOf(width / 200f, height / 70f)
         // Keep genuine samples inside the semicircle's inscribed plot rectangle. Clipping an
         // ordinary edge-to-edge rectangular plot would silently hide the oldest/newest dots.
-        // Both axes remain linear; never bend equal glucose levels to follow the curved mask.
+        // Never bend equal glucose levels to follow the curved mask.
         val popupLabels = showThresholdLabels && !semicircle
         val label =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
