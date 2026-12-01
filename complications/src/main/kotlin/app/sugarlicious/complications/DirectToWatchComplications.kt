@@ -73,13 +73,28 @@ internal data class DirectToWatchGraphStatusPresentation(
 
 internal fun vigilStatusContrastColor(state: TherapyDisplayState?, nowEpochMs: Long, context: Context): Int {
     val colors = DirectToWatchPreferences.graphColors(context)
-    val history = DirectToWatchPresentationFormatter.samples(state, nowEpochMs, DirectToWatchPreferences.graphHours(context))
+    val hours = DirectToWatchPreferences.graphHours(context)
+    val window = directToWatchGraphWindow(nowEpochMs, hours)
+    val history =
+        DirectToWatchPresentationFormatter
+            .samples(state, nowEpochMs, hours)
+            .filter { it.measuredAtEpochMs <= window.endEpochMs }
+    val thresholds = DirectToWatchPreferences.thresholds(context)
     val high =
         app.sugarlicious.model.CgmGraphPolicy
-            .rangeExcursion(history, DirectToWatchPreferences.thresholds(context)) == app.sugarlicious.model.RangeExcursion.HIGH
+            .rangeExcursion(history, thresholds) == app.sugarlicious.model.RangeExcursion.HIGH
 
-    val style = DirectToWatchPreferences.graphStyle(context)
-    val metrics = SharedWearCgmGraphRenderer.metrics(450, 205, 2f, DirectToWatchPreferences.thresholds(context), style, DirectToWatchPreferences.graphMaximumMgDl(context))
+    val style = vigilGraphStyle(context, ambient = false)
+    val metrics =
+        SharedWearCgmGraphRenderer.metrics(
+            450,
+            205,
+            2f,
+            thresholds,
+            style,
+            scaledDensity = 2f * context.resources.configuration.fontScale,
+            yScale = WearCgmGraphScale.complicationAxis(history, thresholds),
+        )
     val labelY = 23f
     val area =
         if (labelY in metrics.highY..metrics.lowY) {
@@ -90,6 +105,17 @@ internal fun vigilStatusContrastColor(state: TherapyDisplayState?, nowEpochMs: L
             Color.TRANSPARENT
         }
     return app.sugarlicious.uishared.graphTextContrast(colors.graphBackground, area)
+}
+
+private fun vigilGraphStyle(context: Context, ambient: Boolean): SharedWearCgmGraphStyle {
+    val baseStyle = DirectToWatchPreferences.graphStyle(context)
+    return baseStyle.copy(
+        maximumScaleEnabled = false,
+        axisTextSizeSp = baseStyle.axisTextSizeSp * if (DirectToWatchPreferences.scaleSizeEnabled(context)) DirectToWatchPreferences.scaleSizePercent(context) / 100f else 1f,
+        timeAxisVisible = !ambient,
+        timeHoursBold = false,
+        timeAxisBottomInsetDp = 1f,
+    )
 }
 
 internal fun isVigilSensorDisconnected(state: TherapyDisplayState?): Boolean = state == null || DirectSensorReadingResolver.directSensorState(state) in setOf("UNKNOWN", "ENDED", "NOT_ACTIVE")
@@ -288,16 +314,6 @@ object DirectToWatchPreferences {
             .edit()
             .putInt(KEY_GRAPH_MAXIMUM, value)
             .apply()
-        listOf(
-            DirectToWatchGraphComplication::class.java,
-            DirectToWatchAmbientGraphComplication::class.java,
-            DirectToWatchStatusComplication::class.java,
-            NativeApexGraphComplication::class.java,
-            NativeOrbitGraphComplication::class.java,
-            GlucoseGraphComplication::class.java,
-            OrbitGlucoseGraphComplication::class.java,
-            GlucoseGraphLargeComplication::class.java,
-        ).forEach { service -> ActiveProviderUpdates.request(context, service) }
     }
 
     fun glucoseUnit(context: Context): GlucoseUnit =
@@ -1061,15 +1077,7 @@ open class DirectToWatchGraphComplication : DirectToWatchComplicationService() {
         // Reference face: 450 design units across a 225dp Wear display. Retain the
         // readable 24-unit default axis labels and apply accessibility font scale.
         val density = 450f / 225f
-        val baseStyle = DirectToWatchPreferences.graphStyle(this)
-        val graphStyle =
-            baseStyle.copy(
-                maximumScaleEnabled = false,
-                axisTextSizeSp = baseStyle.axisTextSizeSp * if (DirectToWatchPreferences.scaleSizeEnabled(this)) DirectToWatchPreferences.scaleSizePercent(this) / 100f else 1f,
-                timeAxisVisible = !ambient,
-                timeHoursBold = false,
-                timeAxisBottomInsetDp = 1f,
-            )
+        val graphStyle = vigilGraphStyle(this, ambient)
         // Full bleed at the display midpoint, clipped to the same round face on every size.
         val horizontalInset = 0f
         val graphWidth = width - (horizontalInset * 2).toInt()
@@ -1094,7 +1102,7 @@ open class DirectToWatchGraphComplication : DirectToWatchComplicationService() {
                     thresholds = thresholds,
                     palette = colors.toSharedPalette().let { if (ambient) it else it.copy(axisText = Color.WHITE, targetText = Color.WHITE) },
                     style = graphStyle,
-                    maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(this),
+                    dynamicScale = true,
                     displayUnit = DirectToWatchPreferences.glucoseUnit(this),
                     emptyLabel = "",
                 ),

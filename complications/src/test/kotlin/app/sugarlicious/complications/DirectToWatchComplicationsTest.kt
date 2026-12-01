@@ -265,6 +265,24 @@ class DirectToWatchComplicationsTest {
         assertTrue(samples.none { it.valueMgDl in setOf(110.0, 130.0, 140.0) })
     }
 
+    @Test fun `vigil active and ambient reframe visible history independently of the fixed ceiling`() {
+        val service = Robolectric.buildService(DirectToWatchGraphComplication::class.java).create().get()
+        val state = directState(now - 60_000L)
+        val outlier = GlucoseSample(320.0, now - 15 * 60_000L, source = DataSourceId.DEXCOM_G7_WATCH)
+        val wider = state.copy(glucoseHistory = listOf(outlier))
+        for (ambient in listOf(false, true)) {
+            DirectToWatchPreferences.saveGraphMaximumMgDl(service, 400)
+            val baseline = service.renderGraph(state, now, 3, ambient)
+            val expanded = service.renderGraph(wider, now, 3, ambient)
+            // This column is away from either sample, so only a shift in the target guides or band can change it.
+            assertTrue((20 until 150).any { y -> baseline.getPixel(180, y) != expanded.getPixel(180, y) })
+
+            DirectToWatchPreferences.saveGraphMaximumMgDl(service, 200)
+            assertTrue(baseline.sameAs(service.renderGraph(state, now, 3, ambient)))
+            assertTrue(expanded.sameAs(service.renderGraph(wider, now, 3, ambient)))
+        }
+    }
+
     @Test fun `vigil ambient graph is transparent outside target and grayscale`() {
         val service = Robolectric.buildService(DirectToWatchAmbientGraphComplication::class.java).create().get()
         val bitmap = service.renderGraph(directState(now - 60_000L), now, 3, ambient = true)

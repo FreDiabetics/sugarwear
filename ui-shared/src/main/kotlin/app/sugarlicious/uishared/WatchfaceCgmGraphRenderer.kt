@@ -51,6 +51,7 @@ object WatchfaceCgmGraphRenderer {
         displayUnit: GlucoseUnit = GlucoseUnit.MG_DL,
         showMaximum: Boolean = false,
         pointColorThresholds: CgmThresholds = thresholds,
+        dynamicScale: Boolean = false,
     ) {
         if (width <= 0 || height <= 0 || !thresholds.isValid) return
         val displayWindow = GraphTimeWindow.live(window.endEpochMs, 5_400_000L)
@@ -63,10 +64,16 @@ object WatchfaceCgmGraphRenderer {
                         it.measuredAtEpochMs in displayWindow.startEpochMs..displayWindow.endEpochMs
                 }.sortedBy(GlucoseSample::measuredAtEpochMs)
                 .distinctBy { listOf(it.sensorId, it.sessionId, it.source, it.measuredAtEpochMs) }
-        val drawMaximum = showMaximum && !semicircle && layer != WatchfaceGraphLayer.IN_RANGE
+        val drawMaximum = showMaximum && !dynamicScale && !semicircle && layer != WatchfaceGraphLayer.IN_RANGE
         if (samples.isEmpty() && !drawMaximum) return
 
-        // The user-selected bounds do not change as history or sensor sessions change.
+        // The base and tinted layers share bounds from every visible sample before color filtering.
+        val yScale =
+            if (dynamicScale) {
+                WearCgmGraphScale.complicationAxis(samples, thresholds)
+            } else {
+                WearCgmGraphScale.fixedAxis(maximumMgDl)
+            }
         val unit = minOf(width / 200f, height / 70f)
         // Keep genuine samples inside the semicircle's inscribed plot rectangle. Clipping an
         // ordinary edge-to-edge rectangular plot would silently hide the oldest/newest dots.
@@ -80,8 +87,8 @@ object WatchfaceCgmGraphRenderer {
             }
 
         fun labelText(value: Double) = TherapyDisplayFormatter.glucose(value, displayUnit)
-        val scaleMinimum = WearCgmGraphScale.MINIMUM_MG_DL
-        val scaleMaximum = WearCgmGraphScale.normalizeMaximumMgDl(maximumMgDl).toDouble()
+        val scaleMinimum = yScale.bounds.minimum
+        val scaleMaximum = yScale.bounds.maximum
         val maximumLabel = labelText(scaleMaximum)
         val minimumLabel = labelText(scaleMinimum)
         val endpointPaint =
@@ -115,13 +122,13 @@ object WatchfaceCgmGraphRenderer {
             when {
                 popupLabels -> {
                     val ordinaryBottom = height - labelHeight
-                    val lowRatio = WearCgmGraphScale.ratio(thresholds.lowMgDl, maximumMgDl).toFloat()
+                    val lowRatio = yScale.ratio(thresholds.lowMgDl).toFloat()
                     val lowY = ordinaryBottom - lowRatio * (ordinaryBottom - top)
                     if (drawMaximum && lowY + labelHeight > height - 1.5f * labelHeight) height - 2.5f * labelHeight else ordinaryBottom
                 }
                 semicircle -> {
                     val usualBottom = height * .92f
-                    val lowY = usualBottom - WearCgmGraphScale.ratio(thresholds.lowMgDl, maximumMgDl).toFloat() * (usualBottom - top)
+                    val lowY = usualBottom - yScale.ratio(thresholds.lowMgDl).toFloat() * (usualBottom - top)
                     val lowText = labelText(thresholds.lowMgDl)
                     val ink = Rect()
                     label.getTextBounds(lowText, 0, lowText.length, ink)
@@ -132,7 +139,7 @@ object WatchfaceCgmGraphRenderer {
             }
         if (bottom <= top) return
 
-        fun y(value: Double) = bottom - WearCgmGraphScale.ratio(value, maximumMgDl).toFloat() * (bottom - top)
+        fun y(value: Double) = bottom - yScale.ratio(value).toFloat() * (bottom - top)
 
         fun labelBaseline(value: Double, ink: Rect): Float =
             if (value == thresholds.lowMgDl) {
@@ -143,7 +150,7 @@ object WatchfaceCgmGraphRenderer {
 
         val visibleThresholds =
             listOf(thresholds.highMgDl to 184, thresholds.lowMgDl to 120)
-                .filter { (value, _) -> WearCgmGraphScale.contains(value, maximumMgDl) }
+                .filter { (value, _) -> yScale.includes(value) }
                 .filterNot { (value, _) -> drawMaximum && (value == scaleMinimum || value == scaleMaximum) }
         val popupColumnLeft =
             if (popupLabels) {
@@ -191,11 +198,11 @@ object WatchfaceCgmGraphRenderer {
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     strokeWidth = 1.4f * unit
                 }
-            if (WearCgmGraphScale.contains(thresholds.highMgDl, maximumMgDl)) {
+            if (yScale.includes(thresholds.highMgDl)) {
                 guide.color = toneColor(184)
                 canvas.drawLine(0f, y(thresholds.highMgDl), width.toFloat(), y(thresholds.highMgDl), guide)
             }
-            if (WearCgmGraphScale.contains(thresholds.lowMgDl, maximumMgDl)) {
+            if (yScale.includes(thresholds.lowMgDl)) {
                 guide.color = toneColor(120)
                 canvas.drawLine(0f, y(thresholds.lowMgDl), width.toFloat(), y(thresholds.lowMgDl), guide)
             }

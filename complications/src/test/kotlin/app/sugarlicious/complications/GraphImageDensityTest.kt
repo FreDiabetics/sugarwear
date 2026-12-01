@@ -50,7 +50,7 @@ class GraphImageDensityTest {
     }
 
     @Test
-    fun `changing only the ceiling redraws watchface layers and generic previews`() {
+    fun `changing the fixed graph ceiling leaves dynamic complications unchanged`() {
         val services =
             listOf(
                 NativeApexGraphComplication::class.java to ComplicationType.LONG_TEXT,
@@ -75,7 +75,7 @@ class GraphImageDensityTest {
             }
             val large = images(400)
             val small = images(200)
-            assertTrue(provider.simpleName, large.zip(small).all { (a, b) -> !a.sameAs(b) })
+            assertTrue(provider.simpleName, large.zip(small).all { (a, b) -> a.sameAs(b) })
         }
     }
 

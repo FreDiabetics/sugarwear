@@ -270,6 +270,47 @@ class WatchfaceCgmGraphRendererTest {
         }
     }
 
+    @Test
+    fun `complication tint and base share the history-dependent scale`() {
+        val history = listOf(GlucoseSample(120.0, now - 60 * minute), GlucoseSample(130.0, now))
+        val outlier = GlucoseSample(320.0, now - 30 * minute)
+
+        fun image(samples: List<GlucoseSample>, layer: WatchfaceGraphLayer): Bitmap {
+            val result = Bitmap.createBitmap(660, 330, Bitmap.Config.ARGB_8888)
+            WatchfaceCgmGraphRenderer.render(
+                Canvas(result),
+                result.width,
+                result.height,
+                samples,
+                GraphTimeWindow.live(now, 90 * minute),
+                CgmThresholds.DEFAULT,
+                semicircle = true,
+                showThresholdLabels = false,
+                layer = layer,
+                dynamicScale = true,
+            )
+            return result
+        }
+
+        fun referenceDotY(samples: List<GlucoseSample>): Double {
+            val base = image(samples, WatchfaceGraphLayer.ALL)
+            val tint = image(samples, WatchfaceGraphLayer.IN_RANGE)
+            val referenceRows = mutableListOf<Int>()
+            for (y in 0 until tint.height) {
+                for (x in 0 until tint.width) {
+                    if (tint.getPixel(x, y) != Color.WHITE) continue
+                    assertEquals(Color.WHITE, base.getPixel(x, y))
+                    if (x < tint.width / 2) referenceRows += y
+                }
+            }
+            assertTrue(referenceRows.isNotEmpty())
+            return referenceRows.average()
+        }
+        assertTrue(referenceDotY(history + outlier) > referenceDotY(history) + 10)
+        val baseline = image(history, WatchfaceGraphLayer.ALL)
+        assertTrue(baseline.sameAs(image(history + outlier.copy(measuredAtEpochMs = now - 91 * minute), WatchfaceGraphLayer.ALL)))
+    }
+
     private fun render(history: List<GlucoseSample>, duration: Long = 60 * minute): Bitmap {
         val bitmap = Bitmap.createBitmap(400, 140, Bitmap.Config.ARGB_8888)
         WatchfaceCgmGraphRenderer.render(Canvas(bitmap), 400, 140, history, GraphTimeWindow.live(now, duration), CgmThresholds())

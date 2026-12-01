@@ -752,7 +752,7 @@ abstract class TherapyComplicationService(
                 timeWindow,
                 thresholds,
                 semicircle = true,
-                maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(this),
+                dynamicScale = true,
                 displayUnit = DirectToWatchPreferences.glucoseUnit(this),
                 inRangeColor = if (layer == app.sugarlicious.uishared.WatchfaceGraphLayer.ALL) null else Color.WHITE,
                 layer = layer,
@@ -802,6 +802,7 @@ abstract class TherapyComplicationService(
                         ),
                     style =
                         SharedWearCgmGraphStyle(
+                            maximumScaleEnabled = false,
                             dotRadiusDp = graphStyle.cgmDotRadiusDp,
                             dotOutlineWidthDp = graphStyle.cgmDotOutlineWidthDp,
                             dotOutlineEnabled = graphStyle.cgmDotOutlineEnabled,
@@ -811,7 +812,7 @@ abstract class TherapyComplicationService(
                             currentDotOutlineWidthDp = graphStyle.cgmCurrentDotOutlineWidthDp,
                             scaleLaneOpacityPercent = graphStyle.scaleLaneOpacityPercent,
                         ),
-                    maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(this),
+                    dynamicScale = true,
                     displayUnit = DirectToWatchPreferences.glucoseUnit(this),
                     emptyLabel = "No history",
                 ),
