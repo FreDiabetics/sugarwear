@@ -1091,6 +1091,7 @@ open class DirectToWatchGraphComplication : DirectToWatchComplicationService() {
                     palette = colors.toSharedPalette().let { if (ambient) it else it.copy(axisText = Color.WHITE, targetText = Color.WHITE) },
                     style = graphStyle,
                     maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(this),
+                    displayUnit = DirectToWatchPreferences.glucoseUnit(this),
                     emptyLabel = "",
                 ),
         )

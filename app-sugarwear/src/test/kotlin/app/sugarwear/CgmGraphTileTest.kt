@@ -52,6 +52,12 @@ class CgmGraphTileTest {
         val settings = CgmDirectToWatchSettingsStore(context)
         val palette = CgmAppearanceStore(context).load()
         val snapshot = CgmGraphTileSnapshot(emptyList(), palette, CgmStatusPillState.CONNECTED, 2, now)
+        assertEquals(400, settings.graphMaximumMgDl())
+        val mmol = app.sugarlicious.model.GlucoseUnit.MMOL_L
+        settings.saveGlucoseUnit(mmol)
+        assertEquals(mmol, cgmSharedGraphInput(emptyList(), palette, settings, 2, now).displayUnit)
+        assertEquals(mmol, cgmGraphTileGraphInput(snapshot.copy(displayUnit = mmol), settings).displayUnit)
+        assertTrue(snapshot.resourceVersion != snapshot.copy(displayUnit = mmol).resourceVersion)
         listOf(200, 250, 300, 350, 400).forEach { maximum ->
             settings.saveGraphMaximumMgDl(maximum)
             val recreated = CgmDirectToWatchSettingsStore(context)
@@ -277,7 +283,7 @@ class CgmGraphTileTest {
         val tile = service.onTileRequest(request).get()
         val resources = request.scope.collectResources()
 
-        assertTrue(tile.resourcesVersion.startsWith("g7-graph-14-retired-"))
+        assertTrue(tile.resourcesVersion.startsWith("g7-graph-15-fixed-scale-400-MG_DL-"))
         assertTrue(request.scope.hasResources())
         val inline = resources.idToImageMapping.getValue("sugarwear_graph").inlineResource!!
         val content = cgmGraphTileContentSpec(192, 192)

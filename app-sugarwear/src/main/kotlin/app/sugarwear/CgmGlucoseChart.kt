@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.View
+import app.sugarlicious.complications.DirectToWatchPreferences
 import app.sugarlicious.model.CgmGraphPolicy
 import app.sugarlicious.model.CgmQuality
 import app.sugarlicious.model.CgmRangeClass
@@ -106,7 +107,7 @@ internal class CgmGlucoseChart
                 paint.alpha = 255
             }
 
-            val maximumMgDl = app.sugarlicious.complications.DirectToWatchPreferences.graphMaximumMgDl(context)
+            val maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(context)
             val left = 16f * density
             val right = width - 16f * density
             val top = 10f * density

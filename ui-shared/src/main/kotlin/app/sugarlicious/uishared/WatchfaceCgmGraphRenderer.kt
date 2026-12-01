@@ -9,7 +9,9 @@ import androidx.core.graphics.withSave
 import app.sugarlicious.model.CgmQuality
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.GlucoseSample
+import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.GraphTimeWindow
+import app.sugarlicious.model.TherapyDisplayFormatter
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -46,6 +48,7 @@ object WatchfaceCgmGraphRenderer {
         inRangeColor: Int? = null,
         layer: WatchfaceGraphLayer = WatchfaceGraphLayer.ALL,
         maximumMgDl: Int = WearCgmGraphScale.MAXIMUM_MG_DL.toInt(),
+        displayUnit: GlucoseUnit = GlucoseUnit.MG_DL,
     ) {
         if (width <= 0 || height <= 0 || !thresholds.isValid) return
         val displayWindow = GraphTimeWindow.live(window.endEpochMs, 5_400_000L)
@@ -110,7 +113,7 @@ object WatchfaceCgmGraphRenderer {
                 listOf(thresholds.highMgDl to 184, thresholds.lowMgDl to 120).forEach { (value, tone) ->
                     if (!WearCgmGraphScale.contains(value, maximumMgDl)) return@forEach
                     label.color = toneColor(tone)
-                    val text = value.roundToInt().toString()
+                    val text = TherapyDisplayFormatter.glucose(value, displayUnit)
                     val ink = Rect()
                     label.getTextBounds(text, 0, text.length, ink)
                     val baseline =

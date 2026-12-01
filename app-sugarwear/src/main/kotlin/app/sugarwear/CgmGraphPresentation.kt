@@ -32,6 +32,7 @@ internal fun cgmSharedGraphInput(
     topLeftLabel: String = "",
     activeIdentity: app.sugarlicious.model.CgmGraphSensorIdentity? = null,
     maximumMgDl: Int = settings.graphMaximumMgDl(),
+    displayUnit: app.sugarlicious.model.GlucoseUnit = settings.glucoseUnit(),
 ): SharedWearCgmGraphInput {
     val colors =
         settings.graphColors().copy(
@@ -94,6 +95,7 @@ internal fun cgmSharedGraphInput(
                 currentDotOutlineWidthDp = 0.95f,
             ),
         maximumMgDl = maximumMgDl,
+        displayUnit = displayUnit,
         emptyLabel = emptyLabel,
         topLeftLabel = topLeftLabel,
         outsideClipColor = outsideClipColor ?: colors.graphBackground,

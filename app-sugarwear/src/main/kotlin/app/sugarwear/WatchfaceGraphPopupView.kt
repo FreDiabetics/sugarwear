@@ -121,6 +121,7 @@ internal class WatchfaceGraphPopupView(
             inRangeColor = target.inRangeArgb,
             semicircle = false,
             maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(context),
+            displayUnit = DirectToWatchPreferences.glucoseUnit(context),
             activeIdentity = state.snapshot?.activeHistoryIdentity?.let { (sensor, session) -> CgmGraphSensorIdentity(DataSourceId.DEXCOM_G7_WATCH, sensor, session) },
         )
     }

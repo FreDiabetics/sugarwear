@@ -35,6 +35,7 @@ import app.sugarlicious.model.CgmQuality
 import app.sugarlicious.model.CgmRangeClass
 import app.sugarlicious.model.GlucoseTrendSizing
 import app.sugarlicious.model.GlucoseUnit
+import app.sugarlicious.model.TherapyDisplayFormatter
 import app.sugarlicious.model.Trend
 import app.sugarlicious.model.TrendVisuals
 import app.sugarlicious.model.WearGlucoseCardInput
@@ -1299,6 +1300,7 @@ class CgmWatchActivity : ComponentActivity() {
     private fun showGraphMaximumSettings() {
         val palette = appearanceStore.load()
         val current = directSettings.graphMaximumMgDl()
+        val unit = directSettings.glucoseUnit()
         lateinit var dialog: android.app.Dialog
         val choices =
             LinearLayout(this).apply {
@@ -1307,7 +1309,7 @@ class CgmWatchActivity : ComponentActivity() {
                     addView(
                         WearSettingsUi.choice(
                             context,
-                            getString(R.string.cgm_graph_maximum_option, maximum),
+                            getString(R.string.cgm_graph_maximum_option, TherapyDisplayFormatter.glucose(maximum.toDouble(), unit), if (unit == GlucoseUnit.MMOL_L) "mmol/L" else "mg/dL"),
                             selected = maximum == current,
                             accent = palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY),
                             surface = palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE),

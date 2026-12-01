@@ -143,7 +143,7 @@ class CgmDirectToWatchSettingsActivity : CgmSettingsComposeActivity() {
         }
         val graphStyle = settings.graphStyle()
         root.addView(
-            toggle("Obere Skala · 400", graphStyle.maximumScaleEnabled, palette) {
+            toggle("Skalenmaximum anzeigen", graphStyle.maximumScaleEnabled, palette) {
                 settings.saveGraphStyle(settings.graphStyle().copy(maximumScaleEnabled = it))
             },
             params(5),

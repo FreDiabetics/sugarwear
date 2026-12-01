@@ -13,11 +13,13 @@ import app.sugarlicious.model.CgmRangeClass
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.GlucosePrediction
 import app.sugarlicious.model.GlucoseSample
+import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.GraphAxisLayoutSpec
 import app.sugarlicious.model.GraphTimeWindow
 import app.sugarlicious.model.PredictionKind
 import app.sugarlicious.model.RangeExcursion
 import app.sugarlicious.model.RelativeGraphTimeAxis
+import app.sugarlicious.model.TherapyDisplayFormatter
 
 /** Semantic colors shared by the Sugarlicious Wear and G7 Collector graph adapters. */
 data class SharedWearCgmGraphPalette(
@@ -135,6 +137,7 @@ data class SharedWearCgmGraphInput(
     val outsideClipColor: Int = palette.background,
     val activeIdentity: CgmGraphSensorIdentity? = CgmGraphHistoryPresentation.latestIdentity(history),
     val maximumMgDl: Int = WearCgmGraphScale.MAXIMUM_MG_DL.toInt(),
+    val displayUnit: GlucoseUnit = GlucoseUnit.MG_DL,
 )
 
 data class SharedWearCgmGraphMetrics(
@@ -349,7 +352,7 @@ object SharedWearCgmGraphRenderer {
             canvas.drawLine(metrics.axisLeftPx, metrics.highY, visual.right, metrics.highY, line)
             drawTargetLabel(
                 canvas,
-                input.thresholds.highMgDl,
+                TherapyDisplayFormatter.glucose(input.thresholds.highMgDl, input.displayUnit),
                 metrics.highY,
                 true,
                 metrics.axisLeftPx,
@@ -368,7 +371,7 @@ object SharedWearCgmGraphRenderer {
             canvas.drawLine(metrics.axisLeftPx, metrics.lowY, visual.right, metrics.lowY, line)
             drawTargetLabel(
                 canvas,
-                input.thresholds.lowMgDl,
+                TherapyDisplayFormatter.glucose(input.thresholds.lowMgDl, input.displayUnit),
                 metrics.lowY,
                 false,
                 metrics.axisLeftPx,
@@ -476,7 +479,7 @@ object SharedWearCgmGraphRenderer {
 
     private fun drawTargetLabel(
         canvas: Canvas,
-        value: Double,
+        label: String,
         y: Float,
         isHigh: Boolean,
         plotRight: Float,
@@ -510,10 +513,10 @@ object SharedWearCgmGraphRenderer {
             } else {
                 minOf(
                     tickEnd + if (style.targetTicksEnabled) labelGap else 1.5f * density,
-                    widthPx - spec.outerEdgePaddingDp * density - text.measureText(value.toInt().toString()),
+                    widthPx - spec.outerEdgePaddingDp * density - text.measureText(label),
                 )
             }
-        canvas.drawText(value.toInt().toString(), labelX, baseline, text)
+        canvas.drawText(label, labelX, baseline, text)
     }
 
     private fun drawTimeAxis(
@@ -580,7 +583,7 @@ object SharedWearCgmGraphRenderer {
         oneDp: Float,
         text: Paint,
     ) {
-        val label = metrics.maximumMgDl.toString()
+        val label = TherapyDisplayFormatter.glucose(metrics.maximumMgDl.toDouble(), input.displayUnit)
         val layout = wearMaximumScaleLayout(metrics, widthPx, oneDp, text.measureText(label), input.style)
         val baseline = layout.centerY - (text.ascent() + text.descent()) / 2f
         text.color = input.palette.axisText

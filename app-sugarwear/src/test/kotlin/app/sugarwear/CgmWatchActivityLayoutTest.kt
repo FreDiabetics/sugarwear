@@ -221,7 +221,14 @@ class CgmWatchActivityLayoutTest {
         val glucoseTitle = findText(activity.window.decorView, "Glukose")!!
         measureAndLayout(activity.window.decorView)
         assertTrue(pill.bottom <= graphHost.getChildAt(1).top)
-        assertEquals(1, (graphHost.getChildAt(1) as ViewGroup).childCount)
+        val tile = graphHost.getChildAt(1) as ViewGroup
+        assertEquals(2, tile.childCount)
+        assertTrue(tile.getChildAt(0) is CgmCollectorGraphView)
+        val button = tile.findViewWithTag<Button>("graph-maximum-settings")
+        val bounds = button.layoutParams as android.widget.FrameLayout.LayoutParams
+        assertEquals(android.view.Gravity.TOP or android.view.Gravity.END, bounds.gravity)
+        assertEquals((48 * activity.resources.displayMetrics.density).roundToInt(), bounds.width)
+        assertEquals(bounds.width, bounds.height)
         assertTrue(pill.text.matches(Regex("Glukoseverlauf · [0-9]+h")))
         assertEquals(ViewGroup.LayoutParams.MATCH_PARENT, params.width)
         assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, params.height)
