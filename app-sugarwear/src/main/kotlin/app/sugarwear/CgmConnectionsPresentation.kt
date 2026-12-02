@@ -5,6 +5,45 @@ import app.sugarlicious.sensor.protocol.CgmConnectionState
 import app.sugarlicious.sensor.protocol.CgmPersistedState
 import app.sugarlicious.sensor.protocol.CgmSensorState
 
+internal data class CgmConnectionsSensorPresentation(
+    val title: String,
+    val status: String?,
+    val icon: Int,
+    val remainingSegments: Int,
+    val lifetimeKnown: Boolean,
+    val graceAvailable: Boolean,
+    val remainingTime: String?,
+    val toleranceTime: String?,
+)
+
+internal fun cgmConnectionsSensorPresentation(
+    state: CgmPersistedState,
+    nowEpochMs: Long,
+    notices: List<SugarWearAlarmType>,
+): CgmConnectionsSensorPresentation {
+    val sensor = state.sensor
+    val lifetime = cgmSensorLifetime(state, nowEpochMs)
+    val ended = sensor?.state == CgmSensorState.ENDED
+    return CgmConnectionsSensorPresentation(
+        title = sensor?.deviceName?.takeIf { it.isNotBlank() } ?: if (sensor == null) "Kein Sensor verbunden" else "Dexcom G7",
+        status = sensor?.let { cgmConnectionsSensorStatus(state, nowEpochMs) },
+        icon = cgmConnectionsSensorIcon(state, nowEpochMs, notices),
+        remainingSegments = lifetime?.remainingDaySegments ?: 0,
+        lifetimeKnown = lifetime?.hasVerifiedEnd == true,
+        graceAvailable = lifetime?.let { it.hasVerifiedGraceEnd && !it.graceExpired } == true && !ended,
+        remainingTime =
+            sensor?.let {
+                when {
+                    lifetime?.hasVerifiedEnd != true -> "Verbleibende Laufzeit unbekannt"
+                    ended || lifetime.graceExpired -> "Sensorlaufzeit beendet"
+                    lifetime.expired && !lifetime.inGracePeriod -> "Reguläre Sensorlaufzeit beendet"
+                    else -> lifetime.compactRemainingTime()
+                }
+            },
+        toleranceTime = if (ended) null else lifetime?.toleranceTimeText(),
+    )
+}
+
 /**
  * Sensor identity, active session and a live BLE connection are different states.
  * In particular, a saved sensor alone never proves an active connection.

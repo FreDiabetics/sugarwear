@@ -13,22 +13,23 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.viewModels
-import app.sugarlicious.sensor.protocol.CgmSensorState
 
 /** Home for sensor management and outgoing integrations, without a second collector. */
 @dagger.hilt.android.AndroidEntryPoint
-class CgmConnectionsActivity : CgmSettingsComposeActivity() {
-    private val status by viewModels<CgmSystemStatusViewModel>()
+class CgmConnectionsActivity : CgmSettingsHostActivity() {
+    private val model by viewModels<CgmConnectionsViewModel>()
     private var scrollView: ScrollView? = null
+    private var sensorCard: View? = null
+    private var renderedState: CgmConnectionsMenuState? = null
     private val sensorStatePreferences by lazy {
         listOf(CGM_COLLECTOR_PREFERENCES, CgmAlarmCoordinator.PREFERENCES)
             .map { getSharedPreferences(it, Context.MODE_PRIVATE) }
     }
-    private val sensorStateListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> status.refresh() }
+    private val sensorStateListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> model.refresh() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        bindSettingsState(status.state, render = ::render)
+        bindSettingsState(model.state, { old, new -> old.snapshot != new.snapshot || old.error != new.error }, waitForIdleBeforeClosing = false, render = ::render)
         render()
     }
 
@@ -44,15 +45,30 @@ class CgmConnectionsActivity : CgmSettingsComposeActivity() {
 
     override fun onResume() {
         super.onResume()
-        status.refresh()
-        render()
+        model.refresh()
     }
 
     private fun render() {
-        val loaded = status.state.value
-        if (!settingsReady(CgmSettingsIoState(loaded.snapshot, loaded.loading, loaded.error), status::refresh)) return
+        val loaded = model.state.value
+        if (!settingsReady(loaded, model::refresh)) {
+            renderedState = null
+            return
+        }
         val snapshot = checkNotNull(loaded.snapshot)
+        val previous = renderedState
+        if (previous == snapshot) return
         val palette = snapshot.palette
+        renderedState = snapshot
+        val sensorView = buildSensorCard(snapshot.sensor, palette)
+        val oldCard = sensorCard
+        val existingPage = oldCard?.parent as? LinearLayout
+        sensorCard = sensorView
+        if (previous?.palette == palette && existingPage != null) {
+            val index = existingPage.indexOfChild(oldCard)
+            existingPage.removeViewAt(index)
+            existingPage.addView(sensorView, index, cardSpacing(10))
+            return
+        }
         val background = palette.settingsArgb(CgmAppearanceRole.MENU_BACKGROUND)
         applyCgmSystemChrome(window, background)
         val oldScrollY = scrollView?.scrollY ?: 0
@@ -65,104 +81,7 @@ class CgmConnectionsActivity : CgmSettingsComposeActivity() {
                 setBackgroundColor(background)
                 addView(cgmSettingsHeader("Verbindungen", palette), fullWidth())
             }
-
-        val state = snapshot.sensor
-        val now = System.currentTimeMillis()
-        val sensorIcon = cgmConnectionsSensorIcon(state, now, snapshot.sensorNotices)
-        val sensorCard = card(palette)
-        sensorCard.apply {
-            val sensor = state.sensor
-            val details =
-                LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    addView(label("SENSOR", 9f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY), true))
-                    addView(
-                        label(
-                            sensor?.deviceName?.takeIf { it.isNotBlank() } ?: if (sensor == null) "Kein Sensor verbunden" else "Dexcom G7",
-                            14f,
-                            palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
-                            true,
-                        ),
-                    )
-                    if (sensor != null) {
-                        addView(
-                            label(
-                                cgmConnectionsSensorStatus(state, now),
-                                10f,
-                                palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY),
-                            ),
-                        )
-                    }
-                }
-            addView(
-                LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    addView(details, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                    addView(
-                        ImageView(context).apply {
-                            setImageResource(sensorIcon)
-                            if (sensorIcon == R.drawable.ic_sensor_outline) {
-                                setColorFilter(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY))
-                            }
-                            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                        },
-                        LinearLayout.LayoutParams(32.dp, 32.dp).apply { marginStart = 8.dp },
-                    )
-                },
-                fullWidth(),
-            )
-            val lifetime = cgmSensorLifetime(state, now)
-            addView(
-                segments(
-                    remaining = lifetime?.remainingDaySegments ?: 0,
-                    known = lifetime?.hasVerifiedEnd == true,
-                    graceAvailable =
-                        lifetime?.let { it.hasVerifiedGraceEnd && !it.graceExpired } == true &&
-                            sensor?.state != CgmSensorState.ENDED,
-                ),
-                cardSpacing(12),
-            )
-            if (sensor != null) {
-                addView(
-                    label(
-                        when {
-                            lifetime?.hasVerifiedEnd != true -> "Verbleibende Laufzeit unbekannt"
-                            sensor.state == CgmSensorState.ENDED || lifetime.graceExpired -> "Sensorlaufzeit beendet"
-                            lifetime.expired && !lifetime.inGracePeriod -> "Reguläre Sensorlaufzeit beendet"
-                            else -> lifetime.compactRemainingTime()
-                        },
-                        11f,
-                        palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
-                        true,
-                    ),
-                    cardSpacing(9),
-                )
-            }
-            if (sensor?.state != CgmSensorState.ENDED) {
-                lifetime?.toleranceTimeText()?.let { tolerance ->
-                    addView(
-                        label(tolerance, 10f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)),
-                        cardSpacing(5),
-                    )
-                }
-            }
-            tag = if (sensor == null) "connections-start-pairing" else "connections-manage-sensor"
-            isFocusable = true
-            setOnClickListener {
-                if (sensor == null) {
-                    startActivity(
-                        Intent(this@CgmConnectionsActivity, CgmWatchActivity::class.java)
-                            .putExtra(CgmWatchActivity.EXTRA_OPEN_PAIRING, true)
-                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                    )
-                } else {
-                    startActivity(Intent(this@CgmConnectionsActivity, CgmSystemStatusActivity::class.java))
-                }
-            }
-        }
-        root.addView(sensorCard, cardSpacing(10))
-
+        root.addView(sensorView, cardSpacing(10))
         root.addView(
             card(palette).apply {
                 tag = "connections-share"
@@ -192,8 +111,68 @@ class CgmConnectionsActivity : CgmSettingsComposeActivity() {
                     addView(root)
                     post { scrollTo(0, oldScrollY.coerceAtLeast(0)) }
                 }.applyCgmEdgeFade()
-        showSettingsView(checkNotNull(scrollView))
+        showSettingsView(checkNotNull(scrollView), palette)
     }
+
+    private fun buildSensorCard(
+        sensor: CgmConnectionsSensorPresentation,
+        palette: CgmAppearancePalette,
+    ): View =
+        card(palette).apply {
+            val hasSensor = sensor.status != null
+            val details =
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(label("SENSOR", 9f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY), true))
+                    addView(label(sensor.title, 14f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
+                    sensor.status?.let {
+                        addView(label(it, 10f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
+                    }
+                }
+            addView(
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(details, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(
+                        ImageView(context).apply {
+                            setImageResource(sensor.icon)
+                            if (sensor.icon == R.drawable.ic_sensor_outline) {
+                                setColorFilter(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY))
+                            }
+                            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                        },
+                        LinearLayout.LayoutParams(32.dp, 32.dp).apply { marginStart = 8.dp },
+                    )
+                },
+                fullWidth(),
+            )
+            addView(
+                segments(sensor.remainingSegments, sensor.lifetimeKnown, sensor.graceAvailable),
+                cardSpacing(12),
+            )
+            sensor.remainingTime?.let {
+                addView(
+                    label(it, 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true),
+                    cardSpacing(9),
+                )
+            }
+            sensor.toleranceTime?.let {
+                addView(label(it, 10f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)), cardSpacing(5))
+            }
+            tag = if (hasSensor) "connections-manage-sensor" else "connections-start-pairing"
+            isFocusable = true
+            setOnClickListener {
+                if (!hasSensor) {
+                    startActivity(
+                        Intent(this@CgmConnectionsActivity, CgmWatchActivity::class.java)
+                            .putExtra(CgmWatchActivity.EXTRA_OPEN_PAIRING, true),
+                    )
+                } else {
+                    startActivity(Intent(this@CgmConnectionsActivity, CgmSystemStatusActivity::class.java))
+                }
+            }
+        }
 
     private fun segments(
         remaining: Int,

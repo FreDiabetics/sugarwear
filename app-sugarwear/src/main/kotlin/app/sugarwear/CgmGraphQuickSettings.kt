@@ -3,7 +3,6 @@ package app.sugarwear
 import android.app.Dialog
 import android.content.Context
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
@@ -32,8 +31,8 @@ internal fun ComponentActivity.showCgmGraphQuickSettings(
     onMaximumChanged: (Int) -> Unit,
     onDismiss: () -> Unit,
 ): Dialog {
-    val menu = GraphQuickSettingsView(this, alarms, palette, unit, maximumMgDl, onMaximumChanged)
-    val dialog = showCgmSettingsDialog(getString(R.string.cgm_graph_quick_settings_title), content = menu)
+    val menu = GraphQuickSettings(this, alarms, palette, unit, maximumMgDl, onMaximumChanged)
+    val dialog = showCgmSettingsDialog(getString(R.string.cgm_graph_quick_settings_title), content = menu.view)
     val binding =
         lifecycleScope.launch {
             alarms.state.flowWithLifecycle(lifecycle, Lifecycle.State.STARTED).collect(menu::bindAlarms)
@@ -46,19 +45,20 @@ internal fun ComponentActivity.showCgmGraphQuickSettings(
     return dialog
 }
 
-private class GraphQuickSettingsView(
-    context: Context,
+private class GraphQuickSettings(
+    private val context: Context,
     private val alarms: CgmSettingsAccessViewModel,
     palette: CgmAppearancePalette,
     private val unit: GlucoseUnit,
     maximumMgDl: Int,
     private val onMaximumChanged: (Int) -> Unit,
-) : LinearLayout(context) {
+) {
+    val view = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val primary = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)
     private val secondary = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)
     private val surface = palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)
     private val accent = palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY)
-    private val maximum = LinearLayout(context).apply { orientation = VERTICAL }
+    private val maximum = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private var selectedMaximum = maximumMgDl
     private var maximumExpanded = false
     private val profile = caption()
@@ -69,7 +69,7 @@ private class GraphQuickSettingsView(
     private val mute = toggle(R.string.cgm_graph_quick_mute, "graph-quick-mute")
     private val quietModes =
         LinearLayout(context).apply {
-            orientation = VERTICAL
+            orientation = LinearLayout.VERTICAL
             isVisible = false
             addView(vibrate)
             addView(mute)
@@ -84,34 +84,38 @@ private class GraphQuickSettingsView(
         }
 
     init {
-        orientation = VERTICAL
-        addView(maximum)
-        renderMaximum()
-        addView(caption(context.getString(R.string.cgm_graph_quick_warnings)).apply { isAccessibilityHeading = true })
-        addView(profile)
-        addView(alarmsDisabled)
-        addView(high.view)
-        addView(low.view)
-        addView(retry)
-        addView(
-            WearSettingsUi
-                .navigationRow(
-                    context,
-                    context.getString(R.string.cgm_graph_quick_quiet_modes),
-                    null,
-                    primary,
-                    secondary,
-                ) {
-                    quietModes.isVisible = !quietModes.isVisible
-                    updateQuietModesDescription()
-                }.apply { tag = "graph-quick-quiet-modes" },
-        )
-        updateQuietModesDescription()
-        addView(quietModes)
+        buildMenu()
     }
 
+    private fun buildMenu() =
+        with(view) {
+            addView(maximum)
+            renderMaximum()
+            addView(caption(context.getString(R.string.cgm_graph_quick_warnings)).apply { isAccessibilityHeading = true })
+            addView(profile)
+            addView(alarmsDisabled)
+            addView(high.view)
+            addView(low.view)
+            addView(retry)
+            addView(
+                WearSettingsUi
+                    .navigationRow(
+                        context,
+                        context.getString(R.string.cgm_graph_quick_quiet_modes),
+                        null,
+                        primary,
+                        secondary,
+                    ) {
+                        quietModes.isVisible = !quietModes.isVisible
+                        updateQuietModesDescription()
+                    }.apply { tag = "graph-quick-quiet-modes" },
+            )
+            updateQuietModesDescription()
+            addView(quietModes)
+        }
+
     private fun updateQuietModesDescription() {
-        findViewWithTag<View>("graph-quick-quiet-modes").stateDescription =
+        view.findViewWithTag<View>("graph-quick-quiet-modes").stateDescription =
             context.getString(if (quietModes.isVisible) R.string.cgm_graph_quick_quiet_modes_close else R.string.cgm_graph_quick_quiet_modes_open)
     }
 
@@ -210,19 +214,7 @@ private class GraphQuickSettingsView(
         private var dragStart = range.first
         private var tracking = false
         private val slider =
-            object : ScrollSafeSeekBar(context) {
-                var cancelling = false
-                    private set
-
-                override fun onTouchEvent(event: MotionEvent): Boolean {
-                    cancelling = event.actionMasked == MotionEvent.ACTION_CANCEL || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN
-                    return try {
-                        super.onTouchEvent(event)
-                    } finally {
-                        cancelling = false
-                    }
-                }
-            }.apply {
+            ScrollSafeSeekBar(context).apply {
                 tag = "graph-quick-threshold-${type.id}"
                 max = range.last
                 min = range.first
@@ -231,7 +223,7 @@ private class GraphQuickSettingsView(
             }
         val view =
             LinearLayout(context).apply {
-                orientation = VERTICAL
+                orientation = LinearLayout.VERTICAL
                 addView(warning)
                 addView(readout)
                 addView(slider)
@@ -241,7 +233,7 @@ private class GraphQuickSettingsView(
             slider.setOnSeekBarChangeListener(
                 object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(view: SeekBar, value: Int, fromUser: Boolean) {
-                        if (!fromUser || slider.cancelling) return
+                        if (!fromUser || slider.isCancellingGesture) return
                         showValue(value)
                         if (!tracking) saveValue(boundProfile, value)
                     }
@@ -254,7 +246,7 @@ private class GraphQuickSettingsView(
 
                     override fun onStopTrackingTouch(view: SeekBar) {
                         tracking = false
-                        if (slider.cancelling) {
+                        if (slider.isCancellingGesture) {
                             view.progress = boundProgress ?: dragStart
                             showValue(view.progress)
                         } else if (view.progress != dragStart) {

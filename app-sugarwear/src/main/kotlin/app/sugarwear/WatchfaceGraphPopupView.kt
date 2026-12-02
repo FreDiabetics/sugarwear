@@ -2,6 +2,7 @@ package app.sugarwear
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -10,8 +11,10 @@ import android.view.View
 import app.sugarlicious.complications.DirectToWatchPreferences
 import app.sugarlicious.complications.WatchfaceGraphProfile
 import app.sugarlicious.model.CgmGraphSensorIdentity
+import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.DataSourceId
 import app.sugarlicious.model.GlucoseSample
+import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.GraphTimeWindow
 import app.sugarlicious.uishared.SystemTypography
 import app.sugarlicious.uishared.WatchfaceCgmGraphRenderer
@@ -62,9 +65,28 @@ internal class WatchfaceGraphPopupView(
     context: Context,
     private val target: GraphPopupTarget,
 ) : View(context) {
+    private data class Presentation(
+        val samples: List<GlucoseSample>,
+        val timeWindow: GraphTimeWindow,
+        val settings: GraphSettings,
+        val activeIdentity: CgmGraphSensorIdentity?,
+        val message: String?,
+    )
+
+    private data class GraphSettings(
+        val thresholds: CgmThresholds,
+        val pointColorThresholds: CgmThresholds,
+        val maximumMgDl: Int,
+        val displayUnit: GlucoseUnit,
+    )
+
     private val pointColorStore = CgmGraphColorStore(context)
-    private var state = CgmOverviewState()
-    private var samples: List<GlucoseSample> = emptyList()
+    private val graphPreferences by lazy {
+        listOf(DirectToWatchPreferences.NAME, CgmGraphColorStore.PREFERENCES)
+            .map { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
+    }
+    private val graphPreferencesListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshGraphSettings() }
+    private var presentation: Presentation? = null
     private val border =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = target.outlineArgb ?: target.argb
@@ -81,10 +103,55 @@ internal class WatchfaceGraphPopupView(
         contentDescription = "Glukoseverlauf · ${if (target.profile == WatchfaceGraphProfile.ORBIT) "Orbit" else "ApeX"}"
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        graphPreferences.forEach { it.registerOnSharedPreferenceChangeListener(graphPreferencesListener) }
+        refreshGraphSettings()
+    }
+
+    override fun onDetachedFromWindow() {
+        graphPreferences.forEach { it.unregisterOnSharedPreferenceChangeListener(graphPreferencesListener) }
+        super.onDetachedFromWindow()
+    }
+
+    private fun refreshGraphSettings() {
+        val current = presentation ?: return
+        display(current.copy(settings = readGraphSettings()))
+    }
+
+    private fun readGraphSettings() =
+        GraphSettings(
+            thresholds = DirectToWatchPreferences.thresholds(context),
+            pointColorThresholds = pointColorStore.readThresholds(),
+            maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(context),
+            displayUnit = DirectToWatchPreferences.glucoseUnit(context),
+        )
+
     fun update(value: CgmOverviewState) {
-        state = value
-        samples = normalizeCgmGraphHistory(value.snapshot?.graphReadings.orEmpty()).map { it.toCgmGraphSample() }
-        invalidate()
+        val samples = normalizeCgmGraphHistory(value.snapshot?.graphReadings.orEmpty()).map { it.toCgmGraphSample() }
+        val message =
+            when {
+                value.failed -> "Graph konnte nicht geladen werden"
+                value.now <= 0 -> "Graph wird geladen"
+                samples.none { it.measuredAtEpochMs in (value.now - HISTORY_MS)..value.now } -> "Keine Messwerte"
+                else -> null
+            }
+        val next =
+            Presentation(
+                samples = if (message == null) samples else emptyList(),
+                timeWindow = GraphTimeWindow.live(value.now, HISTORY_MS),
+                settings = readGraphSettings(),
+                activeIdentity = value.snapshot?.activeHistoryIdentity?.let { (sensor, session) -> CgmGraphSensorIdentity(DataSourceId.DEXCOM_G7_WATCH, sensor, session) },
+                message = message,
+            )
+        display(next)
+    }
+
+    private fun display(next: Presentation) {
+        if (next != presentation) {
+            presentation = next
+            invalidate()
+        }
     }
 
     override fun draw(canvas: Canvas) {
@@ -99,32 +166,27 @@ internal class WatchfaceGraphPopupView(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         canvas.drawColor(Color.BLACK)
-        val message =
-            when {
-                state.failed -> "Graph konnte nicht geladen werden"
-                state.now <= 0 -> "Graph wird geladen"
-                samples.none { it.measuredAtEpochMs in (state.now - HISTORY_MS)..state.now } -> "Keine Messwerte"
-                else -> null
-            }
+        val graph = presentation ?: return
         WatchfaceCgmGraphRenderer.render(
             canvas,
             width,
             height,
-            if (message == null) samples else emptyList(),
-            GraphTimeWindow.live(state.now, HISTORY_MS),
-            DirectToWatchPreferences.thresholds(context),
+            graph.samples,
+            graph.timeWindow,
+            graph.settings.thresholds,
             color = target.argb,
             inRangeColor = target.inRangeArgb,
             semicircle = false,
             showThresholdLabels = true,
-            maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(context),
-            displayUnit = DirectToWatchPreferences.glucoseUnit(context),
+            maximumMgDl = graph.settings.maximumMgDl,
+            displayUnit = graph.settings.displayUnit,
             showMaximum = true,
             compactLowRange = true,
-            pointColorThresholds = pointColorStore.readThresholds(),
-            activeIdentity = state.snapshot?.activeHistoryIdentity?.let { (sensor, session) -> CgmGraphSensorIdentity(DataSourceId.DEXCOM_G7_WATCH, sensor, session) },
+            showTimeAxis = true,
+            pointColorThresholds = graph.settings.pointColorThresholds,
+            activeIdentity = graph.activeIdentity,
         )
-        if (message != null) {
+        graph.message?.let { message ->
             messagePaint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12f, resources.displayMetrics)
             canvas.drawText(message, width / 2f, height / 2f - (messagePaint.ascent() + messagePaint.descent()) / 2f, messagePaint)
         }

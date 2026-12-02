@@ -11,6 +11,7 @@ import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.GlucoseSample
 import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.GraphTimeWindow
+import app.sugarlicious.model.RelativeGraphTimeAxis
 import app.sugarlicious.model.TherapyDisplayFormatter
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -53,6 +54,7 @@ object WatchfaceCgmGraphRenderer {
         pointColorThresholds: CgmThresholds = thresholds,
         dynamicScale: Boolean = false,
         compactLowRange: Boolean = false,
+        showTimeAxis: Boolean = false,
     ) {
         if (width <= 0 || height <= 0 || !thresholds.isValid) return
         val displayWindow = GraphTimeWindow.live(window.endEpochMs, 5_400_000L)
@@ -96,12 +98,13 @@ object WatchfaceCgmGraphRenderer {
             Paint(label).apply {
                 SystemTypography.apply(this, emphasized = false)
                 textAlign = Paint.Align.LEFT
-                this.color = graphScaleEndpointColor(Color.BLACK)
             }
         val labelHeight = label.descent() - label.ascent() + 4f * unit
         val endpointBaselineOffset = -(endpointPaint.ascent() + endpointPaint.descent()) / 2f
         val maximumBaseline = labelHeight + 3f * unit + endpointBaselineOffset
-        val preferredMinimumBaseline = height - labelHeight + endpointBaselineOffset
+        val timeAxisReserve = if (showTimeAxis) labelHeight else 0f
+        val graphHeight = height - timeAxisReserve
+        val preferredMinimumBaseline = graphHeight - labelHeight + endpointBaselineOffset
         val top =
             if (semicircle) {
                 height * .36f
@@ -121,7 +124,7 @@ object WatchfaceCgmGraphRenderer {
         val left = inset
         val bottom =
             when {
-                popupLabels && yScale.anchors.isNotEmpty() -> height - 1.6f * labelHeight
+                popupLabels && yScale.anchors.isNotEmpty() -> graphHeight - 1.6f * labelHeight
                 popupLabels -> {
                     val ordinaryBottom = height - labelHeight
                     val lowRatio = yScale.ratio(thresholds.lowMgDl).toFloat()
@@ -164,7 +167,7 @@ object WatchfaceCgmGraphRenderer {
                         bottom
                     }
                 val ink = endpointPaint.graphLabelInk(minimumLabel)
-                minOf(height - 4f * unit - ink.bottom, maxOf(bottom, lowLabelBottom) + unit - ink.top)
+                minOf(graphHeight - 4f * unit - ink.bottom, maxOf(bottom, lowLabelBottom) + unit - ink.top)
             } else {
                 preferredMinimumBaseline
             }
@@ -205,8 +208,28 @@ object WatchfaceCgmGraphRenderer {
             return Color.argb(Color.alpha(color), (Color.red(color) * tone).roundToInt(), (Color.green(color) * tone).roundToInt(), (Color.blue(color) * tone).roundToInt())
         }
         if (drawMaximum) {
+            endpointPaint.color = graphScaleEndpointColor(toneColor(184))
             canvas.drawText(maximumLabel, popupColumnLeft, maximumBaseline, endpointPaint)
+            endpointPaint.color = graphScaleEndpointColor(toneColor(120))
             canvas.drawText(minimumLabel, popupColumnLeft, minimumBaseline, endpointPaint)
+        }
+        if (showTimeAxis) {
+            val axisPaint =
+                Paint(endpointPaint).apply {
+                    this.color = toneColor(184)
+                    strokeWidth = unit
+                }
+            val baseline = height - 4f * unit - axisPaint.descent()
+            val tickBottom = baseline + axisPaint.ascent() - 2f * unit
+            RelativeGraphTimeAxis
+                .ticks(displayWindow.startEpochMs, displayWindow.endEpochMs, window.endEpochMs)
+                .forEach { tick ->
+                    if (tick.timestampEpochMs == displayWindow.startEpochMs) return@forEach
+                    val tickX = displayWindow.plotX(tick.timestampEpochMs, left, right - left)
+                    axisPaint.textAlign = if (tick.hoursBack == 0) Paint.Align.RIGHT else Paint.Align.CENTER
+                    canvas.drawLine(tickX, tickBottom - 3f * unit, tickX, tickBottom, axisPaint)
+                    canvas.drawText(tick.label, tickX, baseline, axisPaint)
+                }
         }
         if (samples.isEmpty()) return
         if (targetLines && layer != WatchfaceGraphLayer.IN_RANGE) {

@@ -120,11 +120,7 @@ internal object CgmBottomNavigation {
                                     CgmNavTab.PROFILE -> CgmSettingsActivity::class.java
                                 }
                             if (activity.javaClass != destination) {
-                                activity.startActivity(
-                                    Intent(activity, destination).addFlags(
-                                        Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
-                                    ),
-                                )
+                                activity.startActivity(Intent(activity, destination).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
                                 if (activity !is CgmWatchActivity) activity.finish()
                             }
                         }

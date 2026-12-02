@@ -154,7 +154,7 @@ class CgmTimedAlarmDeliveryTest {
         CgmAlarmCoordinator.onReading(app, last, start)
         CgmSignalLossMonitor.scheduleFromState(app, CgmSensorStateStore(app).read(), start + 16 * 60_000L)
         val scheduled = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.single { shadowOf(it.operation).savedIntent.component?.className == CgmSignalLossReceiver::class.java.name }
-        assertEquals(start + 20 * 60_000L, scheduled.triggerAtMs)
+        assertEquals(android.os.SystemClock.elapsedRealtime() + 4 * 60_000L, scheduled.triggerAtMs)
     }
 
     @Test fun `five minute sensor error deadline precedes the signal loss status boundary`() {
@@ -169,7 +169,7 @@ class CgmTimedAlarmDeliveryTest {
         CgmAlarmCoordinator.onReading(app, next, start + 4 * 60_000L)
         CgmSignalLossMonitor.scheduleFromState(app, CgmSensorStateStore(app).read(), start + 4 * 60_000L)
         val scheduled = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.single { shadowOf(it.operation).savedIntent.component?.className == CgmSignalLossReceiver::class.java.name }
-        assertEquals(start + 5 * 60_000L, scheduled.triggerAtMs)
+        assertEquals(android.os.SystemClock.elapsedRealtime() + 60_000L, scheduled.triggerAtMs)
     }
 
     @Test fun `an open watch activity still receives sensor fault notification and sound without an automatic alarm activity`() {
@@ -233,7 +233,7 @@ class CgmTimedAlarmDeliveryTest {
         }
         CgmSignalLossMonitor.scheduleFromState(app, CgmSensorStateStore(app).read(), start + 20 * 60_000L)
         val scheduled = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.single { shadowOf(it.operation).savedIntent.component?.className == CgmSignalLossReceiver::class.java.name }
-        assertTrue(scheduled.triggerAtMs >= start + 21 * 60_000L)
+        assertTrue(scheduled.triggerAtMs >= android.os.SystemClock.elapsedRealtime() + 60_000L)
     }
 
     @Test fun `disabled technical alarm and intentional sensor pause remain silent`() {
@@ -349,9 +349,12 @@ class CgmTimedAlarmDeliveryTest {
         val notification = shadowOf(manager).getNotification(notificationId)
         assertNotNull("$type must post its notification", notification)
         val intent = shadowOf(notification.contentIntent).savedIntent
-        assertEquals(CgmAlarmActivity::class.java.name, intent.component?.className)
-        assertEquals(type.name, intent.getStringExtra("type"))
-        assertNotNull(intent.getStringExtra("episode"))
+        assertEquals(CgmWatchActivity::class.java.name, intent.component?.className)
+        val snooze = shadowOf(notification.actions.first().actionIntent).savedIntent
+        assertEquals(CgmAlarmActivity::class.java.name, snooze.component?.className)
+        assertEquals(type.name, snooze.getStringExtra("type"))
+        assertNotNull(intent.getStringExtra(CgmWatchActivity.EXTRA_OPEN_ALARM_EPISODE))
+        assertEquals(snooze.getStringExtra("episode"), intent.getStringExtra(CgmWatchActivity.EXTRA_OPEN_ALARM_EPISODE))
         assertEquals(artwork, cgmAlarmArtwork(type))
         assertTrue("$type must request its bundled alarm sound", drainServices().any { it.component?.className == CgmAlarmAudioService::class.java.name && it.getStringExtra("type") == type.name })
     }

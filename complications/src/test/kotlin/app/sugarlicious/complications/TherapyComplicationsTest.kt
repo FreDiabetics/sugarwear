@@ -201,7 +201,13 @@ class TherapyComplicationsTest {
             ) as RangedValueComplicationData
 
         assertEquals(40f, data.min)
-        assertEquals(260f, data.max)
+        assertEquals(400f, data.max)
+        for (maximum in listOf(200, 250, 300, 350, 400)) {
+            DirectToWatchPreferences.saveGraphMaximumMgDl(service, maximum)
+            val updated = service.getPreviewData(ComplicationType.RANGED_VALUE) as RangedValueComplicationData
+            assertEquals(40f, updated.min)
+            assertEquals(maximum.toFloat(), updated.max)
+        }
         assertEquals(123f, data.value)
         assertEquals(
             "123",

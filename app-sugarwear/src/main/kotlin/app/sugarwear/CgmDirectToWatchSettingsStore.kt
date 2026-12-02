@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.core.content.edit
 import app.sugarlicious.complications.DirectToWatchPreferences
+import app.sugarlicious.complications.SugarWearComplicationUpdates
 import app.sugarlicious.model.AppearanceMode
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.GlucoseUnit
@@ -40,6 +41,7 @@ class CgmDirectToWatchSettingsStore(
 
     fun saveGraphMaximumMgDl(value: Int) {
         DirectToWatchPreferences.saveGraphMaximumMgDl(context, value)
+        SugarWearComplicationUpdates.request(context)
         CgmCollectorTileService.requestUpdate(context)
     }
 

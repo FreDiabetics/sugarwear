@@ -10,6 +10,8 @@ import app.sugarlicious.sensor.protocol.CollectorCycleClassification
 import app.sugarlicious.sensor.protocol.CollectorCycleTiming
 import app.sugarlicious.sensor.protocol.CollectorDiagnosticAttempt
 import app.sugarlicious.sensor.protocol.DirectConnectResult
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -17,7 +19,37 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.UUID
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class CgmBlePolicyTest {
+    @Test fun `exhausted 133 recovery requires a fresh advertisement and remaining connection budget`() =
+        runTest {
+            var scans = 0
+            val windowDeadline = testScheduler.currentTime + 40_000L
+            val result =
+                probeCgmGatt133SameWindow(windowDeadline, { testScheduler.currentTime }) {
+                    scans++
+                    assertTrue(it in 1L..6_000L)
+                    true
+                }
+            assertEquals(CgmGatt133ExtraOutcome.STARTED, result)
+            assertEquals(1, scans)
+        }
+
+    @Test fun `133 recovery without a new advertisement does not connect`() =
+        runTest {
+            val result = probeCgmGatt133SameWindow(40_000L, { testScheduler.currentTime }) { false }
+            assertEquals(CgmGatt133ExtraOutcome.NO_FRESH_ADVERTISEMENT, result)
+        }
+
+    @Test fun `expired 133 retry budget skips the recovery scan`() =
+        runTest {
+            val result =
+                probeCgmGatt133SameWindow(20_000L, { testScheduler.currentTime }) {
+                    error("a scan would rely on time reserved for the connection")
+                }
+            assertEquals(CgmGatt133ExtraOutcome.BUDGET_EXPIRED, result)
+        }
+
     @Test fun `absent bond recovery is bounded and handles a fresh setup without a recorded peer`() {
         val address = "AA:BB:CC:DD:EE:FF"
         assertTrue(shouldRetryAbsentCgmBond(address, address.lowercase(), BluetoothDevice.BOND_NONE, "G7-AUTH-211", false))

@@ -51,7 +51,7 @@ internal fun cgmStartupSensorWindow(state: CgmPersistedState, pending: Collector
             requested != null &&
             requested > nowEpochMs &&
             expected >= requested &&
-            cycle.expectedWindowId == expectedWindowId(reading.sensorId, reading.sessionId, expected)
+            cycle.matchesCgmSession(reading.sensorId, reading.sessionId)
         ) {
             return cycle
         }
@@ -98,9 +98,24 @@ internal fun shouldPublishAsCurrentReading(
     ) {
         return false
     }
-    val currentTimestamp = currentLastReading?.timestampEpochMs ?: 0L
-    return candidate.timestampEpochMs >= currentTimestamp
+    val previous =
+        currentLastReading?.takeIf { it.sensorId == candidate.sensorId && it.sessionId == candidate.sessionId }
+            ?: return true
+    val currentSensorClock = candidate.measurementSensorClock()
+    val previousSensorClock = previous.measurementSensorClock()
+    if (currentSensorClock != null && previousSensorClock != null) {
+        return currentSensorClock >= previousSensorClock
+    }
+    return previous.timestampEpochMs > nowEpochMs || candidate.timestampEpochMs >= previous.timestampEpochMs
 }
+
+internal fun CgmPersistedState.correctedLiveContactAt(now: Long): Long? =
+    listOfNotNull(lastReading?.timestampEpochMs?.plus(lastReadingClockCorrectionMs), lastSuccessfulConnectionEpochMs)
+        .filter { it in 1L..now }
+        .maxOrNull()
+
+internal fun CgmReading.measurementSensorClock(): Long? =
+    rawSourceTimestamp?.let { it - (sensorAgeSeconds ?: 0L) }?.takeIf { it >= 0L }
 
 internal fun ensureCgmPairingAttempt(state: CgmPersistedState, nowEpochMs: Long): CgmPersistedState {
     if (!state.collectorEnabled) return state

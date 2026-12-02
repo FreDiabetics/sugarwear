@@ -7,47 +7,65 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.viewinterop.AndroidView
-import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
-/** Keeps approved native control geometry while Compose owns the lifecycle-bound screen host. */
+/** Hosts native settings controls and observes their state while the screen is visible. */
 @dagger.hilt.android.AndroidEntryPoint
-abstract class CgmSettingsComposeActivity : ComponentActivity() {
-    private val content = MutableStateFlow<View?>(null)
-    private var host: FrameLayout? = null
-    private var installed = false
+abstract class CgmSettingsHostActivity : ComponentActivity() {
+    private val host by lazy { FrameLayout(this).also(::setContentView) }
     private var pointerDown = false
-    private var finishRequested = false
+    private var pendingFinish: Job? = null
     private val settingsSources = mutableListOf<StateFlow<*>>()
+    private val deferredRenders = linkedSetOf<() -> Unit>()
 
     override fun finish() {
-        if (settingsSources.any { (it.value as? CgmSettingsIoState<*>)?.loading == true }) {
-            finishRequested = true
+        if (pendingFinish?.isActive == true) return
+        if (settingsSources.any { isLoading(it.value) }) {
+            pendingFinish =
+                lifecycleScope.launch {
+                    combine(settingsSources.toList()) { values -> values.none(::isLoading) }.first { it }
+                    finishWindow()
+                }
             return
         }
-        super.finish()
+        finishWindow()
     }
 
-    private val deferredRenders = linkedSetOf<() -> Unit>()
+    private fun finishWindow() = super.finish()
+
+    private fun isLoading(value: Any?): Boolean = (value as? CgmSettingsIoState<*>)?.loading == true
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) pointerDown = true
         val handled = super.dispatchTouchEvent(event)
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
             pointerDown = false
-            val pending = deferredRenders.toList()
-            deferredRenders.clear()
-            pending.forEach { it() }
+            renderDeferredChanges()
         }
         return handled
+    }
+
+    override fun onStart() {
+        super.onStart()
+        renderDeferredChanges()
+    }
+
+    override fun onStop() {
+        pointerDown = false
+        super.onStop()
+    }
+
+    private fun renderDeferredChanges() {
+        val pending = deferredRenders.toList()
+        deferredRenders.clear()
+        pending.forEach { it() }
     }
 
     private val loadingSurface by lazy { View(this).apply { setBackgroundColor(android.graphics.Color.BLACK) } }
@@ -55,7 +73,7 @@ abstract class CgmSettingsComposeActivity : ComponentActivity() {
     internal fun <T> settingsReady(state: CgmSettingsIoState<T>, retry: () -> Unit): Boolean {
         if (state.snapshot != null && state.error == null) return true
         if (state.error == null) {
-            if (content.value !== loadingSurface) showSettingsView(loadingSurface)
+            showSettingsView(loadingSurface)
             return false
         }
         val root =
@@ -66,7 +84,7 @@ abstract class CgmSettingsComposeActivity : ComponentActivity() {
                 setPadding(spacing, spacing, spacing, spacing)
                 setBackgroundColor(android.graphics.Color.BLACK)
                 addView(
-                    TextView(this@CgmSettingsComposeActivity).apply {
+                    TextView(this@CgmSettingsHostActivity).apply {
                         setText(R.string.settings_load_failed)
                         textSize =
                             app.sugarlicious.uishared.WearSettingsUi
@@ -78,7 +96,7 @@ abstract class CgmSettingsComposeActivity : ComponentActivity() {
                     },
                 )
                 addView(
-                    TextView(this@CgmSettingsComposeActivity).apply {
+                    TextView(this@CgmSettingsHostActivity).apply {
                         setText(R.string.settings_retry)
                         textSize =
                             app.sugarlicious.uishared.WearSettingsUi
@@ -101,66 +119,37 @@ abstract class CgmSettingsComposeActivity : ComponentActivity() {
         return false
     }
 
-    private val stateBindings = mutableListOf<@Composable () -> Unit>()
-
     /** Bind feature state before mounting the native renderer. Slider values update in place;
      * only structure-changing values should request a rebuild while a gesture is in flight. */
     protected fun <T> bindSettingsState(
         source: StateFlow<T>,
         renderWhen: (T, T) -> Boolean = { old, new -> old != new },
+        waitForIdleBeforeClosing: Boolean = true,
         render: () -> Unit,
     ) {
-        settingsSources += source
-        stateBindings += {
-            val value = source.collectAsState().value
-            val previous = remember { arrayOfNulls<Any>(1) }
-
-            @Suppress("UNCHECKED_CAST")
-            val old = previous[0] as T?
-            if (old == null || renderWhen(old, value)) {
-                previous[0] = value
-                val pending = value as? CgmSettingsIoState<*>
-                if (pending?.loading != true || pending.snapshot != null || pending.error != null) {
-                    if (pointerDown) deferredRenders += render else render()
-                }
-            }
-            LaunchedEffect(value) {
-                if (finishRequested && settingsSources.none { (it.value as? CgmSettingsIoState<*>)?.loading == true }) {
-                    finishRequested = false
-                    finish()
-                }
-            }
-        }
-    }
-
-    protected fun showSettingsView(view: View) {
-        if (view !== loadingSurface) {
-            CgmBottomNavigation.appendAtEnd(this, view)
-        }
-        content.value = view
-        host?.let { attach(it, view) }
-        if (installed) return
-        installed = true
-        setContent {
-            stateBindings.forEach { it() }
-            val screen = content.collectAsState().value
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = {
-                    FrameLayout(it).also { frame ->
-                        host = frame
-                        screen?.let { v -> attach(frame, v) }
+        if (waitForIdleBeforeClosing) settingsSources += source
+        lifecycleScope.launch {
+            var previous = source.value
+            var first = true
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                source.collect { value ->
+                    val changed = first || renderWhen(previous, value)
+                    first = false
+                    previous = value
+                    val pending = value as? CgmSettingsIoState<*>
+                    if (changed && (pending?.loading != true || pending.snapshot != null || pending.error != null)) {
+                        if (pointerDown) deferredRenders += render else render()
                     }
-                },
-                update = { frame -> screen?.let { v -> attach(frame, v) } },
-            )
+                }
+            }
         }
     }
 
-    private fun attach(frame: FrameLayout, view: View) {
-        if (view.parent === frame) return
+    protected fun showSettingsView(view: View, palette: CgmAppearancePalette? = null) {
+        if (palette != null) CgmBottomNavigation.appendAtEnd(this, view, palette)
+        if (view.parent === host) return
         (view.parent as? ViewGroup)?.removeView(view)
-        frame.removeAllViews()
-        frame.addView(view, FrameLayout.LayoutParams(-1, -1))
+        host.removeAllViews()
+        host.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 }

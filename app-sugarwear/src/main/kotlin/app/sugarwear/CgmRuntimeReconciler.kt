@@ -166,18 +166,36 @@ internal fun assessCgmRuntime(
     nowEpochMs: Long,
     reconnectToleranceMs: Long = CGM_RUNTIME_RECONNECT_TOLERANCE_MS,
     maxProgressInactivityMs: Long = CGM_RUNTIME_MAX_PROGRESS_INACTIVITY_MS,
+    nowElapsedMs: Long? = null,
 ): CgmRuntimeAssessment {
     if (!state.collectorEnabled || !sensorConfigured) return CgmRuntimeAssessment(CgmRuntimeHealth.INACTIVE)
 
-    val attemptAge = activeAttempt?.let { (nowEpochMs - it.startedAtEpochMs).coerceAtLeast(0L) }
-    val progressAge = activeAttempt?.let { (nowEpochMs - it.lastProgressAtEpochMs).coerceAtLeast(0L) }
+    val activeElapsed = nowElapsedMs?.takeIf { liveCycle }
+    val attemptAge =
+        activeAttempt?.let {
+            (
+                (activeElapsed?.let { now -> it.startedAtElapsedMs?.let { start -> now - start } })
+                    ?: (nowEpochMs - it.startedAtEpochMs)
+            ).coerceAtLeast(0L)
+        }
+    val progressAge =
+        activeAttempt?.let {
+            (
+                (activeElapsed?.let { now -> it.lastProgressElapsedMs?.let { progress -> now - progress } })
+                    ?: (nowEpochMs - it.lastProgressAtEpochMs)
+            ).coerceAtLeast(0L)
+        }
     // Discovery may legitimately receive no callbacks until its bounded scan expires.
     // A retained SCANNING flag is insufficient: require the real live job, matching
     // attempt and explicit finite scan/attempt deadlines before relaxing inactivity.
-    val waitingForAdvertisement = hasLiveCgmScanBudget(state, activeAttempt, liveCycle, nowEpochMs)
+    val scanClockNow =
+        activeAttempt
+            ?.takeIf { activeElapsed != null && it.startedAtElapsedMs != null }
+            ?.let { it.startedAtEpochMs + requireNotNull(attemptAge) } ?: nowEpochMs
+    val waitingForAdvertisement = hasLiveCgmScanBudget(state, activeAttempt, liveCycle, scanClockNow)
     val attemptStale =
         activeAttempt?.let {
-            it.deadlineEpochMs?.let { deadline -> nowEpochMs >= deadline } == true ||
+            it.deadlineEpochMs?.let { deadline -> requireNotNull(attemptAge) >= deadline - it.startedAtEpochMs } == true ||
                 progressAge?.let { age -> age >= maxProgressInactivityMs && !waitingForAdvertisement } == true
         } == true
     // nextReconnectEpochMs is only the desired time. A pending diagnostic envelope is written
@@ -258,6 +276,7 @@ internal object CgmRuntimeReconciler {
                     liveCycle = effectiveLiveCycle,
                     sensorConfigured = configured,
                     nowEpochMs = nowEpochMs,
+                    nowElapsedMs = android.os.SystemClock.elapsedRealtime(),
                 )
             recordRuntimeEvent(app, "RUNTIME_RECONCILE_START", entryPoint, assessment, state.nextReconnectEpochMs, null)
             if (

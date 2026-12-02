@@ -230,6 +230,7 @@ class CgmCollectorDiagnosticsTest {
         val store = CgmCollectorDiagnosticStore(context)
         val scheduled =
             CollectorCycleTiming(
+                wakeToken = "slot-1",
                 expectedReadingEpoch = 1_300_000L,
                 requestedReconnectEpoch = 1_000_000L,
                 alarmKind = CollectorAlarmKind.EXACT,
@@ -241,8 +242,14 @@ class CgmCollectorDiagnosticsTest {
             )
         store.stageScheduledCycle(scheduled)
 
-        store.markScheduledAlarmReceived(1_012_000L)
-        val consumed = store.consumeScheduledCycle(1_014_500L)!!
+        assertNull(store.consumeScheduledCycle("slot-1", 1_011_000L))
+        assertNull(store.markScheduledAlarmReceived("older-slot", 1_011_500L))
+        store.markScheduledAlarmReceived("slot-1", 1_012_000L)
+        assertNull(store.markScheduledAlarmReceived("slot-1", 1_013_000L))
+        val consumed = store.consumeScheduledCycle("slot-1", 1_014_500L)!!
+        store.stageScheduledCycle(scheduled.copy(wakeToken = "slot-2"))
+        assertNull(store.consumeScheduledCycle("slot-1", 1_014_550L))
+        assertEquals("slot-2", store.pendingScheduledCycle()?.wakeToken)
         val attempt = store.begin(false, false, consumed, 1_014_600L)
         store.updateCycle(attempt.attemptId) {
             it.copy(

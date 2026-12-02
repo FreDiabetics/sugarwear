@@ -15,7 +15,7 @@ import app.sugarlicious.uishared.SharedNumberEditor
 import java.util.Locale
 
 @dagger.hilt.android.AndroidEntryPoint
-class CgmAlarmSettingsActivity : CgmSettingsComposeActivity() {
+class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
     private lateinit var root: LinearLayout
     private lateinit var scrollView: ScrollView
     private val access by viewModels<CgmSettingsAccessViewModel>()
@@ -28,7 +28,7 @@ class CgmAlarmSettingsActivity : CgmSettingsComposeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        bindSettingsState(access.state, { old, new -> old.snapshot != new.snapshot || old.error != new.error }, ::render)
+        bindSettingsState(access.state, { old, new -> old.snapshot != new.snapshot || old.error != new.error }, render = ::render)
         bindSettingsState(access.navigation, render = ::render)
 
         onBackPressedDispatcher.addCallback(
@@ -441,9 +441,6 @@ class CgmAlarmSettingsActivity : CgmSettingsComposeActivity() {
                 SugarWearAlarmType.TECHNICAL_WARNING -> {
                     addView(label("Warnt bei unbehebbaren Sensorfehlern oder erforderlicher Benutzerintervention.", 10f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
                 }
-                // Alarm types without dedicated editable controls intentionally use
-                // their model defaults and still share the common delivery controls below.
-                else -> Unit
             }
 
             // Delivery Mode Selection

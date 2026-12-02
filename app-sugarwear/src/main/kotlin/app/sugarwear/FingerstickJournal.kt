@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import androidx.core.database.sqlite.transaction
 
 internal class FingerstickJournal(
     context: Context,
@@ -24,14 +25,9 @@ internal class FingerstickJournal(
                 put("unit", unit)
                 put("measured_at", measuredAt)
             }
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            val exists = db.rawQuery("SELECT 1 FROM fingersticks WHERE id = ?", arrayOf(id)).use { it.moveToFirst() }
-            if (!exists) db.insertOrThrow("fingersticks", null, values)
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
+        writableDatabase.transaction {
+            val exists = rawQuery("SELECT 1 FROM fingersticks WHERE id = ?", arrayOf(id)).use { it.moveToFirst() }
+            if (!exists) insertOrThrow("fingersticks", null, values)
         }
     }
 }

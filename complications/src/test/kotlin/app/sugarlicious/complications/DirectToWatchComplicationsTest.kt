@@ -110,7 +110,7 @@ class DirectToWatchComplicationsTest {
                 directState(now - 60_000L).copy(glucose = directState(now - 60_000L).glucose?.copy(valueMgDl = value)),
                 now,
             )
-        assertEquals("NIEDRIG", header(39.0).glucose)
+        assertEquals("TIEF", header(39.0).glucose)
         assertEquals(null, header(39.0).trend)
         assertEquals("40", header(40.0).glucose)
         assertEquals("400", header(400.0).glucose)

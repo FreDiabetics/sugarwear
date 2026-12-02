@@ -9,6 +9,13 @@ import app.sugarlicious.sensor.protocol.CgmPersistedState
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import app.sugarlicious.sensor.protocol.CgmSensor
+import app.sugarlicious.sensor.protocol.SensorProtocolReading
+import app.sugarlicious.sensor.protocol.toCgm
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -378,7 +385,8 @@ class CgmAlarmsTest {
                 .title
                 .toString(),
         )
-        assertEquals(notification.contentIntent, notification.actions.first().actionIntent)
+        assertEquals(CgmWatchActivity::class.java.name, shadowOf(notification.contentIntent).savedIntent.component?.className)
+        assertEquals(CgmAlarmActivity::class.java.name, shadowOf(notification.actions.first().actionIntent).savedIntent.component?.className)
         val episode = cgmAlarmEpisodeKey(CgmAlarmCoordinator.pendingNotices(context).first { it.type == type })
         val before = System.currentTimeMillis()
         val fullscreen =
@@ -493,6 +501,100 @@ class CgmAlarmsTest {
         assertTrue(shadowOf(vibrator).isVibrating)
         CgmAlarmCoordinator.acknowledge(context, SugarWearAlarmType.URGENT_LOW, NOW + 2)
         assertFalse(shadowOf(vibrator).isVibrating)
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a pending and then cancelled history transfer leaves the live alarm delivered once`() =
+        runTest {
+            val packet = SensorProtocolReading("sensor-a", "session-a", 1L, 50.0, NOW, NOW)
+            val store = CgmSensorStateStore(context)
+            val pending =
+                async {
+                    publishCgmLiveBeforeBackfill(
+                        live = packet,
+                        publishLive = {
+                            val live = it.toCgm()
+                            store.save(store.read().copy(lastReading = live))
+                            CgmAlarmCoordinator.onLiveReading(context, live, NOW)
+                        },
+                        requestHistory = { awaitCancellation() },
+                    )
+                }
+            runCurrent()
+            assertFalse(pending.isCompleted)
+            val active = CgmAlarmCoordinator.read(context)
+            assertTrue(active.alarms.any { it.type == SugarWearAlarmType.URGENT_LOW && it.state == SugarWearAlarmState.ACTIVE })
+            assertEquals(50.0, requireNotNull(store.read().lastReading).glucoseMgDl, 0.0)
+
+            pending.cancelAndJoin()
+            CgmAlarmCoordinator.onLiveReading(context, requireNotNull(store.read().lastReading), NOW + 100L)
+            assertEquals(active, CgmAlarmCoordinator.read(context))
+        }
+
+    @Test
+    fun `restart completes a fresh alarm delivery interrupted after state commit`() {
+        val live = reading("sensor-a", "session-a", 50.0)
+        val store = CgmSensorStateStore(context)
+        store.save(store.read().copy(lastReading = live))
+        val pending =
+            SugarWearAlarmInstance(
+                type = SugarWearAlarmType.URGENT_LOW,
+                state = SugarWearAlarmState.ACTIVE,
+                sensorId = live.sensorId,
+                sessionId = live.sessionId,
+                triggeredAtEpochMs = NOW,
+                conditionFirstMetAtEpochMs = NOW,
+                triggerGlucoseMgDl = live.glucoseMgDl,
+                initialDeliveryPending = true,
+            )
+        CgmAlertPolicyStore.setLocalEnabled(context, true)
+        CgmAlarmSettingsStore.read(context)
+        val snapshot = SugarWearAlarmSnapshot(live.sensorId, live.sessionId, listOf(pending))
+        val prefs = context.applicationContext.getSharedPreferences(CgmAlarmCoordinator.PREFERENCES, Context.MODE_PRIVATE)
+        val codec = kotlinx.serialization.json.Json { explicitNulls = false }
+        prefs
+            .edit()
+            .putString(
+                "state_v2",
+                codec.encodeToString(SugarWearAlarmSnapshot.serializer(), snapshot),
+            ).commit()
+        assertTrue(CgmAlertPolicyStore.alarmsEnabled(context, NOW + 100L))
+        assertEquals(snapshot, CgmAlarmCoordinator.read(context))
+
+        CgmAlarmCoordinator.restore(context, NOW + 100L)
+        val restored = CgmAlarmCoordinator.read(context).alarms.single()
+        assertFalse(restored.initialDeliveryPending)
+        assertEquals(NOW + 100L, restored.lastNotifiedAtEpochMs)
+        CgmAlarmCoordinator.restore(context, NOW + 200L)
+        assertEquals(restored, CgmAlarmCoordinator.read(context).alarms.single())
+    }
+
+    @Test
+    fun `stored live alarm is evaluated once and leaves acknowledgement intact`() {
+        val live = reading("sensor-a", "session-a", 50.0)
+        CgmSensorStateStore(context).save(CgmSensorStateStore(context).read().copy(lastReading = live))
+        CgmAlarmCoordinator.onLiveReading(context, live, NOW)
+        val evaluated = CgmAlarmCoordinator.read(context)
+        assertNotNull(evaluated.lastEvaluatedLiveReadingKey)
+        assertTrue(evaluated.alarms.any { it.type == SugarWearAlarmType.URGENT_LOW && it.state == SugarWearAlarmState.ACTIVE })
+
+        CgmAlarmCoordinator.acknowledge(context, SugarWearAlarmType.URGENT_LOW, NOW + 100)
+        val acknowledged = CgmAlarmCoordinator.read(context)
+        CgmAlarmCoordinator.onLiveReading(context, live, NOW + 200)
+        assertEquals(acknowledged, CgmAlarmCoordinator.read(context))
+    }
+
+    @Test
+    fun `live alarm intake rejects backfill display only and foreign sessions`() {
+        val live = reading("sensor-a", "session-a", 50.0)
+        listOf(
+            live.copy(origin = app.sugarlicious.sensor.protocol.CgmReadingOrigin.BACKFILL),
+            live.copy(displayOnly = true),
+            live.copy(sessionId = "old-session"),
+        ).forEach { CgmAlarmCoordinator.onLiveReading(context, it, NOW) }
+        assertNull(CgmAlarmCoordinator.read(context).lastEvaluatedLiveReadingKey)
+        assertTrue(shadowOf(notificationManager).allNotifications.isEmpty())
     }
 
     private fun switchSensor(reading: CgmReading) {

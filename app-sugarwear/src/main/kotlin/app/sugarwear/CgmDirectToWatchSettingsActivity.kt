@@ -23,7 +23,7 @@ import app.sugarlicious.uishared.SharedNumberEditor
 import kotlin.math.roundToInt
 
 @dagger.hilt.android.AndroidEntryPoint
-class CgmDirectToWatchSettingsActivity : CgmSettingsComposeActivity() {
+class CgmDirectToWatchSettingsActivity : CgmSettingsHostActivity() {
     private val navigation by viewModels<CgmSettingsNavigationViewModel>()
     private val settings by viewModels<CgmVigilSettingsViewModel>()
     private val appearance by viewModels<CgmAppearanceSettingsViewModel>()

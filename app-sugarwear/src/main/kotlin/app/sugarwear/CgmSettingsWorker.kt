@@ -27,25 +27,28 @@ internal class CgmSettingsWorker<T>(
     private val read: () -> T,
 ) {
     private data class Work(
-        val action: () -> Unit,
-        val completed: () -> Unit,
+        val action: () -> Unit = {},
+        val completed: () -> Unit = {},
         val failed: () -> Unit = {},
         val refreshDelayMs: Long = 0L,
+        val readOnlyRefresh: Boolean = false,
     )
 
     private val queue = Channel<Work>(Channel.UNLIMITED)
     private var pending = 1
+    private var refreshQueued = true
     private val mutableState = MutableStateFlow(CgmSettingsIoState<T>())
     val state = mutableState.asStateFlow()
 
     init {
-        queue.trySend(Work({}, {}))
+        queue.trySend(Work(readOnlyRefresh = true))
         scope
             .launch {
                 for (work in queue) {
+                    if (work.readOnlyRefresh) refreshQueued = false
                     mutableState.value = state.value.copy(loading = true, error = null)
                     try {
-                        withContext(io) { work.action() }
+                        if (!work.readOnlyRefresh) withContext(io) { work.action() }
                         if (work.refreshDelayMs > 0L) delay(work.refreshDelayMs)
                         val snapshot = withContext(io) { read() }
                         pending -= 1
@@ -66,9 +69,24 @@ internal class CgmSettingsWorker<T>(
     }
 
     fun submit(action: () -> Unit = {}, completed: () -> Unit = {}, failed: () -> Unit = {}, refreshDelayMs: Long = 0L) {
+        enqueue(Work(action, completed, failed, refreshDelayMs))
+    }
+
+    /** Collapse pending read-only invalidations while keeping every ordered write. */
+    fun refresh() {
+        if (refreshQueued) return
+        refreshQueued = true
+        enqueue(Work(readOnlyRefresh = true))
+    }
+
+    private fun enqueue(work: Work) {
         pending += 1
         mutableState.value = state.value.copy(loading = true)
-        if (queue.trySend(Work(action, completed, failed, refreshDelayMs)).isFailure) pending -= 1
+        if (queue.trySend(work).isFailure) {
+            pending -= 1
+            if (work.readOnlyRefresh) refreshQueued = false
+            mutableState.value = state.value.copy(loading = pending > 0)
+        }
     }
 
     fun snapshot(): T = checkNotNull(state.value.snapshot) { "Settings have not loaded" }

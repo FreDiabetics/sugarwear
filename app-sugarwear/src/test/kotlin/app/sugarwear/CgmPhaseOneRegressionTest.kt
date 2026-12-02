@@ -80,6 +80,22 @@ class CgmPhaseOneRegressionTest {
     }
 
     @Test
+    fun `sensor measurement clock orders packets across both directions of wall clock changes`() {
+        val now = 1_800_000_000_000L
+        val sensor = CgmSensor("sensor-1", "session-1")
+        val previous =
+            sample("previous", "sensor-1", "session-1", 130.0, now + 86_400_000L, now + 86_400_000L)
+                .copy(rawSourceTimestamp = 4_800L, sensorAgeSeconds = 1L)
+        val current =
+            sample("current", "sensor-1", "session-1", 131.0, now, now)
+                .copy(rawSourceTimestamp = 5_099L, sensorAgeSeconds = 0L)
+
+        assertTrue(shouldPublishAsCurrentReading(current, sensor, previous, now))
+        assertFalse(shouldPublishAsCurrentReading(current.copy(rawSourceTimestamp = 4_499L), sensor, previous, now))
+        assertFalse(shouldPublishAsCurrentReading(current.copy(rawSourceTimestamp = 4_499L), sensor, previous.copy(timestampEpochMs = now - 86_400_000L), now))
+    }
+
+    @Test
     fun `3 delayed older measurement does not overwrite a newer current reading`() {
         val now = System.currentTimeMillis()
         val targetSensor = CgmSensor("sensor-1", "session-1")

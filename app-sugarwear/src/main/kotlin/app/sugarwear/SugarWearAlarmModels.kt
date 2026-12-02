@@ -115,6 +115,7 @@ data class SugarWearAlarmInstance(
     val acknowledgedAtEpochMs: Long? = null,
     val snoozedUntilEpochMs: Long? = null,
     val lastNotifiedAtEpochMs: Long? = null,
+    val initialDeliveryPending: Boolean = false,
     val triggerGlucoseMgDl: Double? = null,
     /** Trend captured with the triggering reading; never replaced by later CGM samples. */
     val triggerTrend: String? = null,
@@ -140,4 +141,5 @@ data class SugarWearAlarmSnapshot(
     val technicalSensorState: SugarWearTechnicalSensorState? = null,
     val activeProfile: ActiveSugarWearAlarmProfile = ActiveSugarWearAlarmProfile(SugarWearAlarmProfile.DAY),
     val glucoseProfileStartedAtEpochMs: Long? = null,
+    val lastEvaluatedLiveReadingKey: String? = null,
 )

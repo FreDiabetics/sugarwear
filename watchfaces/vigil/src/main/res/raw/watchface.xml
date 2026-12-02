@@ -5,7 +5,7 @@
     <UserConfigurations>
         <BooleanConfiguration id="showHands" displayName="hands_visibility" defaultValue="FALSE" />
         <BooleanConfiguration id="showDigitalTime" displayName="digital_time_visibility" defaultValue="TRUE" />
-        <BooleanConfiguration id="showSecondHand" displayName="seconds_visibility" defaultValue="TRUE" />
+        <ListConfiguration id="handStyle" displayName="hand_style_label" defaultValue="1"><ListOption id="1" displayName="hand_style_transparent"/><ListOption id="3" displayName="hand_style_orbit_four" icon="orbit_hand_preview_18"/></ListConfiguration><BooleanConfiguration id="showSecondHand" displayName="seconds_visibility" defaultValue="TRUE" />
         <ColorConfiguration id="secondColor" displayName="seconds_color" defaultValue="red">
             <ColorOption id="red" displayName="seconds_red" colors="#FFFF3B30" />
             <ColorOption id="gray" displayName="seconds_gray" colors="#FF9E9E9E" />
@@ -243,7 +243,7 @@
                                 <Variant mode="AMBIENT" target="alpha" value="160" />
                                 <PartImage renderMode="MASK" x="0" y="0" width="450" height="450">
                                     <Image resource="[COMPLICATION.SMALL_IMAGE]" />
-                                </PartImage>
+                                </PartImage><Group x="0" y="0" width="450" height="450" name="vigil-transparent-hands"><Transform target="alpha" value="[CONFIGURATION.handStyle] == &quot;1&quot; ? 255 : 0"/>
                                 <AnalogClock x="0" y="0" width="450" height="450">
                                     <Variant mode="AMBIENT" target="alpha" value="0" />
                                     <HourHand resource="hour_hand_transparent" x="2" y="3" width="450" height="450" pivotX="0.5" pivotY="0.5" tintColor="#A0000000" />
@@ -253,14 +253,9 @@
                                     <HourHand resource="hour_hand_transparent" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" />
                                     <MinuteHand resource="minute_hand_transparent" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" />
                                 </AnalogClock>
-                                <PartDraw x="0" y="0" width="450" height="450">
-                                    <Ellipse x="217.529296875" y="217.529296875" width="14.94140625" height="14.94140625">
-                                        <Fill color="#FFFFFFFF" />
-                                    </Ellipse>
-                                    <Ellipse x="220.60546875" y="220.60546875" width="8.7890625" height="8.7890625">
-                                        <Fill color="#FF000000" />
-                                    </Ellipse>
-                                </PartDraw>
+                                <PartImage name="transparent-center-grey" x="214" y="214" width="22" height="22"><Transform target="alpha" value="[CONFIGURATION.showSecondHand] != &quot;TRUE&quot; ? 0 : 255"/><Variant mode="AMBIENT" target="alpha" value="0"/><Image resource="grey_dot"/></PartImage>
+                                <PartImage name="transparent-center-white" x="214" y="214" width="22" height="22" tintColor="#FFFFFFFF"><Transform target="alpha" value="[CONFIGURATION.showSecondHand] != &quot;TRUE&quot; ? 255 : 0"/><Variant mode="AMBIENT" target="alpha" value="255"/><Image resource="grey_dot"/></PartImage>
+                                <PartImage name="transparent-center-black" x="219" y="219" width="12" height="12"><Image resource="black_dot"/></PartImage>
                                 <Condition>
                                     <Expressions>
                                         <Expression name="secondsVisible">[CONFIGURATION.showSecondHand] == "TRUE"</Expression>
@@ -279,8 +274,8 @@
                                     </SecondHand>
                                 </AnalogClock>
                                     </Compare>
-                                </Condition>
-                            </Group>
+                                </Condition><PartDraw name="transparent-second-hand-black-dot" x="0" y="0" width="450" height="450"><Transform target="alpha" value="[CONFIGURATION.showSecondHand] == &quot;TRUE&quot; ? 255 : 0"/><Variant mode="AMBIENT" target="alpha" value="0"/><Ellipse x="220.605" y="220.605" width="8.78906" height="8.78906"><Fill color="#FF000000"/></Ellipse></PartDraw>
+                            </Group><Group x="0" y="0" width="450" height="450" name="vigil-orbit-hands"><Transform target="alpha" value="[CONFIGURATION.handStyle] == &quot;3&quot; ? 255 : 0"/><AnalogClock x="0" y="0" width="450" height="450"><HourHand x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" resource="orbit_custom_hour_4"/><MinuteHand x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" resource="orbit_custom_minute_4"/></AnalogClock><Group x="0" y="0" width="450" height="450" name="orbit-custom-seconds-0"><Transform target="alpha" value="[CONFIGURATION.showSecondHand] == &quot;TRUE&quot; ? 255 : 0"/><AnalogClock x="0" y="0" width="450" height="450"><SecondHand x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5" resource="orbit_custom_second_4" tintColor="[CONFIGURATION.secondColor.0]"><Variant mode="AMBIENT" target="alpha" value="0"/><Sweep frequency="15"/></SecondHand></AnalogClock></Group><PartImage x="0" y="0" width="450" height="450"><Image resource="orbit_custom_hub_4"/></PartImage></Group></Group>
                         </Compare>
                     </Condition>
                 </Group>

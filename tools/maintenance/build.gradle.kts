@@ -4,7 +4,7 @@ plugins {
 }
 
 dependencies {
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("net.java.dev.jna:jna:5.18.1")
     testImplementation(kotlin("test"))
 }
@@ -33,7 +33,27 @@ tasks.named<JavaExec>("run") {
     maintenanceArgsFile.orNull?.let { args("--arguments-file", it) }
 }
 val ownsSugarliciousProduct = rootProject.findProject(":app-mobile") != null
+val contractInputs =
+    setOf(rootProject.projectDir, projectDir.parentFile.parentFile).map { sourceRoot ->
+        fileTree(sourceRoot) {
+            include(
+                "*.gradle.kts",
+                "*/build.gradle.kts",
+                "*/*/build.gradle.kts",
+                ".github/workflows/build.yml",
+                "gradle/product-installer.gradle",
+                "design-assets/**",
+                "watchfaces/*/src/main/**",
+                "*/src/main/AndroidManifest.xml",
+                "*/src/main/res/**",
+            )
+        }
+    }
 tasks.test {
+    inputs
+        .files(contractInputs)
+        .withPropertyName("productContractInputs")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     nativePath.orNull?.let { environment("PATH", it) }
     useJUnitPlatform {
         // Live Mobile, Orbit and ApeX assets are only present in the Sugarlicious repository.

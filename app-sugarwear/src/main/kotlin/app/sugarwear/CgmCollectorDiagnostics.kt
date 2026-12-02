@@ -56,6 +56,7 @@ internal class CgmCollectorDiagnosticStore(
         cycle: CollectorCycleTiming? = null,
         nowEpochMs: Long = System.currentTimeMillis(),
         deadlineEpochMs: Long? = null,
+        startedAtElapsedMs: Long? = null,
     ): CollectorDiagnosticAttempt =
         synchronized(lock) {
             // A new canonical cycle is proof that older inactive rows have no live owner. Compact
@@ -124,6 +125,8 @@ internal class CgmCollectorDiagnosticStore(
                     lastProgressAtEpochMs = nowEpochMs,
                     currentStage = CollectorDiagnosticStage.IDLE,
                     deadlineEpochMs = deadlineEpochMs,
+                    startedAtElapsedMs = startedAtElapsedMs,
+                    lastProgressElapsedMs = startedAtElapsedMs,
                     manual = manual,
                     restart = restart,
                     events = initialEvents,
@@ -168,6 +171,7 @@ internal class CgmCollectorDiagnosticStore(
         val updated =
             current.copy(
                 lastProgressAtEpochMs = nowEpochMs,
+                lastProgressElapsedMs = current.startedAtElapsedMs?.let { android.os.SystemClock.elapsedRealtime() },
                 currentStage = stage,
                 completedAtEpochMs = if (terminal) nowEpochMs else current.completedAtEpochMs,
                 result = if (terminal) result else current.result,
@@ -219,18 +223,23 @@ internal class CgmCollectorDiagnosticStore(
     /** Persisted after AlarmManager accepts the request as durable evidence of the armed slot. */
     fun stageScheduledCycle(cycle: CollectorCycleTiming) =
         synchronized(lock) {
-            controlPreferences.edit {
+            controlPreferences.edit(commit = true) {
                 putString(KEY_PENDING_CYCLE, json.encodeToString(CollectorCycleTiming.serializer(), cycle))
             }
         }
 
     /** Stamps the real BroadcastReceiver delivery time before the FGS handoff starts. */
-    fun markScheduledAlarmReceived(nowEpochMs: Long): CollectorCycleTiming? =
+    fun markScheduledAlarmReceived(
+        wakeToken: String,
+        nowEpochMs: Long,
+        primary: Boolean = true,
+    ): CollectorCycleTiming? =
         synchronized(lock) {
             val pending = loadPendingCycle() ?: return@synchronized null
+            if (pending.wakeToken != wakeToken || pending.receiverReceivedAt != null) return@synchronized null
             val updated =
                 pending.copy(
-                    alarmTriggeredAt = nowEpochMs,
+                    alarmTriggeredAt = nowEpochMs.takeIf { primary },
                     receiverReceivedAt = nowEpochMs,
                 )
             controlPreferences.edit {
@@ -240,10 +249,11 @@ internal class CgmCollectorDiagnosticStore(
         }
 
     /** Transfers one scheduled slot into the service attempt and clears only the pending envelope. */
-    fun consumeScheduledCycle(serviceStartEpochMs: Long): CollectorCycleTiming? =
+    fun consumeScheduledCycle(wakeToken: String, serviceStartEpochMs: Long): CollectorCycleTiming? =
         synchronized(lock) {
             val pending = loadPendingCycle() ?: return@synchronized null
-            controlPreferences.edit { remove(KEY_PENDING_CYCLE) }
+            if (pending.wakeToken != wakeToken || pending.receiverReceivedAt == null) return@synchronized null
+            controlPreferences.edit(commit = true) { remove(KEY_PENDING_CYCLE) }
             pending.copy(serviceOnStartCommandAt = serviceStartEpochMs)
         }
 
@@ -284,8 +294,20 @@ internal class CgmCollectorDiagnosticStore(
                             attempt.lastProgressAtEpochMs,
                             attempt.events.maxOfOrNull(CollectorDiagnosticEvent::timestampEpochMs) ?: attempt.startedAtEpochMs,
                         )
+                    val sameProcess = attempt.processInstanceId == CgmProcessInstance.id
+                    val elapsedNow = android.os.SystemClock.elapsedRealtime()
+                    val age =
+                        attempt.startedAtElapsedMs?.takeIf { sameProcess }?.let { elapsedNow - it }
+                            ?: (nowEpochMs - attempt.startedAtEpochMs)
+                    val progressAge =
+                        attempt.lastProgressElapsedMs?.takeIf { sameProcess }?.let { elapsedNow - it }
+                            ?: (nowEpochMs - lastProgressAt)
                     attempt.completedAtEpochMs == null &&
-                        (attempt.deadlineEpochMs?.let { nowEpochMs >= it } == true || nowEpochMs - lastProgressAt >= maxAgeMs)
+                        (
+                            (interruptedByProcessRestart && !sameProcess) ||
+                                attempt.deadlineEpochMs?.let { age >= it - attempt.startedAtEpochMs } == true ||
+                                progressAge >= maxAgeMs
+                        )
                 }
             stale.forEach { attempt ->
                 val terminal =

@@ -49,7 +49,7 @@
         <activity android:name=".CgmAlarmActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:launchMode="singleTop" android:showWhenLocked="true" android:turnScreenOn="true" android:taskAffinity="" />
         <meta-data android:name="com.google.android.wearable.marketplace.DEFAULT_WATCHFACE_VALIDATION_TOKEN" android:value="@string/vigil_watchface_token" />
         <meta-data android:name="com.google.android.wearable.standalone" android:value="true" />
-        <activity android:name=".FingerstickActivity" android:exported="false" />
+        <activity android:name=".FingerstickActivity" android:exported="false" android:taskAffinity="" />
         <activity
             android:name=".CgmWatchActivity"
             android:exported="true"
@@ -115,6 +115,8 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
         </receiver>
         <receiver android:name=".CgmReconnectReceiver" android:exported="false" />

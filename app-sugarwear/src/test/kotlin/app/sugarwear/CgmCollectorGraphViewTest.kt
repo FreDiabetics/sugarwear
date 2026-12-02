@@ -57,16 +57,16 @@ class CgmCollectorGraphViewTest {
             }
 
         val top = columns(15..42)
-        val bottom = columns(90..126)
+        val bottom = columns(110..129)
         assertTrue(top.isNotEmpty() && bottom.isNotEmpty())
         assertTrue(kotlin.math.abs(top.first() - bottom.first()) <= 3)
-        val floorTextBottom = (90..126).last { y -> bottom.any { x -> bitmap.getPixel(x, y) == gray } }
+        val floorTextBottom = (110..129).last { y -> bottom.any { x -> bitmap.getPixel(x, y) == gray } }
         val timeTextTop = (75 until bitmap.height).first { y -> (0 until 340).any { x -> bitmap.getPixel(x, y) == timeColor } }
         assertTrue("The time axis belongs below the floor label", timeTextTop > floorTextBottom)
     }
 
     @Test
-    fun `in app plot reserves the reference share for 40 to 80`() {
+    fun `in app plot reserves the reference share below the fixed target band`() {
         val palette =
             CgmAppearancePalette(
                 CgmAppearanceRole.entries.associateWith {
@@ -80,9 +80,9 @@ class CgmCollectorGraphViewTest {
             render(
                 listOf(
                     reading("low", 40.0, now - 150 * 60_000L),
-                    reading("break", 80.0, now - 90 * 60_000L),
-                    reading("above", 120.0, now - 30 * 60_000L),
-                    reading("latest", 120.0, now),
+                    reading("target-start", 70.0, now - 90 * 60_000L),
+                    reading("target-middle", 125.0, now - 30 * 60_000L),
+                    reading("latest", 125.0, now),
                 ),
                 3,
                 now,

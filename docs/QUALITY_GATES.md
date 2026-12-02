@@ -2,20 +2,22 @@
 
 ## Local gate
 
-The supported CI toolchain is JDK 21 with Android SDK 37. Before a change is
+The supported CI toolchain is JDK 21 with Android SDK platforms 37.0 and 37.1. Before a change is
 declared complete, run from the repository root:
 
 ```powershell
-.\gradlew.bat verifyArchitecture detekt ktlintCheck test assembleDebug lint :watchfaces:test-wff:assembleRelease --continue --no-daemon --no-problems-report
-.\gradlew.bat :tools:maintenance:test
-.\tools\tests\watchface-product-matrix.tests.ps1
-.\tools\wff-validator\validate.ps1
-.\tools\verify-codefree-watchfaces.ps1
+.\gradlew.bat assembleDebug detekt ktlintCheck test :watchfaces:vigil:assembleRelease :watchfaces:apex:assembleRelease :watchfaces:orbit:assembleRelease --continue --no-daemon --no-problems-report --warning-mode all
+.\gradlew.bat lint --continue --no-daemon --no-problems-report --warning-mode all
+.\tools\wff-validator\validate.ps1 -WatchfaceFiles @('vigil', 'apex', 'orbit' | ForEach-Object { Join-Path $PWD "watchfaces/$_/src/main/res/raw/watchface.xml" })
+.\tools\verify-codefree-watchfaces.ps1 -WatchfaceModules vigil,apex,orbit
 ```
 
 Use focused tests while developing, but do not substitute them for the complete
 gate. The `--no-problems-report` flag avoids a known Windows report-file ACL
 collision and does not suppress compiler, test or Android Lint findings.
+The `test` task includes the maintenance suite that checks the standalone
+module and product contracts. Run Lint in a fresh process after the tests
+to release the test and renderer memory first.
 
 Maintenance raster tests require Cairo 1.18.4 and its native dependencies;
 see `tools/maintenance/README.md`. Project-owned tools and tests use Kotlin.

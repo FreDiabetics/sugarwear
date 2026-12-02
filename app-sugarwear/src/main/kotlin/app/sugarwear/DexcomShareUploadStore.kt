@@ -92,25 +92,24 @@ internal class DexcomShareUploadStore(
         val sealedPassword = seal(password)
         synchronized(lock) {
             val previous = readConfig()
-            val editor = preferences.edit()
-            if (previous == null || previous.account != account.trim() || previous.region != region) {
-                editor.remove(KEY_RECEIVER)
-                preferences.all.keys
-                    .filter { it.startsWith(INVITE_PREFIX) }
-                    .forEach { editor.remove(it) }
-            }
             check(
-                editor
-                    .putString(KEY_ACCOUNT, sealedAccount)
-                    .putString(KEY_PASSWORD, sealedPassword)
-                    .putString(KEY_REGION, region.name)
-                    .putBoolean(KEY_ENABLED, false)
-                    .putLong(KEY_REVISION, revision() + 1L)
-                    .remove(KEY_LAST_UPLOAD)
-                    .remove(KEY_LAST_CONNECTION)
-                    .remove(KEY_ERROR)
-                    .remove(KEY_HTTP_STATUS)
-                    .commit(),
+                preferences.commitSynchronously {
+                    if (previous == null || previous.account != account.trim() || previous.region != region) {
+                        remove(KEY_RECEIVER)
+                        preferences.all.keys
+                            .filter { it.startsWith(INVITE_PREFIX) }
+                            .forEach { remove(it) }
+                    }
+                    putString(KEY_ACCOUNT, sealedAccount)
+                    putString(KEY_PASSWORD, sealedPassword)
+                    putString(KEY_REGION, region.name)
+                    putBoolean(KEY_ENABLED, false)
+                    putLong(KEY_REVISION, revision() + 1L)
+                    remove(KEY_LAST_UPLOAD)
+                    remove(KEY_LAST_CONNECTION)
+                    remove(KEY_ERROR)
+                    remove(KEY_HTTP_STATUS)
+                },
             ) { "Dexcom Share account could not be persisted" }
         }
     }
@@ -133,24 +132,22 @@ internal class DexcomShareUploadStore(
                     )
                 ) {
                     check(
-                        preferences
-                            .edit()
-                            .remove(KEY_ERROR)
-                            .remove(KEY_HTTP_STATUS)
-                            .commit(),
+                        preferences.commitSynchronously {
+                            remove(KEY_ERROR)
+                            remove(KEY_HTTP_STATUS)
+                        },
                     )
                 }
                 return
             }
             check(
-                preferences
-                    .edit()
-                    .putString(KEY_RECEIVER, seal(serial))
-                    .putLong(KEY_REVISION, revision() + 1L)
-                    .remove(KEY_LAST_UPLOAD)
-                    .remove(KEY_ERROR)
-                    .remove(KEY_HTTP_STATUS)
-                    .commit(),
+                preferences.commitSynchronously {
+                    putString(KEY_RECEIVER, seal(serial))
+                    putLong(KEY_REVISION, revision() + 1L)
+                    remove(KEY_LAST_UPLOAD)
+                    remove(KEY_ERROR)
+                    remove(KEY_HTTP_STATUS)
+                },
             )
         }
     }
@@ -159,16 +156,15 @@ internal class DexcomShareUploadStore(
         synchronized(lock) {
             check(revision() == config.revision && !enabled())
             require(isValidShareReceiver(serial))
-            val editor = preferences.edit()
-            if (config.receiverSerial != serial) editor.remove(KEY_LAST_UPLOAD)
             check(
-                editor
-                    .putString(KEY_RECEIVER, seal(serial))
-                    .putBoolean(KEY_ENABLED, true)
-                    .putLong(KEY_REVISION, config.revision + 1L)
-                    .remove(KEY_ERROR)
-                    .remove(KEY_HTTP_STATUS)
-                    .commit(),
+                preferences.commitSynchronously {
+                    if (config.receiverSerial != serial) remove(KEY_LAST_UPLOAD)
+                    putString(KEY_RECEIVER, seal(serial))
+                    putBoolean(KEY_ENABLED, true)
+                    putLong(KEY_REVISION, config.revision + 1L)
+                    remove(KEY_ERROR)
+                    remove(KEY_HTTP_STATUS)
+                },
             )
         }
 
@@ -177,11 +173,10 @@ internal class DexcomShareUploadStore(
             if (value) require(readConfig()?.receiverSerial?.isNotEmpty() == true) { "Share receiver must be configured first" }
             if (enabled() == value) return
             check(
-                preferences
-                    .edit()
-                    .putBoolean(KEY_ENABLED, value)
-                    .putLong(KEY_REVISION, revision() + 1L)
-                    .commit(),
+                preferences.commitSynchronously {
+                    putBoolean(KEY_ENABLED, value)
+                    putLong(KEY_REVISION, revision() + 1L)
+                },
             ) {
                 "Dexcom Share setting could not be persisted"
             }
@@ -212,12 +207,16 @@ internal class DexcomShareUploadStore(
     fun markVerified(config: DexcomShareUploadConfig, nowEpochMs: Long) =
         synchronized(lock) {
             if (revision() != config.revision) return@synchronized
-            val editor = preferences.edit().putLong(KEY_LAST_CONNECTION, nowEpochMs)
-            // A successful login must never erase a previous receiver or upload failure.
-            if (status().error in setOf(DexcomShareUploadError.AUTHENTICATION, DexcomShareUploadError.ACCOUNT_SERVER, DexcomShareUploadError.ACCOUNT_RESPONSE, DexcomShareUploadError.LOGIN_LIMIT)) {
-                editor.remove(KEY_ERROR).remove(KEY_HTTP_STATUS)
-            }
-            check(editor.commit())
+            check(
+                preferences.commitSynchronously {
+                    putLong(KEY_LAST_CONNECTION, nowEpochMs)
+                    // A successful login must preserve any previous receiver or upload failure.
+                    if (status().error in setOf(DexcomShareUploadError.AUTHENTICATION, DexcomShareUploadError.ACCOUNT_SERVER, DexcomShareUploadError.ACCOUNT_RESPONSE, DexcomShareUploadError.LOGIN_LIMIT)) {
+                        remove(KEY_ERROR)
+                        remove(KEY_HTTP_STATUS)
+                    }
+                },
+            )
         }
 
     /** Cursor changes only after the Share server has accepted a measurement batch. */
@@ -232,14 +231,13 @@ internal class DexcomShareUploadStore(
             if (!enabled() || revision() != config.revision) return@synchronized false
             val key = cursorKey(config, sensorId, sessionId)
             check(
-                preferences
-                    .edit()
-                    .putLong(key, maxOf(preferences.getLong(key, 0L), lastMeasurementEpochMs))
-                    .putLong(KEY_LAST_UPLOAD, nowEpochMs)
-                    .putLong(KEY_LAST_CONNECTION, nowEpochMs)
-                    .putString(KEY_ERROR, "NONE")
-                    .remove(KEY_HTTP_STATUS)
-                    .commit(),
+                preferences.commitSynchronously {
+                    putLong(key, maxOf(preferences.getLong(key, 0L), lastMeasurementEpochMs))
+                    putLong(KEY_LAST_UPLOAD, nowEpochMs)
+                    putLong(KEY_LAST_CONNECTION, nowEpochMs)
+                    putString(KEY_ERROR, "NONE")
+                    remove(KEY_HTTP_STATUS)
+                },
             ) { "Share upload cursor was not persisted" }
             true
         }
@@ -248,11 +246,10 @@ internal class DexcomShareUploadStore(
         synchronized(lock) {
             if (revision() != config.revision) return@synchronized
             check(
-                preferences
-                    .edit()
-                    .putString(KEY_ERROR, error.name)
-                    .putInt(KEY_HTTP_STATUS, httpStatus ?: 0)
-                    .commit(),
+                preferences.commitSynchronously {
+                    putString(KEY_ERROR, error.name)
+                    putInt(KEY_HTTP_STATUS, httpStatus ?: 0)
+                },
             )
         }
 
@@ -266,7 +263,7 @@ internal class DexcomShareUploadStore(
     fun rememberContact(config: DexcomShareUploadConfig, email: String, contactId: String?) =
         synchronized(lock) {
             check(revision() == config.revision)
-            check(preferences.edit().putString(invitationKey(config, email), contactId?.let(::seal)).commit())
+            check(preferences.commitSynchronously { putString(invitationKey(config, email), contactId?.let(::seal)) })
         }
 
     private fun invitationKey(config: DexcomShareUploadConfig, email: String): String {
@@ -278,11 +275,10 @@ internal class DexcomShareUploadStore(
         synchronized(lock) {
             val revokedRevision = revision() + 1L
             check(
-                preferences
-                    .edit()
-                    .clear()
-                    .putLong(KEY_REVISION, revokedRevision)
-                    .commit(),
+                preferences.commitSynchronously {
+                    clear()
+                    putLong(KEY_REVISION, revokedRevision)
+                },
             ) { "Share account could not be removed" }
             if (java.security.Security.getProvider("AndroidKeyStore") != null) {
                 val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

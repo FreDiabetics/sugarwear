@@ -8,7 +8,7 @@ import android.view.View
 import android.widget.ImageView
 import androidx.annotation.DrawableRes
 
-internal const val CGM_NOTICE_ICON_SIZE_DP = 56
+internal const val CGM_NOTICE_ICON_SIZE_DP = 36
 
 /** Visible bounds of the source vector, measured in its viewport units. */
 internal data class CgmStatusIconLayout(
@@ -35,7 +35,11 @@ internal fun cgmStatusIconLayout(resource: Int): CgmStatusIconLayout? =
         else -> null
     }
 
-internal fun cgmNoticeIcon(context: Context, @DrawableRes resource: Int, tint: Int? = null): ImageView {
+internal fun cgmNoticeIcon(
+    context: Context,
+    @DrawableRes resource: Int,
+    tint: Int? = null,
+): ImageView {
     val geometry = cgmStatusIconLayout(resource)
     return object : ImageView(context) {
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {

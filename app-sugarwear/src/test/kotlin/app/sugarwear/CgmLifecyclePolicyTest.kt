@@ -224,6 +224,8 @@ class CgmLifecyclePolicyTest {
 
     @Test fun `enabled collector restores after app update`() {
         assertTrue(shouldRestoreCgmCollector(Intent.ACTION_MY_PACKAGE_REPLACED, collectorEnabled = true))
+        assertTrue(shouldRestoreCgmCollector(android.app.AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED, collectorEnabled = true))
+        assertFalse(shouldRestoreCgmCollector(android.app.AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED, collectorEnabled = false))
     }
 
     @Test fun `disabled collector stays disabled after lifecycle broadcasts`() {

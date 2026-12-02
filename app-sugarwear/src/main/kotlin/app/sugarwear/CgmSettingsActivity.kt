@@ -1,5 +1,6 @@
 package app.sugarwear
 
+import android.app.Application
 import android.content.Intent
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -10,6 +11,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.viewModels
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 
 /** The profile is the in-app navigation home, not a second set of settings. */
 internal enum class CgmSettingsSection(
@@ -24,29 +29,48 @@ internal enum class CgmSettingsSection(
     ABOUT("Über", "SugarWear"),
 }
 
+@HiltViewModel
+internal class CgmProfileAppearanceViewModel
+    @Inject
+    constructor(
+        app: Application,
+    ) : ViewModel() {
+        private val worker = CgmSettingsWorker(viewModelScope, read = { CgmAppearanceStore(app).load() })
+        val state = worker.state
+
+        fun refresh() = worker.refresh()
+    }
+
 @dagger.hilt.android.AndroidEntryPoint
-class CgmSettingsActivity : CgmSettingsComposeActivity() {
-    private val access by viewModels<CgmSettingsAccessViewModel>()
+class CgmSettingsActivity : CgmSettingsHostActivity() {
+    private val appearance by viewModels<CgmProfileAppearanceViewModel>()
     private val navigation by viewModels<CgmSettingsNavigationViewModel>()
     private val aboutExpanded get() = navigation.state.value.aboutExpanded
     private var scrollView: ScrollView? = null
+    private var renderedState: Pair<CgmAppearancePalette, Boolean>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         bindSettingsState(navigation.state, render = ::render)
-        bindSettingsState(access.state, render = ::render)
+        bindSettingsState(appearance.state, { old, new -> old.snapshot != new.snapshot || old.error != new.error }, waitForIdleBeforeClosing = false, render = ::render)
         render()
     }
 
     override fun onResume() {
         super.onResume()
-        access.refresh()
-        render()
+        appearance.refresh()
     }
 
     private fun render() {
-        if (!settingsReady(access.state.value, { access.refresh() })) return
-        val palette = checkNotNull(access.state.value.snapshot).palette
+        val state = appearance.state.value
+        if (!settingsReady(state, appearance::refresh)) {
+            renderedState = null
+            return
+        }
+        val palette = checkNotNull(state.snapshot)
+        val presentation = palette to aboutExpanded
+        if (renderedState == presentation) return
+        renderedState = presentation
         val background = palette.settingsArgb(CgmAppearanceRole.MENU_BACKGROUND)
         applyCgmSystemChrome(window, background)
         val restoreScrollY = scrollView?.scrollY ?: 0
@@ -141,7 +165,7 @@ class CgmSettingsActivity : CgmSettingsComposeActivity() {
                         },
                     )
                 }.applyCgmEdgeFade()
-        showSettingsView(checkNotNull(scrollView))
+        showSettingsView(checkNotNull(scrollView), palette)
     }
 
     private fun openSection(section: CgmSettingsSection) {

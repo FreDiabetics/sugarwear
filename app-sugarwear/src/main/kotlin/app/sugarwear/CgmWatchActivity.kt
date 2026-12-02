@@ -152,6 +152,7 @@ class CgmWatchActivity : ComponentActivity() {
     private lateinit var graphHost: LinearLayout
     private lateinit var graphView: CgmCollectorGraphView
     private lateinit var graphPeriodPill: TextView
+    private var revealAlarmTile = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -178,6 +179,7 @@ class CgmWatchActivity : ComponentActivity() {
         restoredStep?.let { pairingModel.open(it) }
         stopRequested = savedInstanceState?.getBoolean("offer_stop", false) == true
         consumePairingIntent()
+        revealAlarmTile = intent.hasExtra(EXTRA_OPEN_ALARM_EPISODE)
         if (setup.getBoolean("productAccessReview", false)) {
             setup.edit { remove("productAccessReview") }
             val access = CgmSystemAccess.snapshot(this)
@@ -206,6 +208,7 @@ class CgmWatchActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         consumePairingIntent()
+        revealAlarmTile = intent.hasExtra(EXTRA_OPEN_ALARM_EPISODE)
         refreshScreen()
     }
 
@@ -263,6 +266,14 @@ class CgmWatchActivity : ComponentActivity() {
         val palette = appearanceStore.load()
         pairingModel.sensorChanged(state)
         if (!screenBuilt || palette != activePalette) buildScreen(palette) else refreshLiveContent()
+        if (revealAlarmTile && screenBuilt) {
+            revealAlarmTile = false
+            glucoseHost.post {
+                val bounds = android.graphics.Rect(0, 0, glucoseHost.width, glucoseHost.height)
+                scrollView.offsetDescendantRectToMyCoords(glucoseHost, bounds)
+                scrollView.scrollTo(0, bounds.top)
+            }
+        }
     }
 
     private fun renderPairingTile(
@@ -841,7 +852,6 @@ class CgmWatchActivity : ComponentActivity() {
                 basePresentation.copy(
                     value = boundary.label,
                     trend = null,
-                    primaryMeta = "",
                 )
             }
 
@@ -869,7 +879,11 @@ class CgmWatchActivity : ComponentActivity() {
                         true,
                     ),
                 )
-                presentation.trend?.let { addView(trendIndicator(it)) }
+                if (boundary != null) {
+                    addView(label("!!", 28f, valueColor, true).apply { setPadding(6.dp, 0, 0, 0) })
+                } else {
+                    presentation.trend?.let { addView(trendIndicator(it)) }
+                }
             },
         )
 
@@ -1056,7 +1070,11 @@ class CgmWatchActivity : ComponentActivity() {
                 )
 
             CgmBottomNavigation.appendAtEnd(this, scrollView, palette, detailOpen = pairingStep != null)
-            val tileAlarm = snapshot.pendingAlarms.firstOrNull { !it.type.isSensorLifetime } ?: snapshot.pendingAlarms.firstOrNull()
+            val requestedEpisode = intent.getStringExtra(EXTRA_OPEN_ALARM_EPISODE)
+            val tileAlarm =
+                snapshot.pendingAlarms.firstOrNull { cgmAlarmEpisodeKey(it) == requestedEpisode }
+                    ?: snapshot.pendingAlarms.firstOrNull { !it.type.isSensorLifetime }
+                    ?: snapshot.pendingAlarms.firstOrNull()
             val mode = cgmGlucoseTileMode(tileAlarm != null, pairingStep, stopRequested || pairingModel.state.value.offerStop, unlinkFailed)
             val progress = cgmPairingProgress(state, pairingStartedAtEpochMs, pairingStartInFlight, pairingAccessPending || pairingBondAccessInFlight, pairingBondAccessFailure, overviewPairing = true)
             val pairingUnchanged =
@@ -1286,7 +1304,10 @@ class CgmWatchActivity : ComponentActivity() {
                     directSettings.saveGraphMaximumMgDl(maximum)
                     updateGraphOnly()
                 },
-                onDismiss = { graphSettingsDialog = null },
+                onDismiss = {
+                    graphSettingsDialog = null
+                    updateGraphOnly()
+                },
             )
     }
 
@@ -1446,6 +1467,7 @@ class CgmWatchActivity : ComponentActivity() {
         private const val PAIRING_CODE_ICON_GAP_DP = 8
         internal const val EXTRA_SENSOR_UNLINKED = "g7.sensor_unlinked"
         internal const val EXTRA_OPEN_PAIRING = "g7.open_pairing"
+        internal const val EXTRA_OPEN_ALARM_EPISODE = "g7.open_alarm_episode"
         const val PERMISSION_REQUEST = 7
         const val KEY_PAIRING_STEP = "pairing_step"
         const val PAIRING_SUCCESS_DURATION_MS = CGM_PAIRING_SUCCESS_DURATION_MS

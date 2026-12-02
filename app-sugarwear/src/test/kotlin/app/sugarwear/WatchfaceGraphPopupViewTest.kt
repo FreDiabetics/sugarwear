@@ -1,9 +1,11 @@
 package app.sugarwear
 
+import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.DataSourceId
@@ -13,7 +15,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -31,32 +35,46 @@ class WatchfaceGraphPopupViewTest {
         val samples = listOf(reading(165.0, now - 60 * 60_000L), reading(165.0, now))
         val snapshot = CgmOverviewSnapshot(CgmPersistedState(), false, samples, null)
         val target = requireNotNull(GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/orbit?color=FFFFFF00&inRange=FFFF00FF&outline=FF00FFFF")))
-        val view =
-            WatchfaceGraphPopupView(context, target).apply {
+        val controller = Robolectric.buildActivity(Activity::class.java).setup().visible()
+        try {
+            val activity = controller.get()
+            val view = WatchfaceGraphPopupView(activity, target)
+            activity.setContentView(view)
+            view.apply {
                 layout(0, 0, 320, 220)
                 update(CgmOverviewState(snapshot, now))
             }
 
-        fun render(pointHigh: Double): Bitmap {
-            colorStore.saveThresholds(displayThresholds.copy(highMgDl = pointHigh))
-            val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(image))
-            return image
-        }
+            fun render(pointHigh: Double): Bitmap {
+                colorStore.saveThresholds(displayThresholds.copy(highMgDl = pointHigh))
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                view.layout(0, 0, 320, 220)
+                val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                view.draw(Canvas(image))
+                return image
+            }
 
-        fun containsColor(image: Bitmap, columns: IntRange, color: Int) =
-            columns.any { x -> (40..180).any { y -> image.getPixel(x, y) == color } }
+            fun containsColor(image: Bitmap, columns: IntRange, color: Int) =
+                columns.any { x -> (40..180).any { y -> image.getPixel(x, y) == color } }
 
-        val inRange = render(180.0)
-        val outside = render(160.0)
-        for (columns in listOf(50..150, 210..310)) {
-            assertTrue("Editor in-range color on dot or ring", containsColor(inRange, columns, Color.MAGENTA))
-            assertTrue("Editor base color on dot or ring", containsColor(outside, columns, Color.YELLOW))
+            val inRange = render(180.0)
+            val outside = render(160.0)
+            try {
+                for (columns in listOf(50..150, 210..310)) {
+                    assertTrue("Editor in-range color on dot or ring", containsColor(inRange, columns, Color.MAGENTA))
+                    assertTrue("Editor base color on dot or ring", containsColor(outside, columns, Color.YELLOW))
+                }
+                val highGuide = Color.rgb(184, 184, 0)
+                val guideRows = (0 until view.height).filter { inRange.getPixel(20, it) == highGuide }
+                assertTrue(guideRows.isNotEmpty())
+                assertEquals(guideRows, (0 until view.height).filter { outside.getPixel(20, it) == highGuide })
+            } finally {
+                inRange.recycle()
+                outside.recycle()
+            }
+        } finally {
+            controller.pause().stop().destroy()
         }
-        val highGuide = Color.rgb(184, 184, 0)
-        val guideRows = (0 until view.height).filter { inRange.getPixel(20, it) == highGuide }
-        assertTrue(guideRows.isNotEmpty())
-        assertEquals(guideRows, (0 until view.height).filter { outside.getPixel(20, it) == highGuide })
     }
 
     @Test

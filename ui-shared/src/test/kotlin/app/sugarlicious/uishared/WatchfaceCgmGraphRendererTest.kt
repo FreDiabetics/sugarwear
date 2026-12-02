@@ -260,7 +260,7 @@ class WatchfaceCgmGraphRendererTest {
         for (image in listOf(high, low)) {
             fun ink(rows: IntRange) =
                 (250 until image.width).filter { x ->
-                    rows.any { y -> image.getPixel(x, y) == Color.rgb(160, 160, 160) }
+                    rows.any { y -> Color.alpha(image.getPixel(x, y)) >= 120 }
                 }
             val top = ink(18..46)
             val bottom = ink(175..210)

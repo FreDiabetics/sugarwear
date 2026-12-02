@@ -11,9 +11,7 @@ internal object CgmConnectionCue {
         synchronized(this) {
             val preferences = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
             if (preferences.getString("claimed", null) == key) return@synchronized false
-            val write = preferences.edit()
-            write.putString("claimed", key)
-            write.commit()
+            preferences.commitSynchronously { putString("claimed", key) }
         }
 
     fun confirmed(context: Context, state: CgmPersistedState) {

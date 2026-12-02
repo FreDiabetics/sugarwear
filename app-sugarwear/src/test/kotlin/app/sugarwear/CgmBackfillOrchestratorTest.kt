@@ -347,6 +347,15 @@ class CgmBackfillOrchestratorTest {
         assertEquals(300_000L, ledger.snapshot().single().expectedAt)
     }
 
+    @Test fun `repeated wall time after rollback gets a separate physical window`() {
+        val ledger = CgmExpectedWindowLedger(context)
+        val first = ledger.create(300_000L, 290_000L, expectedElapsedMs = 300_000L)
+        ledger.markFinal(first.expectedWindowId, CollectorCycleClassification.SUCCESS_FRESH, false)
+        val second = ledger.create(first.expectedAt, 290_000L, expectedElapsedMs = 3_900_000L)
+        assertFalse(first.expectedWindowId == second.expectedWindowId)
+        assertNull(second.finalResult)
+    }
+
     @Test fun `scheduled cycle uses ledger canonical id when requested time drifts by milliseconds`() {
         val state = CgmSensorStateStore(context).read().copy(collectorEnabled = true)
         CgmSensorStateStore(context).save(state)
@@ -385,6 +394,29 @@ class CgmBackfillOrchestratorTest {
         assertEquals(CollectorCycleClassification.SUCCESS_FRESH, ledger.window(stored.expectedWindowId)?.finalResult)
         assertEquals(true, ledger.window(missing.expectedWindowId)?.recoveryRequired)
         assertEquals(CollectorCycleClassification.MISSED_SENSOR_WINDOW, ledger.window(missing.expectedWindowId)?.finalResult)
+    }
+
+    @Test fun `restart with only a backfilled value preserves the missed live outcome for seven days`() {
+        val ledger = CgmExpectedWindowLedger(context)
+        val now = System.currentTimeMillis()
+        val expected = now - 300_000L
+        val window = ledger.create(expected, expected - 10_000L)
+        ledger.markPrimaryTriggered(window.expectedWindowId, expected - 9_000L)
+        ledger.markCycleStarted(window.expectedWindowId, expected - 8_000L, 1L, null)
+        ledger.markGattResult(window.expectedWindowId, app.sugarlicious.sensor.protocol.DirectConnectResult.STATUS_133)
+
+        ledger.reconcileUnfinished("sensor-a", "session-a", now, readingNear = { null }, backfillNear = { expected })
+
+        assertEquals(CollectorCycleClassification.MISSED_SENSOR_WINDOW, ledger.window(window.expectedWindowId)?.finalResult)
+        assertEquals(CollectorWindowTerminalState.SUCCESS_BACKFILL_ONLY, ledger.window(window.expectedWindowId)?.terminalState)
+        val evidence = CgmExpectedWindowLedger(context).failureHistory(now + 7 * 24 * 60 * 60_000L).single()
+        assertEquals(expected - 10_000L, evidence.wakeScheduledAt)
+        assertEquals(expected - 9_000L, evidence.alarmDeliveredAt)
+        assertEquals(expected - 8_000L, evidence.collectorStartedAt)
+        assertEquals(1, evidence.gatt133Count)
+        assertEquals(CollectorCycleClassification.MISSED_SENSOR_WINDOW, evidence.liveOutcome)
+        assertEquals(CgmGapRecoveryState.RECOVERED, evidence.recoveryState)
+        assertEquals(expected, evidence.recoveredMeasuredAt)
     }
 
     @Test fun `terminal updates report unknown cycle ids instead of failing silently`() {

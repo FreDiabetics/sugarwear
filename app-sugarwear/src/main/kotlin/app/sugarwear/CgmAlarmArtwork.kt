@@ -307,7 +307,7 @@ internal class CgmAlarmFullBleedView(
         val w = MeasureSpec.getSize(widthMeasureSpec)
         val h = if (mode == CgmAlarmContentMode.IN_GLUCOSE_TILE) (w * artboardHeight / CgmAlarmDesignTokens.SIZE).roundToInt() else MeasureSpec.getSize(heightMeasureSpec)
         val scale = if (mode == CgmAlarmContentMode.IN_GLUCOSE_TILE) w / CgmAlarmDesignTokens.SIZE else minOf(w / CgmAlarmDesignTokens.SIZE, h / artboardHeight)
-        val iconSize = (CGM_NOTICE_ICON_SIZE_DP * resources.displayMetrics.density).roundToInt().coerceAtMost((140f * scale).roundToInt())
+        val iconSize = (CGM_NOTICE_ICON_SIZE_DP * resources.displayMetrics.density).roundToInt().coerceAtMost((90f * scale).roundToInt())
         val iconSpec = MeasureSpec.makeMeasureSpec(iconSize, MeasureSpec.EXACTLY)
         noticeIcon.measure(iconSpec, iconSpec)
         placements.forEach {

@@ -524,6 +524,30 @@ class CgmReadingDatabaseTest {
         }
 
     @Test
+    fun `distinct sensor measurements survive an identical wall timestamp after a clock rollback`() =
+        runBlocking {
+            val now = System.currentTimeMillis()
+            val old =
+                CgmReading(
+                    id = "shared-wall-id",
+                    source = DataSourceId.DEXCOM_G7_WATCH,
+                    sensorId = "sensor-a",
+                    sessionId = "session-a",
+                    glucoseMgDl = 110.0,
+                    timestampEpochMs = now,
+                    receivedAtEpochMs = now,
+                    rawSourceTimestamp = 4_800L,
+                    sensorStartEpochMs = now - 4_800_000L,
+                )
+            val current = old.copy(glucoseMgDl = 52.0, rawSourceTimestamp = 8_400L, sensorStartEpochMs = now - 8_400_000L)
+            assertEquals(true, database.insert(old))
+            assertEquals(true, database.insert(current))
+            assertEquals(false, database.insert(current))
+            assertEquals(2, database.query().size)
+            assertEquals(current.glucoseMgDl, database.getLatestValidLiveForSession(current.sensorId, current.sessionId, now)?.glucoseMgDl)
+        }
+
+    @Test
     fun `same sequence at a different measurement timestamp remains a distinct reading`() =
         runBlocking {
             val now = System.currentTimeMillis()

@@ -11,6 +11,10 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.drawable.toDrawable
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import app.sugarlicious.uishared.SystemTypography
 import app.sugarlicious.uishared.WearSettingsUi
 
@@ -64,17 +68,22 @@ internal fun Activity.showCgmSettingsDialog(
         action(confirm, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY)) { onConfirm(dialog) }
     }
     cancel?.let { action(it, foreground) { dialog.dismiss() } }
-    dialog.setContentView(
+    val scroll =
         CgmEdgeFadeScrollView(this)
             .apply {
                 setBackgroundColor(Color.BLACK)
                 isFillViewport = true
                 addView(page)
-            }.applyCgmEdgeFade(),
-    )
+            }.applyCgmEdgeFade()
+    ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
+        val safeArea = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+        view.updatePadding(safeArea.left, safeArea.top, safeArea.right, safeArea.bottom)
+        WindowInsetsCompat.CONSUMED
+    }
+    dialog.setContentView(scroll)
     dialog.window?.apply {
         setBackgroundDrawable(Color.BLACK.toDrawable())
-        setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        WindowCompat.setDecorFitsSystemWindows(this, false)
         if (secure) addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     }

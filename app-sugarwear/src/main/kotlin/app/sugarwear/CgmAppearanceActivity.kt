@@ -22,7 +22,7 @@ import app.sugarlicious.uishared.SharedNumberEditor
 import kotlin.math.roundToInt
 
 @dagger.hilt.android.AndroidEntryPoint
-class CgmAppearanceActivity : CgmSettingsComposeActivity() {
+class CgmAppearanceActivity : CgmSettingsHostActivity() {
     private val navigation by viewModels<CgmSettingsNavigationViewModel>()
     private val store by viewModels<CgmAppearanceSettingsViewModel>()
     private val selectedMode get() = checkNotNull(store.state.value.snapshot).activeMode

@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import androidx.core.content.edit
 import app.sugarlicious.model.CgmPresentationPolicy
 import app.sugarlicious.model.CgmPresentationStatus
@@ -111,7 +112,7 @@ internal object CgmSignalLossMonitor {
         }
         val lifetimeCheck = CgmAlarmCoordinator.reconcileSensorLifetime(context, nowEpochMs)
         val healthCheck =
-            state.lastReading?.timestampEpochMs?.let {
+            state.correctedLiveContactAt(nowEpochMs)?.let {
                 nextCgmSignalLossMonitorAt(it + CGM_SIGNAL_LOSS_AFTER_MS, nowEpochMs)
             }
         val alarmCheck = CgmAlarmCoordinator.nextTimedEvaluationAt(context, state, nowEpochMs)
@@ -147,17 +148,17 @@ internal object CgmSignalLossMonitor {
         if (!CgmSensorStateStore(context).read().collectorEnabled) return@synchronized
         val app = context.applicationContext
         val alarmManager = app.getSystemService(AlarmManager::class.java)
-        val triggerAt = maxOf(requestedAtEpochMs, nowEpochMs + MIN_TRIGGER_LEAD_MS)
+        val triggerElapsed = SystemClock.elapsedRealtime() + maxOf(requestedAtEpochMs - nowEpochMs, MIN_TRIGGER_LEAD_MS)
         val pending = pendingIntent(app)
         val exactAllowed = alarmManager.canScheduleExactAlarms()
         if (exactAllowed) {
             runCatching {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerElapsed, pending)
             }.getOrElse {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+                alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerElapsed, pending)
             }
         } else {
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+            alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerElapsed, pending)
         }
     }
 
@@ -196,7 +197,7 @@ class CgmSignalLossReceiver : BroadcastReceiver() {
                     if (!updatedState.collectorEnabled || updatedState.sensor == null) {
                         return@dispatcher
                     }
-                    val updatedLastReadingAt = updatedState.lastReading?.timestampEpochMs
+                    val updatedLastReadingAt = updatedState.correctedLiveContactAt(now)
 
                     // Configured alarm deadlines can precede or fall between UI/health checks.
                     // Both technical alarms use the same coordinator/notifier/audio as HIGH.

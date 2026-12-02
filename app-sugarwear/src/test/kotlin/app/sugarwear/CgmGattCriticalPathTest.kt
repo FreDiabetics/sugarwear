@@ -8,14 +8,19 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import app.sugarlicious.sensor.protocol.CgmAuthenticationSession
 import app.sugarlicious.sensor.protocol.CgmDefaultGKey
 import app.sugarlicious.sensor.protocol.CgmGlucosePacketParser
 import app.sugarlicious.sensor.protocol.CgmSensor
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,7 +30,67 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 class CgmGattCriticalPathTest {
+    @Test fun `four 133 failures allow one more connection only after a new connectable advertisement`() =
+        runTest {
+            val context = ApplicationProvider.getApplicationContext<Application>()
+            shadowOf(context).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+            val adapter = context.getSystemService(BluetoothManager::class.java).adapter
+            shadowOf(adapter).setState(BluetoothAdapter.STATE_ON)
+            val device = adapter.getRemoteDevice("AA:BB:CC:DD:EE:12")
+            val sensor = CgmSensor("sensor", sessionId = "session", deviceAddress = device.address)
+            val credentials = StoredCgmCredentials("1234", null, null, CgmDefaultGKey.parts, null, null)
+            val statuses = mutableListOf<CgmGatt133ExtraOutcome>()
+            val collect =
+                async {
+                    runCatching {
+                        CgmHardwareCollector(context).collect(
+                            initialSensor = sensor,
+                            credentials = credentials,
+                            onState = {},
+                            onTelemetry = { if (it is CgmGatt133ExtraTelemetry) statuses += it.outcome },
+                            sameWindowDeadlineElapsedMs = SystemClock.elapsedRealtime() + 45_000L,
+                        )
+                    }
+                }
+
+            fun failNewestGatt() {
+                val gatt = shadowOf(device).bluetoothGatts.last()
+                shadowOf(gatt).gattCallback.onConnectionStateChange(gatt, 133, BluetoothProfile.STATE_DISCONNECTED)
+                runCurrent()
+                assertTrue(shadowOf(gatt).isClosed)
+            }
+
+            @Suppress("DEPRECATION")
+            fun advertise(atNanos: Long) {
+                val callback = shadowOf(adapter.bluetoothLeScanner).scanCallbacks.single()
+                callback.onScanResult(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, ScanResult(device, null, -50, atNanos))
+                runCurrent()
+            }
+
+            runCurrent()
+            failNewestGatt()
+            advanceTimeBy(1_500L)
+            runCurrent()
+            failNewestGatt()
+            advertise(SystemClock.elapsedRealtimeNanos())
+            failNewestGatt()
+            advanceTimeBy(1_500L)
+            runCurrent()
+            failNewestGatt()
+            advanceTimeBy(1_500L)
+            runCurrent()
+            assertTrue(statuses.isEmpty())
+            advertise(SystemClock.elapsedRealtimeNanos() - 1L)
+            assertTrue(statuses.isEmpty())
+            advertise(SystemClock.elapsedRealtimeNanos())
+            assertEquals(listOf(CgmGatt133ExtraOutcome.STARTED), statuses)
+            failNewestGatt()
+            assertEquals(CGM_GATT_133_ERROR_CODE, (collect.await().exceptionOrNull() as CgmBleException).errorCode)
+            assertEquals(listOf(CgmGatt133ExtraOutcome.STARTED, CgmGatt133ExtraOutcome.FAILED), statuses)
+        }
+
     @Test fun `scan callback releases its result before diagnostics are flushed on collector`() =
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<Application>()

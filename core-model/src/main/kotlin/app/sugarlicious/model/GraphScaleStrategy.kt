@@ -23,7 +23,10 @@ data class GraphBounds(
 enum class LogarithmicDomain { POSITIVE, SIGNED }
 
 /** Vertical position of a value as a fraction of the plot height measured from the bottom. */
-data class GraphScaleAnchor(val value: Double, val fraction: Double)
+data class GraphScaleAnchor(
+    val value: Double,
+    val fraction: Double,
+)
 
 /**
  * One immutable vertical scale for one axis and one render. STATIC and LOGARITHMIC differ only

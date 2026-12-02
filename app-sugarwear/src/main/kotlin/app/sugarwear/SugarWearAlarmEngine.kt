@@ -156,6 +156,7 @@ internal object SugarWearAlarmEngine {
 
 internal fun CgmReading.isFreshAlarmReading(now: Long): Boolean =
     status == CgmReadingStatus.VALID &&
+        origin == app.sugarlicious.sensor.protocol.CgmReadingOrigin.LIVE &&
         !displayOnly &&
         glucoseMgDl.isFinite() &&
         timestampEpochMs > 0 &&

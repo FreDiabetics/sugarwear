@@ -39,7 +39,7 @@ class ApexInnerComplicationsTest {
                 assertEquals(plain.attr("height"), withIcon.attr("height"))
                 assertNull(withIcon.one("Transform[@target='y']"))
                 assertEquals(plain.all(".//Parameter").map { it.attr("expression") }, withIcon.all(".//Parameter").map { it.attr("expression") })
-                assertEquals(plain.need("Text/Font").attr("color"), icon.attr("tintColor"))
+                assertEquals("[CONFIGURATION.materialSubTheme.1]", icon.attr("tintColor"))
                 assertEquals("TRUE", withIcon.need("Text").attr("isAutoSize"))
                 assertEquals("1", withIcon.need("Text").attr("maxLines"))
                 if (id == "6") {
@@ -76,7 +76,12 @@ class ApexInnerComplicationsTest {
             val image = gauge.need("PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
             assertEquals("[CONFIGURATION.materialSubTheme.1]", image.attr("tintColor"))
             assertEquals(listOf("x", "y", "width", "height"), image.all("Transform").map { it.attr("target") })
-            assertTrue(image.all("Transform").all { "[COMPLICATION.RANGED_VALUE_MIN] == 40 && [COMPLICATION.RANGED_VALUE_MAX] == 260" in it.attr("value") })
+            assertTrue(
+                image.all("Transform").all { transform ->
+                    "[COMPLICATION.RANGED_VALUE_MIN] == 40" in transform.attr("value") &&
+                        listOf(200, 250, 260, 300, 350, 400).all { "[COMPLICATION.RANGED_VALUE_MAX] == $it" in transform.attr("value") }
+                },
+            )
             assertTrue(image.attr("y").toInt() + image.attr("height").toInt() <= slot.attr("height").toInt())
         }
     }

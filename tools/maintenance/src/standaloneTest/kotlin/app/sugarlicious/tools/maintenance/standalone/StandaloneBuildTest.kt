@@ -283,11 +283,19 @@ class StandaloneBuildTest {
         val offsets = Regex(""" - ([0-9.]+)(?=\)?$|\) : \()""")
         for (name in listOf("apex", "orbit")) {
             val face = parseXml(root.resolve("watchfaces/$name/src/main/res/raw/watchface.xml"))
+            val stepsSlot = if (name == "apex") "1" else "7"
+            val stepsVariants = face.all("Scene/ComplicationSlot[@slotId='$stepsSlot']/Complication[Group[@name='outer-upper_right-indicator']/PartDraw[@name='value-indicator']/Ellipse]")
+            assertEquals(listOf("GOAL_PROGRESS", "RANGED_VALUE"), stepsVariants.map { it.attr("type") }.sorted())
+            val goal = stepsVariants.single { it.attr("type") == "GOAL_PROGRESS" }
+            val goalMarker = goal.need("Group[@name='outer-upper_right-indicator']/PartDraw[@name='value-indicator']/Ellipse")
+            for (axis in listOf("x", "y")) {
+                assertContains(goalMarker.need("Transform[@target='$axis']").attr("value"), "[COMPLICATION.GOAL_PROGRESS_TARGET_VALUE] > 0")
+            }
             val groups = face.all("Scene//Group[starts-with(@name,'outer-')]")
             val markers = groups.flatMap { it.all("PartDraw[@name='value-indicator' or @name='cgm-value-indicator']/Ellipse") }
             val diameter = if (name == "apex") "20.984" else "19.528"
             val stroke = if (name == "apex") "4.964" else "4.506"
-            assertEquals(if (name == "apex") 6 else 5, markers.size)
+            assertEquals(if (name == "apex") 7 else 6, markers.size)
             for (marker in markers) {
                 assertEquals(diameter, marker.attr("width"))
                 assertEquals(diameter, marker.attr("height"))

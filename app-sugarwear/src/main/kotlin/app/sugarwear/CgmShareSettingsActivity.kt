@@ -26,7 +26,7 @@ import java.util.Date
 
 /** One UI Watch layout: confirmed Share & Follow design, independent of the collector screens. */
 @dagger.hilt.android.AndroidEntryPoint
-class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
+class CgmShareSettingsActivity : CgmSettingsHostActivity() {
     private val settings by viewModels<DexcomShareSettingsViewModel>()
     private var settingsScroll: View? = null
 

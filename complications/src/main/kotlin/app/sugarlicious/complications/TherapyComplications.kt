@@ -200,15 +200,37 @@ abstract class TherapyComplicationService(
         val displayable = TherapyDisplayFormatter.isGlucoseKnown(state)
         val therapyState = state
 
+        val boundary = app.sugarlicious.model.cgmBoundaryDisplay(glucose?.valueMgDl.takeIf { displayable })
+        val boundaryTrendIcon =
+            if (boundary != null &&
+                kind in
+                setOf(
+                    ProviderKind.GLUCOSE_TREND,
+                    ProviderKind.GLUCOSE_RANGED,
+                    ProviderKind.GLUCOSE_TREND_AGE,
+                    ProviderKind.GLUCOSE_TREND_DELTA,
+                    ProviderKind.GLUCOSE_TREND_DELTA_AGE,
+                )
+            ) {
+                MonochromaticImage.Builder(Icon.createWithResource(this, R.drawable.ic_glucose_extreme_trend)).build()
+            } else {
+                null
+            }
         val glucoseText =
             if (displayable && glucose != null) {
-                val value = glucose(glucose)
+                val value = boundary?.label ?: glucose(glucose)
                 value
             } else {
                 DASH
             }
         val trendText =
-            if (fresh && glucose != null) arrow(glucose.trend) else ""
+            if (boundary != null) {
+                "!!"
+            } else if (fresh && glucose != null) {
+                arrow(glucose.trend)
+            } else {
+                ""
+            }
         val deltaText =
             if (fresh && glucose != null) {
                 signed(glucose.deltaMgDl, glucose.displayUnit)
@@ -258,7 +280,7 @@ abstract class TherapyComplicationService(
                 ProviderKind.BASAL_IOB -> TherapyDisplayFormatter.therapyBridge(TherapyBridgeDisplayField.BASAL_IOB, therapyState?.insulin?.basalIob, therapyState) to "Basal IOB"
                 ProviderKind.IOB_COB ->
                     "${TherapyDisplayFormatter.therapyBridge(TherapyBridgeDisplayField.IOB, therapyState?.insulin?.totalIob, therapyState)} ${TherapyDisplayFormatter.therapyBridge(TherapyBridgeDisplayField.COB, therapyState?.carbs?.cobGrams, therapyState)}" to
-                        "IOB · COB"
+                        "IOB Â· COB"
                 ProviderKind.TEMP_BASAL ->
                     (
                         therapyState?.basal?.displayText ?: therapyState?.basal?.tempPercent?.let { "$it%" }
@@ -410,20 +432,21 @@ abstract class TherapyComplicationService(
                 ProviderKind.GLUCOSE_TREND,
                 ProviderKind.GLUCOSE_RANGED,
                 -> {
+                    val gaugeMaximum = DirectToWatchPreferences.graphMaximumMgDl(this).toFloat()
                     val value =
                         if (displayable && glucose != null) {
                             glucose.valueMgDl
                                 .toFloat()
                                 .coerceIn(
                                     GLUCOSE_GAUGE_MIN,
-                                    GLUCOSE_GAUGE_MAX,
+                                    gaugeMaximum,
                                 )
                         } else {
                             GLUCOSE_GAUGE_MIN
                         }
 
                     val trendValue =
-                        trendText.ifBlank { "→" }
+                        trendText.ifBlank { "â†’" }
 
                     val exposesTrend =
                         kind == ProviderKind.GLUCOSE_TREND ||
@@ -440,7 +463,7 @@ abstract class TherapyComplicationService(
                             .Builder(
                                 value,
                                 GLUCOSE_GAUGE_MIN,
-                                GLUCOSE_GAUGE_MAX,
+                                gaugeMaximum,
                                 rangedDescription,
                             ).setText(
                                 PlainComplicationText
@@ -463,6 +486,7 @@ abstract class TherapyComplicationService(
                             )?.let(builder::setMonochromaticImage)
                     }
                     complicationIcon(kind, therapyState, glucoseRanged = true)?.let(builder::setMonochromaticImage)
+                    boundaryTrendIcon?.let(builder::setMonochromaticImage)
 
                     if (freshness == Freshness.SIGNAL_LOSS) {
                         builder.setColorRamp(ColorRamp(intArrayOf(0xFF9E9E9E.toInt()), false))
@@ -607,6 +631,7 @@ abstract class TherapyComplicationService(
                 TrendComplicationIcon.monochromaticImage(this, trend, catalogId = appearanceCatalogId)?.let(builder::setMonochromaticImage)
             }
             complicationIcon(kind, therapyState)?.let(builder::setMonochromaticImage)
+            boundaryTrendIcon?.let(builder::setMonochromaticImage)
             return builder.build()
         }
 
@@ -630,6 +655,7 @@ abstract class TherapyComplicationService(
             TrendComplicationIcon.monochromaticImage(this, trend, catalogId = appearanceCatalogId)?.let(shortBuilder::setMonochromaticImage)
         }
         complicationIcon(kind, therapyState)?.let(shortBuilder::setMonochromaticImage)
+        boundaryTrendIcon?.let(shortBuilder::setMonochromaticImage)
         return shortBuilder.build()
     }
 
@@ -697,13 +723,16 @@ abstract class TherapyComplicationService(
 
         val glucoseValue = glucose?.let(::glucose) ?: DASH
         val arrowValue = glucose?.let { arrow(it.trend) }.orEmpty()
-        val value = glucoseValue + arrowValue
+        val boundary = app.sugarlicious.model.cgmBoundaryDisplay(glucose?.valueMgDl)
+        val value = boundary?.let { "${it.label} !!" } ?: (glucoseValue + arrowValue)
+        val widthPx = valuePaint.measureText(value)
+        if (widthPx > width * 0.9f) valuePaint.textSize *= width * 0.9f / widthPx
         canvas.drawText(value, width / 2f, height * 0.58f, valuePaint)
 
         val meta =
             glucose?.let {
                 val delta = signed(it.deltaMgDl, it.displayUnit).ifBlank { DASH }
-                "$delta · ${timeAgo(it.measuredAtEpochMs, now)}"
+                "$delta Â· ${timeAgo(it.measuredAtEpochMs, now)}"
             } ?: "No data"
         canvas.drawText(meta, width / 2f, height * 0.82f, metaPaint)
     }
@@ -966,7 +995,7 @@ abstract class TherapyComplicationService(
     }
 
     private fun compactTherapyStatus(state: TherapyDisplayState?): String =
-        "${TherapyDisplayFormatter.therapyBridge(TherapyBridgeDisplayField.IOB, state?.insulin?.totalIob, state)} · " +
+        "${TherapyDisplayFormatter.therapyBridge(TherapyBridgeDisplayField.IOB, state?.insulin?.totalIob, state)} Â· " +
             TherapyDisplayFormatter.therapyBridge(TherapyBridgeDisplayField.COB, state?.carbs?.cobGrams, state)
 
     private fun longStatus(
@@ -980,19 +1009,19 @@ abstract class TherapyComplicationService(
         buildString {
             append(glucoseText)
             append(trendText)
-            append(" · Δ ")
+            append(" Â· Î” ")
             append(deltaText.ifBlank { DASH })
-            append(" · ")
+            append(" Â· ")
             append(ageText)
-            append(" · IOB ")
+            append(" Â· IOB ")
             append(TherapyDisplayFormatter.therapyBridge(TherapyBridgeDisplayField.IOB, state?.insulin?.totalIob, state))
-            append(" · COB ")
+            append(" Â· COB ")
             append(TherapyDisplayFormatter.therapyBridge(TherapyBridgeDisplayField.COB, state?.carbs?.cobGrams, state))
-            append(" · Basal ")
+            append(" Â· Basal ")
             append(TherapyDisplayFormatter.therapyBridge(TherapyBridgeDisplayField.BASAL, state?.basal?.currentUnitsPerHour, state))
-            append(" · ")
+            append(" Â· ")
             append(loopLabel(state?.loop?.status))
-            append(" · ")
+            append(" Â· ")
             append(freshnessLabel(freshness))
         }
 
@@ -1093,13 +1122,12 @@ abstract class TherapyComplicationService(
     }
 
     companion object {
-        private const val DASH = "—"
+        private const val DASH = "â€”"
 
         private const val DISPLAY_LOW_MGDL = 80.0
         private const val DISPLAY_HIGH_MGDL = 160.0
 
         private const val GLUCOSE_GAUGE_MIN = 40f
-        private const val GLUCOSE_GAUGE_MAX = 260f
         private const val IOB_GAUGE_MAX = 10f
         private const val COB_GAUGE_MAX = 150f
         private const val SENSOR_AGE_GAUGE_MAX_DAYS = 14f

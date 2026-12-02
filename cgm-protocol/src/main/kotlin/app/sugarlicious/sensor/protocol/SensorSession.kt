@@ -41,7 +41,7 @@ object CgmReconnectScheduler {
         nowEpochMs: Long,
         lastReadingEpochMs: Long?,
     ): CgmReconnectPlan {
-        if (lastReadingEpochMs == null) {
+        if (lastReadingEpochMs == null || lastReadingEpochMs > nowEpochMs) {
             return CgmReconnectPlan(nowEpochMs + GATT_133_INITIAL_RETRY_MS, 0, GATT_133_INITIAL_RETRY_MS)
         }
         val firstWindow = lastReadingEpochMs + EXPECTED_READING_INTERVAL_MS - PRECONNECT_LEAD_MS

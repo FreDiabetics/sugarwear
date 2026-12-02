@@ -22,7 +22,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @dagger.hilt.android.AndroidEntryPoint
-class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
+class CgmSystemStatusActivity : CgmSettingsHostActivity() {
     private val status by viewModels<CgmSystemStatusViewModel>()
     private val pairing by viewModels<SensorConnectionViewModel>()
     private val unlinkInFlight get() = pairing.state.value.unlinkInFlight

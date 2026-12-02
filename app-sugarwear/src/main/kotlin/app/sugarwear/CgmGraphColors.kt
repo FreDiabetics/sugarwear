@@ -126,7 +126,7 @@ internal class CgmGraphColorStore(
         }
     }
 
-    private companion object {
+    companion object {
         const val PREFERENCES = "g7_graph_colors"
     }
 }

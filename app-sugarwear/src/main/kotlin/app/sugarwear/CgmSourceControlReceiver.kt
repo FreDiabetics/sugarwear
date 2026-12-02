@@ -56,7 +56,13 @@ internal fun applySourceControl(
     } else {
         // The reading that caused Automatic mode to fail over may have arrived before this
         // policy broadcast. Evaluate it now so the source transition cannot miss an alarm.
-        latestAlarmCandidate(context, state)?.let { CgmAlarmCoordinator.onReading(context, it) }
+        latestAlarmCandidate(context, state)?.let {
+            if (it.status == app.sugarlicious.sensor.protocol.CgmReadingStatus.VALID) {
+                CgmAlarmCoordinator.onLiveReading(context, it)
+            } else {
+                CgmAlarmCoordinator.onReading(context, it)
+            }
+        }
         CgmAlarmCoordinator.restore(context)
         CgmSignalLossMonitor.scheduleFromState(context, state)
     }
@@ -70,14 +76,16 @@ private fun latestAlarmCandidate(
     state: app.sugarlicious.sensor.protocol.CgmPersistedState,
 ): app.sugarlicious.sensor.protocol.CgmReading? {
     val sensor = state.sensor ?: return null
+    val now = System.currentTimeMillis()
     val persisted =
         runCatching {
             CgmReadingDatabase(context).let { database ->
                 try {
                     database
                         .query(
-                            selection = "status IN (?,?) AND sensor_id=? AND session_id=?",
-                            args = arrayOf("VALID", "SENSOR_ERROR", sensor.sensorId, sensor.sessionId.orEmpty()),
+                            selection = "status IN (?,?) AND sensor_id=? AND session_id=? AND origin=? AND display_only=0 AND measured_at<=? AND received_at<=?",
+                            args = arrayOf("VALID", "SENSOR_ERROR", sensor.sensorId, sensor.sessionId ?: sensor.sensorId, "LIVE", now.toString(), now.toString()),
+                            orderBy = "sensor_clock-COALESCE(sensor_age,0) DESC, measured_at DESC",
                             limit = 1,
                         ).firstOrNull()
                 } finally {
@@ -86,7 +94,7 @@ private fun latestAlarmCandidate(
             }
         }.getOrNull()
     return persisted ?: state.lastReading?.takeIf {
-        it.sensorId == sensor.sensorId && it.sessionId == sensor.sessionId
+        it.sensorId == sensor.sensorId && it.sessionId == (sensor.sessionId ?: sensor.sensorId) && it.receivedAtEpochMs <= now
     }
 }
 

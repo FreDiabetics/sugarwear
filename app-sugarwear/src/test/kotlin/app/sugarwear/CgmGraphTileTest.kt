@@ -47,8 +47,8 @@ class CgmGraphTileTest {
                     GraphBounds(WearCgmGraphScale.MINIMUM_MG_DL, input.maximumMgDl.toDouble()),
                     anchors =
                         listOf(
-                            GraphScaleAnchor(input.thresholds.lowMgDl, 35.0 / 260.0),
-                            GraphScaleAnchor(input.thresholds.highMgDl, 110.0 / 260.0),
+                            GraphScaleAnchor(70.0, 35.0 / 260.0),
+                            GraphScaleAnchor(180.0, 110.0 / 260.0),
                         ),
                 )
             val metrics = SharedWearCgmGraphRenderer.metrics(454, 220, density, input.thresholds, input.style, yScale = scale)

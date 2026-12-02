@@ -28,6 +28,7 @@ import app.sugarlicious.sensor.protocol.CgmScanner
 import app.sugarlicious.sensor.protocol.CgmSensor
 import app.sugarlicious.sensor.protocol.DirectConnectResult
 import app.sugarlicious.sensor.protocol.SensorProtocolReading
+import app.sugarlicious.sensor.protocol.toCgm
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -52,6 +53,12 @@ internal const val CGM_DIRECT_CONNECT_CALLBACK_TIMEOUT_MS = 20_000L
 internal const val CGM_FALLBACK_SCAN_TIMEOUT_MS = 15_000L
 
 internal sealed interface CgmBleTelemetry
+
+internal enum class CgmGatt133ExtraOutcome { BUDGET_EXPIRED, NO_FRESH_ADVERTISEMENT, STARTED, LIVE_RECEIVED, FAILED }
+
+internal data class CgmGatt133ExtraTelemetry(
+    val outcome: CgmGatt133ExtraOutcome,
+) : CgmBleTelemetry
 
 internal data class CgmDiscoveryCandidateDeferred(
     val timestampEpochMs: Long,
@@ -217,11 +224,21 @@ internal class SensorScanner(
         pendingTelemetry.getAndSet(null)?.let(telemetryListener)
     }
 
-    @SuppressLint("MissingPermission")
     override suspend fun findKnownSensor(
         sensor: CgmSensor?,
         timeoutMs: Long,
         candidateAddressHint: String?,
+    ): CgmSensor? = scan(sensor, timeoutMs, candidateAddressHint)
+
+    suspend fun findFreshKnownSensor(sensor: CgmSensor, timeoutMs: Long): CgmSensor? =
+        scan(sensor, timeoutMs, candidateAddressHint = null, earliestAdvertisementNanos = android.os.SystemClock.elapsedRealtimeNanos())
+
+    @SuppressLint("MissingPermission")
+    private suspend fun scan(
+        sensor: CgmSensor?,
+        timeoutMs: Long,
+        candidateAddressHint: String?,
+        earliestAdvertisementNanos: Long? = null,
     ): CgmSensor? {
         requirePermission(Manifest.permission.BLUETOOTH_SCAN, "G7-BLE-101")
         val adapter =
@@ -289,6 +306,7 @@ internal class SensorScanner(
                         callbackType: Int,
                         result: ScanResult,
                     ) {
+                        if (earliestAdvertisementNanos != null && result.timestampNanos < earliestAdvertisementNanos) return
                         totalResults.incrementAndGet()
                         synchronized(seenAddresses) {
                             if (!seenAddresses.add(result.device.address)) duplicateResults.incrementAndGet()
@@ -424,6 +442,15 @@ internal data class CgmBackfillTransfer(
     val complete: Boolean = false,
 )
 
+internal suspend fun publishCgmLiveBeforeBackfill(
+    live: SensorProtocolReading,
+    publishLive: suspend (SensorProtocolReading) -> Unit,
+    requestHistory: suspend () -> CgmBackfillTransfer,
+): Pair<SensorProtocolReading, CgmBackfillTransfer> {
+    publishLive(live)
+    return live to requestHistory()
+}
+
 internal suspend fun receiveCgmBackfillTransfer(
     sensor: CgmSensor,
     live: SensorProtocolReading,
@@ -517,6 +544,7 @@ internal class CgmHardwareCollector(
         onLiveReading: suspend (SensorProtocolReading) -> Unit = {},
         historyAnchor: suspend (CgmSensor, SensorProtocolReading) -> Long? = { _, _ -> null },
         allowFallbackScan: Boolean = true,
+        sameWindowDeadlineElapsedMs: Long? = null,
     ): CgmCollectionResult {
         var sensor = initialSensor
         if (CgmRetiredSensors(context).contains(sensor.deviceAddress)) {
@@ -548,6 +576,8 @@ internal class CgmHardwareCollector(
         var absentBondRecoveryAttempted = false
         var gatt133Retries = 0
         var noCallbackRetries = 0
+        var extraGatt133Attempt = false
+        var extraLiveReceived = false
         var discoveryRequired = pairingRecoveryRequired || !shouldUseDirectReconnect(reconnectStrategy, sensor.deviceAddress) || (!unconfirmedCandidateAddress.isNullOrBlank() && sensor.deviceAddress.isNullOrBlank())
         var fallbackUsed = false
         var sensorFoundPending = false
@@ -646,6 +676,12 @@ internal class CgmHardwareCollector(
             sharedKey = usableCgmSharedKey(sharedKey, bondStateBeforeAttempt)
             val startedWithoutSharedKey = sharedKey == null
             var lastProtocolState = CgmProtocolState.IDLE
+            if (extraGatt133Attempt &&
+                requireNotNull(sameWindowDeadlineElapsedMs) - SystemClock.elapsedRealtime() < CGM_DIRECT_CONNECT_CALLBACK_TIMEOUT_MS
+            ) {
+                onTelemetry(CgmGatt133ExtraTelemetry(CgmGatt133ExtraOutcome.BUDGET_EXPIRED))
+                throw CgmBleException(CGM_GATT_133_ERROR_CODE, "Zeitfenster für zusätzlichen BLE-Versuch abgelaufen", true)
+            }
 
             // An application key can already have been emitted immediately before Android starts
             // its asynchronous bond. If that bond was interrupted, replaying the key while the
@@ -686,13 +722,26 @@ internal class CgmHardwareCollector(
                                 sensor.deviceAddress?.let { address -> onSharedKey(address, it) }
                             },
                             lastStoredSensorClock = lastStoredSensorClock,
-                            onLiveReading = onLiveReading,
+                            onLiveReading = { live ->
+                                onLiveReading(live)
+                                if (extraGatt133Attempt && isFreshCgmCycleReading(live.toCgm(), System.currentTimeMillis())) {
+                                    extraLiveReceived = true
+                                    onTelemetry(CgmGatt133ExtraTelemetry(CgmGatt133ExtraOutcome.LIVE_RECEIVED))
+                                }
+                            },
                             historyAnchor = { live -> historyAnchor(sensor, live) },
                         )
                     }
+                if (extraGatt133Attempt && !extraLiveReceived) {
+                    onTelemetry(CgmGatt133ExtraTelemetry(CgmGatt133ExtraOutcome.FAILED))
+                }
                 return CgmCollectionResult(sensor, outcome.first, outcome.second, sharedKey)
             } catch (rebond: CgmBondReconnectRequired) {
                 connection.close()
+                if (extraGatt133Attempt) {
+                    onTelemetry(CgmGatt133ExtraTelemetry(CgmGatt133ExtraOutcome.FAILED))
+                    throw CgmBleException("G7-AUTH-207", "Erneute Verbindung nach Kopplung erforderlich", true, rebond)
+                }
                 sharedKey = rebond.sharedKey
                 bondReconnectAttempts += 1
                 if (bondReconnectAttempts >= MAX_BOND_RECONNECT_ATTEMPTS) {
@@ -709,6 +758,10 @@ internal class CgmHardwareCollector(
                     "G7Pairing",
                     "BLE attempt failed code=${error.errorCode} state=$lastProtocolState recoverable=${error.recoverable}",
                 )
+                if (extraGatt133Attempt) {
+                    if (!extraLiveReceived) onTelemetry(CgmGatt133ExtraTelemetry(CgmGatt133ExtraOutcome.FAILED))
+                    throw error
+                }
                 val observedBondState = currentBondState(sensor.deviceAddress)
                 if (
                     shouldRetryAbsentCgmBond(
@@ -781,6 +834,22 @@ internal class CgmHardwareCollector(
                     fallbackUsed = true
                     discoveryRequired = true
                     onState(CgmProtocolState.RECOVERING)
+                } else if (error.errorCode == CGM_GATT_133_ERROR_CODE &&
+                    sameWindowDeadlineElapsedMs != null &&
+                    initialSensor.deviceAddress?.equals(sensor.deviceAddress, ignoreCase = true) == true &&
+                    scanner is SensorScanner
+                ) {
+                    onState(CgmProtocolState.RECOVERING)
+                    val outcome =
+                        probeCgmGatt133SameWindow(sameWindowDeadlineElapsedMs, android.os.SystemClock::elapsedRealtime) { timeoutMs ->
+                            onState(CgmProtocolState.SCANNING)
+                            scanner.findFreshKnownSensor(sensor, timeoutMs) != null
+                        }
+                    scanner.flushTelemetry()
+                    onTelemetry(CgmGatt133ExtraTelemetry(outcome))
+                    if (outcome != CgmGatt133ExtraOutcome.STARTED) throw error
+                    extraGatt133Attempt = true
+                    sensorFoundPending = true
                 } else {
                     throw error
                 }
@@ -793,6 +862,10 @@ internal class CgmHardwareCollector(
                         true,
                         timeout,
                     )
+                if (extraGatt133Attempt) {
+                    if (!extraLiveReceived) onTelemetry(CgmGatt133ExtraTelemetry(CgmGatt133ExtraOutcome.FAILED))
+                    throw error
+                }
                 if (allowFallbackScan &&
                     shouldUseFallbackDiscovery(reconnectStrategy, sensor.deviceAddress, fallbackUsed, error.recoverable)
                 ) {
@@ -816,6 +889,31 @@ internal class CgmHardwareCollector(
         const val GATT_133_STACK_SETTLE_DELAY_MS = 1_500L
         const val NO_CALLBACK_STACK_SETTLE_DELAY_MS = 2_500L
     }
+}
+
+private const val GATT_133_EXTRA_SETTLE_MS = 1_500L
+private const val GATT_133_EXTRA_SCAN_MS = 6_000L
+
+internal suspend fun probeCgmGatt133SameWindow(
+    deadlineElapsedMs: Long,
+    elapsedRealtimeMs: () -> Long,
+    awaitFreshAdvertisement: suspend (Long) -> Boolean,
+): CgmGatt133ExtraOutcome {
+    val connectBudget = CGM_DIRECT_CONNECT_CALLBACK_TIMEOUT_MS
+    if (deadlineElapsedMs - elapsedRealtimeMs() <= GATT_133_EXTRA_SETTLE_MS + connectBudget) {
+        return CgmGatt133ExtraOutcome.BUDGET_EXPIRED
+    }
+    delay(GATT_133_EXTRA_SETTLE_MS)
+    val scanBudget = minOf(GATT_133_EXTRA_SCAN_MS, deadlineElapsedMs - elapsedRealtimeMs() - connectBudget)
+    if (scanBudget <= 0L) return CgmGatt133ExtraOutcome.BUDGET_EXPIRED
+    val hasFreshAdvertisement =
+        try {
+            withTimeoutOrNull(scanBudget) { awaitFreshAdvertisement(scanBudget) } == true
+        } catch (_: CgmBleException) {
+            false
+        }
+    if (deadlineElapsedMs - elapsedRealtimeMs() < connectBudget) return CgmGatt133ExtraOutcome.BUDGET_EXPIRED
+    return if (hasFreshAdvertisement) CgmGatt133ExtraOutcome.STARTED else CgmGatt133ExtraOutcome.NO_FRESH_ADVERTISEMENT
 }
 
 private class CgmBondReconnectRequired(
@@ -1062,30 +1160,26 @@ internal class CgmGattConnection(
                     // Publish the validated live packet before optional history transfer. Pairing
                     // success and the current dashboard must never wait for backfill completion.
                     val knownClock = historyAnchor(live) ?: lastStoredSensorClock
-                    onLiveReading(live)
-                    val start = CgmCollectorBackfillProtocol.requestedStart(knownClock, live.sensorClockSeconds ?: 0L)
-                    if (start == null || backfillCharacteristic == null) return live to CgmBackfillTransfer()
+                    return publishCgmLiveBeforeBackfill(live, onLiveReading) {
+                        val start = CgmCollectorBackfillProtocol.requestedStart(knownClock, live.sensorClockSeconds ?: 0L)
+                        if (start == null || backfillCharacteristic == null) return@publishCgmLiveBeforeBackfill CgmBackfillTransfer()
 
-                    onState(CgmProtocolState.BACKFILL)
-                    // The live sample has already arrived on the control characteristic. G7's
-                    // history range ends strictly before LIVE; assuming an exact five-minute
-                    // cadence excludes preceding records when the sensor clock drifts. Including LIVE
-                    // clock makes affected firmware finish without returning the missing records.
-                    val end =
-                        CgmCollectorBackfillProtocol.requestedEnd(requireNotNull(live.sensorClockSeconds))
-                            ?: return live to CgmBackfillTransfer()
-                    if (start > end) return live to CgmBackfillTransfer()
-                    val request = CgmCollectorBackfillProtocol.request(start, end)
-                    onTelemetry(
-                        CgmBackfillRequestTelemetry(
-                            timestampEpochMs = System.currentTimeMillis(),
-                            attemptId = ownership.attemptId,
-                            gattGeneration = ownership.generation,
-                            startSensorClock = start,
-                            endSensorClock = end,
-                        ),
-                    )
-                    return live to
+                        onState(CgmProtocolState.BACKFILL)
+                        // G7 history ends strictly before LIVE. The preceding cadence can drift.
+                        val end =
+                            CgmCollectorBackfillProtocol.requestedEnd(requireNotNull(live.sensorClockSeconds))
+                                ?: return@publishCgmLiveBeforeBackfill CgmBackfillTransfer()
+                        if (start > end) return@publishCgmLiveBeforeBackfill CgmBackfillTransfer()
+                        val request = CgmCollectorBackfillProtocol.request(start, end)
+                        onTelemetry(
+                            CgmBackfillRequestTelemetry(
+                                timestampEpochMs = System.currentTimeMillis(),
+                                attemptId = ownership.attemptId,
+                                gattGeneration = ownership.generation,
+                                startSensorClock = start,
+                                endSensorClock = end,
+                            ),
+                        )
                         receiveCgmBackfillTransfer(
                             sensor,
                             live,
@@ -1094,6 +1188,7 @@ internal class CgmGattConnection(
                             receiveEvent = { withTimeoutOrNull(BACKFILL_IDLE_TIMEOUT_MS) { disconnectSignal.receive(notifications) } },
                             sendRequest = { write(current, controlCharacteristic, request, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) },
                         )
+                    }
                 }
             }
         }

@@ -9,6 +9,8 @@ import androidx.core.content.edit
 import app.sugarlicious.sensor.protocol.CgmBackfillOutcome
 import app.sugarlicious.sensor.protocol.CgmGapRecoveryState
 import app.sugarlicious.sensor.protocol.CgmReading
+import app.sugarlicious.sensor.protocol.CgmReadingOrigin
+import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import app.sugarlicious.sensor.protocol.CollectorAlarmKind
 import app.sugarlicious.sensor.protocol.CollectorCycleClassification
 import app.sugarlicious.sensor.protocol.CollectorExpectedWindow
@@ -33,40 +35,65 @@ internal class CgmExpectedWindowLedger(
             explicitNulls = false
         }
     private val serializer = ListSerializer(CollectorExpectedWindow.serializer())
+    private val failures = CgmWindowFailureHistory(app, json)
+
+    fun failureHistory(nowEpochMs: Long = System.currentTimeMillis()): List<CgmWindowFailureEvidence> =
+        synchronized(lock) { failures.snapshot(nowEpochMs) }
 
     /** Remove scheduled-window metadata; never touch stored glucose readings. */
     fun clearAll() =
         synchronized(lock) {
             preferences.clearSynchronously("G7 window ledger cleanup failed")
+            failures.clear()
         }
 
     fun create(
         expectedAt: Long,
         primaryAlarmScheduledAt: Long,
         alarmKind: CollectorAlarmKind = CollectorAlarmKind.NONE,
+        expectedElapsedMs: Long? = null,
     ): CollectorExpectedWindow =
         synchronized(lock) {
             val sensor = CgmSensorStateStore(app).read().sensor
             val sessionId = sensor?.sessionId ?: sensor?.sensorId
+            val windows = load()
+            val activeBoot = bootId()
             val current =
-                load().firstOrNull {
+                windows.firstOrNull {
                     it.sensorId == sensor?.sensorId &&
                         it.sessionId == sessionId &&
-                        kotlin.math.abs(it.expectedAt - expectedAt) <= WINDOW_CANONICAL_TOLERANCE_MS
+                        kotlin.math.abs(it.expectedAt - expectedAt) <= WINDOW_CANONICAL_TOLERANCE_MS &&
+                        samePhysicalWindow(it, expectedElapsedMs, activeBoot)
                 }
             val canonicalExpectedAt = current?.expectedAt ?: expectedAt
-            val id = current?.expectedWindowId ?: expectedWindowId(sensor?.sensorId, sessionId, canonicalExpectedAt)
+            val baseId = expectedWindowId(sensor?.sensorId, sessionId, canonicalExpectedAt)
+            val id = current?.expectedWindowId ?: if (windows.any { it.expectedWindowId == baseId }) "$baseId@$activeBoot-$expectedElapsedMs" else baseId
             val window =
                 (current ?: CollectorExpectedWindow(id, canonicalExpectedAt)).copy(
                     windowCreatedAt = current?.windowCreatedAt ?: System.currentTimeMillis(),
+                    expectedElapsedMs = current?.expectedElapsedMs ?: expectedElapsedMs,
                     primaryAlarmScheduledAt = primaryAlarmScheduledAt,
                     sensorId = current?.sensorId ?: sensor?.sensorId,
                     sessionId = current?.sessionId ?: sessionId,
                     alarmKind = alarmKind,
-                    bootId = current?.bootId ?: bootId(),
+                    bootId = current?.bootId ?: activeBoot,
                 )
             saveUpsert(window)
             window
+        }
+
+    private fun samePhysicalWindow(window: CollectorExpectedWindow, expectedElapsedMs: Long?, activeBoot: String): Boolean {
+        if (expectedElapsedMs == null) return true
+        val previousElapsed = window.expectedElapsedMs
+        if (previousElapsed == null || window.bootId != activeBoot) return window.finalResult == null
+        return kotlin.math.abs(previousElapsed - expectedElapsedMs) <= WINDOW_CANONICAL_TOLERANCE_MS
+    }
+
+    fun discardUnstartedWindow(id: String?) =
+        synchronized(lock) {
+            val windows = load()
+            val window = windows.firstOrNull { it.expectedWindowId == id } ?: return@synchronized
+            if (window.cycleStartedAt == null && window.finalResult == null) saveAll(windows - window)
         }
 
     fun markPrimaryTriggered(
@@ -138,13 +165,21 @@ internal class CgmExpectedWindowLedger(
         )
     }
 
+    fun markGatt133ExtraOutcome(id: String?, outcome: String) =
+        update(id) {
+            it.copy(gatt133ExtraAttemptOutcome = outcome)
+        }
+
     fun markReading(
         id: String?,
         reading: CgmReading,
         at: Long,
     ): Boolean =
         update(id) {
-            if (it.sensorId != reading.sensorId ||
+            if (reading.origin != CgmReadingOrigin.LIVE ||
+                reading.displayOnly ||
+                reading.status != CgmReadingStatus.VALID ||
+                it.sensorId != reading.sensorId ||
                 it.sessionId != reading.sessionId ||
                 kotlin.math.abs(it.expectedAt - reading.timestampEpochMs) > CGM_READING_IDENTITY_TOLERANCE_MS
             ) {
@@ -168,6 +203,7 @@ internal class CgmExpectedWindowLedger(
     ): Boolean {
         val at = System.currentTimeMillis()
         return update(id) {
+            if (it.readingReceivedAt != null && it.finalResult == CollectorCycleClassification.SUCCESS_FRESH) return@update it
             it.copy(
                 finalResult = result,
                 recoveryRequired = recoveryRequired,
@@ -202,8 +238,9 @@ internal class CgmExpectedWindowLedger(
         responseProcessedSuccessfully: Boolean = responseAt != null,
     ) = synchronized(lock) {
         val recovered = inserted.toSet()
+        val previous = load()
         val updated =
-            load().map { window ->
+            previous.map { window ->
                 if (
                     window.sensorId != sensorId ||
                     window.sessionId != sessionId ||
@@ -252,7 +289,7 @@ internal class CgmExpectedWindowLedger(
                     firstRecoveryOpportunityAt = window.firstRecoveryOpportunityAt ?: liveReceivedAt,
                 )
             }
-        saveAll(updated)
+        saveAll(updated, updated.changedFailuresFrom(previous))
     }
 
     fun markRecoveryRequestStarted(
@@ -261,8 +298,9 @@ internal class CgmExpectedWindowLedger(
         liveMeasuredAt: Long,
         requestedAt: Long,
     ) = synchronized(lock) {
-        saveAll(
-            load().map { window ->
+        val previous = load()
+        val updated =
+            previous.map { window ->
                 if (
                     window.sensorId != sensorId ||
                     window.sessionId != sessionId ||
@@ -281,8 +319,8 @@ internal class CgmExpectedWindowLedger(
                         firstRecoveryOpportunityAt = window.firstRecoveryOpportunityAt ?: requestedAt,
                     )
                 }
-            },
-        )
+            }
+        saveAll(updated, updated.changedFailuresFrom(previous))
     }
 
     fun markSatisfiedByExistingReading(
@@ -399,7 +437,7 @@ internal class CgmExpectedWindowLedger(
                     inserted += 1
                 }
             }
-            if (inserted > 0) saveAll(values)
+            if (inserted > 0) saveAll(values, values.takeLast(inserted))
             inserted
         }
 
@@ -427,6 +465,7 @@ internal class CgmExpectedWindowLedger(
         sessionId: String,
         nowEpochMs: Long,
         readingNear: (CollectorExpectedWindow) -> Long?,
+        backfillNear: (CollectorExpectedWindow) -> Long? = { null },
     ): CgmLedgerReconciliationResult =
         synchronized(lock) {
             var satisfiedByReading = 0
@@ -454,19 +493,25 @@ internal class CgmExpectedWindowLedger(
                             completedAt = window.completedAt ?: nowEpochMs,
                         )
                     } else {
-                        recoverableGaps += 1
+                        val recoveredAt = backfillNear(window)
+                        if (recoveredAt == null) recoverableGaps += 1 else satisfiedByReading += 1
                         window.copy(
                             finalResult = CollectorCycleClassification.MISSED_SENSOR_WINDOW,
-                            recoveryRequired = true,
+                            recoveryRequired = recoveredAt == null,
                             gapDetectedAt = window.gapDetectedAt ?: nowEpochMs,
-                            gapRecoveryState = CgmGapRecoveryState.RECOVERY_REQUIRED,
-                            terminalState = CollectorWindowTerminalState.MISSED_WINDOW,
-                            terminalReason = "unfinished canonical window had no validated reading",
+                            gapRecoveryState =
+                                if (recoveredAt == null) CgmGapRecoveryState.RECOVERY_REQUIRED else CgmGapRecoveryState.RECOVERED,
+                            terminalState =
+                                if (recoveredAt == null) CollectorWindowTerminalState.MISSED_WINDOW else CollectorWindowTerminalState.SUCCESS_BACKFILL_ONLY,
+                            terminalReason = "unfinished canonical window had no validated live reading",
+                            recoveredMeasuredAt = recoveredAt,
+                            backfillInsertedAt = nowEpochMs.takeIf { recoveredAt != null },
+                            lastRecoveryOutcome = CgmBackfillOutcome.ALREADY_PRESENT.name.takeIf { recoveredAt != null },
                             completedAt = window.completedAt ?: nowEpochMs,
                         )
                     }
                 }
-            if (updated != existing) saveAll(updated)
+            if (updated != existing) saveAll(updated, updated.changedFailuresFrom(existing))
             CgmLedgerReconciliationResult(satisfiedByReading, recoverableGaps)
         }
 
@@ -489,7 +534,7 @@ internal class CgmExpectedWindowLedger(
                         else -> window
                     }
                 }
-            if (repaired != values) saveAll(repaired)
+            if (repaired != values) saveAll(repaired, repaired.changedFailuresFrom(values))
             repaired
                 .asSequence()
                 .filter { it.sensorId == sensorId && it.sessionId == sessionId && it.recoveryRequired }
@@ -519,7 +564,7 @@ internal class CgmExpectedWindowLedger(
             val values = load()
             val existing = values.firstOrNull { it.expectedWindowId == value } ?: return@synchronized false
             val updated = transform(existing) ?: return@synchronized false
-            if (updated != existing) saveAll(values.map { if (it.expectedWindowId == value) updated else it })
+            if (updated != existing) saveAll(values.map { if (it.expectedWindowId == value) updated else it }, listOf(updated))
             true
         }
 
@@ -532,7 +577,11 @@ internal class CgmExpectedWindowLedger(
         saveAll(values)
     }
 
-    private fun saveAll(values: List<CollectorExpectedWindow>) {
+    private fun saveAll(
+        values: List<CollectorExpectedWindow>,
+        failureCandidates: List<CollectorExpectedWindow> = emptyList(),
+    ) {
+        failures.record(failureCandidates, values)
         val retained = retainExpectedWindows(values)
         preferences.edit {
             putString(
@@ -576,6 +625,11 @@ internal class CgmExpectedWindowLedger(
         const val WINDOW_CANONICAL_TOLERANCE_MS = 60_000L
         val lock = Any()
     }
+}
+
+private fun List<CollectorExpectedWindow>.changedFailuresFrom(previous: List<CollectorExpectedWindow>): List<CollectorExpectedWindow> {
+    val byId = previous.associateBy(CollectorExpectedWindow::expectedWindowId)
+    return filter { it.finalResult != null && it.finalResult != CollectorCycleClassification.SUCCESS_FRESH && it != byId[it.expectedWindowId] }
 }
 
 internal data class CgmLedgerReconciliationResult(
