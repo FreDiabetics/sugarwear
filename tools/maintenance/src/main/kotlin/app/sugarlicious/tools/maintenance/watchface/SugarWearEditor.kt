@@ -14,15 +14,22 @@ import java.nio.file.Files
 import java.nio.file.Path
 import javax.imageio.ImageIO
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
+
+private const val APEX_INDEX_COLOR = "[CONFIGURATION.indexInk.0]"
 
 internal fun generateSugarWearEditor(root: Path) {
     for (module in listOf("vigil", "apex", "orbit")) {
         val source = root.resolve("watchfaces/$module/src/main/res/raw/watchface.xml")
         val face = parseXml(source, preserveLayout = true)
         configureSugarWearHandSelection(face, module)
-        if (module == "apex") completeApexOuterIndices(face)
+        if (module == "apex") {
+            completeApexOuterIndices(face)
+            completeApexMinuteDots(face)
+        }
         if (module == "vigil") writeXml(face, source)
         val resources = if (module == "vigil") root.resolve("watchfaces/vigil/src/wff4/res") else source.parent.parent
         val masks = editorMasks(face, module)
@@ -51,7 +58,7 @@ internal fun generateSugarWearEditor(root: Path) {
 }
 
 private fun completeApexOuterIndices(face: Element) {
-    val outerIndices = face.need("Scene/Group[@name='fixed-outer-indices']")
+    val outerIndices = face.need("Scene/Group[@name='fixed-outer-indices']").set("tintColor" to APEX_INDEX_COLOR)
     if (outerIndices.one("PartDraw[@name='outer-hour-ticks']") != null) return
 
     // The existing 480px artwork has a gap at each hour. Match the length and width of its long ticks in WFF coordinates.
@@ -71,6 +78,46 @@ private fun completeApexOuterIndices(face: Element) {
                 "endX" to (center + outerRadius * sin(angle)),
                 "endY" to (center - outerRadius * cos(angle)),
             ).add("Stroke", "color" to "#FFFFFFFF", "cap" to "ROUND", "thickness" to strokeWidth)
+    }
+}
+
+private fun completeApexMinuteDots(face: Element) {
+    val dots = face.need("Scene//Group[@name='minute-dots']")
+    if (dots.one("PartDraw[@name='minute-dots-between-hour-lines']") != null) return
+
+    val shared = dots.need("PartDraw[not(@name)]")
+    val size = dots.attr("width").toInt()
+    val center = size / 2.0
+    val diameter = shared.need("Ellipse").attr("width").toDouble()
+    val radius = 236.0
+    val anglePerMinute = PI / 30
+    val occupied =
+        shared
+            .all("Ellipse")
+            .map { dot ->
+                val x = dot.attr("x").toDouble() + diameter / 2 - center
+                val y = center - dot.attr("y").toDouble() - diameter / 2
+                (atan2(x, y) / anglePerMinute).roundToInt().mod(60)
+            }.toSet()
+
+    // Keep the original gray on the white palette and use the selected index color for all other palettes.
+    val tint = dots.add("Transform", "target" to "tintColor", "value" to "$APEX_INDEX_COLOR == colorRgb(255, 255, 255) ? colorRgb(97, 100, 106) : $APEX_INDEX_COLOR")
+    dots.insertBefore(tint, shared)
+    shared.all("Ellipse/Fill").forEach { it.set("color" to "#FFFFFFFF") }
+
+    // The numerals still use the existing positions. The line style has room for all minute marks.
+    val additional = dots.add("PartDraw", "name" to "minute-dots-between-hour-lines", "x" to 0, "y" to 0, "width" to size, "height" to size)
+    additional.add("Transform", "target" to "alpha", "value" to "[CONFIGURATION.indexStyle] == \"1\" ? 255 : 0")
+    for (minute in (1 until 60).filter { it % 5 != 0 && it !in occupied }) {
+        val angle = minute * anglePerMinute
+        additional
+            .add(
+                "Ellipse",
+                "x" to (center + radius * sin(angle) - diameter / 2),
+                "y" to (center - radius * cos(angle) - diameter / 2),
+                "width" to diameter,
+                "height" to diameter,
+            ).add("Fill", "color" to "#FFFFFFFF")
     }
 }
 

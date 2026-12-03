@@ -84,4 +84,33 @@ class ApeXOrbitPresentationTest {
             assertEquals(240.0, hypot(x, y), 0.001)
         }
     }
+
+    @Test fun `ApeX hour lines have four gray minute dots between every pair of hours`() {
+        val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
+        val dots = face.need("Scene//Group[@name='minute-dots']")
+        val positions =
+            dots.all("PartDraw/Ellipse").map { dot ->
+                val x = dot.attr("x").toDouble() + dot.attr("width").toDouble() / 2 - 256
+                val y = 256 - dot.attr("y").toDouble() - dot.attr("height").toDouble() / 2
+                ((Math.toDegrees(atan2(x, y)) / 6).roundToInt() + 60) % 60
+            }
+        assertEquals((0 until 60).filter { it % 5 != 0 }, positions.sorted())
+
+        val shared = dots.need("PartDraw[not(@name)]")
+        val additional = dots.need("PartDraw[@name='minute-dots-between-hour-lines']")
+        assertEquals(26, shared.all("Ellipse").size)
+        assertNull(shared.one("Transform"))
+        assertEquals("[CONFIGURATION.indexStyle] == \"1\" ? 255 : 0", additional.need("Transform[@target='alpha']").attr("value"))
+    }
+
+    @Test fun `ApeX minute marks follow the index color and the default dots stay gray`() {
+        val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
+        val dots = face.need("Scene//Group[@name='minute-dots']")
+        assertEquals(
+            "[CONFIGURATION.indexInk.0] == colorRgb(255, 255, 255) ? colorRgb(97, 100, 106) : [CONFIGURATION.indexInk.0]",
+            dots.need("Transform[@target='tintColor']").attr("value"),
+        )
+        assertTrue(dots.all("PartDraw/Ellipse/Fill").all { it.attr("color") == "#FFFFFFFF" })
+        assertEquals("[CONFIGURATION.indexInk.0]", face.need("Scene/Group[@name='fixed-outer-indices']").attr("tintColor"))
+    }
 }
