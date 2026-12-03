@@ -1,4 +1,5 @@
 package app.sugarlicious.complications
+
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
@@ -27,6 +28,7 @@ import androidx.wear.watchface.complications.data.WeightedElementsComplicationDa
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import app.sugarlicious.model.BasalState
 import app.sugarlicious.model.CarbState
+import app.sugarlicious.model.CgmRangeClass
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.ComplicationPresentationFormatter
 import app.sugarlicious.model.DataCapability
@@ -125,6 +127,7 @@ abstract class TherapyComplicationService(
     private val declaredType: ComplicationType? = null,
     private val declaredCatalogId: Int? = null,
     private val graphProfile: WatchfaceGraphProfile = WatchfaceGraphProfile.APEX,
+    private val exposeApexGlucoseRange: Boolean = false,
 ) : TrackedComplicationService() {
     private val catalogId: Int?
         get() =
@@ -474,11 +477,24 @@ abstract class TherapyComplicationService(
                             ).setText(
                                 PlainComplicationText
                                     .Builder(
-                                        clinicalText(glucoseText),
+                                        if (exposeApexGlucoseRange) glucoseText else clinicalText(glucoseText),
                                     ).build(),
                             ).setTapAction(tap)
 
-                    presentation?.title?.let { title ->
+                    val title =
+                        if (exposeApexGlucoseRange) {
+                            val currentReading = freshness == Freshness.CURRENT || freshness == Freshness.DELAYED
+                            val range = glucose?.valueMgDl?.takeIf { displayable && currentReading }?.let(thresholds::classify)
+                            when (range) {
+                                CgmRangeClass.VERY_LOW, CgmRangeClass.LOW -> "ApexGlucoseLow"
+                                CgmRangeClass.IN_RANGE -> "ApexGlucoseTarget"
+                                CgmRangeClass.HIGH, CgmRangeClass.VERY_HIGH -> "ApexGlucoseHigh"
+                                null -> "ApexGlucoseUnavailable"
+                            }
+                        } else {
+                            presentation?.title
+                        }
+                    title?.let { title ->
                         builder.setTitle(
                             PlainComplicationText.Builder(title).build(),
                         )
@@ -494,12 +510,14 @@ abstract class TherapyComplicationService(
                     complicationIcon(kind, therapyState, glucoseRanged = true)?.let(builder::setMonochromaticImage)
                     boundaryTrendIcon?.let(builder::setMonochromaticImage)
 
-                    if (freshness == Freshness.SIGNAL_LOSS) {
-                        builder.setColorRamp(ColorRamp(intArrayOf(0xFF9E9E9E.toInt()), false))
-                    } else if (displayable && glucose != null) {
-                        (applicationContext as? ComplicationGlucoseColorSource)
-                            ?.outOfRangeGlucoseColor(glucose.valueMgDl)
-                            ?.let { builder.setColorRamp(ColorRamp(intArrayOf(it), false)) }
+                    if (!exposeApexGlucoseRange) {
+                        if (freshness == Freshness.SIGNAL_LOSS) {
+                            builder.setColorRamp(ColorRamp(intArrayOf(0xFF9E9E9E.toInt()), false))
+                        } else if (displayable && glucose != null) {
+                            (applicationContext as? ComplicationGlucoseColorSource)
+                                ?.outOfRangeGlucoseColor(glucose.valueMgDl)
+                                ?.let { builder.setColorRamp(ColorRamp(intArrayOf(it), false)) }
+                        }
                     }
                     return builder.build()
                 }
@@ -1233,6 +1251,14 @@ class GlucoseTrendRangedValueComplication :
         ProviderKind.GLUCOSE_TREND,
         ComplicationType.RANGED_VALUE,
         SugarliciousComplicationIds.GLUCOSE_TREND_RANGED,
+    )
+
+class ApexGlucoseRangeComplication :
+    TherapyComplicationService(
+        ProviderKind.GLUCOSE_TREND,
+        ComplicationType.RANGED_VALUE,
+        SugarliciousComplicationIds.GLUCOSE_TREND_RANGED,
+        exposeApexGlucoseRange = true,
     )
 
 class GlucoseTrendTextComplication : TherapyComplicationService(ProviderKind.GLUCOSE_TREND, ComplicationType.SHORT_TEXT)

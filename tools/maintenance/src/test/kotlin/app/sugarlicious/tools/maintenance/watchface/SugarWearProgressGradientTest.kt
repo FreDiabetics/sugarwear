@@ -134,7 +134,8 @@ class SugarWearProgressGradientTest {
             for (group in centers) {
                 val alpha = group.need("Transform[@target='alpha']").attr("value")
                 val expected = if (group.attr("name").contains("gradient")) "255 : 0" else "0 : 255"
-                assertTrue(alpha.contains("[CONFIGURATION.progressGradient]") && alpha.endsWith(expected))
+                val gradientSetting = if (face == "apex") alpha.removeSuffix(")") else alpha
+                assertTrue(gradientSetting.contains("[CONFIGURATION.progressGradient]") && gradientSetting.endsWith(expected))
             }
         }
     }

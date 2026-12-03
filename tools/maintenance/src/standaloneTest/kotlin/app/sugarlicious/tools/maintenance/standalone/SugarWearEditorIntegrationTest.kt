@@ -130,6 +130,17 @@ class SugarWearEditorIntegrationTest {
                 Files.createDirectories(destination.parent)
                 Files.createDirectories(destination.parent.parent.resolve("values"))
                 Files.copy(watchfaces.parent.resolve(relative), destination)
+                if (module == "apex") {
+                    val drawable = Files.createDirectories(destination.parent.parent.resolve("drawable-nodpi"))
+                    val face = parseXml(destination)
+                    val names =
+                        listOf("hour_indices", "original_outer_indices") +
+                            face.all("Scene//Group[starts-with(@name,'hand-style-')]/AnalogClock/*").map { it.attr("resource") }
+                    for (asset in names.distinct()) {
+                        val file = "$asset.png"
+                        Files.copy(watchfaces.resolve("apex/src/main/res/drawable-nodpi").resolve(file), drawable.resolve(file))
+                    }
+                }
             }
             generateSugarWearEditor(temporary)
             Files.walk(temporary).use { paths ->

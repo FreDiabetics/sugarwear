@@ -1,6 +1,7 @@
 package app.sugarlicious.complications
 
 import android.app.Application
+import android.content.Context
 import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.RangedValueComplicationData
 import org.junit.Assert.*
@@ -9,6 +10,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.Instant
 
 class ColorSourceApplication :
     Application(),
@@ -33,5 +35,28 @@ class GlucoseComplicationColorTest {
         val service = Robolectric.buildService(IobRangedValueComplication::class.java).create().get()
         val data = service.getPreviewData(ComplicationType.RANGED_VALUE) as RangedValueComplicationData
         assertNull(data.colorRamp)
+    }
+
+    @Test
+    fun `ApeX receives the glucose range but no color ramp from SugarWear`() {
+        val service = Robolectric.buildService(ApexGlucoseRangeComplication::class.java).create().get()
+        val preferences = service.getSharedPreferences("watch_display", Context.MODE_PRIVATE)
+        val examples =
+            listOf(
+                Triple(130f, 180f, "ApexGlucoseLow"),
+                Triple(80f, 160f, "ApexGlucoseTarget"),
+                Triple(80f, 110f, "ApexGlucoseHigh"),
+            )
+        for ((low, high, expected) in examples) {
+            preferences
+                .edit()
+                .putFloat("threshold_low", low)
+                .putFloat("threshold_high", high)
+                .apply()
+            val data = service.getPreviewData(ComplicationType.RANGED_VALUE) as RangedValueComplicationData
+            assertNull(data.colorRamp)
+            assertEquals(expected, data.title?.getTextAt(service.resources, Instant.EPOCH)?.toString())
+            assertNotNull(data.text)
+        }
     }
 }

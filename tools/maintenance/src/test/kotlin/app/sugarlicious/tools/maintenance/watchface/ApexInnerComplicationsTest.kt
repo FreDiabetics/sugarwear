@@ -59,7 +59,7 @@ class ApexInnerComplicationsTest {
             mapOf(
                 "4" to listOf("83", "195", "123", "123", "0", "DateComplication", "SHORT_TEXT"),
                 "5" to listOf("306", "195", "123", "123", "0", "GlucoseDeltaComplication", "SHORT_TEXT"),
-                "6" to listOf("181", "281", "150", "149", "160", "GlucoseTrendRangedValueComplication", "RANGED_VALUE"),
+                "6" to listOf("181", "281", "150", "149", "160", "ApexGlucoseRangeComplication", "RANGED_VALUE"),
             )
         for ((id, policy) in expected) {
             val slot = face.need("Scene/ComplicationSlot[@slotId='$id']")
@@ -75,9 +75,10 @@ class ApexInnerComplicationsTest {
             assertEquals("500", track.attr("endAngle"))
             val image = gauge.need("PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
             assertEquals("[CONFIGURATION.materialSubTheme.1]", image.attr("tintColor"))
-            assertEquals(listOf("x", "y", "width", "height"), image.all("Transform").map { it.attr("target") })
+            val geometry = image.all("Transform[@target!='tintColor']")
+            assertEquals(listOf("x", "y", "width", "height"), geometry.map { it.attr("target") })
             assertTrue(
-                image.all("Transform").all { transform ->
+                geometry.all { transform ->
                     "[COMPLICATION.RANGED_VALUE_MIN] == 40" in transform.attr("value") &&
                         listOf(200, 250, 260, 300, 350, 400).all { "[COMPLICATION.RANGED_VALUE_MAX] == $it" in transform.attr("value") }
                 },

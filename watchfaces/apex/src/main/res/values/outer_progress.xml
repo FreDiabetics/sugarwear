@@ -9,4 +9,8 @@
     <string name="watchface_color_one">Akzentfarbe</string>
     <string name="watchface_color_two">Detailfarbe</string>
     <string name="watchface_color_three">Indexfarbe</string>
+    <string name="apex_complication_color_style">Komplikationsfarben</string>
+    <string name="apex_complication_color_custom">Eigene Farben</string>
+    <string name="apex_complication_color_normal">Normal</string>
+    <string name="outer_index_ring_compass">Kompass</string>
 </resources>

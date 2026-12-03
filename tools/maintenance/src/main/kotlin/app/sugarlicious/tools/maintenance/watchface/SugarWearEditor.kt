@@ -29,6 +29,10 @@ internal fun generateSugarWearEditor(root: Path) {
         if (module == "apex") {
             completeApexOuterIndices(face)
             completeApexMinuteDots(face)
+            configureApexTickProfiles(face)
+            configureApexNormalStyle(face)
+            configureApexUvTicks(face)
+            configureApexCompass(face)
         }
         if (module == "vigil") writeXml(face, source)
         val resources = if (module == "vigil") root.resolve("watchfaces/vigil/src/wff4/res") else source.parent.parent
@@ -51,6 +55,7 @@ internal fun generateSugarWearEditor(root: Path) {
             writeMask(drawable.resolve("editor_${area.name}_highlight.png"), area.shapes, width, height, 4.5f)
             writeMask(drawable.resolve("editor_${area.name}_icon.png"), area.shapes, 96, 96, 12f)
         }
+        if (module == "apex") generateApexOptionPreviews(face, drawable)
         configureSlotOutlines(face, module, resources)
         face.all(".//SecondHand/Sweep").forEach { it.set("frequency" to "SYNC_TO_DEVICE") }
         writeXml(face, resources.resolve("raw/watchface.xml"))
@@ -166,6 +171,7 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
                 "indexStyle" to EditorArea("indices", listOf(indices)),
                 "backgroundPattern" to EditorArea("background", listOf(background)),
                 "outerIndexRing" to EditorArea("outer_indices", listOf(band(213.0, 250.0), handSweep, graph) + slots),
+                APEX_COLOR_STYLE to EditorArea("complication_colors", slots),
             )
         }
         "orbit" -> {

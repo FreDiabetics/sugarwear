@@ -12,6 +12,7 @@ object SugarWearComplicationUpdates {
             GlucoseTrendComplication::class.java,
             GlucoseTrendLongTextComplication::class.java,
             GlucoseTrendRangedValueComplication::class.java,
+            ApexGlucoseRangeComplication::class.java,
             TrendOnlyComplication::class.java,
             GlucoseDeltaComplication::class.java,
             CgmDeltaRangedComplication::class.java,

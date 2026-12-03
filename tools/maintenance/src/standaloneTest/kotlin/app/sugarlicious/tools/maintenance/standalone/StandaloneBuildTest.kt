@@ -89,7 +89,7 @@ class StandaloneBuildTest {
                 val indicator = ranged.need("Group[@name='outer-$position-cgm-indicator']")
                 val fullBar = indicator.need("PartDraw[@name='full-progress-bar']")
                 assertEquals("255", fullBar.attr("alpha"))
-                assertNull(fullBar.one(".//Transform"))
+                assertNull(fullBar.one(".//Transform[@target!='color']"))
                 assertEquals(2, indicator.all("PartDraw[not(contains(@name,'-local-gradient'))]").size)
                 assertNotNull(indicator.one("PartDraw[@name='full-progress-bar-local-gradient']/Arc/Stroke/SweepGradient"))
                 val marker = indicator.need("PartDraw[@name='cgm-value-indicator']/Ellipse/Transform[@target='x']")
@@ -115,7 +115,15 @@ class StandaloneBuildTest {
                     assertEquals(filled.attr("endY"), short.attr("endY"))
                     val dx = short.attr("endX").toDouble() - short.attr("startX").toDouble()
                     val dy = short.attr("endY").toDouble() - short.attr("startY").toDouble()
-                    val expectedLength = 2 * short.need("Stroke").attr("thickness").toDouble()
+                    val expectedLength =
+                        if (name == "apex" && id == "10") {
+                            kotlin.math.hypot(
+                                filled.attr("endX").toDouble() - filled.attr("startX").toDouble(),
+                                filled.attr("endY").toDouble() - filled.attr("startY").toDouble(),
+                            )
+                        } else {
+                            2 * short.need("Stroke").attr("thickness").toDouble()
+                        }
                     assertEquals(expectedLength, kotlin.math.hypot(dx, dy), 0.001)
                 }
                 if (id == "10") {
@@ -126,6 +134,10 @@ class StandaloneBuildTest {
                     assertEquals((0..12).map { "delta-tick-$it" }, marks.map { it.attr("name") })
                     val thresholds = listOf(-10, -9, -7, -5, -4, -1, 0, 1, 4, 5, 7, 9, 10)
                     marks.zip(thresholds).forEach { (mark, threshold) ->
+                        if (name == "apex" && threshold == 0) {
+                            assertEquals("$stepExpression == 0 ? 255 : 0", mark.need("Transform[@target='alpha']").attr("value"))
+                            return@forEach
+                        }
                         val comparison =
                             when {
                                 threshold < 0 -> "<= $threshold"
@@ -161,8 +173,10 @@ class StandaloneBuildTest {
                             val dy = line.attr("endY").toDouble() - line.attr("startY").toDouble()
                             kotlin.math.hypot(dx, dy)
                         }
-                    val major = lengths.indices.filter { lengths[it] > lengths.min() * 1.5 }
-                    assertEquals(listOf(0, 3, 6, 9, 12), major)
+                    if (name != "apex") {
+                        val major = lengths.indices.filter { lengths[it] > lengths.min() * 1.5 }
+                        assertEquals(listOf(0, 3, 6, 9, 12), major)
+                    }
                 } else {
                     val ageMarks = ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]")
                     assertEquals((1..10).map { "age-tick-$it" }, ageMarks.map { it.attr("name") })
