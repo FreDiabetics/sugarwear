@@ -12,7 +12,7 @@ class ApexInnerComplicationsTest {
     fun shortTextCentersTheCompactProviderIconAboveTheValue() {
         for (id in listOf("4", "5", "6")) {
             val slot = face.need("Scene/ComplicationSlot[@slotId='$id']")
-            val short = slot.need("Complication[@type='SHORT_TEXT']")
+            val short = slot.need("Complication[@type='SHORT_TEXT']").complicationArtwork()
             val icon = short.need("PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
             assertEquals("0", icon.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
             assertNull(short.one(".//InlineImage"))
@@ -69,7 +69,7 @@ class ApexInnerComplicationsTest {
             assertEquals(policy[4], slot.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
             assertTrue(slot.need("DefaultProviderPolicy").attr("primaryProvider").endsWith("." + policy[5]))
             assertEquals(policy[6], slot.need("DefaultProviderPolicy").attr("primaryProviderType"))
-            val gauge = slot.need("Complication[@type='RANGED_VALUE']")
+            val gauge = slot.need("Complication[@type='RANGED_VALUE']").complicationArtwork()
             val track = gauge.need("PartDraw/Arc")
             assertEquals("220", track.attr("startAngle"))
             assertEquals("500", track.attr("endAngle"))

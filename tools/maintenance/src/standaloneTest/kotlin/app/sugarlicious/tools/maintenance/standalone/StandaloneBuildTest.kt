@@ -3,6 +3,7 @@ package app.sugarlicious.tools.maintenance.standalone
 import app.sugarlicious.tools.maintenance.migration.verifyCodefreeVigil
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
+import app.sugarlicious.tools.maintenance.watchface.complicationArtwork
 import app.sugarlicious.tools.maintenance.watchface.need
 import app.sugarlicious.tools.maintenance.watchface.one
 import app.sugarlicious.tools.maintenance.watchface.parseXml
@@ -81,7 +82,7 @@ class StandaloneBuildTest {
             for ((id, provider) in providers) {
                 val slot = "ComplicationSlot[@slotId='$id']"
                 val sceneSlot = face.need("Scene/$slot")
-                val ranged = sceneSlot.need("Complication[@type='RANGED_VALUE']")
+                val ranged = sceneSlot.need("Complication[@type='RANGED_VALUE']").complicationArtwork()
                 val position = if (id == "10") "upper_left" else "lower_right"
                 val config = face.need("UserConfigurations/ListConfiguration[@id='outer_progress_$position']")
                 assertEquals(listOf("gap", "indicator", "ticks"), config.all("ListOption").map { it.attr("id") })
@@ -93,7 +94,7 @@ class StandaloneBuildTest {
                 assertNotNull(indicator.one("PartDraw[@name='full-progress-bar-local-gradient']/Arc/Stroke/SweepGradient"))
                 val marker = indicator.need("PartDraw[@name='cgm-value-indicator']/Ellipse/Transform[@target='x']")
                 val ticks = ranged.need("Group[@name='outer-$position-cgm-ticks']")
-                val track = face.need("Scene/Group[@name='outer-$position-available-track']")
+                val track = face.need("Scene//Group[@name='outer-$position-available-track']")
                 assertEquals("77", track.need("PartDraw[@name='progress-track']").attr("alpha"))
                 assertEquals("0", track.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
                 assertNull(ticks.one("PartDraw[@name='progress-track']"))
@@ -103,7 +104,7 @@ class StandaloneBuildTest {
                 assertContains(marker.attr("value"), stepExpression)
                 val filledArc = ranged.need("Group[@name='outer-$position-cgm-gap']/PartDraw[@name='filled-progress']/Arc")
                 assertContains(filledArc.need("Transform[@target='endAngle']").attr("value"), stepExpression)
-                val inactiveMarks = face.need("Scene/Group[@name='outer-$position-$scaleType-scale']").all("PartDraw[not(contains(@name,'-local-gradient'))]")
+                val inactiveMarks = face.need("Scene//Group[@name='outer-$position-$scaleType-scale']").all("PartDraw[not(contains(@name,'-local-gradient'))]")
                 val activeMarks = ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]")
                 assertEquals(activeMarks.map { it.attr("name") }, inactiveMarks.map { it.attr("name") })
                 inactiveMarks.zip(activeMarks).forEach { (inactive, active) ->
@@ -118,7 +119,7 @@ class StandaloneBuildTest {
                     assertEquals(expectedLength, kotlin.math.hypot(dx, dy), 0.001)
                 }
                 if (id == "10") {
-                    val deltaScale = face.need("Scene/Group[@name='outer-$position-delta-scale']")
+                    val deltaScale = face.need("Scene//Group[@name='outer-$position-delta-scale']")
                     assertTrue(deltaScale.all("PartDraw[contains(@name,'-local-gradient')]").isEmpty())
                     val marks = ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]")
                     assertEquals(13, marks.size)
@@ -243,7 +244,7 @@ class StandaloneBuildTest {
                 }
             val halfGap = if (name == "apex") "3.5" else "3"
             for ((id, position) in slots) {
-                val ranged = face.need("Scene/ComplicationSlot[@slotId='$id']/Complication[@type='RANGED_VALUE']")
+                val ranged = face.need("Scene/ComplicationSlot[@slotId='$id']/Complication[@type='RANGED_VALUE']").complicationArtwork()
                 val gap = ranged.need("Group[@name='outer-$position-gap']")
                 val remaining = gap.need("PartDraw[@name='remainder-after-progress']")
                 val filled = gap.need("PartDraw[@name='filled-progress']")
@@ -284,10 +285,10 @@ class StandaloneBuildTest {
         for (name in listOf("apex", "orbit")) {
             val face = parseXml(root.resolve("watchfaces/$name/src/main/res/raw/watchface.xml"))
             val stepsSlot = if (name == "apex") "1" else "7"
-            val stepsVariants = face.all("Scene/ComplicationSlot[@slotId='$stepsSlot']/Complication[Group[@name='outer-upper_right-indicator']/PartDraw[@name='value-indicator']/Ellipse]")
+            val stepsVariants = face.all("Scene/ComplicationSlot[@slotId='$stepsSlot']/Complication[.//Group[@name='outer-upper_right-indicator']/PartDraw[@name='value-indicator']/Ellipse]")
             assertEquals(listOf("GOAL_PROGRESS", "RANGED_VALUE"), stepsVariants.map { it.attr("type") }.sorted())
             val goal = stepsVariants.single { it.attr("type") == "GOAL_PROGRESS" }
-            val goalMarker = goal.need("Group[@name='outer-upper_right-indicator']/PartDraw[@name='value-indicator']/Ellipse")
+            val goalMarker = goal.complicationArtwork().need("Group[@name='outer-upper_right-indicator']/PartDraw[@name='value-indicator']/Ellipse")
             for (axis in listOf("x", "y")) {
                 assertContains(goalMarker.need("Transform[@target='$axis']").attr("value"), "[COMPLICATION.GOAL_PROGRESS_TARGET_VALUE] > 0")
             }

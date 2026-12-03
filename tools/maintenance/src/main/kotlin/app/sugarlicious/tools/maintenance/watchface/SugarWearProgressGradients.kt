@@ -45,7 +45,8 @@ private enum class SweepProfile {
 /** Rebuilds the SugarWear overlays from the actual solid progress geometry. */
 internal fun configureSugarWearProgressGradients(root: Element) {
     val contents = root.all("Scene/ComplicationSlot/Complication[@type='RANGED_VALUE' or @type='GOAL_PROGRESS']")
-    for (content in contents) {
+    for (complication in contents) {
+        val content = complication.complicationArtwork()
         content.all("Group[starts-with(@name,'outer-')]").forEach(::configureOuterProgress)
         val gradients =
             content.all("Group/Group").filter {
