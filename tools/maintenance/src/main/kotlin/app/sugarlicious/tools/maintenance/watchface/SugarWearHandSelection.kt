@@ -3,20 +3,22 @@ package app.sugarlicious.tools.maintenance.watchface
 import org.w3c.dom.Element
 
 internal fun configureSugarWearHandSelection(face: Element, module: String) {
-    face.one("Scene/Group[@name='original-metal-background']")?.selectParts("PartImage", "original_metal_")
     when (module) {
         "apex" -> {
             val styles = face.need("Scene//Group[@name='hand-variants']")
             styles.all(".//Group[@name='seconds-variants']").forEach { it.selectHands("seconds-color-") }
             styles.all(".//Group[@name='hand-style-3']").single().selectHands("orbit-custom-seconds-")
             styles.selectHands("hand-style-")
+            styles.addNativeHandShadows()
         }
         "orbit" -> {
+            face.need("Scene/Group[@name='original-metal-background']").selectParts("PartImage", "orbit_metal_")
             val hands = face.need("Scene/Group[@name='hands']")
             val colors = hands.all(".//Group[starts-with(@name,'seconds-') and not(starts-with(@name,'seconds-motion-'))]")
             colors.forEach { it.selectHands("seconds-motion-") }
             for (style in 0..3) hands.need(".//Group[@name='hands-$style']").selectHands("seconds-$style-")
             hands.selectHands("hands-")
+            hands.addNativeHandShadows()
         }
         "vigil" -> {
             val hands = face.need("Scene//Group[@name='vigil-native-hands']")
@@ -24,6 +26,28 @@ internal fun configureSugarWearHandSelection(face: Element, module: String) {
             hands.selectHands("vigil-transparent-hands", "vigil-orbit-hands")
         }
         else -> error("Unknown SugarWear face: $module")
+    }
+}
+
+private const val HAND_SHADOW_TINT = "#44000000"
+private const val HAND_SHADOW_OFFSET_X = 1
+private const val HAND_SHADOW_OFFSET_Y = 2
+
+/** Keep one small, screen-offset shadow behind the selected hour and minute handset. */
+private fun Element.addNativeHandShadows() {
+    val styles = all(".//Group[AnalogClock[HourHand and MinuteHand] and not(Group[@name='native-hand-shadow']) and not(@name='native-hand-shadow')]")
+    for (style in styles) {
+        val primary = style.need("AnalogClock[HourHand and MinuteHand]")
+        val shadow = style.add("Group", "name" to "native-hand-shadow", "x" to 0, "y" to 0, "width" to primary.attr("width"), "height" to primary.attr("height"))
+        shadow.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
+        val clock =
+            primary.copy().set(
+                "x" to (primary.attr("x").toInt() + HAND_SHADOW_OFFSET_X),
+                "y" to (primary.attr("y").toInt() + HAND_SHADOW_OFFSET_Y),
+            )
+        clock.all("HourHand | MinuteHand").forEach { it.set("tintColor" to HAND_SHADOW_TINT) }
+        shadow.appendChild(clock)
+        style.insertBefore(shadow, primary)
     }
 }
 

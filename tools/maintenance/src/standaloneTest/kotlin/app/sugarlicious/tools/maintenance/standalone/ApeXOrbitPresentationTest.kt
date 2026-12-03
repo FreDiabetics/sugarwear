@@ -1,0 +1,87 @@
+package app.sugarlicious.tools.maintenance.standalone
+
+import app.sugarlicious.tools.maintenance.watchface.all
+import app.sugarlicious.tools.maintenance.watchface.attr
+import app.sugarlicious.tools.maintenance.watchface.children
+import app.sugarlicious.tools.maintenance.watchface.need
+import app.sugarlicious.tools.maintenance.watchface.one
+import app.sugarlicious.tools.maintenance.watchface.parseXml
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.math.atan2
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ApeXOrbitPresentationTest {
+    private val watchfaces = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces")
+
+    @Test fun `each native handset casts one small shadow behind the primary hands`() {
+        for (face in listOf("apex", "orbit")) {
+            val document = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
+            val styles = document.all("Scene//Group[AnalogClock[HourHand and MinuteHand] and not(@name='native-hand-shadow')]")
+            assertEquals(4, styles.size, face)
+            for (style in styles) {
+                val primary = style.need("AnalogClock[HourHand and MinuteHand]")
+                val shadow = style.need("Group[@name='native-hand-shadow']")
+                val siblings = style.children()
+                assertEquals(siblings.indexOf(primary) - 1, siblings.indexOf(shadow), style.attr("name"))
+                assertEquals("0", shadow.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
+                val shadowClock = shadow.need("AnalogClock")
+                assertEquals(listOf("HourHand", "MinuteHand"), shadowClock.children().map { it.tagName })
+                assertEquals(primary.children().map { it.attr("resource") }, shadowClock.children().map { it.attr("resource") })
+                assertTrue(shadowClock.attr("x").toInt() in 1..3 && shadowClock.attr("y").toInt() in 1..3)
+                assertTrue(shadowClock.children().all { it.attr("tintColor").matches(Regex("#[0-6][0-9A-F]000000")) })
+            }
+        }
+    }
+
+    @Test fun `metal finishes are only available on Orbit`() {
+        val apexResources = watchfaces.resolve("apex/src/main/res")
+        val apex = parseXml(apexResources.resolve("raw/watchface.xml"))
+        assertNull(apex.one("UserConfigurations/ListConfiguration[@id='originalMetalBackground']"))
+        assertNull(apex.one("Scene/Group[@name='original-metal-background']"))
+        Files.newDirectoryStream(apexResources.resolve("drawable-nodpi"), "*metal*").use { assertTrue(it.none()) }
+
+        val res = watchfaces.resolve("orbit/src/main/res")
+        val orbit = parseXml(res.resolve("raw/watchface.xml"))
+        val images = orbit.all("Scene/Group[@name='original-metal-background']//Image").map { it.attr("resource") }
+        val options = orbit.all("UserConfigurations/ListConfiguration[@id='originalMetalBackground']/ListOption[@icon]")
+        assertEquals(10, images.size)
+        assertEquals(images.map { "${it}_icon" }, options.map { it.attr("icon") })
+        assertTrue(images.all { it.startsWith("orbit_metal_") && Files.isRegularFile(res.resolve("drawable-nodpi/$it.png")) })
+    }
+
+    @Test fun `ApeX keeps an opaque backing below its inner complications`() {
+        val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
+        val scene = face.need("Scene")
+        val backing = scene.need("Group[@name='inset-erase-baked-circles']")
+        val plates = backing.need("PartDraw[@name='erase-baked-circles']")
+        assertNull(plates.one("Transform[@target='alpha']"))
+        assertEquals("0", plates.need("Variant[@mode='AMBIENT']").attr("value"))
+        assertEquals(listOf("#FF000000", "#FF000000", "#FF000000"), plates.all("Ellipse/Fill").map { it.attr("color") })
+        val layers = scene.children()
+        assertTrue(layers.indexOf(scene.need("Group[@name='inset-dial-decoration']")) < layers.indexOf(backing))
+        for (id in listOf(4, 5, 6)) {
+            assertTrue(layers.indexOf(backing) < layers.indexOf(scene.need("ComplicationSlot[@slotId='$id']")))
+        }
+    }
+
+    @Test fun `fixed ApeX outer indices include a stroke at every hour`() {
+        val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
+        val indices = face.need("Scene/Group[@name='fixed-outer-indices']")
+        assertEquals("0", indices.need("Variant[@mode='AMBIENT']").attr("value"))
+        val lines = indices.all("PartDraw[@name='outer-hour-ticks']/Line")
+        assertEquals(12, lines.size)
+        for ((hour, line) in lines.withIndex()) {
+            val x = line.attr("startX").toDouble() - 256
+            val y = 256 - line.attr("startY").toDouble()
+            val angle = (Math.toDegrees(atan2(x, y)).roundToInt() + 360) % 360
+            assertEquals(hour * 30, angle)
+            assertEquals(240.0, hypot(x, y), 0.001)
+        }
+    }
+}

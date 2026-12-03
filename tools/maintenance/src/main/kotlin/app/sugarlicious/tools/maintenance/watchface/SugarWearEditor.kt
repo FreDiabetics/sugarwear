@@ -13,12 +13,16 @@ import java.awt.image.BufferedImage
 import java.nio.file.Files
 import java.nio.file.Path
 import javax.imageio.ImageIO
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 internal fun generateSugarWearEditor(root: Path) {
     for (module in listOf("vigil", "apex", "orbit")) {
         val source = root.resolve("watchfaces/$module/src/main/res/raw/watchface.xml")
         val face = parseXml(source, preserveLayout = true)
         configureSugarWearHandSelection(face, module)
+        if (module == "apex") completeApexOuterIndices(face)
         if (module == "vigil") writeXml(face, source)
         val resources = if (module == "vigil") root.resolve("watchfaces/vigil/src/wff4/res") else source.parent.parent
         val masks = editorMasks(face, module)
@@ -43,6 +47,30 @@ internal fun generateSugarWearEditor(root: Path) {
         configureSlotOutlines(face, module, resources)
         face.all(".//SecondHand/Sweep").forEach { it.set("frequency" to "SYNC_TO_DEVICE") }
         writeXml(face, resources.resolve("raw/watchface.xml"))
+    }
+}
+
+private fun completeApexOuterIndices(face: Element) {
+    val outerIndices = face.need("Scene/Group[@name='fixed-outer-indices']")
+    if (outerIndices.one("PartDraw[@name='outer-hour-ticks']") != null) return
+
+    // The existing 480px artwork has a gap at each hour. Match the length and width of its long ticks in WFF coordinates.
+    val size = outerIndices.attr("width").toInt()
+    val center = size / 2.0
+    val innerRadius = 240.0
+    val outerRadius = 249.0
+    val strokeWidth = 2.6
+    val ticks = outerIndices.add("PartDraw", "name" to "outer-hour-ticks", "x" to 0, "y" to 0, "width" to size, "height" to size)
+    for (hour in 0 until 12) {
+        val angle = hour * PI / 6
+        ticks
+            .add(
+                "Line",
+                "startX" to (center + innerRadius * sin(angle)),
+                "startY" to (center - innerRadius * cos(angle)),
+                "endX" to (center + outerRadius * sin(angle)),
+                "endY" to (center - outerRadius * cos(angle)),
+            ).add("Stroke", "color" to "#FFFFFFFF", "cap" to "ROUND", "thickness" to strokeWidth)
     }
 }
 
@@ -90,7 +118,6 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
                 "progressGradient" to EditorArea("progress", slots),
                 "indexStyle" to EditorArea("indices", listOf(indices)),
                 "backgroundPattern" to EditorArea("background", listOf(background)),
-                "originalMetalBackground" to EditorArea("background", listOf(background)),
                 "outerIndexRing" to EditorArea("outer_indices", listOf(band(213.0, 250.0), handSweep, graph) + slots),
             )
         }
