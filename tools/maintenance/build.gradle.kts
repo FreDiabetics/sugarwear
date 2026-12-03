@@ -44,6 +44,7 @@ val contractInputs =
                 "gradle/product-installer.gradle",
                 "design-assets/**",
                 "watchfaces/*/src/main/**",
+                "watchfaces/vigil/src/wff4/**",
                 "*/src/main/AndroidManifest.xml",
                 "*/src/main/res/**",
             )

@@ -55,7 +55,10 @@ object WatchfaceCgmGraphRenderer {
         dynamicScale: Boolean = false,
         compactLowRange: Boolean = false,
         showTimeAxis: Boolean = false,
+        inRangeCanvas: Canvas? = null,
     ) {
+        // Native faces composite the monochrome base with a separate, tintable in-range image.
+        require(inRangeCanvas == null || (layer == WatchfaceGraphLayer.ALL && semicircle && !showTimeAxis))
         if (width <= 0 || height <= 0 || !thresholds.isValid) return
         val displayWindow = GraphTimeWindow.live(window.endEpochMs, 5_400_000L)
         val samples =
@@ -284,39 +287,59 @@ object WatchfaceCgmGraphRenderer {
                 !app.sugarlicious.model.CgmGraphHistoryPresentation
                     .isRetired(it, activeIdentity)
             }
+
+        fun drawHistoricalDot(target: Canvas, sample: GlucoseSample, color: Int, retired: Boolean) {
+            dot.color = color
+            dot.style = if (retired) Paint.Style.STROKE else Paint.Style.FILL
+            if (retired) {
+                dot.strokeWidth = app.sugarlicious.model.CgmGraphHistoryPresentation.RETIRED_OUTLINE_WIDTH_DP * unit
+                dot.alpha = app.sugarlicious.model.CgmGraphHistoryPresentation.RETIRED_ALPHA
+            }
+            target.drawCircle(x(sample), y(sample.valueMgDl), 3.1f * unit, dot)
+        }
+
+        val currentHole = current?.let { Path().apply { addCircle(x(it), y(it.valueMgDl), 4.4f * unit, Path.Direction.CW) } }
         canvas.withSave {
-            if (current != null) canvas.clipOutPath(Path().apply { addCircle(x(current), y(current.valueMgDl), 4.4f * unit, Path.Direction.CW) })
-            samples.forEach { sample ->
-                if (sample != current && layer.accepts(sample.valueMgDl, thresholds)) {
-                    dot.color = pointColor(sample.valueMgDl)
+            val rangeSave = inRangeCanvas?.save()
+            try {
+                if (currentHole != null) {
+                    canvas.clipOutPath(currentHole)
+                    inRangeCanvas?.clipOutPath(currentHole)
+                }
+                samples.forEach { sample ->
+                    if (sample == current || !layer.accepts(sample.valueMgDl, thresholds)) return@forEach
                     val retired =
                         app.sugarlicious.model.CgmGraphHistoryPresentation
                             .isRetired(sample, activeIdentity)
-                    dot.style = if (retired) Paint.Style.STROKE else Paint.Style.FILL
-                    if (retired) {
-                        dot.strokeWidth = app.sugarlicious.model.CgmGraphHistoryPresentation.RETIRED_OUTLINE_WIDTH_DP * unit
-                        dot.color =
-                            androidx.core.graphics.ColorUtils
-                                .setAlphaComponent(dot.color, app.sugarlicious.model.CgmGraphHistoryPresentation.RETIRED_ALPHA)
+                    drawHistoricalDot(canvas, sample, pointColor(sample.valueMgDl), retired)
+                    if (inRangeCanvas != null && WatchfaceGraphLayer.IN_RANGE.accepts(sample.valueMgDl, thresholds)) {
+                        drawHistoricalDot(inRangeCanvas, sample, Color.WHITE, retired)
                     }
-                    canvas.drawCircle(x(sample), y(sample.valueMgDl), 3.1f * unit, dot)
                 }
+            } finally {
+                if (rangeSave != null) inRangeCanvas.restoreToCount(rangeSave)
             }
         }
-        dot.style = Paint.Style.FILL
         if (current == null || !layer.accepts(current.valueMgDl, thresholds)) return
-        // Orbit's opaque center hides guide labels beneath the newest sample; preserve its ring.
-        if (semicircle) {
-            dot.color = Color.BLACK
-            canvas.drawCircle(x(current), y(current.valueMgDl), 4.4f * unit, dot)
-        }
-        // The ring marks the newest real sample, never the wall-clock edge.
-        val stroke =
-            Paint(dot).apply {
-                this.color = pointColor(current.valueMgDl)
-                style = Paint.Style.STROKE
-                strokeWidth = 1.25f * unit
+        val currentX = x(current)
+        val currentY = y(current.valueMgDl)
+
+        fun drawCurrent(target: Canvas, color: Int) {
+            // Orbit's opaque center hides guide labels beneath the newest sample.
+            if (semicircle) {
+                dot.style = Paint.Style.FILL
+                dot.color = Color.BLACK
+                target.drawCircle(currentX, currentY, 4.4f * unit, dot)
             }
-        canvas.drawCircle(x(current), y(current.valueMgDl), 4.4f * unit, stroke)
+            // The ring marks the newest real sample, never the wall-clock edge.
+            dot.color = color
+            dot.style = Paint.Style.STROKE
+            dot.strokeWidth = 1.25f * unit
+            target.drawCircle(currentX, currentY, 4.4f * unit, dot)
+        }
+        drawCurrent(canvas, pointColor(current.valueMgDl))
+        if (inRangeCanvas != null && WatchfaceGraphLayer.IN_RANGE.accepts(current.valueMgDl, thresholds)) {
+            drawCurrent(inRangeCanvas, Color.WHITE)
+        }
     }
 }

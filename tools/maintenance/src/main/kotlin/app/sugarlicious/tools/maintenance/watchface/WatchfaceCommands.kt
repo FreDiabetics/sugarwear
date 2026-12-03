@@ -4,6 +4,11 @@ import java.nio.file.Path
 
 /** Returns null only when the command belongs to another maintenance tool group. */
 fun runWatchfaceTool(command: String, args: List<String>): Int? {
+    if (command == "generate-sugarwear-editor") {
+        require(args.isEmpty())
+        generateSugarWearEditor(watchfaceRepositoryRoot())
+        return 0
+    }
     if (command !in setOf("configure-apex-progress", "configure-indicator-gradient", "configure-trend-icon-geometry", "curated-palettes", "prepare-slot-capture", "restore-native-hands", "segmented-progress", "unify-apex-progress-settings", "user-flavors")) return null
     val options = linkedMapOf<String, String>()
     var index = 0

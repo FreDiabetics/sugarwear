@@ -19,6 +19,66 @@ import kotlin.math.roundToInt
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WatchfaceCgmGraphRendererTest {
+    @Test
+    fun `native graph renders both complication layers with the same pixels as separate passes`() {
+        val thresholds = CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0)
+        for (height in listOf(194, 330)) {
+            for (latest in listOf(78.0, 130.0, 170.0)) {
+                val samples =
+                    listOf(
+                        GlucoseSample(latest, now),
+                        GlucoseSample(215.0, now - 60 * minute),
+                        GlucoseSample(130.0, now - 6 * minute),
+                        GlucoseSample(65.0, now - 50 * minute),
+                        GlucoseSample(144.0, now - 90 * minute),
+                        GlucoseSample(230.0, now - 91 * minute),
+                    )
+                val window = GraphTimeWindow.live(now, 90 * minute)
+
+                fun bitmap() = Bitmap.createBitmap(660, height, Bitmap.Config.ARGB_8888)
+                val base = bitmap()
+                val tint = bitmap()
+                val expectedBase = bitmap()
+                val expectedTint = bitmap()
+                WatchfaceCgmGraphRenderer.render(
+                    Canvas(base),
+                    660,
+                    height,
+                    samples,
+                    window,
+                    thresholds,
+                    semicircle = true,
+                    dynamicScale = true,
+                    inRangeCanvas = Canvas(tint),
+                )
+                WatchfaceCgmGraphRenderer.render(
+                    Canvas(expectedBase),
+                    660,
+                    height,
+                    samples,
+                    window,
+                    thresholds,
+                    semicircle = true,
+                    dynamicScale = true,
+                )
+                WatchfaceCgmGraphRenderer.render(
+                    Canvas(expectedTint),
+                    660,
+                    height,
+                    samples,
+                    window,
+                    thresholds,
+                    semicircle = true,
+                    dynamicScale = true,
+                    inRangeColor = Color.WHITE,
+                    layer = WatchfaceGraphLayer.IN_RANGE,
+                )
+                assertTrue("base $height/$latest", base.sameAs(expectedBase))
+                assertTrue("tint $height/$latest", tint.sameAs(expectedTint))
+            }
+        }
+    }
+
     private val now = 50_000_000L
     private val minute = 60_000L
 

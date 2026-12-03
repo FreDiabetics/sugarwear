@@ -6,7 +6,7 @@
     <string name="outer_progress_upper_right">Progressbar oben rechts</string>
     <string name="outer_progress_lower_right">Progressbar unten rechts</string>
     <string name="outer_progress_lower_left">Progressbar unten links</string>
-    <string name="watchface_color_one">Farbe 1</string>
-    <string name="watchface_color_two">Farbe 2</string>
-    <string name="watchface_color_three">Farbe 3</string>
+    <string name="watchface_color_one">Akzentfarbe</string>
+    <string name="watchface_color_two">Detailfarbe</string>
+    <string name="watchface_color_three">Indexfarbe</string>
 </resources>

@@ -398,17 +398,23 @@ abstract class TherapyComplicationService(
         ) {
             // Keep all dots in the primary image. Some WFF transitions restore this image
             // without the small-image layer that provides the in-range tint.
-            val bitmap = renderImage(state = therapyState, kind = kind, now = now)
+            val rangeBitmap =
+                if (kind == ProviderKind.GRAPH && type == ComplicationType.LONG_TEXT) {
+                    createGraphBitmap(graphProfile.width, graphProfile.height)
+                } else {
+                    null
+                }
+            val bitmap = renderImage(state = therapyState, kind = kind, now = now, rangeBitmap = rangeBitmap)
             // The WFF runtime persists bitmap icons across visibility changes; TYPE_DATA icons
             // render initially but cannot be serialized by the watchface image cache.
             val icon = Icon.createWithBitmap(bitmap)
             return when {
-                kind == ProviderKind.GRAPH && type == ComplicationType.LONG_TEXT ->
+                rangeBitmap != null ->
                     LongTextComplicationData
                         .Builder(PlainComplicationText.Builder(if (previewMode) "full" else WatchfaceHandsOpacity.text(this, graphProfile)).build(), description)
                         .setMonochromaticImage(MonochromaticImage.Builder(icon).setAmbientImage(icon).build())
                         .setSmallImage(
-                            renderImage(state = therapyState, kind = kind, now = now, layer = app.sugarlicious.uishared.WatchfaceGraphLayer.IN_RANGE).let { range ->
+                            rangeBitmap.let { range ->
                                 val rangeIcon = Icon.createWithBitmap(range)
                                 SmallImage.Builder(rangeIcon, SmallImageType.PHOTO).setAmbientImage(rangeIcon).build()
                             },
@@ -660,17 +666,18 @@ abstract class TherapyComplicationService(
     }
 
     @SuppressLint("UseKtx")
+    private fun createGraphBitmap(width: Int, height: Int): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+
     private fun renderImage(
         state: TherapyDisplayState?,
         kind: ProviderKind,
         now: Long,
-        layer: app.sugarlicious.uishared.WatchfaceGraphLayer = app.sugarlicious.uishared.WatchfaceGraphLayer.ALL,
+        rangeBitmap: Bitmap?,
     ): Bitmap {
         val valueOnly = kind == ProviderKind.GLUCOSE_IMAGE
         val (width, height) = complicationImageSize(kind, graphProfile)
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val bitmap = createGraphBitmap(width, height)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(Color.TRANSPARENT)
 
         val glucose = state?.glucose
         if (valueOnly) {
@@ -692,7 +699,7 @@ abstract class TherapyComplicationService(
             now = now,
             windowMs = windowMs,
             watchface = kind == ProviderKind.GRAPH,
-            layer = layer,
+            inRangeCanvas = rangeBitmap?.let(::Canvas),
         )
         return bitmap
     }
@@ -744,15 +751,10 @@ abstract class TherapyComplicationService(
         now: Long,
         windowMs: Long,
         watchface: Boolean,
-        layer: app.sugarlicious.uishared.WatchfaceGraphLayer,
+        inRangeCanvas: Canvas?,
     ) {
         val width = canvas.width
-        val colors = readGraphColors()
-        val graphStyle = readGraphStyle()
         val thresholds = DirectToWatchPreferences.thresholds(this)
-        // This is a fixed-pixel image, not a physical watch View. Device DPI otherwise
-        // inflates text/dots and consumes the short chart's entire plot area.
-        val density = width / 200f
         val timeWindow = standardWearGraphWindow(now, windowMs)
         val samples =
             buildList {
@@ -783,8 +785,7 @@ abstract class TherapyComplicationService(
                 semicircle = true,
                 dynamicScale = true,
                 displayUnit = DirectToWatchPreferences.glucoseUnit(this),
-                inRangeColor = if (layer == app.sugarlicious.uishared.WatchfaceGraphLayer.ALL) null else Color.WHITE,
-                layer = layer,
+                inRangeCanvas = inRangeCanvas,
                 activeIdentity =
                     app.sugarlicious.model.CgmGraphHistoryPresentation
                         .identity(state?.glucose) ?: app.sugarlicious.model.CgmGraphHistoryPresentation
@@ -792,6 +793,10 @@ abstract class TherapyComplicationService(
             )
             return
         }
+        val colors = readGraphColors()
+        val graphStyle = readGraphStyle()
+        // Fixed-pixel bitmaps use chart scale rather than the physical watch View density.
+        val density = width / 200f
         SharedWearCgmGraphRenderer.render(
             canvas = canvas,
             widthPx = width,
@@ -1122,7 +1127,7 @@ abstract class TherapyComplicationService(
     }
 
     companion object {
-        private const val DASH = "â€”"
+        private const val DASH = "—"
 
         private const val DISPLAY_LOW_MGDL = 80.0
         private const val DISPLAY_HIGH_MGDL = 160.0
