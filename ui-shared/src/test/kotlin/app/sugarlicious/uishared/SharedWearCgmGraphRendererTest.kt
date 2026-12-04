@@ -153,27 +153,6 @@ class SharedWearCgmGraphRendererTest {
     fun `renderer draws maximum scale and time labels`() {
         val now = 2_000_000_000_000L
         val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
-        val palette =
-            SharedWearCgmGraphPalette(
-                background = Color.BLACK,
-                targetArea = Color.DKGRAY,
-                highArea = Color.DKGRAY,
-                lowArea = Color.DKGRAY,
-                highLine = Color.GRAY,
-                lowLine = Color.GRAY,
-                dotHigh = Color.WHITE,
-                dotInRange = Color.WHITE,
-                dotLow = Color.WHITE,
-                dotOutline = Color.WHITE,
-                axisText = Color.MAGENTA,
-                axisTick = Color.CYAN,
-                nowLine = Color.CYAN,
-                border = Color.TRANSPARENT,
-                predictionIob = Color.WHITE,
-                predictionCob = Color.WHITE,
-                predictionUam = Color.WHITE,
-                predictionZeroTemp = Color.WHITE,
-            )
         SharedWearCgmGraphRenderer.render(
             Canvas(bitmap),
             bitmap.width,
@@ -185,7 +164,7 @@ class SharedWearCgmGraphRendererTest {
                 timeWindow = GraphTimeWindow.live(now, 3L * 60L * 60_000L),
                 nowEpochMs = now,
                 thresholds = CgmThresholds.DEFAULT,
-                palette = palette,
+                palette = testPalette(),
                 style = SharedWearCgmGraphStyle(timeAxisEnabled = true, borderEnabled = false),
             ),
         )
@@ -198,6 +177,63 @@ class SharedWearCgmGraphRendererTest {
                 .any { it.isNotBlank() },
         )
     }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun `blood glucose marker uses exact axes and draws over a coincident sensor dot`() {
+        val window = GraphTimeWindow.live(2_000_000_000_000L, 3_600_000L)
+        val time = window.startEpochMs + 900_000L
+        val value = 465.0
+        val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+        val metrics =
+            checkNotNull(
+                SharedWearCgmGraphRenderer.render(
+                    Canvas(bitmap),
+                    bitmap.width,
+                    bitmap.height,
+                    1f,
+                    1f,
+                    SharedWearCgmGraphInput(
+                        history = listOf(app.sugarlicious.model.GlucoseSample(valueMgDl = value, measuredAtEpochMs = time)),
+                        timeWindow = window,
+                        nowEpochMs = window.liveEdgeEpochMs,
+                        thresholds = CgmThresholds.DEFAULT,
+                        palette = testPalette(),
+                        style = SharedWearCgmGraphStyle(borderEnabled = false, currentDotContourAtLiveEdge = false),
+                        maximumMgDl = 200,
+                        bloodGlucoseMarkers = listOf(GraphBloodGlucoseMarker(time, value)),
+                    ),
+                ),
+            )
+        val x = metrics.xFor(window, time).toInt()
+        assertEquals(value, metrics.yScale.bounds.maximum, 0.001)
+        assertEquals(metrics.plot.left + metrics.plot.width() / 4f, metrics.xFor(window, time), 0.001f)
+        assertEquals(Color.rgb(239, 68, 68), bitmap.getPixel(x, metrics.yFor(value).toInt()))
+        assertEquals(Color.rgb(239, 68, 68), bitmap.getPixel(x, 8))
+        assertTrue(metrics.plot.top > 14f)
+    }
+
+    private fun testPalette() =
+        SharedWearCgmGraphPalette(
+            background = Color.BLACK,
+            targetArea = Color.DKGRAY,
+            highArea = Color.DKGRAY,
+            lowArea = Color.DKGRAY,
+            highLine = Color.GRAY,
+            lowLine = Color.GRAY,
+            dotHigh = Color.WHITE,
+            dotInRange = Color.WHITE,
+            dotLow = Color.WHITE,
+            dotOutline = Color.WHITE,
+            axisText = Color.MAGENTA,
+            axisTick = Color.CYAN,
+            nowLine = Color.CYAN,
+            border = Color.TRANSPARENT,
+            predictionIob = Color.WHITE,
+            predictionCob = Color.WHITE,
+            predictionUam = Color.WHITE,
+            predictionZeroTemp = Color.WHITE,
+        )
 
     @Test
     fun `all supplied trend vectors preserve their source canvas`() {

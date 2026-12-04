@@ -1,6 +1,7 @@
 package app.sugarlicious.uishared
 
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
@@ -176,6 +177,11 @@ internal fun effectiveDotOutlineWidthDp(
         null
     }
 
+data class GraphBloodGlucoseMarker(
+    val measuredAtEpochMs: Long,
+    val valueMgDl: Double,
+)
+
 data class SharedWearCgmGraphInput(
     val history: List<GlucoseSample>,
     val predictions: List<GlucosePrediction> = emptyList(),
@@ -193,6 +199,8 @@ data class SharedWearCgmGraphInput(
     val dynamicScale: Boolean = false,
     val compactLowRange: Boolean = false,
     val guideThresholds: CgmThresholds = thresholds,
+    val bloodGlucoseMarkers: List<GraphBloodGlucoseMarker> = emptyList(),
+    val absoluteTimeAxis: Boolean = false,
 )
 
 data class SharedWearCgmGraphMetrics(
@@ -264,6 +272,7 @@ object SharedWearCgmGraphRenderer {
         maximumMgDl: Int = WearCgmGraphScale.MAXIMUM_MG_DL.toInt(),
         scaledDensity: Float = density,
         yScale: GraphAxisScale = WearCgmGraphScale.fixedAxis(maximumMgDl),
+        eventLaneHeightDp: Float = 0f,
     ): SharedWearCgmGraphMetrics {
         fun dp(value: Float) = value * density
         val dotInset =
@@ -296,8 +305,13 @@ object SharedWearCgmGraphRenderer {
         val lowRatio = yScale.ratio(thresholds.lowMgDl).toFloat()
         val endpointSpacing = if (style.scaleEndpointsEnabled) 2.5f * labelHeight else labelHeight
         val highReserve = minOf(endpointSpacing, visualBottom / 3f)
+        val minimumTop = dotInset + dp(eventLaneHeightDp)
         val top =
-            if (highLayoutScale?.includes(thresholds.highMgDl) == true && dotInset + (1f - highRatio) * ordinaryHeight < highReserve) maxOf(dotInset, highReserve) else dotInset
+            if (highLayoutScale?.includes(thresholds.highMgDl) == true && dotInset + (1f - highRatio) * ordinaryHeight < highReserve) {
+                maxOf(minimumTop, highReserve)
+            } else {
+                minimumTop
+            }
         val bottomReserve =
             when {
                 compact && style.timeAxisEnabled && style.timeAxisVisible -> {
@@ -376,13 +390,37 @@ object SharedWearCgmGraphRenderer {
                 }.sortedBy(GlucoseSample::measuredAtEpochMs)
                 .distinctBy { listOf(it.sensorId, it.sessionId, it.sequenceNumber, it.measuredAtEpochMs, it.source) }
                 .toList()
-        val yScale =
+        val baseScale =
             when {
                 input.dynamicScale -> WearCgmGraphScale.complicationAxis(history, input.thresholds)
                 input.compactLowRange -> WearCgmGraphScale.inAppAxis(input.maximumMgDl, CgmThresholds.DEFAULT)
                 else -> WearCgmGraphScale.fixedAxis(input.maximumMgDl)
             }
-        val metrics = metrics(widthPx, heightPx, density, input.guideThresholds, input.style, scaledDensity = scaledDensity, yScale = yScale)
+        val bloodGlucoseMarkers =
+            input.bloodGlucoseMarkers.filter {
+                it.measuredAtEpochMs in input.timeWindow.startEpochMs..input.timeWindow.endEpochMs &&
+                    it.valueMgDl.isFinite() &&
+                    it.valueMgDl > 0.0
+            }
+        val minimum = minOf(baseScale.bounds.minimum, bloodGlucoseMarkers.minOfOrNull { it.valueMgDl } ?: baseScale.bounds.minimum)
+        val maximum = maxOf(baseScale.bounds.maximum, bloodGlucoseMarkers.maxOfOrNull { it.valueMgDl } ?: baseScale.bounds.maximum)
+        val yScale =
+            if (minimum == baseScale.bounds.minimum && maximum == baseScale.bounds.maximum) {
+                baseScale
+            } else {
+                baseScale.copy(bounds = GraphBounds(kotlin.math.floor(minimum), kotlin.math.ceil(maximum)))
+            }
+        val metrics =
+            metrics(
+                widthPx,
+                heightPx,
+                density,
+                input.guideThresholds,
+                input.style,
+                scaledDensity = scaledDensity,
+                yScale = yScale,
+                eventLaneHeightDp = if (bloodGlucoseMarkers.isEmpty()) 0f else 14f,
+            )
         val plot = metrics.plot
         val visual = metrics.visualBounds
         if (plot.width() <= 0f || plot.height() <= 0f) return null
@@ -523,6 +561,20 @@ object SharedWearCgmGraphRenderer {
 
         val liveX = metrics.xFor(input.timeWindow, input.timeWindow.liveEdgeEpochMs)
         val radius = input.style.dotRadiusDp.coerceIn(1.5f, 6f) * density
+        val bloodGlucoseColor = Color.rgb(239, 68, 68)
+        bloodGlucoseMarkers.forEach { marker ->
+            val x = metrics.xFor(input.timeWindow, marker.measuredAtEpochMs)
+            val drop =
+                Path().apply {
+                    moveTo(x, dp(3f))
+                    cubicTo(x - dp(1f), dp(5f), x - dp(3.2f), dp(7f), x - dp(3.2f), dp(9f))
+                    cubicTo(x - dp(3.2f), dp(13f), x + dp(3.2f), dp(13f), x + dp(3.2f), dp(9f))
+                    cubicTo(x + dp(3.2f), dp(7f), x + dp(1f), dp(5f), x, dp(3f))
+                    close()
+                }
+            fill.color = bloodGlucoseColor
+            canvas.drawPath(drop, fill)
+        }
         val currentSample = history.lastOrNull { !CgmGraphHistoryPresentation.isRetired(it, input.activeIdentity) }
         history.sortedBy { if (CgmGraphHistoryPresentation.isRetired(it, input.activeIdentity)) 0 else 1 }.forEach { sample ->
             val isCurrent = sample == currentSample
@@ -572,6 +624,16 @@ object SharedWearCgmGraphRenderer {
                     fill,
                 )
             }
+        }
+
+        fill.color = bloodGlucoseColor
+        bloodGlucoseMarkers.forEach { marker ->
+            canvas.drawCircle(
+                metrics.xFor(input.timeWindow, marker.measuredAtEpochMs),
+                metrics.yFor(marker.valueMgDl),
+                radius,
+                fill,
+            )
         }
 
         if (columnX != null) {
@@ -702,6 +764,7 @@ object SharedWearCgmGraphRenderer {
         line.color = input.palette.axisTick
         line.strokeWidth = 0.8f * oneDp
         line.pathEffect = null
+        val clock = if (input.absoluteTimeAxis) java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()) else null
         RelativeGraphTimeAxis
             .ticks(
                 input.timeWindow.startEpochMs,
@@ -731,7 +794,7 @@ object SharedWearCgmGraphRenderer {
                     }
                 val shift = if (bottomInset == null) 0f else labelBaseline - baseline
                 canvas.drawLine(x, tickStart + shift, x, tickEnd + shift, line)
-                canvas.drawText(tick.label, labelX, labelBaseline, text)
+                canvas.drawText(clock?.format(java.util.Date(tick.timestampEpochMs)) ?: tick.label, labelX, labelBaseline, text)
             }
     }
 

@@ -1,5 +1,12 @@
 <resources>
     <string name="app_name">SugarWear</string>
+    <string name="cgm_alarm_tone">Alarmton</string>
+    <string name="cgm_alarm_tone_all">Alarmton für alle</string>
+    <string name="cgm_alarm_tone_softer">Leise</string>
+    <string name="cgm_alarm_tone_normal">Normal</string>
+    <string name="cgm_alarm_tone_louder">Laut</string>
+    <string name="cgm_alarm_tone_all_description">Gilt für Tag und Nacht. Schalte die gemeinsame Auswahl aus, um die einzelnen Alarmtöne zu verwenden.</string>
+    <string name="cgm_alarm_tone_override_description">Für alle Alarme ist „%1$s“ aktiv.</string>
     <string name="tile_cgm_label">SugarWear</string>
     <string name="tile_cgm_description">Lokaler Sensorwert mit Trend, Delta und Alter</string>
     <string name="tile_graph_label">SugarWear Verlauf</string>

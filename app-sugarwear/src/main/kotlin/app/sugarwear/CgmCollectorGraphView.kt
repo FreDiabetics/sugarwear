@@ -15,6 +15,7 @@ import app.sugarlicious.model.DataSourceId
 import app.sugarlicious.model.GraphTimeWindow
 import app.sugarlicious.model.RelativeGraphTimeAxis
 import app.sugarlicious.sensor.protocol.CgmReading
+import app.sugarlicious.uishared.GraphBloodGlucoseMarker
 import app.sugarlicious.uishared.SharedWearCgmGraphInput
 import app.sugarlicious.uishared.SharedWearCgmGraphRenderer
 import app.sugarlicious.uishared.graphTextContrast
@@ -37,6 +38,19 @@ internal class CgmCollectorGraphView
         private val density = resources.displayMetrics.density
         private val directSettings by lazy { CgmDirectToWatchSettingsStore(context) }
         private val appearanceStore by lazy { CgmAppearanceStore(context) }
+        private var bloodGlucoseMarkers = emptyList<GraphBloodGlucoseMarker>()
+
+        fun setFingersticks(entries: List<FingerstickEntry>) {
+            bloodGlucoseMarkers =
+                entries.mapNotNull { entry ->
+                    val value = entry.value.toDoubleOrNull() ?: return@mapNotNull null
+                    val valueMgDl = if (entry.unit.equals("mmol/l", ignoreCase = true)) value * 18.0 else value
+                    GraphBloodGlucoseMarker(entry.measuredAt, valueMgDl)
+                }
+            boundInput = boundInput?.copy(bloodGlucoseMarkers = bloodGlucoseMarkers)
+            invalidate()
+        }
+
         private var boundInput: SharedWearCgmGraphInput? = null
         private var outlineRadiusPx = 0f
 
@@ -77,6 +91,7 @@ internal class CgmCollectorGraphView
             graphHours: Int,
             nowEpochMs: Long? = null,
             activeHistoryIdentity: Pair<String, String>? = null,
+            historical: Boolean = false,
         ) {
             val now = nowEpochMs ?: System.currentTimeMillis()
             val alarms = CgmAlarmSettingsStore.readActive(context, now)
@@ -100,7 +115,7 @@ internal class CgmCollectorGraphView
                     now,
                     styleOverride = appearanceStore.inAppGraphStyle(),
                     activeIdentity = activeHistoryIdentity?.let { CgmGraphSensorIdentity(DataSourceId.DEXCOM_G7_WATCH, it.first, it.second) },
-                ).copy(compactLowRange = true, guideThresholds = guides)
+                ).copy(compactLowRange = true, guideThresholds = guides, bloodGlucoseMarkers = bloodGlucoseMarkers, absoluteTimeAxis = historical)
             val radius = directSettings.graphStyle().cornerRadiusDp * density
             if (radius != outlineRadiusPx) {
                 outlineRadiusPx = radius

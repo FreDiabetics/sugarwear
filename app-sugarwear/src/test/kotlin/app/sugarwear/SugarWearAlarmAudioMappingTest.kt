@@ -65,6 +65,25 @@ class SugarWearAlarmAudioMappingTest {
     }
 
     @Test
+    fun `every alarm can open its matching original sound in all three levels`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        SugarWearAlarmType.entries.forEach { type ->
+            val normal = SugarWearAlarmDefaults.preferredAudioAssetPath(type)
+            val expectedPaths =
+                mapOf(
+                    SugarWearAlarmSoundLevel.SOFT to normal.replace("_medium_", "_soft_"),
+                    SugarWearAlarmSoundLevel.NORMAL to normal,
+                    SugarWearAlarmSoundLevel.LOUD to normal.replace("_medium_", "_intense_"),
+                )
+            expectedPaths.forEach { (level, path) ->
+                val expectedLength = context.assets.openFd(path).use { it.length }
+                assertTrue("$path must contain audio", expectedLength > 10_000L)
+                assertEquals("$type must play $level", expectedLength, openCgmAlarmSoundAsset(context, type, level).use { it.length })
+            }
+        }
+    }
+
+    @Test
     fun `audio priority order is strictly defined`() {
         val pUrgentLow = SugarWearAlarmDefaults.priority(SugarWearAlarmType.URGENT_LOW)
         val pTech = SugarWearAlarmDefaults.priority(SugarWearAlarmType.TECHNICAL_WARNING)

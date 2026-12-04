@@ -222,9 +222,12 @@ class DexcomShareUploadClientTest {
         runBlocking {
             val unassigned = DexcomShareHttpResponse(200, "\"NotAssigned\"")
             val owned = DexcomShareHttpResponse(200, "\"AssignedToYou\"")
+            val unassignedHttp = DexcomShareHttpResponse(400, """{"Code":"MonitoredReceiverNotAssigned"}""")
             val serverError = DexcomShareHttpResponse(500, """{"Code":"MonitoredReceiverNotAssigned"}""")
             for ((first, second, replacements) in listOf(
                 Triple(unassigned, owned, 1),
+                Triple(unassignedHttp, owned, 1),
+                Triple(DexcomShareHttpResponse(400, "unrelated error"), owned, 0),
                 Triple(owned, owned, 0),
                 Triple(unassigned, unassigned, 1),
                 Triple(serverError, owned, 0),
@@ -249,7 +252,7 @@ class DexcomShareUploadClientTest {
                 val result = runCatching { DexcomShareUploadClient(http).setupWatchReceiver(config.copy(receiverSerial = "")) }
                 assertEquals(replacements, writes)
                 assertEquals(1 + replacements, checks)
-                assertEquals(first == owned || first == unassigned && second == owned, result.isSuccess)
+                assertEquals(first == owned || replacements == 1 && second == owned, result.isSuccess)
                 if (result.isSuccess) assertEquals("SM00000000", result.getOrThrow())
             }
         }

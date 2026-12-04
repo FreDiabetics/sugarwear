@@ -135,6 +135,16 @@ internal object SugarWearAlarmDefaults {
 
     const val SYSTEM_ALERT_AUDIO_ASSET = "alarms/alerts_sounds_medium_system_alert.mp4"
 
+    fun preferredAudioAssetPath(type: SugarWearAlarmType, level: SugarWearAlarmSoundLevel): String {
+        val variant =
+            when (level) {
+                SugarWearAlarmSoundLevel.SOFT -> "_soft_"
+                SugarWearAlarmSoundLevel.NORMAL -> "_medium_"
+                SugarWearAlarmSoundLevel.LOUD -> "_intense_"
+            }
+        return preferredAudioAssetPath(type).replaceFirst("_medium_", variant)
+    }
+
     fun priority(type: SugarWearAlarmType): Int =
         when (type) {
             SugarWearAlarmType.URGENT_LOW -> 100

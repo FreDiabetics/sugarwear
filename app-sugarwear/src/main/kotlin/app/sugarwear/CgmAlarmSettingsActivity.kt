@@ -93,6 +93,10 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                     },
                     cardParams(7),
                 )
+                addView(
+                    card(palette).apply { addAlarmToneSwitches(settings, null, palette) },
+                    cardParams(7),
+                )
                 if (!alarmAccess.notificationPermissionGranted || !alarmAccess.appNotificationsEnabled) {
                     addView(
                         card(palette).apply {
@@ -306,6 +310,12 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
             } else {
                 addView(toggle("Alarm aktiv", rule.enabled, palette) { edit(CgmAlarmSettingsEdit.AlarmEnabled(type, it)) })
             }
+            addAlarmToneSwitches(settings, type, palette)
+            addView(
+                actionButton("Test-Ton abspielen", palette) {
+                    access.test(type, editedProfile())
+                },
+            )
 
             // Specific type rules & controls
             when (type) {
@@ -458,14 +468,45 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                     },
                 )
             }
-
-            // Test Button
-            addView(
-                actionButton("Test-Ton abspielen", palette) {
-                    access.test(type, editedProfile())
-                },
-            )
         }
+
+    private fun LinearLayout.addAlarmToneSwitches(settings: SugarWearAlarmSettings, type: SugarWearAlarmType?, palette: CgmAppearancePalette) {
+        val global = settings.globalSoundLevel
+        val selected = if (type == null) global else settings.ruleFor(type).soundLevel
+        val primary = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)
+        val secondary = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)
+        addView(label(getString(if (type == null) R.string.cgm_alarm_tone_all else R.string.cgm_alarm_tone), 12f, primary, true))
+        if (type != null && global != null) {
+            addView(label(getString(R.string.cgm_alarm_tone_override_description, soundLevelLabel(global)), 10f, secondary))
+        }
+        val switches = SugarWearAlarmSoundLevel.entries.associateWith { level -> toggle(soundLevelLabel(level), level == selected, palette) }
+        switches.forEach { (level, control) ->
+            addView(control)
+            control.setOnClickListener {
+                if (type != null && !control.isChecked) {
+                    control.isChecked = true
+                    return@setOnClickListener
+                }
+                val next = level.takeIf { control.isChecked }
+                switches.forEach { (choice, toneSwitch) -> toneSwitch.isChecked = choice == next }
+                val edit =
+                    if (type == null) CgmAlarmSettingsEdit.GlobalSoundLevel(next) else CgmAlarmSettingsEdit.SoundLevel(type, level)
+                access.edit(edit, editedProfile())
+            }
+        }
+        if (type == null) {
+            addView(label(getString(R.string.cgm_alarm_tone_all_description), 10f, secondary))
+        }
+    }
+
+    private fun soundLevelLabel(level: SugarWearAlarmSoundLevel): String =
+        getString(
+            when (level) {
+                SugarWearAlarmSoundLevel.SOFT -> R.string.cgm_alarm_tone_softer
+                SugarWearAlarmSoundLevel.NORMAL -> R.string.cgm_alarm_tone_normal
+                SugarWearAlarmSoundLevel.LOUD -> R.string.cgm_alarm_tone_louder
+            },
+        )
 
     private fun edit(edit: CgmAlarmSettingsEdit) {
         access.edit(edit, editedProfile())
@@ -599,7 +640,7 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
         title: String,
         checked: Boolean,
         palette: CgmAppearancePalette,
-        changed: (Boolean) -> Unit,
+        changed: ((Boolean) -> Unit)? = null,
     ) = app.sugarlicious.uishared.ScrollSafeSwitch(this).apply {
         app.sugarlicious.uishared.WearSettingsUi
             .toggle(this, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY))
@@ -609,7 +650,7 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
         textSize = 15f
         app.sugarlicious.uishared.SystemTypography
             .apply(this, true)
-        setOnCheckedChangeListener { _, value -> changed(value) }
+        if (changed != null) setOnCheckedChangeListener { _, value -> changed(value) }
     }
 
     private fun stepper(

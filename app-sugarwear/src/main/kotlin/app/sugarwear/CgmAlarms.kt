@@ -10,7 +10,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.media.AudioAttributes
+import android.os.Build
+import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.content.edit
 import androidx.core.graphics.drawable.IconCompat
@@ -825,12 +828,20 @@ internal object CgmAlarmNotifier {
                 alarm.type.usesGlucoseReading && alarm.triggerGlucoseMgDl?.isFinite() == true -> "${kotlin.math.round(alarm.triggerGlucoseMgDl).toInt()} mg/dL"
                 else -> cgmAlarmTitle(alarm.type)
             }
+        val alarmColor = color(context, alarm.type)
+        val nowBarTitle =
+            when (alarm.type) {
+                SugarWearAlarmType.LOW, SugarWearAlarmType.URGENT_LOW -> "Tief"
+                SugarWearAlarmType.URGENT_LOW_SOON -> "Bald Tief"
+                SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM -> "Sensorfehler"
+                else -> cgmAlarmTitle(alarm.type)
+            }
         // The notification body opens the active alarm in the app's glucose tile.
         val builder =
             NotificationCompat
                 .Builder(context, channelId)
                 .setSmallIcon(if (alarm.type == SugarWearAlarmType.SENSOR_END_24H) R.drawable.ic_sensorend else R.drawable.ic_cgm_notification)
-                .setColor(color(context, alarm.type))
+                .setColor(alarmColor)
                 .setContentTitle(cgmAlarmHeadline(alarm.type))
                 .setContentText(if (alarm.type.isSensorLifetime) body else audioAwareBody(context, body, settings))
                 .setContentIntent(open)
@@ -860,34 +871,43 @@ internal object CgmAlarmNotifier {
                 .addAction(NotificationCompat.Action.Builder(icon, "Stumm", CgmAlarmDelivery.pending(context, alarm.type, "mute", episode)).build())
                 .addAction(NotificationCompat.Action.Builder(icon, "Vibrieren", CgmAlarmDelivery.pending(context, alarm.type, "vibrate", episode)).build())
         }
-        // The system-owned ongoing chip is reachable on the watch face/launcher.
-        // Its lifecycle is tied to this episode's notification (ACK/snooze/cancel).
-        // OngoingActivity is optional UI. Its failure cannot suppress the
-        // underlying notification or corrupt the persisted alarm episode.
-        try {
-            OngoingActivity
-                .Builder(context, notificationId(alarm.type), builder)
-                .setStaticIcon(app.sugarlicious.uishared.R.drawable.ic_sugarwear_filled)
-                .setStatus(
-                    Status
-                        .Builder()
-                        .addTemplate("#alarm#")
-                        .addPart(
-                            "alarm",
-                            Status.TextPart(
-                                when (alarm.type) {
-                                    SugarWearAlarmType.LOW, SugarWearAlarmType.URGENT_LOW -> "Tief"
-                                    SugarWearAlarmType.URGENT_LOW_SOON -> "Bald Tief"
-                                    SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM -> "Sensorfehler"
-                                    else -> cgmAlarmTitle(alarm.type)
-                                },
-                            ),
-                        ).build(),
-                ).setTouchIntent(open)
-                .build()
-                .apply(context)
-        } catch (error: RuntimeException) {
-            android.util.Log.w("CgmAlarmNotifier", "Wear ongoing indicator unavailable", error)
+        val usesSamsungNowBar = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+        if (usesSamsungNowBar) {
+            val card =
+                Bundle().apply {
+                    putInt("type", 1)
+                    putString("cardContents", nowBarTitle)
+                    putString("expandPrimaryInfo", nowBarTitle)
+                    putString("expandSecondaryInfo", body)
+                    putParcelable("cardIconLeft", Icon.createWithResource(context, app.sugarlicious.uishared.R.drawable.ic_sugarwear_filled))
+                    putInt("cardColorStart", alarmColor)
+                    putInt("cardColorEnd", alarmColor)
+                }
+            // One UI Watch chooses the uncolored Wear OS chip when the notification contains both cards.
+            builder.extras.putBundle(
+                "customDisplayBundle",
+                Bundle().apply {
+                    putBoolean("enableNowBar", true)
+                    putBundle("nowBarData", card)
+                },
+            )
+        } else {
+            try {
+                OngoingActivity
+                    .Builder(context, notificationId(alarm.type), builder)
+                    .setStaticIcon(app.sugarlicious.uishared.R.drawable.ic_sugarwear_filled)
+                    .setStatus(
+                        Status
+                            .Builder()
+                            .addTemplate("#alarm#")
+                            .addPart("alarm", Status.TextPart(nowBarTitle))
+                            .build(),
+                    ).setTouchIntent(open)
+                    .build()
+                    .apply(context)
+            } catch (error: RuntimeException) {
+                android.util.Log.w("CgmAlarmNotifier", "Wear ongoing indicator unavailable", error)
+            }
         }
         try {
             notifications.notify(notificationId(alarm.type), builder.build())
@@ -958,7 +978,7 @@ internal object CgmAlarmNotifier {
         val mode = if (test) null else CgmAlarmDelivery.mode(context, type)
         val rule = settings.ruleFor(type)
         val allowSound = !settings.globalMuteAll && !settings.globalVibrateOnly && rule.deliveryMode != SugarWearAlertDeliveryMode.VIBRATE
-        if (allowSound && mode == null) CgmAlarmAudioService.play(context, type, test)
+        if (allowSound && mode == null) CgmAlarmAudioService.play(context, type, settings.soundLevelFor(type), test)
         val allowVibration = !settings.globalMuteAll && mode != "mute"
         if (allowVibration && (settings.globalVibrateOnly || rule.deliveryMode == SugarWearAlertDeliveryMode.VIBRATE || mode == "vibrate")) {
             context.getSystemService(android.os.Vibrator::class.java)?.vibrate(
@@ -997,7 +1017,19 @@ internal object CgmAlarmNotifier {
 
     private fun color(context: Context, type: SugarWearAlarmType): Int =
         CgmAppearanceStore(context).load().argb(
-            if (type in setOf(SugarWearAlarmType.HIGH, SugarWearAlarmType.RAPID_RISE)) CgmAppearanceRole.GLUCOSE_HIGH else CgmAppearanceRole.GLUCOSE_LOW,
+            when (type) {
+                SugarWearAlarmType.HIGH, SugarWearAlarmType.RAPID_RISE, SugarWearAlarmType.SENSOR_END_24H -> CgmAppearanceRole.GLUCOSE_HIGH
+                SugarWearAlarmType.LOW,
+                SugarWearAlarmType.URGENT_LOW,
+                SugarWearAlarmType.URGENT_LOW_SOON,
+                SugarWearAlarmType.RAPID_FALL,
+                -> CgmAppearanceRole.GLUCOSE_LOW
+                SugarWearAlarmType.SIGNAL_LOSS,
+                SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM,
+                SugarWearAlarmType.TECHNICAL_WARNING,
+                SugarWearAlarmType.SENSOR_GRACE_START,
+                -> CgmAppearanceRole.GLUCOSE_ERROR
+            },
         )
 
     internal fun channelId(

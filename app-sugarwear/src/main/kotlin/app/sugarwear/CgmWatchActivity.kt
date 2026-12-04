@@ -31,6 +31,7 @@ import androidx.core.content.edit
 import androidx.core.view.isEmpty
 import androidx.core.view.isNotEmpty
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import app.sugarlicious.model.CgmQuality
 import app.sugarlicious.model.CgmRangeClass
 import app.sugarlicious.model.GlucoseTrendSizing
@@ -47,6 +48,9 @@ import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import app.sugarlicious.sensor.protocol.CgmSensorState
 import app.sugarlicious.uishared.TrendDrawableResources
 import app.sugarlicious.uishared.centerOnGlucoseMetadata
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 internal fun cgmGraphMaximumSettingsButton(context: Context, action: () -> Unit): Button =
@@ -150,6 +154,8 @@ class CgmWatchActivity : ComponentActivity() {
     private var renderedTileMode: CgmGlucoseTileMode? = null
     private lateinit var glucoseHost: LinearLayout
     private lateinit var graphHost: LinearLayout
+    private var fingersticks = emptyList<FingerstickEntry>()
+    private var fingerstickLoad: kotlinx.coroutines.Job? = null
     private lateinit var graphView: CgmCollectorGraphView
     private lateinit var graphPeriodPill: TextView
     private var revealAlarmTile = false
@@ -231,6 +237,22 @@ class CgmWatchActivity : ComponentActivity() {
         // repairs settings after that package was reinstalled while SugarWear data stayed intact.
         directSettings.sync()
         refreshScreen()
+        fingerstickLoad?.cancel()
+        fingerstickLoad =
+            lifecycleScope.launch {
+                val entries =
+                    try {
+                        withContext(Dispatchers.IO) {
+                            val since = cgmCollectorGraphWindow(System.currentTimeMillis(), CgmDirectToWatchSettingsStore.HOUR_OPTIONS.max()).startEpochMs
+                            FingerstickJournal(applicationContext).use { it.entries(since) }
+                        }
+                    } catch (error: android.database.SQLException) {
+                        android.util.Log.w("SugarWear", "Unable to load fingerstick graph markers", error)
+                        return@launch
+                    }
+                fingersticks = entries
+                if (::graphView.isInitialized) graphView.setFingersticks(entries)
+            }
     }
 
     override fun onPause() {
@@ -1277,6 +1299,7 @@ class CgmWatchActivity : ComponentActivity() {
         return FrameLayout(this).apply {
             graphView =
                 CgmCollectorGraphView(this@CgmWatchActivity).apply {
+                    setFingersticks(fingersticks)
                     bind(
                         readings = readings,
                         palette = palette,

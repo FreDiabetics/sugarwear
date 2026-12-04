@@ -32,13 +32,28 @@ class CgmBottomNavigationTest {
             assertEquals(4, root.childCount)
             val plus = root.findViewWithTag<View>("nav-fingerstick")
             plus.performClick()
-            assertEquals(
-                FingerstickActivity::class.java.name,
-                Shadows
-                    .shadowOf(activity)
-                    .nextStartedActivity.component
-                    ?.className,
-            )
+            val menu =
+                org.robolectric.shadows.ShadowDialog
+                    .getLatestDialog()
+            descendants(menu.window!!.decorView)
+                .filterIsInstance<TextView>()
+                .single { it.text == activity.getString(R.string.fingerstick_log) }
+                .performClick()
+            val logIntent = Shadows.shadowOf(activity).nextStartedActivity
+            assertEquals(FingerstickActivity::class.java.name, logIntent.component?.className)
+            assertFalse(logIntent.getBooleanExtra("history", false))
+
+            plus.performClick()
+            val reopenedMenu =
+                org.robolectric.shadows.ShadowDialog
+                    .getLatestDialog()
+            descendants(reopenedMenu.window!!.decorView)
+                .filterIsInstance<TextView>()
+                .single { it.text == activity.getString(R.string.fingerstick_history) }
+                .performClick()
+            val historyIntent = Shadows.shadowOf(activity).nextStartedActivity
+            assertEquals(FingerstickActivity::class.java.name, historyIntent.component?.className)
+            assertTrue(historyIntent.getBooleanExtra("history", false))
             assertFalse(descendants(pill).any { it is TextView })
             val labels = listOf("Übersicht", "Verbindungen", "Profil")
             val destinations =

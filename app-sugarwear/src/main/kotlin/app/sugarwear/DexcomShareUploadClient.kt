@@ -108,13 +108,16 @@ internal class DexcomShareUploadClient(
         }
     }
 
-    /** Called only by the explicit watch setup action. A failed HTTP request never authorizes replacement. */
+    /** Called only by the explicit watch setup action after Dexcom confirms the receiver is unassigned. */
     suspend fun setupWatchReceiver(config: DexcomShareUploadConfig): String =
         withContext(Dispatchers.IO) {
             try {
                 return@withContext resolveReceiver(config)
             } catch (problem: DexcomShareProtocolException) {
-                if (problem.issue != DexcomShareUploadError.RECEIVER_NOT_ASSIGNED || problem.httpStatus != null) throw problem
+                val confirmedUnassigned =
+                    problem.issue == DexcomShareUploadError.RECEIVER_NOT_ASSIGNED &&
+                        (problem.httpStatus == null || problem.httpStatus == HTTP_BAD_REQUEST && problem.serverCode == RECEIVER_NOT_ASSIGNED_CODE)
+                if (!confirmedUnassigned) throw problem
             }
             request(config, "Publisher/ReplacePublisherAccountMonitoredReceiver", null, authenticate(config), XDRIP_DEFAULT_RECEIVER, DexcomShareUploadError.RECEIVER_SERVER)
             checkReceiver(config)
@@ -356,7 +359,7 @@ internal class DexcomShareUploadClient(
         val issue =
             when {
                 code in setOf("MonitoredReceiverSerialNumberDoesNotMatch") -> DexcomShareUploadError.RECEIVER_MISMATCH
-                code in setOf("MonitoredReceiverNotAssigned") -> DexcomShareUploadError.RECEIVER_NOT_ASSIGNED
+                code == RECEIVER_NOT_ASSIGNED_CODE -> DexcomShareUploadError.RECEIVER_NOT_ASSIGNED
                 code in setOf("MonitoringSessionNotActive") -> DexcomShareUploadError.MONITORING
                 code in setOf("SSO_AuthenticatePasswordInvalid", "SSO_AuthenticateAccountNotFound", "AccountPasswordInvalid") -> DexcomShareUploadError.AUTHENTICATION
                 code == "SSO_AuthenticateMaxAttemptsExceeded" -> DexcomShareUploadError.LOGIN_LIMIT
@@ -374,6 +377,9 @@ internal class DexcomShareUploadClient(
     }
 
     private companion object {
+        const val HTTP_BAD_REQUEST = 400
+        const val RECEIVER_NOT_ASSIGNED_CODE = "MonitoredReceiverNotAssigned"
+
         // Public application identifier used by the independently implemented Share protocol.
         const val APPLICATION_ID = "d89443d2-327c-4a6f-89e5-496bbb0317db"
 

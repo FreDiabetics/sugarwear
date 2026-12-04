@@ -62,6 +62,8 @@ internal fun Element.all(path: String): List<Element> {
 
 internal fun Element.one(path: String): Element? = all(path).firstOrNull()
 
+internal fun Element.complicationArtwork(): Element = one("Group[@name='inset-complication']/Group[@name='complication-origin']") ?: this
+
 internal fun Element.need(path: String): Element = requireNotNull(one(path)) { "Missing XML element $path" }
 
 internal fun Element.children(): List<Element> = (0 until childNodes.length).mapNotNull { childNodes.item(it) as? Element }

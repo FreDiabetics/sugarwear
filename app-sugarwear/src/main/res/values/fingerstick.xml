@@ -8,4 +8,27 @@
     <string name="fingerstick_error">Speichern fehlgeschlagen. Bitte erneut versuchen.</string>
     <string name="fingerstick_time">Messzeit %1$s</string>
     <string name="fingerstick_measurement_time">Messzeit</string>
+    <string name="fingerstick_add">Hinzufügen</string>
+    <string name="fingerstick_history">Verlauf</string>
+    <string name="fingerstick_empty">Noch keine BZ-Messungen</string>
+    <string name="fingerstick_edit">Bearbeiten</string>
+    <string name="fingerstick_delete">Löschen</string>
+    <string name="fingerstick_delete_confirm">BZ-Messung löschen?</string>
+    <string name="fingerstick_row">%1$s %2$s\n%3$s</string>
+    <string name="fingerstick_date">Messdatum</string>
+    <string name="fingerstick_now">Messzeit auswählen · Jetzt</string>
+    <string name="fingerstick_use_now">Jetzt verwenden</string>
+    <string name="fingerstick_future">Die Messzeit liegt in der Zukunft.</string>
+    <string name="fingerstick_show_graph">Im Graph anzeigen</string>
+    <style name="FingerstickPickerTheme" parent="android:style/Theme.Material">
+        <item name="android:datePickerStyle">@style/FingerstickDatePicker</item>
+        <item name="android:timePickerStyle">@style/FingerstickTimePicker</item>
+    </style>
+    <style name="FingerstickDatePicker" parent="android:style/Widget.Material.DatePicker">
+        <item name="android:datePickerMode">spinner</item>
+        <item name="android:calendarViewShown">false</item>
+    </style>
+    <style name="FingerstickTimePicker" parent="android:style/Widget.Material.TimePicker">
+        <item name="android:timePickerMode">spinner</item>
+    </style>
 </resources>

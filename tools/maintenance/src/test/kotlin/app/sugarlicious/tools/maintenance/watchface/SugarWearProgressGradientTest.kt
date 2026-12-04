@@ -86,7 +86,7 @@ class SugarWearProgressGradientTest {
             val overlays = groups.flatMap { it.all("PartDraw") }.filter { it.attr("name").endsWith("-local-gradient") }
             assertTrue(overlays.size >= if (face == "apex") 81 else 71, face)
             val referenceGroups =
-                xml.all("Scene/Group").filter {
+                xml.all("Scene//Group").filter {
                     it.attr("name").matches(Regex("outer-(upper_left|lower_right)-(available-track|delta-scale|age-scale)"))
                 }
             assertEquals(4, referenceGroups.size)

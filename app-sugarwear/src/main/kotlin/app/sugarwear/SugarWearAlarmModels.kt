@@ -56,6 +56,13 @@ enum class SugarWearAlertDeliveryMode(
 }
 
 @Serializable
+enum class SugarWearAlarmSoundLevel {
+    SOFT,
+    NORMAL,
+    LOUD,
+}
+
+@Serializable
 data class SugarWearAlarmRule(
     val type: SugarWearAlarmType,
     val enabled: Boolean,
@@ -67,6 +74,7 @@ data class SugarWearAlarmRule(
     val snoozeMinutes: Int = 60,
     val durationMinutes: Int = 20, // for system warnings
     val deliveryMode: SugarWearAlertDeliveryMode = SugarWearAlertDeliveryMode.MATCH_DEVICE,
+    val soundLevel: SugarWearAlarmSoundLevel = SugarWearAlarmSoundLevel.NORMAL,
 )
 
 @Serializable
@@ -78,6 +86,7 @@ data class SugarWearAlarmSettings(
     val manualProfile: SugarWearAlarmProfile = SugarWearAlarmProfile.DAY,
     val schedule: SugarWearAlarmSchedule = SugarWearAlarmSchedule(),
     val scheduleEnabled: Boolean = false,
+    val globalSoundLevel: SugarWearAlarmSoundLevel? = null,
 ) {
     fun forProfile(profile: SugarWearAlarmProfile): SugarWearAlarmSettings =
         if (profile == SugarWearAlarmProfile.NIGHT && nightRules != null) copy(rules = nightRules) else this
@@ -89,6 +98,8 @@ data class SugarWearAlarmSettings(
         val rule = rules[type] ?: SugarWearAlarmDefaults.defaultRule(type)
         return if (type.isMandatory && !rule.enabled) rule.copy(enabled = true) else rule
     }
+
+    fun soundLevelFor(type: SugarWearAlarmType): SugarWearAlarmSoundLevel = globalSoundLevel ?: ruleFor(type).soundLevel
 }
 
 @Serializable

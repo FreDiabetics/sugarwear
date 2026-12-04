@@ -52,6 +52,27 @@ class CgmAlarmsTest {
     }
 
     @Test
+    fun `test tone uses edited profile and shared tone takes precedence`() {
+        val app = shadowOf(context as android.app.Application)
+        while (app.nextStartedService != null) { /* drain prior requests */ }
+        val type = SugarWearAlarmType.HIGH
+        val settings =
+            applyCgmAlarmSettingsEdit(
+                CgmAlarmSettingsStore.read(context),
+                CgmAlarmSettingsEdit.SoundLevel(type, SugarWearAlarmSoundLevel.SOFT),
+                SugarWearAlarmProfile.NIGHT,
+            )
+        CgmAlarmSettingsStore.write(context, settings)
+        val repository = CgmSettingsAccessRepository(context)
+        repository.test(type, SugarWearAlarmProfile.NIGHT)
+        assertEquals("SOFT", app.nextStartedService.getStringExtra("sound_level"))
+
+        repository.edit(CgmAlarmSettingsEdit.GlobalSoundLevel(SugarWearAlarmSoundLevel.LOUD), SugarWearAlarmProfile.DAY)
+        repository.test(type, SugarWearAlarmProfile.NIGHT)
+        assertEquals("LOUD", app.nextStartedService.getStringExtra("sound_level"))
+    }
+
+    @Test
     fun `every collector alarm keeps its dedicated bundled asset`() {
         val expected =
             mapOf(

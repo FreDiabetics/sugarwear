@@ -131,18 +131,35 @@ internal object CgmBottomNavigation {
                 addView(
                     ImageView(activity).apply {
                         tag = "nav-fingerstick"
-                        contentDescription = activity.getString(R.string.fingerstick_log)
+                        contentDescription = activity.getString(R.string.fingerstick_add)
                         setImageResource(R.drawable.ic_add)
                         val inset = 13.dp(activity)
                         setPadding(inset, inset, inset, inset)
                         imageTintList = ColorStateList.valueOf(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY))
                         isFocusable = true
-                        setOnClickListener { activity.startActivity(Intent(activity, FingerstickActivity::class.java)) }
+                        setOnClickListener { showFingerstickMenu(activity, palette) }
                     },
                     LinearLayout.LayoutParams(48.dp(activity), 48.dp(activity)),
                 )
             }
         }
+
+    private fun showFingerstickMenu(activity: Activity, palette: CgmAppearancePalette) {
+        val actions = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        val log = activity.fingerstickButton(activity.getString(R.string.fingerstick_log), palette)
+        val history = activity.fingerstickButton(activity.getString(R.string.fingerstick_history), palette)
+        actions.addView(log)
+        actions.addView(history)
+        val menu = activity.showCgmSettingsDialog(activity.getString(R.string.fingerstick_add), actions)
+        log.setOnClickListener {
+            menu.dismiss()
+            activity.startActivity(Intent(activity, FingerstickActivity::class.java))
+        }
+        history.setOnClickListener {
+            menu.dismiss()
+            activity.startActivity(Intent(activity, FingerstickActivity::class.java).putExtra("history", true))
+        }
+    }
 
     private fun applyPillPalette(activity: Activity, pill: View, palette: CgmAppearancePalette) {
         pill.background =
