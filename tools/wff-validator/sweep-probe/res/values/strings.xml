@@ -1,0 +1,5 @@
+<resources>
+    <string name="sweep_frequency">Zeigerfrequenz</string>
+    <string name="sweep_fixed">15 Hz</string>
+    <string name="sweep_device">Gerätetakt</string>
+</resources>

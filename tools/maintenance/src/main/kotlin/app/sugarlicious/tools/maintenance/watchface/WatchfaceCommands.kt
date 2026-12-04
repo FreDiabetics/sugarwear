@@ -4,6 +4,11 @@ import java.nio.file.Path
 
 /** Returns null only when the command belongs to another maintenance tool group. */
 fun runWatchfaceTool(command: String, args: List<String>): Int? {
+    if (command == "generate-sugarwear-editor") {
+        require(args.isEmpty())
+        generateSugarWearEditor(watchfaceRepositoryRoot())
+        return 0
+    }
     if (command !in setOf("configure-apex-progress", "configure-indicator-gradient", "configure-trend-icon-geometry", "curated-palettes", "prepare-slot-capture", "restore-native-hands", "segmented-progress", "unify-apex-progress-settings", "user-flavors")) return null
     val options = linkedMapOf<String, String>()
     var index = 0
@@ -31,7 +36,10 @@ fun runWatchfaceTool(command: String, args: List<String>): Int? {
         require(name in listOf("apex", "orbit")) { "--name must be apex or orbit" }
         prepareSlotCapture(Path.of(required("--source")), Path.of(required("--destination")), name)
     } else if (command == "configure-trend-icon-geometry") {
-        options["--path"]?.let { configureTrendIconGeometry(Path.of(it)) } ?: listOf("sugarlicious-orbit", "sugarlicious-analog").forEach { configureTrendIconGeometry(watchfaceRepositoryRoot().resolve("watchfaces/$it/src/main/res/raw/watchface.xml")) }
+        options["--path"]?.let { configureTrendIconGeometry(Path.of(it)) }
+            ?: listOf("sugarlicious-orbit", "sugarlicious-analog").forEach {
+                configureTrendIconGeometry(watchfaceRepositoryRoot().resolve("tools/maintenance/reference/legacy-watchfaces/$it/src/main/res/raw/watchface.xml"))
+            }
     } else {
         val resources = Path.of(required("--resources"))
         val path = resources.resolve("raw/watchface.xml")

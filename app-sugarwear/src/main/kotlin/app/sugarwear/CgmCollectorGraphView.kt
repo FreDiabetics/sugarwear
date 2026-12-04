@@ -106,6 +106,7 @@ internal class CgmCollectorGraphView
                         veryLowMgDl = minOf(defaults.veryLowMgDl, low - 1),
                         veryHighMgDl = maxOf(defaults.veryHighMgDl, high + 1),
                     ).takeIf { it.isValid } ?: defaults
+            val cornerRadiusDp = directSettings.graphStyle().cornerRadiusDp
             val input =
                 cgmSharedGraphInput(
                     readings,
@@ -115,8 +116,14 @@ internal class CgmCollectorGraphView
                     now,
                     styleOverride = appearanceStore.inAppGraphStyle(),
                     activeIdentity = activeHistoryIdentity?.let { CgmGraphSensorIdentity(DataSourceId.DEXCOM_G7_WATCH, it.first, it.second) },
-                ).copy(compactLowRange = true, guideThresholds = guides, bloodGlucoseMarkers = bloodGlucoseMarkers, absoluteTimeAxis = historical)
-            val radius = directSettings.graphStyle().cornerRadiusDp * density
+                ).copy(
+                    compactLowRange = true,
+                    guideThresholds = guides,
+                    bloodGlucoseMarkers = bloodGlucoseMarkers,
+                    absoluteTimeAxis = historical,
+                    bloodGlucoseMarkerCornerRadiusDp = cornerRadiusDp,
+                )
+            val radius = cornerRadiusDp * density
             if (radius != outlineRadiusPx) {
                 outlineRadiusPx = radius
                 invalidateOutline()

@@ -19,16 +19,34 @@ import kotlin.math.sqrt
 enum class WatchfaceGraphLayer {
     ALL,
     OUTSIDE_RANGE,
+    BELOW_RANGE,
     IN_RANGE,
+    ABOVE_RANGE,
     ;
 
     internal fun accepts(value: Double, thresholds: CgmThresholds): Boolean =
         when (this) {
             ALL -> true
             OUTSIDE_RANGE -> value < thresholds.lowMgDl || value > thresholds.highMgDl
+            BELOW_RANGE -> value < thresholds.lowMgDl
             IN_RANGE -> value >= thresholds.lowMgDl && value <= thresholds.highMgDl
+            ABOVE_RANGE -> value > thresholds.highMgDl
+        }
+
+    internal fun showsThreshold(high: Boolean): Boolean =
+        when (this) {
+            ALL, OUTSIDE_RANGE -> true
+            BELOW_RANGE -> !high
+            IN_RANGE -> false
+            ABOVE_RANGE -> high
         }
 }
+
+data class WatchfaceGraphRangeInk(
+    val low: Int,
+    val target: Int,
+    val high: Int,
+)
 
 /** Transparent, monochrome complication artwork. The receiving watchface owns color and framing. */
 object WatchfaceCgmGraphRenderer {
@@ -55,7 +73,11 @@ object WatchfaceCgmGraphRenderer {
         dynamicScale: Boolean = false,
         compactLowRange: Boolean = false,
         showTimeAxis: Boolean = false,
+        inRangeCanvas: Canvas? = null,
+        rangeInk: WatchfaceGraphRangeInk? = null,
     ) {
+        // Native faces composite the monochrome base with a separate, tintable in-range image.
+        require(inRangeCanvas == null || (layer == WatchfaceGraphLayer.ALL && semicircle && !showTimeAxis))
         if (width <= 0 || height <= 0 || !thresholds.isValid) return
         val displayWindow = GraphTimeWindow.live(window.endEpochMs, 5_400_000L)
         val samples =
@@ -154,13 +176,14 @@ object WatchfaceCgmGraphRenderer {
             }
 
         val visibleThresholds =
-            listOf(thresholds.highMgDl to 184, thresholds.lowMgDl to 120)
-                .filter { (value, _) -> yScale.includes(value) }
-                .filterNot { (value, _) -> drawMaximum && (value == scaleMinimum || value == scaleMaximum) }
+            listOf(thresholds.highMgDl, thresholds.lowMgDl)
+                .filter { layer.showsThreshold(high = it == thresholds.highMgDl) }
+                .filter(yScale::includes)
+                .filterNot { drawMaximum && (it == scaleMinimum || it == scaleMaximum) }
         val minimumBaseline =
             if (compactLowRange && popupLabels && drawMaximum) {
                 val lowLabelBottom =
-                    if (visibleThresholds.any { (value, _) -> value == thresholds.lowMgDl }) {
+                    if (thresholds.lowMgDl in visibleThresholds) {
                         val ink = label.graphLabelInk(labelText(thresholds.lowMgDl))
                         labelBaseline(thresholds.lowMgDl, ink) + ink.bottom
                     } else {
@@ -183,12 +206,12 @@ object WatchfaceCgmGraphRenderer {
                 }
 
                 val limitInset =
-                    visibleThresholds.maxOfOrNull { (value, _) ->
+                    visibleThresholds.maxOfOrNull { value ->
                         val text = labelText(value)
                         label.getTextBounds(text, 0, text.length, ink)
                         cornerInsetAt(labelBaseline(value, ink))
                     } ?: 0f
-                val limitWidth = visibleThresholds.maxOfOrNull { (value, _) -> label.measureText(labelText(value)) } ?: 0f
+                val limitWidth = visibleThresholds.maxOfOrNull { value -> label.measureText(labelText(value)) } ?: 0f
                 val widest = if (drawMaximum) maxOf(limitWidth, endpointPaint.measureText(maximumLabel), endpointPaint.measureText(minimumLabel)) else limitWidth
                 endpointPaint.getTextBounds(maximumLabel, 0, maximumLabel.length, ink)
                 val upperInset = cornerInsetAt(maximumBaseline)
@@ -204,19 +227,27 @@ object WatchfaceCgmGraphRenderer {
         fun x(sample: GlucoseSample) = displayWindow.plotX(sample.measuredAtEpochMs, left, right - left)
 
         fun toneColor(level: Int): Int {
+            if (layer == WatchfaceGraphLayer.BELOW_RANGE || layer == WatchfaceGraphLayer.ABOVE_RANGE) return color
             val tone = level / 255f
             return Color.argb(Color.alpha(color), (Color.red(color) * tone).roundToInt(), (Color.green(color) * tone).roundToInt(), (Color.blue(color) * tone).roundToInt())
         }
+
+        fun scaleInk(high: Boolean): Int =
+            if (rangeInk != null) {
+                if (high) Color.WHITE else Color.LTGRAY
+            } else {
+                toneColor(if (high) 184 else 120)
+            }
         if (drawMaximum) {
-            endpointPaint.color = graphScaleEndpointColor(toneColor(184))
+            endpointPaint.color = if (rangeInk == null) graphScaleEndpointColor(scaleInk(high = true)) else scaleInk(high = true)
             canvas.drawText(maximumLabel, popupColumnLeft, maximumBaseline, endpointPaint)
-            endpointPaint.color = graphScaleEndpointColor(toneColor(120))
+            endpointPaint.color = if (rangeInk == null) graphScaleEndpointColor(scaleInk(high = false)) else scaleInk(high = false)
             canvas.drawText(minimumLabel, popupColumnLeft, minimumBaseline, endpointPaint)
         }
         if (showTimeAxis) {
             val axisPaint =
                 Paint(endpointPaint).apply {
-                    this.color = toneColor(184)
+                    this.color = if (rangeInk == null) toneColor(184) else scaleInk(high = false)
                     strokeWidth = unit
                 }
             val baseline = height - 4f * unit - axisPaint.descent()
@@ -237,18 +268,18 @@ object WatchfaceCgmGraphRenderer {
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     strokeWidth = 1.4f * unit
                 }
-            if (yScale.includes(thresholds.highMgDl)) {
-                guide.color = toneColor(184)
+            if (layer.showsThreshold(high = true) && yScale.includes(thresholds.highMgDl)) {
+                guide.color = rangeInk?.high ?: toneColor(184)
                 canvas.drawLine(0f, y(thresholds.highMgDl), width.toFloat(), y(thresholds.highMgDl), guide)
             }
-            if (yScale.includes(thresholds.lowMgDl)) {
-                guide.color = toneColor(120)
+            if (layer.showsThreshold(high = false) && yScale.includes(thresholds.lowMgDl)) {
+                guide.color = rangeInk?.low ?: toneColor(120)
                 canvas.drawLine(0f, y(thresholds.lowMgDl), width.toFloat(), y(thresholds.lowMgDl), guide)
             }
             if (showThresholdLabels) {
                 label.textAlign = if (popupLabels) Paint.Align.LEFT else Paint.Align.RIGHT
-                visibleThresholds.forEach { (value, tone) ->
-                    label.color = toneColor(tone)
+                visibleThresholds.forEach { value ->
+                    label.color = scaleInk(high = value == thresholds.highMgDl)
                     val text = labelText(value)
                     val ink = Rect()
                     label.getTextBounds(text, 0, text.length, ink)
@@ -270,6 +301,13 @@ object WatchfaceCgmGraphRenderer {
         val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
 
         fun pointColor(value: Double): Int {
+            if (rangeInk != null) {
+                return when {
+                    value < pointColorThresholds.lowMgDl -> rangeInk.low
+                    value > pointColorThresholds.highMgDl -> rangeInk.high
+                    else -> rangeInk.target
+                }
+            }
             if (inRangeColor != null) return if (WatchfaceGraphLayer.IN_RANGE.accepts(value, pointColorThresholds)) inRangeColor else color
             val tone =
                 when {
@@ -284,39 +322,59 @@ object WatchfaceCgmGraphRenderer {
                 !app.sugarlicious.model.CgmGraphHistoryPresentation
                     .isRetired(it, activeIdentity)
             }
+
+        fun drawHistoricalDot(target: Canvas, sample: GlucoseSample, color: Int, retired: Boolean) {
+            dot.color = color
+            dot.style = if (retired) Paint.Style.STROKE else Paint.Style.FILL
+            if (retired) {
+                dot.strokeWidth = app.sugarlicious.model.CgmGraphHistoryPresentation.RETIRED_OUTLINE_WIDTH_DP * unit
+                dot.alpha = app.sugarlicious.model.CgmGraphHistoryPresentation.RETIRED_ALPHA
+            }
+            target.drawCircle(x(sample), y(sample.valueMgDl), 3.1f * unit, dot)
+        }
+
+        val currentHole = current?.let { Path().apply { addCircle(x(it), y(it.valueMgDl), 4.4f * unit, Path.Direction.CW) } }
         canvas.withSave {
-            if (current != null) canvas.clipOutPath(Path().apply { addCircle(x(current), y(current.valueMgDl), 4.4f * unit, Path.Direction.CW) })
-            samples.forEach { sample ->
-                if (sample != current && layer.accepts(sample.valueMgDl, thresholds)) {
-                    dot.color = pointColor(sample.valueMgDl)
+            val rangeSave = inRangeCanvas?.save()
+            try {
+                if (currentHole != null) {
+                    canvas.clipOutPath(currentHole)
+                    inRangeCanvas?.clipOutPath(currentHole)
+                }
+                samples.forEach { sample ->
+                    if (sample == current || !layer.accepts(sample.valueMgDl, thresholds)) return@forEach
                     val retired =
                         app.sugarlicious.model.CgmGraphHistoryPresentation
                             .isRetired(sample, activeIdentity)
-                    dot.style = if (retired) Paint.Style.STROKE else Paint.Style.FILL
-                    if (retired) {
-                        dot.strokeWidth = app.sugarlicious.model.CgmGraphHistoryPresentation.RETIRED_OUTLINE_WIDTH_DP * unit
-                        dot.color =
-                            androidx.core.graphics.ColorUtils
-                                .setAlphaComponent(dot.color, app.sugarlicious.model.CgmGraphHistoryPresentation.RETIRED_ALPHA)
+                    drawHistoricalDot(canvas, sample, pointColor(sample.valueMgDl), retired)
+                    if (inRangeCanvas != null && WatchfaceGraphLayer.IN_RANGE.accepts(sample.valueMgDl, thresholds)) {
+                        drawHistoricalDot(inRangeCanvas, sample, Color.WHITE, retired)
                     }
-                    canvas.drawCircle(x(sample), y(sample.valueMgDl), 3.1f * unit, dot)
                 }
+            } finally {
+                if (rangeSave != null) inRangeCanvas.restoreToCount(rangeSave)
             }
         }
-        dot.style = Paint.Style.FILL
         if (current == null || !layer.accepts(current.valueMgDl, thresholds)) return
-        // Orbit's opaque center hides guide labels beneath the newest sample; preserve its ring.
-        if (semicircle) {
-            dot.color = Color.BLACK
-            canvas.drawCircle(x(current), y(current.valueMgDl), 4.4f * unit, dot)
-        }
-        // The ring marks the newest real sample, never the wall-clock edge.
-        val stroke =
-            Paint(dot).apply {
-                this.color = pointColor(current.valueMgDl)
-                style = Paint.Style.STROKE
-                strokeWidth = 1.25f * unit
+        val currentX = x(current)
+        val currentY = y(current.valueMgDl)
+
+        fun drawCurrent(target: Canvas, color: Int) {
+            // Orbit's opaque center hides guide labels beneath the newest sample.
+            if (semicircle) {
+                dot.style = Paint.Style.FILL
+                dot.color = Color.BLACK
+                target.drawCircle(currentX, currentY, 4.4f * unit, dot)
             }
-        canvas.drawCircle(x(current), y(current.valueMgDl), 4.4f * unit, stroke)
+            // The ring marks the newest real sample, never the wall-clock edge.
+            dot.color = color
+            dot.style = Paint.Style.STROKE
+            dot.strokeWidth = 1.25f * unit
+            target.drawCircle(currentX, currentY, 4.4f * unit, dot)
+        }
+        drawCurrent(canvas, pointColor(current.valueMgDl))
+        if (inRangeCanvas != null && WatchfaceGraphLayer.IN_RANGE.accepts(current.valueMgDl, thresholds)) {
+            drawCurrent(inRangeCanvas, Color.WHITE)
+        }
     }
 }

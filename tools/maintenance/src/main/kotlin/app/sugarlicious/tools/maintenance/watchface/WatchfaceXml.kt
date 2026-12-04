@@ -2,6 +2,8 @@ package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
 import org.w3c.dom.Node
+import java.io.StringWriter
+import java.nio.file.Files
 import java.nio.file.Path
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
@@ -11,7 +13,7 @@ import javax.xml.transform.stream.StreamResult
 import javax.xml.xpath.XPathConstants
 import javax.xml.xpath.XPathFactory
 
-internal fun parseXml(path: Path): Element =
+internal fun parseXml(path: Path, preserveLayout: Boolean = false): Element =
     DocumentBuilderFactory
         .newInstance()
         .apply {
@@ -29,7 +31,7 @@ internal fun parseXml(path: Path): Element =
                     if (child.nodeType == Node.TEXT_NODE && child.nodeValue.isBlank()) node.removeChild(child) else stripIndentation(child)
                 }
             }
-            stripIndentation(root)
+            if (!preserveLayout) stripIndentation(root)
         }
 
 internal fun Element.rewriteText(rewrite: (String) -> String) {
@@ -42,7 +44,8 @@ internal fun Element.rewriteText(rewrite: (String) -> String) {
 }
 
 internal fun writeXml(root: Element, path: Path) {
-    path.parent?.toFile()?.mkdirs()
+    path.parent?.let(Files::createDirectories)
+    val output = StringWriter()
     TransformerFactory
         .newInstance()
         .apply { setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true) }
@@ -52,7 +55,8 @@ internal fun writeXml(root: Element, path: Path) {
             // Indenting mixed-content WFF Template nodes inserts visible whitespace and
             // grows it on every rewrite. Keep their exact text and serialize compactly.
             setOutputProperty("indent", "no")
-        }.transform(DOMSource(root.ownerDocument), StreamResult(path.toFile()))
+        }.transform(DOMSource(root.ownerDocument), StreamResult(output))
+    Files.writeString(path, output.toString().replace("\r\n", "\n"))
 }
 
 internal fun Element.all(path: String): List<Element> {
@@ -62,7 +66,10 @@ internal fun Element.all(path: String): List<Element> {
 
 internal fun Element.one(path: String): Element? = all(path).firstOrNull()
 
-internal fun Element.complicationArtwork(): Element = one("Group[@name='inset-complication']/Group[@name='complication-origin']") ?: this
+internal fun Element.complicationArtwork(): Element {
+    val origin = one("Group[@name='inset-complication']/Group[@name='complication-origin']") ?: return this
+    return origin.one("Condition/Default/Group[@name='$APEX_CUSTOM_ARTWORK']") ?: origin
+}
 
 internal fun Element.need(path: String): Element = requireNotNull(one(path)) { "Missing XML element $path" }
 

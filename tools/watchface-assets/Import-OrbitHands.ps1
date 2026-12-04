@@ -2,7 +2,7 @@ param([Parameter(Mandatory)][string]$ReferenceApk)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-$output = Join-Path $repo 'watchfaces/sugarlicious-orbit/reference/hands'
+$output = Join-Path $repo 'tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/reference/hands'
 [IO.Directory]::CreateDirectory($output) | Out-Null
 $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $ReferenceApk).Path)
 try {

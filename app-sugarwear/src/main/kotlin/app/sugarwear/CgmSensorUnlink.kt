@@ -6,7 +6,6 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
@@ -153,7 +152,6 @@ internal fun unlinkCgmSensor(
     // A detached sensor's retained readings must not be displayed as current.
     app.contentResolver.notifyChange(CgmReadingProvider.STATE_URI, null)
     app.contentResolver.notifyChange(CgmReadingProvider.CONTENT_URI, null)
-    app.sendBroadcast(Intent(CgmReadingDatabase.ACTION_CGM_READING_UPDATED).setPackage("app.sugarlicious"))
     return CgmUnlinkResult(bondRemovalStatus, localAssociationCleared = true)
 }
 

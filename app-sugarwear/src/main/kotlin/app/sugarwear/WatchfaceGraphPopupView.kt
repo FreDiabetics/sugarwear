@@ -8,8 +8,10 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
 import android.view.View
+import app.sugarlicious.complications.COMPLICATION_CGM_THRESHOLD_PREFERENCES
 import app.sugarlicious.complications.DirectToWatchPreferences
 import app.sugarlicious.complications.WatchfaceGraphProfile
+import app.sugarlicious.complications.complicationCgmThresholds
 import app.sugarlicious.model.CgmGraphSensorIdentity
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.DataSourceId
@@ -18,30 +20,44 @@ import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.GraphTimeWindow
 import app.sugarlicious.uishared.SystemTypography
 import app.sugarlicious.uishared.WatchfaceCgmGraphRenderer
+import app.sugarlicious.uishared.WatchfaceGraphRangeInk
 
 internal data class GraphPopupTarget(
     val profile: WatchfaceGraphProfile,
     val argb: Int,
     val inRangeArgb: Int? = null,
     val outlineArgb: Int? = null,
+    val rangeInk: WatchfaceGraphRangeInk? = null,
 ) {
     companion object {
+        private val legacyApexRangeInk = WatchfaceGraphRangeInk(Color.WHITE, Color.WHITE, Color.WHITE)
+        private val opaqueArgb = Regex("FF[0-9A-Fa-f]{6}")
+
         fun parse(uri: Uri?): GraphPopupTarget? {
             if (uri == null || !uri.isHierarchical || uri.scheme != "app" || uri.host != "sugarwear.watchface-graph" || uri.port != -1 || uri.userInfo != null || uri.fragment != null) return null
-            if ("color" !in uri.queryParameterNames || uri.queryParameterNames.any { it !in setOf("color", "inRange", "outline") } || uri.getQueryParameters("color").size != 1) return null
             val profile =
                 when (uri.path) {
                     "/orbit" -> WatchfaceGraphProfile.ORBIT
                     "/apex" -> WatchfaceGraphProfile.APEX
                     else -> return null
                 }
-            val color = uri.getQueryParameter("color") ?: return null
-            if (!Regex("FF[0-9A-Fa-f]{6}").matches(color)) return null
-            val inRange = uri.getQueryParameter("inRange")
-            if (inRange != null && (!Regex("FF[0-9A-Fa-f]{6}").matches(inRange) || uri.getQueryParameters("inRange").size != 1)) return null
-            val outline = uri.getQueryParameter("outline")
-            if (outline != null && (!Regex("FF[0-9A-Fa-f]{6}").matches(outline) || uri.getQueryParameters("outline").size != 1)) return null
-            return GraphPopupTarget(profile, color.toLong(16).toInt(), inRange?.toLong(16)?.toInt(), outline?.toLong(16)?.toInt())
+            val baseKeys = setOf("color", "inRange", "outline")
+            val keys = if (profile == WatchfaceGraphProfile.APEX) baseKeys + setOf("low", "high") else baseKeys
+            val parameters = mutableMapOf<String, Int>()
+            for (name in uri.queryParameterNames) {
+                if (name !in keys) return null
+                val value = uri.getQueryParameters(name).singleOrNull() ?: return null
+                if (!opaqueArgb.matches(value)) return null
+                parameters[name] = value.toLong(16).toInt()
+            }
+            val color = parameters["color"] ?: return null
+            if (profile == WatchfaceGraphProfile.ORBIT) return GraphPopupTarget(profile, color, parameters["inRange"], parameters["outline"])
+
+            val low = parameters["low"]
+            val high = parameters["high"]
+            if ((low == null) != (high == null)) return null
+            val ink = if (low != null && high != null) WatchfaceGraphRangeInk(low, Color.WHITE, high) else legacyApexRangeInk
+            return GraphPopupTarget(profile, Color.WHITE, outlineArgb = Color.LTGRAY, rangeInk = ink)
         }
     }
 }
@@ -82,7 +98,8 @@ internal class WatchfaceGraphPopupView(
 
     private val pointColorStore = CgmGraphColorStore(context)
     private val graphPreferences by lazy {
-        listOf(DirectToWatchPreferences.NAME, CgmGraphColorStore.PREFERENCES)
+        val thresholds = if (target.profile == WatchfaceGraphProfile.APEX) COMPLICATION_CGM_THRESHOLD_PREFERENCES else CgmGraphColorStore.PREFERENCES
+        listOf(DirectToWatchPreferences.NAME, thresholds)
             .map { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
     }
     private val graphPreferencesListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshGraphSettings() }
@@ -119,13 +136,16 @@ internal class WatchfaceGraphPopupView(
         display(current.copy(settings = readGraphSettings()))
     }
 
-    private fun readGraphSettings() =
-        GraphSettings(
-            thresholds = DirectToWatchPreferences.thresholds(context),
-            pointColorThresholds = pointColorStore.readThresholds(),
+    private fun readGraphSettings(): GraphSettings {
+        val apex = target.profile == WatchfaceGraphProfile.APEX
+        val thresholds = if (apex) context.complicationCgmThresholds() else pointColorStore.readThresholds()
+        return GraphSettings(
+            thresholds = if (apex) thresholds else DirectToWatchPreferences.thresholds(context),
+            pointColorThresholds = thresholds,
             maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(context),
             displayUnit = DirectToWatchPreferences.glucoseUnit(context),
         )
+    }
 
     fun update(value: CgmOverviewState) {
         val samples = normalizeCgmGraphHistory(value.snapshot?.graphReadings.orEmpty()).map { it.toCgmGraphSample() }
@@ -185,6 +205,7 @@ internal class WatchfaceGraphPopupView(
             showTimeAxis = true,
             pointColorThresholds = graph.settings.pointColorThresholds,
             activeIdentity = graph.activeIdentity,
+            rangeInk = target.rangeInk,
         )
         graph.message?.let { message ->
             messagePaint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12f, resources.displayMetrics)

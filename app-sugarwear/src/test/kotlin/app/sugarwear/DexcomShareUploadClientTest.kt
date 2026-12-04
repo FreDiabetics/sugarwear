@@ -257,6 +257,25 @@ class DexcomShareUploadClientTest {
             }
         }
 
+    @Test
+    fun `an unassigned error from authentication cannot authorize replacement`() =
+        runBlocking {
+            val http =
+                FakeHttp { url, attempt ->
+                    when {
+                        attempt == 1 -> DexcomShareHttpResponse(400, """{"Code":"MonitoredReceiverNotAssigned"}""")
+                        url.contains("AuthenticatePublisherAccount") -> DexcomShareHttpResponse(200, JSONObject.quote(accountId))
+                        url.contains("LoginPublisherAccountById") -> DexcomShareHttpResponse(200, JSONObject.quote(session))
+                        url.contains("ReplacePublisherAccountMonitoredReceiver") -> DexcomShareHttpResponse(200, "")
+                        else -> DexcomShareHttpResponse(200, "\"AssignedToYou\"")
+                    }
+                }
+            val result = runCatching { DexcomShareUploadClient(http).setupWatchReceiver(config.copy(receiverSerial = "")) }
+
+            assertEquals(1, http.requests.size)
+            assertEquals(DexcomShareUploadError.RECEIVER_NOT_ASSIGNED, (result.exceptionOrNull() as DexcomShareProtocolException).issue)
+        }
+
     @Test fun `valid login does not falsely claim an uploaded glucose row`() =
         runBlocking {
             val http =

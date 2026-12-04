@@ -1,15 +1,15 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-  <string name="original_metal_title">Original-Metallhintergrund</string>
-  <string name="original_metal_off">Aus</string>
-  <string name="original_metal_01">Metall 01</string>
-  <string name="original_metal_02">Metall 02</string>
-  <string name="original_metal_03">Metall 03</string>
-  <string name="original_metal_04">Metall 04</string>
-  <string name="original_metal_05">Metall 05</string>
-  <string name="original_metal_06">Metall 06</string>
-  <string name="original_metal_07">Metall 07</string>
-  <string name="original_metal_08">Metall 08</string>
-  <string name="original_metal_09">Metall 09</string>
-  <string name="original_metal_10">Metall 10</string>
+  <string name="orbit_metal_title">Orbit-Metall</string>
+  <string name="orbit_metal_off">Aus</string>
+  <string name="orbit_metal_01">Metall 01</string>
+  <string name="orbit_metal_02">Metall 02</string>
+  <string name="orbit_metal_03">Metall 03</string>
+  <string name="orbit_metal_04">Metall 04</string>
+  <string name="orbit_metal_05">Metall 05</string>
+  <string name="orbit_metal_06">Metall 06</string>
+  <string name="orbit_metal_07">Metall 07</string>
+  <string name="orbit_metal_08">Metall 08</string>
+  <string name="orbit_metal_09">Metall 09</string>
+  <string name="orbit_metal_10">Metall 10</string>
 </resources>

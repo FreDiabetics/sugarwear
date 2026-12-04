@@ -65,6 +65,7 @@ internal class DexcomShareProtocolException(
     val recoverable: Boolean = false,
     val httpStatus: Int? = null,
     cause: Throwable? = null,
+    val confirmsUnassignedReceiver: Boolean = false,
 ) : IOException(issue.name, cause)
 
 /** Deliberately independent from BLE, alarms, graph providers and canonical glucose storage. */
@@ -84,10 +85,11 @@ internal class DexcomShareUploadClient(
     suspend fun checkReceiver(config: DexcomShareUploadConfig, candidate: String = XDRIP_DEFAULT_RECEIVER): String =
         withContext(Dispatchers.IO) {
             require(isValidShareReceiver(candidate))
-            val result = request(config, "Publisher/CheckMonitoredReceiverAssignmentStatus", null, authenticate(config), candidate, DexcomShareUploadError.RECEIVER_SERVER)
+            val result = request(config, CHECK_RECEIVER_ASSIGNMENT_PATH, null, authenticate(config), candidate, DexcomShareUploadError.RECEIVER_SERVER)
             when (result.trim()) {
                 "AssignedToYou", "\"AssignedToYou\"" -> candidate
-                "NotAssigned", "\"NotAssigned\"" -> throw DexcomShareProtocolException(DexcomShareUploadError.RECEIVER_NOT_ASSIGNED)
+                "NotAssigned", "\"NotAssigned\"" ->
+                    throw DexcomShareProtocolException(DexcomShareUploadError.RECEIVER_NOT_ASSIGNED, confirmsUnassignedReceiver = true)
                 "AssignedToOther", "\"AssignedToOther\"" -> throw DexcomShareProtocolException(DexcomShareUploadError.RECEIVER_MISMATCH)
                 else -> throw DexcomShareProtocolException(DexcomShareUploadError.RECEIVER_RESPONSE)
             }
@@ -114,10 +116,7 @@ internal class DexcomShareUploadClient(
             try {
                 return@withContext resolveReceiver(config)
             } catch (problem: DexcomShareProtocolException) {
-                val confirmedUnassigned =
-                    problem.issue == DexcomShareUploadError.RECEIVER_NOT_ASSIGNED &&
-                        (problem.httpStatus == null || problem.httpStatus == HTTP_BAD_REQUEST && problem.serverCode == RECEIVER_NOT_ASSIGNED_CODE)
-                if (!confirmedUnassigned) throw problem
+                if (!problem.confirmsUnassignedReceiver) throw problem
             }
             request(config, "Publisher/ReplacePublisherAccountMonitoredReceiver", null, authenticate(config), XDRIP_DEFAULT_RECEIVER, DexcomShareUploadError.RECEIVER_SERVER)
             checkReceiver(config)
@@ -373,11 +372,13 @@ internal class DexcomShareUploadClient(
             serverCode = code,
             httpStatus = result.status,
             recoverable = issue == DexcomShareUploadError.RATE_LIMIT || (issue == serverError && result.status in 500..599),
+            confirmsUnassignedReceiver = path == CHECK_RECEIVER_ASSIGNMENT_PATH && result.status == HTTP_BAD_REQUEST && code == RECEIVER_NOT_ASSIGNED_CODE,
         )
     }
 
     private companion object {
         const val HTTP_BAD_REQUEST = 400
+        const val CHECK_RECEIVER_ASSIGNMENT_PATH = "Publisher/CheckMonitoredReceiverAssignmentStatus"
         const val RECEIVER_NOT_ASSIGNED_CODE = "MonitoredReceiverNotAssigned"
 
         // Public application identifier used by the independently implemented Share protocol.

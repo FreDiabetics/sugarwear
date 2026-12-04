@@ -19,8 +19,124 @@ import kotlin.math.roundToInt
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WatchfaceCgmGraphRendererTest {
+    @Test
+    fun `native graph renders both complication layers with the same pixels as separate passes`() {
+        val thresholds = CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0)
+        for (height in listOf(194, 330)) {
+            for (latest in listOf(78.0, 130.0, 170.0)) {
+                val samples =
+                    listOf(
+                        GlucoseSample(latest, now),
+                        GlucoseSample(215.0, now - 60 * minute),
+                        GlucoseSample(130.0, now - 6 * minute),
+                        GlucoseSample(65.0, now - 50 * minute),
+                        GlucoseSample(144.0, now - 90 * minute),
+                        GlucoseSample(230.0, now - 91 * minute),
+                    )
+                val window = GraphTimeWindow.live(now, 90 * minute)
+
+                fun bitmap() = Bitmap.createBitmap(660, height, Bitmap.Config.ARGB_8888)
+                val base = bitmap()
+                val tint = bitmap()
+                val expectedBase = bitmap()
+                val expectedTint = bitmap()
+                WatchfaceCgmGraphRenderer.render(
+                    Canvas(base),
+                    660,
+                    height,
+                    samples,
+                    window,
+                    thresholds,
+                    semicircle = true,
+                    dynamicScale = true,
+                    inRangeCanvas = Canvas(tint),
+                )
+                WatchfaceCgmGraphRenderer.render(
+                    Canvas(expectedBase),
+                    660,
+                    height,
+                    samples,
+                    window,
+                    thresholds,
+                    semicircle = true,
+                    dynamicScale = true,
+                )
+                WatchfaceCgmGraphRenderer.render(
+                    Canvas(expectedTint),
+                    660,
+                    height,
+                    samples,
+                    window,
+                    thresholds,
+                    semicircle = true,
+                    dynamicScale = true,
+                    inRangeColor = Color.WHITE,
+                    layer = WatchfaceGraphLayer.IN_RANGE,
+                )
+                assertTrue("base $height/$latest", base.sameAs(expectedBase))
+                assertTrue("tint $height/$latest", tint.sameAs(expectedTint))
+            }
+        }
+    }
+
     private val now = 50_000_000L
     private val minute = 60_000L
+
+    @Test
+    fun `Apex band masks each draw one threshold line or the target dots`() {
+        val width = 660
+        val height = 194
+        val thresholds = CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0)
+        val history = listOf(GlucoseSample(68.0, now - 60 * minute), GlucoseSample(172.0, now - 40 * minute), GlucoseSample(120.0, now))
+
+        fun rows(layer: WatchfaceGraphLayer): List<Int> {
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            WatchfaceCgmGraphRenderer.render(
+                Canvas(bitmap),
+                width,
+                height,
+                history,
+                GraphTimeWindow.live(now, 90 * minute),
+                thresholds,
+                layer = layer,
+                semicircle = true,
+                dynamicScale = true,
+            )
+            assertTrue((0 until width).any { x -> (0 until height).any { y -> bitmap.getPixel(x, y) == Color.WHITE } })
+            return (0 until height).filter { Color.alpha(bitmap.getPixel(30, it)) > 127 }
+        }
+        val low = rows(WatchfaceGraphLayer.BELOW_RANGE)
+        val high = rows(WatchfaceGraphLayer.ABOVE_RANGE)
+        assertTrue(low.isNotEmpty() && high.isNotEmpty())
+        assertTrue(low.first() > high.last())
+        assertTrue(rows(WatchfaceGraphLayer.IN_RANGE).isEmpty())
+    }
+
+    @Test
+    fun `popup colors only the samples outside the configured target range`() {
+        val bitmap = Bitmap.createBitmap(380, 260, Bitmap.Config.ARGB_8888)
+        val red = 0xFFFF4137.toInt()
+        val yellow = 0xFFFEBA18.toInt()
+        val target = CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0)
+        val samples = listOf(GlucoseSample(66.0, now - 60 * minute), GlucoseSample(120.0, now - 42 * minute), GlucoseSample(171.0, now))
+        WatchfaceCgmGraphRenderer.render(
+            Canvas(bitmap),
+            bitmap.width,
+            bitmap.height,
+            samples,
+            GraphTimeWindow.live(now, 90 * minute),
+            target,
+            targetLines = false,
+            showThresholdLabels = true,
+            showMaximum = true,
+            showTimeAxis = true,
+            rangeInk = WatchfaceGraphRangeInk(red, Color.WHITE, yellow),
+        )
+        for (color in listOf(red, Color.WHITE, yellow)) {
+            assertTrue((0 until bitmap.width).any { x -> (0 until bitmap.height).any { y -> bitmap.getPixel(x, y) == color } })
+        }
+        assertTrue((0 until bitmap.width).any { x -> (230 until bitmap.height).any { y -> bitmap.getPixel(x, y) == Color.LTGRAY } })
+    }
 
     @Test
     fun `Orbit current marker has opaque black interior and retains its light outline`() {

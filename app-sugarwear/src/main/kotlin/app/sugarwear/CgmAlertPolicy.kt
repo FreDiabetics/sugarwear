@@ -30,6 +30,7 @@ internal object CgmAlertPolicyStore {
         val preferences =
             context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (preferences.contains("local_alarms_enabled")) return preferences.getBoolean("local_alarms_enabled", false)
+        // Retain the saved alarm policy for upgrades until the user chooses the local setting.
         return preferences.getBoolean(KEY_ALARMS_ENABLED, false) ||
             preferences.getLong(KEY_AUTOMATIC_ENABLE_AT, 0L).let { it > 0L && nowEpochMs >= it }
     }
@@ -42,17 +43,6 @@ internal object CgmAlertPolicyStore {
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getLong(KEY_AUTOMATIC_ENABLE_AT, 0L)
             .takeIf { it > nowEpochMs }
-
-    fun setPolicy(
-        context: Context,
-        enabled: Boolean,
-        automaticEnableAtEpochMs: Long? = null,
-    ) {
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
-            putBoolean(KEY_ALARMS_ENABLED, enabled)
-            putLong(KEY_AUTOMATIC_ENABLE_AT, automaticEnableAtEpochMs?.takeIf { it > 0L } ?: 0L)
-        }
-    }
 
     fun setLocalEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("local_alarms_enabled", enabled) }
@@ -214,7 +204,7 @@ class CgmSignalLossReceiver : BroadcastReceiver() {
                         runBlocking {
                             app.recordCgmDiagnostic(
                                 code = "G7-SIGNAL-LOSS-SUPPRESSED",
-                                message = "Direct G7 signal loss suppressed because another canonical source is active",
+                                message = "Direct G7 signal loss suppressed by the configured alarm policy",
                                 severity = DiagnosticSeverity.INFO,
                                 metadata = mapOf("lastReadingEpochMs" to updatedLastReadingAt),
                             )

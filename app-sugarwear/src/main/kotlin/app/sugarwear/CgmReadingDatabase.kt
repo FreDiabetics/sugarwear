@@ -2,7 +2,6 @@ package app.sugarwear
 
 import android.content.ContentValues
 import android.content.Context
-import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
@@ -225,16 +224,12 @@ internal class CgmReadingDatabase(
     private fun publishChangedNow() {
         mutableLatest.value = query(limit = 1).firstOrNull()
         appContext.contentResolver.notifyChange(CgmReadingProvider.CONTENT_URI, null)
-        appContext.sendBroadcast(
-            Intent(ACTION_CGM_READING_UPDATED).setPackage(SUGARLICIOUS_PACKAGE),
-            READ_CGM_PERMISSION,
-        )
         DirectToWatchPreferences.requestUpdates(appContext)
         CgmCollectorTileService.requestUpdate(appContext)
         DexcomShareUploadScheduler.onReadingsChanged(appContext)
     }
 
-    /** Coalesces a history transaction into one provider/broadcast/tile fanout. */
+    /** Coalesces a history transaction into one provider/tile fanout. */
     suspend fun <T> coalesceChangeNotifications(block: suspend CgmReadingDatabase.() -> T): T {
         publishSuppressionDepth += 1
         return try {
@@ -539,9 +534,6 @@ internal class CgmReadingDatabase(
     private fun android.database.Cursor.intOrNull(name: String): Int? = getColumnIndexOrThrow(name).let { if (isNull(it)) null else getInt(it) }
 
     companion object {
-        const val ACTION_CGM_READING_UPDATED = "app.aapswear.g7watch.READING_UPDATED"
-        const val SUGARLICIOUS_PACKAGE = "app.sugarlicious"
-        const val READ_CGM_PERMISSION = "app.sugarwear.permission.READ_G7_DATA"
         const val RETENTION_MS = 30L * 24L * 60L * 60_000L
 
         // Thirty days contain 8,640 five-minute readings. The old 2,000-row cap silently

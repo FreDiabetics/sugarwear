@@ -1,9 +1,7 @@
 # Kotlin maintenance tools
 
-One Kotlin/JVM application owns product migration, watchface transformations,
-artwork import, raster rendering and code-free Vigil verification. SugarWear
-references this module through its pinned `shared/sugarlicious` submodule;
-there is no second source copy. No project-owned Python runtime is used.
+The local Kotlin/JVM module owns product migration, watchface transformations,
+artwork import, raster rendering and code-free Vigil verification.
 
 ## Run
 
@@ -92,5 +90,4 @@ Kotlin supplies current palettes/weather/defaults and transformations. XML
 comparison preserves structure, order and expressions; numeric literals allow
 12 significant digits for CPython/libm versus JVM trigonometric rounding.
 
-For development against a separate reviewed canonical checkout, SugarWear
-accepts `-PsharedSourceRoot=ABSOLUTE_PATH`. Normal builds use the pinned submodule.
+SugarWear builds and tests the maintenance module in this checkout.

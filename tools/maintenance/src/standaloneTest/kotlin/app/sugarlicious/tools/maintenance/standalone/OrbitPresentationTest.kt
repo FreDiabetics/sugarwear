@@ -57,10 +57,13 @@ class OrbitPresentationTest {
         style.need("ListOption[@id='custom']")
         val finishes = style.all("ListOption[starts-with(@id,'metal_')]")
         assertTrue(finishes.isNotEmpty())
-        val metalArtwork = face.all("Scene/Group[@name='original-metal-background']/PartImage")
+        val background = face.need("Scene/Group[@name='original-metal-background']/Condition")
+        val metalArtwork = background.all("Compare/PartImage")
         assertEquals(finishes.size, metalArtwork.size)
         finishes.zip(metalArtwork).forEach { (finish, artwork) ->
-            assertTrue("\"${finish.attr("id")}\"" in artwork.need("Transform[@target='alpha']").attr("value"))
+            val select = artwork.need("Image").attr("resource")
+            val gate = background.need("Expressions/Expression[@name='$select']").textContent
+            assertTrue("\"${finish.attr("id")}\"" in gate)
         }
         val custom = face.need("Scene/PartDraw[@name='custom-color-background']")
         assertTrue("\"custom\"" in custom.need("Transform[@target='alpha']").attr("value"))

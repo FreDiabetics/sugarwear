@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
+import app.sugarlicious.complications.ApexGlucoseRangeComplication
 import app.sugarlicious.complications.GlucoseComplication
 import app.sugarlicious.complications.GlucoseLongTextComplication
 import app.sugarlicious.complications.GlucoseRangedValueComplication
@@ -35,7 +36,8 @@ class SugarWearProviderVisibilityTest {
         assertEquals(nativeFaces, internal.map { it.name.substringAfterLast('.') }.filter { it in nativeFaces }.toSet())
         val ordinary = services - internal.toSet()
         assertEquals(15, internal.size)
-        assertEquals(12, ordinary.size)
+        assertEquals(13, ordinary.size)
+        assertTrue(ordinary.any { it.name == ApexGlucoseRangeComplication::class.java.name })
         assertTrue(internal.all { it.exported && it.enabled && it.metaData.getBoolean("android.support.wearable.complications.HIDDEN") })
         assertTrue(ordinary.all { it.exported && it.enabled && it.metaData?.getBoolean("android.support.wearable.complications.HIDDEN") != true })
     }
@@ -68,7 +70,17 @@ class SugarWearProviderVisibilityTest {
     @Test fun `only SugarWear face popup links select the two native graph profiles`() {
         fun parse(value: String) = GraphPopupTarget.parse(android.net.Uri.parse(value))
 
-        assertEquals(app.sugarlicious.complications.WatchfaceGraphProfile.APEX, parse("app://sugarwear.watchface-graph/apex?color=FF001122")?.profile)
+        val legacyApex = requireNotNull(parse("app://sugarwear.watchface-graph/apex?color=FF001122"))
+        assertEquals(app.sugarlicious.complications.WatchfaceGraphProfile.APEX, legacyApex.profile)
+        assertEquals(android.graphics.Color.WHITE, legacyApex.argb)
+        assertEquals(android.graphics.Color.WHITE, legacyApex.rangeInk?.low)
+        val apex = requireNotNull(parse("app://sugarwear.watchface-graph/apex?color=FFFFFFFF&low=FFFF4137&high=FFFEBA18"))
+        val inks = requireNotNull(apex.rangeInk)
+        assertEquals(0xFFFF4137.toInt(), inks.low)
+        assertEquals(android.graphics.Color.WHITE, inks.target)
+        assertEquals(0xFFFEBA18.toInt(), inks.high)
+        assertEquals(android.graphics.Color.LTGRAY, apex.outlineArgb)
+        assertNull(parse("app://sugarwear.watchface-graph/apex?color=FFFFFFFF&low=FFFF4137"))
         val orbit = requireNotNull(parse("app://sugarwear.watchface-graph/orbit?color=FF001122&inRange=FF334455&outline=FF667788"))
         assertEquals(app.sugarlicious.complications.WatchfaceGraphProfile.ORBIT, orbit.profile)
         assertEquals(0xFF334455.toInt(), orbit.inRangeArgb)

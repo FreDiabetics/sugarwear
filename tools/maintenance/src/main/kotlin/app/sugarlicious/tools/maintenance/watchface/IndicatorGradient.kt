@@ -5,7 +5,11 @@ import kotlin.math.*
 
 internal fun configureIndicatorGradient(root: Element, family: String) {
     if (root.one("UserConfigurations/ListConfiguration[@id='outer_progress_upper_left']") != null) {
-        configureSugarWearProgressGradients(root)
+        if (root.one("UserConfigurations/ListConfiguration[@id='$APEX_COLOR_STYLE']") != null) {
+            rebuildApexCustomProgress(root) { configureSugarWearProgressGradients(root) }
+        } else {
+            configureSugarWearProgressGradients(root)
+        }
         return
     }
 

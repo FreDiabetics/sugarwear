@@ -43,8 +43,8 @@ class WatchfaceHandsOpacityTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `both native graph primary images retain target dots without the tint overlay`() {
-        val services = listOf(NativeApexGraphComplication::class.java, NativeOrbitGraphComplication::class.java)
+    fun `Orbit native graph primary image retains target dots without the tint overlay`() {
+        val services = listOf(NativeOrbitGraphComplication::class.java)
         services.forEach { provider ->
             val service = Robolectric.buildService(provider).create().get()
             val data = service.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData
@@ -71,9 +71,7 @@ class WatchfaceHandsOpacityTest {
         val service = Robolectric.buildService(NativeApexGraphComplication::class.java).create().get()
         val data = service.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData
         assertEquals("full", data.text.getTextAt(service.resources, Instant.now()).toString())
-        assertNotNull(data.smallImage)
-        assertNotNull(data.smallImage?.ambientImage)
-        assertEquals(android.graphics.drawable.Icon.TYPE_BITMAP, data.smallImage!!.image.type)
+        assertNull(data.smallImage)
         assertNotNull(data.monochromaticImage)
         assertNotNull(data.monochromaticImage?.ambientImage)
         assertEquals(android.graphics.drawable.Icon.TYPE_BITMAP, data.monochromaticImage!!.image.type)

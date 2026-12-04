@@ -7,6 +7,7 @@ import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.LongTextComplicationData
 import androidx.wear.watchface.complications.data.PhotoImageComplicationData
 import androidx.wear.watchface.complications.data.SmallImageComplicationData
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,7 +67,7 @@ class GraphImageDensityTest {
                 DirectToWatchPreferences.saveGraphMaximumMgDl(service, maximum)
                 val icons =
                     when (val data = service.getPreviewData(type)) {
-                        is LongTextComplicationData -> listOf(requireNotNull(data.monochromaticImage).image, requireNotNull(data.smallImage).image)
+                        is LongTextComplicationData -> listOfNotNull(requireNotNull(data.monochromaticImage).image, data.smallImage?.image)
                         is PhotoImageComplicationData -> listOf(data.photoImage)
                         is SmallImageComplicationData -> listOf(data.smallImage.image)
                         else -> error("Missing graph preview for ${provider.simpleName}")
@@ -77,6 +78,17 @@ class GraphImageDensityTest {
             val small = images(200)
             assertTrue(provider.simpleName, large.zip(small).all { (a, b) -> a.sameAs(b) })
         }
+    }
+
+    @Test
+    fun `native Apex graph sends its three bands in one WFF image`() {
+        val service = Robolectric.buildService(NativeApexGraphComplication::class.java).create().get()
+        val data = service.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData
+        assertEquals("ApexGraphBands", data.title?.getTextAt(service.resources, java.time.Instant.EPOCH).toString())
+        val bitmap = (requireNotNull(data.monochromaticImage).image.loadDrawable(service) as BitmapDrawable).bitmap
+        assertEquals(660, bitmap.width)
+        assertEquals(3 * 194, bitmap.height)
+        assertTrue(whitePixels(bitmap) > 0)
     }
 
     private fun preview(qualifiers: String): Bitmap {

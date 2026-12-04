@@ -169,14 +169,14 @@ class CgmAlarmsTest {
             .edit()
             .clear()
             .commit()
-        CgmAlertPolicyStore.setPolicy(context, true)
+        CgmAlertPolicyStore.setLocalEnabled(context, true)
         notificationManager.cancelAll()
     }
 
     @After
     fun tearDown() {
         CgmAlarmCoordinator.clearSuppressed(context)
-        CgmAlertPolicyStore.setPolicy(context, false)
+        CgmAlertPolicyStore.setLocalEnabled(context, false)
     }
 
     @Test
@@ -266,8 +266,14 @@ class CgmAlarmsTest {
     }
 
     @Test
-    fun `automatic suppression expires when the canonical Mobile timeout is reached`() {
-        CgmAlertPolicyStore.setPolicy(context, false, NOW + 1_000L)
+    fun `saved automatic rearm deadline enables alarms on upgraded installations`() {
+        context
+            .getSharedPreferences("g7_alert_policy", Context.MODE_PRIVATE)
+            .edit()
+            .remove("local_alarms_enabled")
+            .putBoolean("alarms_enabled", false)
+            .putLong("automatic_enable_at", NOW + 1_000L)
+            .apply()
 
         assertEquals(false, CgmAlertPolicyStore.alarmsEnabled(context, NOW))
         assertEquals(NOW + 1_000L, CgmAlertPolicyStore.nextAutomaticEnableAt(context, NOW))
@@ -276,54 +282,13 @@ class CgmAlarmsTest {
     }
 
     @Test
-    fun `enabling Watch alarms evaluates the reading that caused source failover`() {
-        val transitionReading =
-            reading("sensor-a", "session-a", 65.0).copy(
-                timestampEpochMs = System.currentTimeMillis(),
-                receivedAtEpochMs = System.currentTimeMillis(),
-            )
-        CgmAlertPolicyStore.setPolicy(context, false)
-        CgmSensorStateStore(context).save(
-            CgmPersistedState(
-                sensor = CgmSensor(sensorId = "sensor-a", sessionId = "session-a"),
-                collectorEnabled = true,
-                lastReading = transitionReading,
-            ),
-        )
-
-        applySourceControl(
-            context = context,
-            cgmSelected = false,
-            alarmsEnabled = true,
-            automaticEnableAt = null,
-        )
-
-        assertNotNull(shadowOf(notificationManager).getNotification(LOW_NOTIFICATION_ID))
-    }
-
-    @Test
-    fun `source failover does not alarm from a manually paused collector`() {
-        val transitionReading =
-            reading("sensor-a", "session-a", 65.0).copy(
-                timestampEpochMs = System.currentTimeMillis(),
-                receivedAtEpochMs = System.currentTimeMillis(),
-            )
-        CgmSensorStateStore(context).save(
-            CgmPersistedState(
-                sensor = CgmSensor(sensorId = "sensor-a", sessionId = "session-a"),
-                collectorEnabled = false,
-                lastReading = transitionReading,
-            ),
-        )
-        applySourceControl(context, cgmSelected = true, alarmsEnabled = true, automaticEnableAt = null)
-        assertNull(shadowOf(notificationManager).getNotification(LOW_NOTIFICATION_ID))
-        assertEquals(false, CgmSensorStateStore(context).read().collectorEnabled)
-    }
-
-    @Test
-    fun `local alarm opt in survives a mobile source suppression signal`() {
+    fun `local alarm opt in takes precedence over a previously saved source policy`() {
         CgmAlertPolicyStore.setLocalEnabled(context, true)
-        CgmAlertPolicyStore.setPolicy(context, false)
+        context
+            .getSharedPreferences("g7_alert_policy", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("alarms_enabled", false)
+            .apply()
         assertTrue(CgmAlertPolicyStore.alarmsEnabled(context))
         CgmAlarmCoordinator.onReading(context, reading("sensor-a", "session-a", 65.0), NOW)
         val notification = shadowOf(notificationManager).getNotification(LOW_NOTIFICATION_ID)

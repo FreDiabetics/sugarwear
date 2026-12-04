@@ -1,12 +1,14 @@
 package app.sugarwear
 
 import android.app.Activity
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import app.sugarlicious.complications.COMPLICATION_CGM_THRESHOLD_PREFERENCES
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.DataSourceId
 import app.sugarlicious.sensor.protocol.CgmPersistedState
@@ -81,6 +83,14 @@ class WatchfaceGraphPopupViewTest {
     fun `ApeX and Orbit popup dots use the compact low range`() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         assertTrue(CgmDirectToWatchSettingsStore(context).saveThresholds(CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0)))
+        assertTrue(
+            context
+                .getSharedPreferences(COMPLICATION_CGM_THRESHOLD_PREFERENCES, Context.MODE_PRIVATE)
+                .edit()
+                .putFloat("threshold_low", 80f)
+                .putFloat("threshold_high", 160f)
+                .commit(),
+        )
         val now = 50_000_000L
         val samples =
             listOf(
@@ -91,7 +101,8 @@ class WatchfaceGraphPopupViewTest {
             )
         val snapshot = CgmOverviewSnapshot(CgmPersistedState(), false, samples, null)
         for (profile in listOf("apex", "orbit")) {
-            val uri = Uri.parse("app://sugarwear.watchface-graph/$profile?color=FF00FFFF&inRange=FF00FFFF&outline=FFFFFFFF")
+            val colors = if (profile == "apex") "color=FFFFFFFF&low=FFFF4137&high=FFFEBA18" else "color=FF00FFFF&inRange=FF00FFFF&outline=FFFFFFFF"
+            val uri = Uri.parse("app://sugarwear.watchface-graph/$profile?$colors")
             val view =
                 WatchfaceGraphPopupView(context, requireNotNull(GraphPopupTarget.parse(uri))).apply {
                     layout(0, 0, 320, 220)
@@ -102,8 +113,19 @@ class WatchfaceGraphPopupViewTest {
             assertEquals(Color.BLACK, image.getPixel(20, 40))
             assertEquals(Color.BLACK, image.getPixel(20, image.height - 35))
             val centers =
-                listOf(20..84, 105..182, 198..255).map { columns ->
-                    val rows = (25 until image.height).filter { y -> columns.any { x -> image.getPixel(x, y) == Color.CYAN } }
+                listOf(20..84, 105..182, 198..255).mapIndexed { index, columns ->
+                    val dotColor =
+                        if (profile == "orbit") {
+                            Color.CYAN
+                        } else if (index == 0) {
+                            0xFFFF4137.toInt()
+                        } else {
+                            Color.WHITE
+                        }
+                    val rows =
+                        (25 until image.height - 26).filter { y ->
+                            image.getPixel(8, y) != dotColor && columns.any { x -> image.getPixel(x, y) == dotColor }
+                        }
                     assertTrue("$profile: sample visible", rows.isNotEmpty())
                     rows.average()
                 }

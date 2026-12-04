@@ -213,6 +213,37 @@ class SharedWearCgmGraphRendererTest {
         assertTrue(metrics.plot.top > 14f)
     }
 
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun `blood drop at the first timestamp stays inside rounded graph corners`() {
+        val window = GraphTimeWindow.live(2_000_000_000_000L, 3_600_000L)
+        val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+        val style = SharedWearCgmGraphStyle(cornerRadiusDp = 40f, borderEnabled = false)
+        val metrics =
+            checkNotNull(
+                SharedWearCgmGraphRenderer.render(
+                    Canvas(bitmap),
+                    bitmap.width,
+                    bitmap.height,
+                    1f,
+                    1f,
+                    SharedWearCgmGraphInput(
+                        history = emptyList(),
+                        timeWindow = window,
+                        nowEpochMs = window.liveEdgeEpochMs,
+                        thresholds = CgmThresholds.DEFAULT,
+                        palette = testPalette(),
+                        style = style,
+                        bloodGlucoseMarkers = listOf(GraphBloodGlucoseMarker(window.startEpochMs, 120.0)),
+                    ),
+                ),
+            )
+        val x = metrics.plot.left.toInt()
+        val laneEnd = (metrics.plot.top - style.dotRadiusDp).toInt()
+        val redPixels = (0 until laneEnd).count { y -> bitmap.getPixel(x, y) == Color.rgb(239, 68, 68) }
+        assertTrue("The drop should be visible at x=$x. Red pixels in its lane: $redPixels", redPixels >= 7)
+    }
+
     private fun testPalette() =
         SharedWearCgmGraphPalette(
             background = Color.BLACK,

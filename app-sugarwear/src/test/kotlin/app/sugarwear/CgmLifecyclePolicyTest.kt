@@ -249,33 +249,6 @@ class CgmLifecyclePolicyTest {
         assertTrue(shouldRepairCgmRuntimeOnServiceStart(null))
     }
 
-    @Test fun `source selection cannot enable a user-disabled collector`() {
-        assertFalse(
-            shouldResumeEnabledCollectorForSourceSignal(
-                cgmSelected = true,
-                collectorEnabled = false,
-            ),
-        )
-    }
-
-    @Test fun `leaving direct source never stops or restarts collector`() {
-        assertFalse(
-            shouldResumeEnabledCollectorForSourceSignal(
-                cgmSelected = false,
-                collectorEnabled = true,
-            ),
-        )
-    }
-
-    @Test fun `direct source signal may only resume an already enabled collector`() {
-        assertTrue(
-            shouldResumeEnabledCollectorForSourceSignal(
-                cgmSelected = true,
-                collectorEnabled = true,
-            ),
-        )
-    }
-
     @Test fun `scheduled cycle stages next five minute safety slot before BLE work`() {
         val expected = 1_000_000L
         val state = CgmPersistedState(collectorEnabled = true)

@@ -1,0 +1,131 @@
+package app.sugarlicious.tools.maintenance.standalone
+
+import app.sugarlicious.tools.maintenance.watchface.all
+import app.sugarlicious.tools.maintenance.watchface.attr
+import app.sugarlicious.tools.maintenance.watchface.children
+import app.sugarlicious.tools.maintenance.watchface.need
+import app.sugarlicious.tools.maintenance.watchface.one
+import app.sugarlicious.tools.maintenance.watchface.parseXml
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.math.atan2
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ApeXOrbitPresentationTest {
+    private val watchfaces = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces")
+
+    @Test fun `each native handset casts one small shadow behind the primary hands`() {
+        for (face in listOf("apex", "orbit")) {
+            val document = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
+            val styles = document.all("Scene//Group[AnalogClock[HourHand and MinuteHand] and not(@name='native-hand-shadow')]")
+            assertEquals(4, styles.size, face)
+            for (style in styles) {
+                val primary = style.need("AnalogClock[HourHand and MinuteHand]")
+                val shadow = style.need("Group[@name='native-hand-shadow']")
+                val siblings = style.children()
+                assertEquals(siblings.indexOf(primary) - 1, siblings.indexOf(shadow), style.attr("name"))
+                assertEquals("0", shadow.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
+                val shadowClock = shadow.need("AnalogClock")
+                assertEquals(listOf("HourHand", "MinuteHand"), shadowClock.children().map { it.tagName })
+                assertEquals(primary.children().map { it.attr("resource") }, shadowClock.children().map { it.attr("resource") })
+                assertTrue(shadowClock.attr("x").toInt() in 1..3 && shadowClock.attr("y").toInt() in 1..3)
+                assertTrue(shadowClock.children().all { it.attr("tintColor").matches(Regex("#[0-6][0-9A-F]000000")) })
+            }
+        }
+    }
+
+    @Test fun `metal finishes are only available on Orbit`() {
+        val apexResources = watchfaces.resolve("apex/src/main/res")
+        val apex = parseXml(apexResources.resolve("raw/watchface.xml"))
+        assertNull(apex.one("UserConfigurations/ListConfiguration[@id='originalMetalBackground']"))
+        assertNull(apex.one("Scene/Group[@name='original-metal-background']"))
+        Files.newDirectoryStream(apexResources.resolve("drawable-nodpi"), "*metal*").use { assertTrue(it.none()) }
+
+        val res = watchfaces.resolve("orbit/src/main/res")
+        val orbit = parseXml(res.resolve("raw/watchface.xml"))
+        val images = orbit.all("Scene/Group[@name='original-metal-background']//Image").map { it.attr("resource") }
+        val options = orbit.all("UserConfigurations/ListConfiguration[@id='originalMetalBackground']/ListOption[starts-with(@id,'metal_')]")
+        assertEquals(10, images.size)
+        assertEquals(images.map { "${it}_icon" }, options.map { it.attr("icon") })
+        assertTrue(images.all { it.startsWith("orbit_metal_") && Files.isRegularFile(res.resolve("drawable-nodpi/$it.png")) })
+    }
+
+    @Test fun `ApeX keeps an opaque backing below its inner complications`() {
+        val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
+        val scene = face.need("Scene")
+        val backing = scene.need("Group[@name='inset-erase-baked-circles']")
+        val plates = backing.need("PartDraw[@name='erase-baked-circles']")
+        assertNull(plates.one("Transform[@target='alpha']"))
+        assertEquals("0", plates.need("Variant[@mode='AMBIENT']").attr("value"))
+        assertEquals(listOf("#FF000000", "#FF000000", "#FF000000"), plates.all("Ellipse/Fill").map { it.attr("color") })
+        val layers = scene.children()
+        assertTrue(layers.indexOf(scene.need("Group[@name='inset-dial-decoration']")) < layers.indexOf(backing))
+        for (id in listOf(4, 5, 6)) {
+            assertTrue(layers.indexOf(backing) < layers.indexOf(scene.need("ComplicationSlot[@slotId='$id']")))
+        }
+    }
+
+    @Test fun `fixed ApeX outer indices include a stroke at every hour`() {
+        val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
+        val indices = face.need("Scene/Group[@name='fixed-outer-indices']")
+        assertEquals("0", indices.need("Variant[@mode='AMBIENT']").attr("value"))
+        val lines = indices.all("PartDraw[@name='outer-hour-ticks']/Line")
+        assertEquals(12, lines.size)
+        for ((hour, line) in lines.withIndex()) {
+            val x = line.attr("startX").toDouble() - 256
+            val y = 256 - line.attr("startY").toDouble()
+            val angle = (Math.toDegrees(atan2(x, y)).roundToInt() + 360) % 360
+            assertEquals(hour * 30, angle)
+            assertEquals(240.0, hypot(x, y), 0.001)
+        }
+    }
+
+    @Test fun `ApeX hour lines have four gray minute dots between every pair of hours`() {
+        val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
+        val dots = face.need("Scene//Group[@name='minute-dots']")
+        val positions =
+            dots.all("PartDraw/Ellipse").map { dot ->
+                val x = dot.attr("x").toDouble() + dot.attr("width").toDouble() / 2 - 256
+                val y = 256 - dot.attr("y").toDouble() - dot.attr("height").toDouble() / 2
+                ((Math.toDegrees(atan2(x, y)) / 6).roundToInt() + 60) % 60
+            }
+        assertEquals((0 until 60).filter { it % 5 != 0 }, positions.sorted())
+
+        val shared = dots.need("PartDraw[not(@name)]")
+        val additional = dots.need("PartDraw[@name='minute-dots-between-hour-lines']")
+        assertEquals(26, shared.all("Ellipse").size)
+        assertNull(shared.one("Transform"))
+        assertEquals("[CONFIGURATION.indexStyle] == \"1\" ? 255 : 0", additional.need("Transform[@target='alpha']").attr("value"))
+    }
+
+    @Test fun `ApeX outer indices and minute dots use the selected light shade including white`() {
+        val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
+        val dots = face.need("Scene//Group[@name='minute-dots']")
+        val options = face.need("UserConfigurations/ListConfiguration[@id='indexColorAreas']").all("ListOption")
+        assertEquals(listOf("plain", "large", "outer", "both"), options.map { it.attr("id") })
+        val smallInk = dots.need("Transform[@target='tintColor']").attr("value")
+        assertTrue(smallInk.endsWith("? [CONFIGURATION.indexInk.1] : #FF61646A"))
+        assertTrue("!= #FFFFFFFF" !in smallInk)
+        assertTrue(dots.all("PartDraw/Ellipse/Fill").all { it.attr("color") == "#FFFFFFFF" })
+        val large = face.need("Scene//PartImage[@name='numeric-dial']/Transform[@target='tintColor']").attr("value")
+        assertTrue("[CONFIGURATION.indexInk.2]" in large && "== \"large\"" in large && "== \"outer\"" !in large)
+        val outer = face.need("Scene/Group[@name='fixed-outer-indices']/Transform[@target='tintColor']").attr("value")
+        assertTrue("[CONFIGURATION.indexInk.1]" in outer && "== \"outer\"" in outer && "== \"large\"" !in outer)
+        assertEquals(outer.substringBefore(" ? "), smallInk.substringBefore(" ? "))
+    }
+
+    @Test fun `ApeX index swatches pair the selected strong color with a lighter shade of the same hue`() {
+        val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
+        val options = face.need("UserConfigurations/ColorConfiguration[@id='indexInk']")
+        val red = options.need("ColorOption[@id='99']").attr("colors").split(' ')
+        assertEquals("#FFFF0F0F", red[2])
+        assertEquals("#FFFF5F5F", red[1])
+        val white = options.need("ColorOption[@id='999']").attr("colors").split(' ')
+        assertEquals(listOf("#FFFFFFFF", "#FFFFFFFF"), white.subList(1, 3))
+    }
+}

@@ -20,18 +20,44 @@ class StandaloneBuildTest {
 
     @Test fun standaloneBuildUsesItsOwnLibraryModules() {
         val settings = root.resolve("settings.gradle.kts").readText()
-        val moduleText = assertNotNull(Regex("val sharedModules = listOf\\((.*?)\\)").find(settings)).groupValues[1]
-        val modules = Regex("\"([^\" ]+)\"").findAll(moduleText).map { it.groupValues[1] }.toSet()
-        assertEquals(setOf("core-model", "cgm-protocol", "wear-protocol", "wear-storage", "ui-shared", "complications"), modules)
-        assertContains(settings, "project(\":\$module\").projectDir = sharedRoot.resolve(module)")
-        assertContains(settings, "include(\":app-sugarwear\", \":watchfaces:vigil\", \":watchfaces:apex\", \":watchfaces:orbit\")")
-        assertContains(settings, "?: file(\".\")")
+        val modules = Regex("\"(:[^\" ]+)\"").findAll(settings).map { it.groupValues[1] }.toSet()
+        assertEquals(
+            setOf(
+                ":core-model",
+                ":cgm-protocol",
+                ":wear-protocol",
+                ":wear-storage",
+                ":ui-shared",
+                ":complications",
+                ":app-sugarwear",
+                ":watchfaces:vigil",
+                ":watchfaces:apex",
+                ":watchfaces:orbit",
+                ":tools:maintenance",
+            ),
+            modules,
+        )
+        assertFalse("projectDir" in settings || "sharedSourceRoot" in settings)
         assertEquals(root, shared)
-        modules.forEach { assertTrue(root.resolve("$it/build.gradle.kts").isRegularFile(), "Local module missing: $it") }
+        modules.forEach { module ->
+            val directory = module.removePrefix(":").replace(':', '/')
+            assertTrue(root.resolve("$directory/build.gradle.kts").isRegularFile(), "Local module missing: $module")
+        }
         listOf("app-mobile", "app-wear").forEach { assertFalse(root.resolve("$it/build.gradle.kts").exists()) }
-        assertContains(settings, "include(\":tools:maintenance\")")
-        assertContains(settings, "project(\":tools:maintenance\").projectDir = sharedRoot.resolve(\"tools/maintenance\")")
-        assertTrue(root.resolve("tools/maintenance/build.gradle.kts").isRegularFile())
+    }
+
+    @Test fun standaloneWatchfacesUseTheirOwnPackagesAndProviders() {
+        for (name in listOf("vigil", "apex", "orbit")) {
+            val module = root.resolve("watchfaces/$name")
+            assertContains(module.resolve("build.gradle.kts").readText(), "applicationId = \"app.sugarwear.watchfacepush.$name\"")
+            val face = parseXml(module.resolve("src/main/res/raw/watchface.xml"))
+            for (policy in face.all(".//DefaultProviderPolicy")) {
+                for (attribute in listOf("primaryProvider", "secondaryProvider")) {
+                    assertFalse(policy.attr(attribute).startsWith("app.sugarlicious/"))
+                }
+            }
+            assertTrue(face.all(".//Launch").none { it.attr("target").startsWith("app.sugarlicious/") })
+        }
     }
 
     @Test fun installerOnlyBuildsOwnedWatchPackages() {
@@ -51,7 +77,7 @@ class StandaloneBuildTest {
             ),
             Regex("\"([^\"\\n]+/build/outputs/apk/debug/[^\"\\n]+\\.apk)\"").findAll(build).map { it.groupValues[1] }.toSet(),
         )
-        assertContains(build, "sharedRoot.resolve(\"gradle/product-installer.gradle\")")
+        assertContains(build, "apply(from = \"gradle/product-installer.gradle\")")
         val installer = shared.resolve("gradle/product-installer.gradle").readText()
         listOf("watches.size() != 1", "devices.findAll { isWatch(it) }", "unique { physicalId(it) }", "'-s', serial, 'install', '-r', '-t'", "equalsIgnoreCase('Success')").forEach { assertContains(installer, it) }
         listOf("app-mobile", "app-wear", "uninstall").forEach { assertFalse(it in build) }
@@ -89,7 +115,7 @@ class StandaloneBuildTest {
                 val indicator = ranged.need("Group[@name='outer-$position-cgm-indicator']")
                 val fullBar = indicator.need("PartDraw[@name='full-progress-bar']")
                 assertEquals("255", fullBar.attr("alpha"))
-                assertNull(fullBar.one(".//Transform"))
+                assertNull(fullBar.one(".//Transform[@target!='color']"))
                 assertEquals(2, indicator.all("PartDraw[not(contains(@name,'-local-gradient'))]").size)
                 assertNotNull(indicator.one("PartDraw[@name='full-progress-bar-local-gradient']/Arc/Stroke/SweepGradient"))
                 val marker = indicator.need("PartDraw[@name='cgm-value-indicator']/Ellipse/Transform[@target='x']")
@@ -105,7 +131,7 @@ class StandaloneBuildTest {
                 val filledArc = ranged.need("Group[@name='outer-$position-cgm-gap']/PartDraw[@name='filled-progress']/Arc")
                 assertContains(filledArc.need("Transform[@target='endAngle']").attr("value"), stepExpression)
                 val inactiveMarks = face.need("Scene//Group[@name='outer-$position-$scaleType-scale']").all("PartDraw[not(contains(@name,'-local-gradient'))]")
-                val activeMarks = ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]")
+                val activeMarks = ticks.all("PartDraw[not(contains(@name,'-local-gradient')) and not(@name='delta-zero-highlight')]")
                 assertEquals(activeMarks.map { it.attr("name") }, inactiveMarks.map { it.attr("name") })
                 inactiveMarks.zip(activeMarks).forEach { (inactive, active) ->
                     assertEquals("77", inactive.attr("alpha"))
@@ -121,7 +147,7 @@ class StandaloneBuildTest {
                 if (id == "10") {
                     val deltaScale = face.need("Scene//Group[@name='outer-$position-delta-scale']")
                     assertTrue(deltaScale.all("PartDraw[contains(@name,'-local-gradient')]").isEmpty())
-                    val marks = ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]")
+                    val marks = activeMarks
                     assertEquals(13, marks.size)
                     assertEquals((0..12).map { "delta-tick-$it" }, marks.map { it.attr("name") })
                     val thresholds = listOf(-10, -9, -7, -5, -4, -1, 0, 1, 4, 5, 7, 9, 10)
@@ -134,7 +160,7 @@ class StandaloneBuildTest {
                             }
                         assertEquals("$stepExpression $comparison ? 255 : 0", mark.need("Transform[@target='alpha']").attr("value"))
                     }
-                    assertEquals(13, ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]/Line").size)
+                    assertEquals(13, marks.count { it.one("Line") != null })
                     val arc = track.need("PartDraw/Arc")
                     val centerX = arc.attr("centerX").toDouble()
                     val centerY = arc.attr("centerY").toDouble()
@@ -161,12 +187,14 @@ class StandaloneBuildTest {
                             val dy = line.attr("endY").toDouble() - line.attr("startY").toDouble()
                             kotlin.math.hypot(dx, dy)
                         }
-                    val shortLength = 2 * marks[6].need("Line/Stroke").attr("thickness").toDouble() + 1.5
-                    assertEquals(shortLength, lengths[6], 0.001)
-                    assertEquals(shortLength, lengths[7], 0.001)
-                    for (distance in 1..6) {
-                        assertEquals(lengths[6 - distance], lengths[6 + distance], 0.001)
-                        if (distance > 1) assertTrue(lengths[6 + distance] > lengths[5 + distance])
+                    if (name == "orbit") {
+                        val shortLength = 2 * marks[6].need("Line/Stroke").attr("thickness").toDouble() + 1.5
+                        assertEquals(shortLength, lengths[6], 0.001)
+                        assertEquals(shortLength, lengths[7], 0.001)
+                        for (distance in 1..6) {
+                            assertEquals(lengths[6 - distance], lengths[6 + distance], 0.001)
+                            if (distance > 1) assertTrue(lengths[6 + distance] > lengths[5 + distance])
+                        }
                     }
                 } else {
                     val ageMarks = ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]")
@@ -301,7 +329,7 @@ class StandaloneBuildTest {
             val markers = groups.flatMap { it.all("PartDraw[@name='value-indicator' or @name='cgm-value-indicator']/Ellipse") }
             val diameter = if (name == "apex") "20.984" else "19.528"
             val stroke = if (name == "apex") "4.964" else "4.506"
-            assertEquals(if (name == "apex") 7 else 6, markers.size)
+            assertEquals(if (name == "apex") 14 else 6, markers.size)
             for (marker in markers) {
                 assertEquals(diameter, marker.attr("width"))
                 assertEquals(diameter, marker.attr("height"))
@@ -325,7 +353,7 @@ class StandaloneBuildTest {
             val apex = name == "apex"
             val first =
                 if (apex) {
-                    listOf("handStyle", "secondStyle", "materialAccent", "materialSubTheme", "indexInk")
+                    listOf("handStyle", "secondStyle", "complicationColorStyle", "materialAccent", "materialSubTheme", "indexColorAreas", "indexInk")
                 } else {
                     listOf("originalMetalBackground", "apexHands", "secondSweep", "primary", "secondary", "tertiary")
                 }

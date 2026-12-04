@@ -9,12 +9,13 @@ import kotlin.test.assertTrue
 
 class SugarWearProgressGradientTest {
     private val root = watchfaceRepositoryRoot()
+    private val customOnly = "not(ancestor::Compare[@expression='$APEX_PALETTE_EXPRESSION'])"
 
     @Test
     fun sweepStaysAnchoredToTheFullTrack() {
         for (face in listOf("apex", "orbit")) {
             val xml = parseXml(root.resolve("watchfaces/$face/src/main/res/raw/watchface.xml"))
-            val group = xml.need("Scene//Group[@name='outer-upper_right-gap']")
+            val group = xml.need("Scene//Group[@name='outer-upper_right-gap' and $customOnly]")
             val overlay = group.need("PartDraw[@name='filled-progress-local-gradient']/Arc")
             val sweep = overlay.need("Stroke/SweepGradient")
             val fillEnd = overlay.need("Transform[@target='endAngle']").attr("value")
@@ -127,14 +128,15 @@ class SugarWearProgressGradientTest {
                 }
             }
             val centers =
-                xml.all("Scene//Group").filter {
+                xml.all("Scene//Group[not(ancestor::Compare[@expression='$APEX_PALETTE_EXPRESSION'])]").filter {
                     it.attr("name").matches(Regex("progress-(gradient|solid)-[456]|(inner-[45]|round(-goal)?)-(gradient|solid)"))
                 }
             assertEquals(if (face == "apex") 6 else 8, centers.size)
             for (group in centers) {
                 val alpha = group.need("Transform[@target='alpha']").attr("value")
                 val expected = if (group.attr("name").contains("gradient")) "255 : 0" else "0 : 255"
-                assertTrue(alpha.contains("[CONFIGURATION.progressGradient]") && alpha.endsWith(expected))
+                val gradientSetting = if (face == "apex") alpha.removeSuffix(")") else alpha
+                assertTrue(gradientSetting.contains("[CONFIGURATION.progressGradient]") && gradientSetting.endsWith(expected))
             }
         }
     }
@@ -148,7 +150,12 @@ class SugarWearProgressGradientTest {
             for (group in xml.all("Scene//Group")) {
                 val ticks = group.all("PartDraw").filter { tickPattern.matches(it.attr("name")) }
                 if (ticks.isEmpty()) continue
-                val overlays = group.all("PartDraw").filter { it.attr("name").endsWith("-local-gradient") && it.one("Line") != null }
+                val overlays =
+                    group.all("PartDraw").filter {
+                        it.attr("name").endsWith("-local-gradient") &&
+                            it.attr("name") != "delta-zero-highlight-local-gradient" &&
+                            it.one("Line") != null
+                    }
                 if (overlays.isEmpty()) continue
                 tickGroups++
                 assertEquals(ticks.map { it.attr("name") + "-local-gradient" }, overlays.map { it.attr("name") }, face)
@@ -165,14 +172,14 @@ class SugarWearProgressGradientTest {
                 }
             }
             assertTrue(tickGroups > 0, face)
-            val delta = xml.need("Scene//Group[@name='outer-upper_left-cgm-gap']")
+            val delta = xml.need("Scene//Group[@name='outer-upper_left-cgm-gap' and $customOnly]")
             val deltaSweep = delta.need("PartDraw[@name='filled-progress-local-gradient']/Arc/Stroke/SweepGradient")
             val deltaStops = deltaSweep.attr("colors").split(" ").map(::shade)
             assertEquals(deltaStops.reversed(), deltaStops)
             assertEquals(0, deltaStops[deltaStops.size / 2])
             assertTrue(deltaStops.first() > 0)
 
-            val indicator = xml.need("Scene//Group[@name='outer-upper_left-cgm-indicator']")
+            val indicator = xml.need("Scene//Group[@name='outer-upper_left-cgm-indicator' and $customOnly]")
             val indicatorSweep = indicator.need("PartDraw[@name='full-progress-bar-local-gradient']/Arc/Stroke/SweepGradient")
             val marks = indicatorSweep.attr("colors").split(" ").map(::shade)
             assertEquals(marks.reversed(), marks)

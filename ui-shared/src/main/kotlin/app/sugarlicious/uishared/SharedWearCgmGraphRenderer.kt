@@ -28,6 +28,7 @@ import app.sugarlicious.model.RelativeGraphTimeAxis
 import app.sugarlicious.model.TherapyDisplayFormatter
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.sqrt
 
 /** Semantic colors shared by the Sugarlicious Wear and G7 Collector graph adapters. */
 data class SharedWearCgmGraphPalette(
@@ -201,6 +202,7 @@ data class SharedWearCgmGraphInput(
     val guideThresholds: CgmThresholds = thresholds,
     val bloodGlucoseMarkers: List<GraphBloodGlucoseMarker> = emptyList(),
     val absoluteTimeAxis: Boolean = false,
+    val bloodGlucoseMarkerCornerRadiusDp: Float = 0f,
 )
 
 data class SharedWearCgmGraphMetrics(
@@ -410,7 +412,19 @@ object SharedWearCgmGraphRenderer {
             } else {
                 baseScale.copy(bounds = GraphBounds(kotlin.math.floor(minimum), kotlin.math.ceil(maximum)))
             }
-        val metrics =
+        val cornerRadius = dp(input.style.cornerRadiusDp).coerceAtLeast(0f)
+        val markerCornerRadius = maxOf(cornerRadius, dp(input.bloodGlucoseMarkerCornerRadiusDp)).coerceAtMost(minOf(widthPx, heightPx) / 2f)
+        val dropTopDp = 3f
+        val dropHalfWidthDp = 3.2f
+
+        fun dropVerticalShift(x: Float): Float {
+            val distanceFromEdge = minOf(x, widthPx - x) - dp(dropHalfWidthDp)
+            val distanceFromCornerCenter = (markerCornerRadius - distanceFromEdge).coerceIn(0f, markerCornerRadius)
+            val topOfClip = markerCornerRadius - sqrt(markerCornerRadius * markerCornerRadius - distanceFromCornerCenter * distanceFromCornerCenter)
+            return (topOfClip - dp(dropTopDp)).coerceAtLeast(0f)
+        }
+
+        fun graphMetrics(eventLaneHeightDp: Float) =
             metrics(
                 widthPx,
                 heightPx,
@@ -419,8 +433,13 @@ object SharedWearCgmGraphRenderer {
                 input.style,
                 scaledDensity = scaledDensity,
                 yScale = yScale,
-                eventLaneHeightDp = if (bloodGlucoseMarkers.isEmpty()) 0f else 14f,
+                eventLaneHeightDp = eventLaneHeightDp,
             )
+
+        val eventLaneHeightDp = if (bloodGlucoseMarkers.isEmpty()) 0f else 14f
+        val baseMetrics = graphMetrics(eventLaneHeightDp)
+        val extraLaneHeight = bloodGlucoseMarkers.maxOfOrNull { dropVerticalShift(baseMetrics.xFor(input.timeWindow, it.measuredAtEpochMs)) } ?: 0f
+        val metrics = if (extraLaneHeight > 0f) graphMetrics(eventLaneHeightDp + extraLaneHeight / density) else baseMetrics
         val plot = metrics.plot
         val visual = metrics.visualBounds
         if (plot.width() <= 0f || plot.height() <= 0f) return null
@@ -428,7 +447,6 @@ object SharedWearCgmGraphRenderer {
         // RGB_565 tile resources have no alpha channel. Matte only the pixels outside the graph
         // contour with the surrounding surface; all pixels inside the contour belong to the graph.
         canvas.drawColor(input.outsideClipColor)
-        val cornerRadius = dp(input.style.cornerRadiusDp).coerceAtLeast(0f)
         val canvasState = canvas.save()
         canvas.clipPath(
             Path().apply {
@@ -566,11 +584,12 @@ object SharedWearCgmGraphRenderer {
             val x = metrics.xFor(input.timeWindow, marker.measuredAtEpochMs)
             val drop =
                 Path().apply {
-                    moveTo(x, dp(3f))
-                    cubicTo(x - dp(1f), dp(5f), x - dp(3.2f), dp(7f), x - dp(3.2f), dp(9f))
-                    cubicTo(x - dp(3.2f), dp(13f), x + dp(3.2f), dp(13f), x + dp(3.2f), dp(9f))
-                    cubicTo(x + dp(3.2f), dp(7f), x + dp(1f), dp(5f), x, dp(3f))
+                    moveTo(x, dp(dropTopDp))
+                    cubicTo(x - dp(1f), dp(5f), x - dp(dropHalfWidthDp), dp(7f), x - dp(dropHalfWidthDp), dp(9f))
+                    cubicTo(x - dp(dropHalfWidthDp), dp(13f), x + dp(dropHalfWidthDp), dp(13f), x + dp(dropHalfWidthDp), dp(9f))
+                    cubicTo(x + dp(dropHalfWidthDp), dp(7f), x + dp(1f), dp(5f), x, dp(dropTopDp))
                     close()
+                    offset(0f, dropVerticalShift(x))
                 }
             fill.color = bloodGlucoseColor
             canvas.drawPath(drop, fill)

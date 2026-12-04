@@ -1,7 +1,9 @@
 package app.sugarwear
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.drawable.GradientDrawable
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -17,6 +19,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w192dp-h192dp-round")
@@ -82,6 +85,35 @@ class CgmBottomNavigationTest {
                 }
             }
             assertFalse(root.isClickable)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    fun `dismissed future measurement warning is shown on another save attempt`() {
+        val intent =
+            Intent().apply {
+                putExtra("entryId", "fingerstick-test")
+                putExtra("value", "115")
+                putExtra("measuredAt", System.currentTimeMillis() + 86_400_000L)
+            }
+        val controller = Robolectric.buildActivity(FingerstickActivity::class.java, intent).setup()
+        try {
+            val activity = controller.get()
+            val looper = Shadows.shadowOf(Looper.getMainLooper())
+            val save =
+                descendants(activity.window.decorView)
+                    .filterIsInstance<TextView>()
+                    .single { it.text == activity.getString(R.string.fingerstick_save) }
+            repeat(2) {
+                save.performClick()
+                looper.idle()
+                val warning = ShadowDialog.getLatestDialog()
+                assertTrue(warning.isShowing)
+                warning.dismiss()
+                looper.idle()
+            }
         } finally {
             controller.pause().stop().destroy()
         }

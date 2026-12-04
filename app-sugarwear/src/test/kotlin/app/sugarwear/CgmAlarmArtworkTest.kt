@@ -261,7 +261,8 @@ class CgmAlarmArtworkTest {
     }
 
     @Config(sdk = [36])
-    @Test fun `Samsung Now Bar uses the saved alarm color and opens the alarm`() {
+    @Test
+    fun `Samsung Now Bar uses the saved alarm color and opens the alarm`() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val manager = context.getSystemService(android.app.NotificationManager::class.java)
         val palette = CgmAppearanceStore(context).load()

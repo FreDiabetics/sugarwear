@@ -91,8 +91,10 @@ internal fun renderDailyTir(days: List<DailyTir>): Bitmap {
     return bitmap
 }
 
-internal fun android.content.Context.complicationCgmThresholds(): CgmThresholds {
-    val preferences = getSharedPreferences("watch_display", android.content.Context.MODE_PRIVATE)
+const val COMPLICATION_CGM_THRESHOLD_PREFERENCES = "watch_display"
+
+fun android.content.Context.complicationCgmThresholds(): CgmThresholds {
+    val preferences = getSharedPreferences(COMPLICATION_CGM_THRESHOLD_PREFERENCES, android.content.Context.MODE_PRIVATE)
     return CgmThresholds(
         veryHighMgDl = preferences.getFloat("threshold_very_high", 250f).toDouble(),
         highMgDl = preferences.getFloat("threshold_high", 180f).toDouble(),

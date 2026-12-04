@@ -1,0 +1,156 @@
+package app.sugarlicious.tools.maintenance.standalone
+
+import app.sugarlicious.tools.maintenance.watchface.all
+import app.sugarlicious.tools.maintenance.watchface.attr
+import app.sugarlicious.tools.maintenance.watchface.children
+import app.sugarlicious.tools.maintenance.watchface.generateSugarWearEditor
+import app.sugarlicious.tools.maintenance.watchface.need
+import app.sugarlicious.tools.maintenance.watchface.parseXml
+import java.net.URI
+import java.nio.file.Files
+import java.nio.file.Path
+import javax.imageio.ImageIO
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class SugarWearEditorIntegrationTest {
+    private val watchfaces = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces")
+
+    @Test fun `each editable setting has a tintable full dial mask and an accessibility label`() {
+        for (face in listOf("apex", "orbit", "vigil")) {
+            val source = if (face == "vigil") "wff4" else "main"
+            val res = watchfaces.resolve("$face/src/$source/res")
+            val document = parseXml(res.resolve("raw/watchface.xml"))
+            val masks = mutableSetOf<String>()
+            for (config in document.all("UserConfigurations/*[@id]")) {
+                val id = config.attr("id")
+                assertEquals(config.attr("displayName"), config.attr("screenReaderText"), "$face/$id")
+                val highlight = config.attr("highlight")
+                assertTrue(highlight.isNotEmpty(), "$face/$id")
+                if (!masks.add(highlight)) continue
+                val image = ImageIO.read(res.resolve("drawable-nodpi/$highlight.png").toFile())
+                assertEquals(document.attr("width").toInt(), image.width, "$face/$id")
+                assertEquals(document.attr("height").toInt(), image.height, "$face/$id")
+                val pixels = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
+                assertTrue(pixels.any { it ushr 24 == 255 }, "$face/$id needs opaque contour pixels")
+                assertTrue(pixels.any { it ushr 24 == 0 }, "$face/$id needs a transparent background")
+                assertTrue(pixels.all { it ushr 24 == 0 || it and 0xffffff == 0xffffff }, "$face/$id must be tintable")
+            }
+        }
+    }
+
+    @Test fun `modern faces synchronize only the sweep and keep Orbit tick and off option IDs`() {
+        for (face in listOf("apex", "orbit", "vigil")) {
+            val source = if (face == "vigil") "wff4" else "main"
+            val document = parseXml(watchfaces.resolve("$face/src/$source/res/raw/watchface.xml"))
+            val sweeps = document.all(".//SecondHand/Sweep")
+            assertTrue(sweeps.isNotEmpty(), face)
+            assertEquals(setOf("SYNC_TO_DEVICE"), sweeps.map { it.attr("frequency") }.toSet(), face)
+            if (face == "orbit") {
+                val config = document.need("UserConfigurations/ListConfiguration[@id='secondSweep']")
+                assertEquals(setOf("0", "1", "2", "3", "0_tick", "1_tick", "2_tick"), config.all("ListOption").map { it.attr("id") }.toSet())
+                val ticks = document.all(".//SecondHand/Tick")
+                assertEquals(12, ticks.size)
+                assertTrue(ticks.all { it.attr("duration") == "0.1" && it.attr("strength") == "0.2" })
+            }
+        }
+        val legacy = parseXml(watchfaces.resolve("vigil/src/main/res/raw/watchface.xml"))
+        assertEquals(setOf("15"), legacy.all(".//SecondHand/Sweep").map { it.attr("frequency") }.toSet())
+    }
+
+    @Test fun `Vigil variants keep option IDs defaults and provider geometry`() {
+        fun read(source: String) = parseXml(watchfaces.resolve("vigil/src/$source/res/raw/watchface.xml"))
+        val legacy = read("main")
+        val modern = read("wff4")
+        for (original in legacy.all("UserConfigurations/*[@id]")) {
+            val next = modern.need("UserConfigurations/*[@id='${original.attr("id")}']")
+            assertEquals(original.tagName, next.tagName)
+            assertEquals(original.attr("defaultValue"), next.attr("defaultValue"))
+            assertEquals(original.all("*[@id]").map { it.attr("id") }, next.all("*[@id]").map { it.attr("id") })
+        }
+        val slots = legacy.all("Scene/ComplicationSlot")
+        assertEquals(slots.size, modern.all("Scene/ComplicationSlot").size)
+        for (slot in slots) {
+            val next = modern.need("Scene/ComplicationSlot[@slotId='${slot.attr("slotId")}']")
+            assertTrue(slot.isEqualNode(next) || slot.need("*[starts-with(name(),'Bounding')]").isEqualNode(next.need("*[starts-with(name(),'Bounding')]")))
+            assertTrue(slot.need("DefaultProviderPolicy").isEqualNode(next.need("DefaultProviderPolicy")))
+        }
+    }
+
+    @Test fun `Orbit graph tap binds every configured color pair to its existing deep link`() {
+        val rgb = Regex("colorRgb\\((\\d+),(\\d+),(\\d+)\\)")
+
+        fun String.colors() =
+            rgb
+                .findAll(this)
+                .map { match ->
+                    "FF" +
+                        match.groupValues.drop(1).joinToString("") {
+                            it
+                                .toInt()
+                                .toString(16)
+                                .padStart(2, '0')
+                                .uppercase()
+                        }
+                }.toList()
+        for (module in listOf("orbit")) {
+            val face = parseXml(watchfaces.resolve("$module/src/main/res/raw/watchface.xml"))
+            val popup = face.need("Scene//Group[@name='native-graph-popup-tap']/Condition")
+            val primary = popup.all("Compare")
+            assertEquals(78, primary.size)
+            for (choice in primary) {
+                val primaryExpression = popup.need("Expressions/Expression[@name='${choice.attr("expression")}']").textContent
+                val (graphColor, outlineColor) = primaryExpression.colors()
+                val palette = choice.need("Condition")
+                val secondary = palette.all("Compare")
+                assertEquals(75, secondary.size)
+                for ((expression, tap) in palette.all("Expressions/Expression").zip(secondary)) {
+                    assertEquals(expression.attr("name"), tap.attr("expression"))
+                    val target =
+                        tap
+                            .children()
+                            .single()
+                            .children()
+                            .single { it.tagName == "Launch" }
+                            .attr("target")
+                    val uri = URI(target)
+                    assertEquals("app://sugarwear.watchface-graph/$module?color=$graphColor&inRange=${expression.textContent.colors().single()}&outline=$outlineColor", uri.toString())
+                }
+            }
+        }
+    }
+
+    @Test fun `checked-in editor assets regenerate byte for byte`() {
+        val temporary = Files.createTempDirectory("sugarwear-editor")
+        try {
+            for (module in listOf("vigil", "apex", "orbit")) {
+                val relative = Path.of("watchfaces/$module/src/main/res/raw/watchface.xml")
+                val destination = temporary.resolve(relative)
+                Files.createDirectories(destination.parent)
+                Files.createDirectories(destination.parent.parent.resolve("values"))
+                Files.copy(watchfaces.parent.resolve(relative), destination)
+                if (module == "apex") {
+                    val drawable = Files.createDirectories(destination.parent.parent.resolve("drawable-nodpi"))
+                    val face = parseXml(destination)
+                    val names =
+                        listOf("hour_indices", "original_outer_indices") +
+                            face.all("Scene//Group[starts-with(@name,'hand-style-')]/AnalogClock/*").map { it.attr("resource") }
+                    for (asset in names.distinct()) {
+                        val file = "$asset.png"
+                        Files.copy(watchfaces.resolve("apex/src/main/res/drawable-nodpi").resolve(file), drawable.resolve(file))
+                    }
+                }
+            }
+            generateSugarWearEditor(temporary)
+            Files.walk(temporary).use { paths ->
+                paths.filter(Files::isRegularFile).forEach { generated ->
+                    val name = temporary.relativize(generated)
+                    assertEquals(-1L, Files.mismatch(watchfaces.parent.resolve(name), generated), name.toString())
+                }
+            }
+        } finally {
+            temporary.toFile().deleteRecursively()
+        }
+    }
+}

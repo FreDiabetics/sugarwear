@@ -13,6 +13,7 @@ class MaintenanceCliParityTest {
             "configure-trend-icon-geometry" to emptyList(),
             "curated-palettes" to listOf("--resources", "res"),
             "generate-orbit" to listOf("--output", "out"),
+            "generate-sugarwear-editor" to emptyList(),
             "prepare-slot-capture" to listOf("--source", "src", "--destination", "dst", "--name", "orbit"),
             "restore-native-hands" to listOf("--resources", "res", "--face", "orbit"),
             "segmented-progress" to listOf("--resources", "res", "--face", "apex"),

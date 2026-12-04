@@ -14,6 +14,7 @@ import kotlin.system.exitProcess
 internal val commands =
     listOf(
         "configure-apex-progress",
+        "generate-sugarwear-editor",
         "configure-indicator-gradient",
         "configure-trend-icon-geometry",
         "curated-palettes",
@@ -46,6 +47,7 @@ private val faces = setOf("apex", "orbit")
 private val products = setOf("sugarlicious", "sugarwear")
 private val commandOptions =
     mapOf(
+        "generate-sugarwear-editor" to CommandOptions(emptySet()),
         "configure-apex-progress" to CommandOptions(setOf("--resources"), setOf("--resources")),
         "curated-palettes" to CommandOptions(setOf("--resources"), setOf("--resources")),
         "unify-apex-progress-settings" to CommandOptions(setOf("--resources"), setOf("--resources")),

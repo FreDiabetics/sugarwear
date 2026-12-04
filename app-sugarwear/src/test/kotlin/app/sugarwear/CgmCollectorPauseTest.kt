@@ -32,7 +32,7 @@ class CgmCollectorPauseTest {
 
     @Before fun reset() {
         store.save(active)
-        CgmAlertPolicyStore.setPolicy(context, false)
+        CgmAlertPolicyStore.setLocalEnabled(context, false)
     }
 
     @Test fun `late collector snapshots cannot reactivate paused sensor`() {
@@ -108,7 +108,7 @@ class CgmCollectorPauseTest {
     }
 
     @Test fun `source alarm policy cannot restore alarms while paused`() {
-        CgmAlertPolicyStore.setPolicy(context, true)
+        CgmAlertPolicyStore.setLocalEnabled(context, true)
         assertTrue(CgmAlertPolicyStore.alarmsEnabled(context))
         store.save(CgmSessionManager(active).stop())
         assertFalse(CgmAlertPolicyStore.alarmsEnabled(context))

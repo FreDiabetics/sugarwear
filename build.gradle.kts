@@ -13,12 +13,10 @@ plugins {
     id("org.jlleitschuh.gradle.ktlint") version "14.2.0" apply false
 }
 
-val sharedRoot = project(":core-model").projectDir.parentFile
-extra["sharedSourceRoot"] = sharedRoot
 extra["sugarwearVersionCode"] = 72
 extra["sugarwearVersionName"] = "0.7.2"
-apply(from = sharedRoot.resolve("gradle/shared-conventions.gradle"))
-apply(from = sharedRoot.resolve("gradle/coverage-conventions.gradle.kts"))
+apply(from = "gradle/shared-conventions.gradle")
+apply(from = "gradle/coverage-conventions.gradle.kts")
 
 extra["productInstallTaskName"] = "installSugarWearDebug"
 extra["productPhoneApks"] = emptyList<String>()
@@ -28,7 +26,7 @@ extra["productWatchApks"] = listOf(
     "watchfaces/apex/build/outputs/apk/debug/apex-debug.apk",
     "watchfaces/orbit/build/outputs/apk/debug/orbit-debug.apk",
 )
-apply(from = sharedRoot.resolve("gradle/product-installer.gradle"))
+apply(from = "gradle/product-installer.gradle")
 tasks.named("installSugarWearDebug") {
     description = "Builds and installs SugarWear, Vigil, ApeX and Orbit on exactly one connected Wear OS watch."
     dependsOn(":app-sugarwear:assembleDebug", ":watchfaces:vigil:assembleDebug", ":watchfaces:apex:assembleDebug", ":watchfaces:orbit:assembleDebug")

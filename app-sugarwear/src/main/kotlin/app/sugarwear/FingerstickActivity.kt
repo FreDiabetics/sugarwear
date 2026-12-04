@@ -46,6 +46,10 @@ internal class FingerstickModel(
 
     val status = MutableStateFlow(Status.READY)
 
+    fun dismissFutureTimeWarning() {
+        status.compareAndSet(Status.FUTURE, Status.READY)
+    }
+
     fun save(raw: String, unit: String) {
         if (status.value == Status.SAVING || status.value == Status.SAVED) return
         val value = raw.trim().replace(',', '.')
@@ -206,8 +210,10 @@ class FingerstickActivity : ComponentActivity() {
                         finish()
                     }
                     FingerstickModel.Status.INVALID -> input.error = getString(R.string.fingerstick_invalid)
-                    FingerstickModel.Status.FUTURE ->
+                    FingerstickModel.Status.FUTURE -> {
                         showCgmSettingsDialog(getString(R.string.fingerstick_future), cancel = getString(android.R.string.ok))
+                            .setOnDismissListener { model.dismissFutureTimeWarning() }
+                    }
                     FingerstickModel.Status.ERROR -> input.error = getString(R.string.fingerstick_error)
                     else -> Unit
                 }
