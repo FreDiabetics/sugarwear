@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
   <string name="orbit_metal_title">Orbit-Metall</string>
-  <string name="orbit_metal_off">Aus</string>
+  <string name="orbit_metal_off">Standard</string>
   <string name="orbit_metal_01">Metall 01</string>
   <string name="orbit_metal_02">Metall 02</string>
   <string name="orbit_metal_03">Metall 03</string>

@@ -835,7 +835,7 @@ abstract class TherapyComplicationService(
                         inRangeCanvas = inRangeCanvas,
                         activeIdentity = identity,
                         layer = layer,
-                        showThresholdLabels = !apexBands,
+                        showThresholdLabels = !apexBands && inRangeCanvas == null,
                     )
                 } finally {
                     canvas.restoreToCount(saved)

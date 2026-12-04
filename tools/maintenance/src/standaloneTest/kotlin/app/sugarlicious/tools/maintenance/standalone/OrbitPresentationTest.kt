@@ -7,6 +7,7 @@ import app.sugarlicious.tools.maintenance.watchface.parseXml
 import java.nio.file.Path
 import javax.imageio.ImageIO
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -49,12 +50,28 @@ class OrbitPresentationTest {
         }
     }
 
-    @Test fun normalStylesOfferMetalFinishesAndCustomKeepsItsOwnBackground() {
+    @Test fun centerBatteryBackingFollowsTheProgressArc() {
+        val dial = face.need("Scene/Group[@name='dial']")
+        val backing = dial.need("Group[@name='center-disc']//PartDraw/Arc")
+        val track = dial.need("Group[@name='battery']//PartDraw[1]/Arc")
+        for (coordinate in listOf("centerX", "centerY", "width", "height", "startAngle", "endAngle", "direction")) {
+            assertEquals(track.attr(coordinate), backing.attr(coordinate), coordinate)
+        }
+        val backingStroke = backing.need("Stroke")
+        val trackStroke = track.need("Stroke")
+        assertEquals("ROUND", backingStroke.attr("cap"))
+        assertEquals(8.0, backingStroke.attr("thickness").toDouble() - trackStroke.attr("thickness").toDouble(), 0.001)
+    }
+
+    @Test fun modeAndMetalBackgroundAreSeparateEditorSettings() {
         val settings = face.need("UserConfigurations")
+        val mode = settings.need("ListConfiguration[@id='orbitDisplayMode']")
+        assertEquals("normal", mode.attr("defaultValue"))
+        assertEquals(listOf("normal", "custom"), mode.all("ListOption").map { it.attr("id") })
         val style = settings.need("ListConfiguration[@id='originalMetalBackground']")
         assertEquals("off", style.attr("defaultValue"))
-        assertEquals("orbit_style_normal", style.need("ListOption[@id='off']").attr("displayName"))
-        style.need("ListOption[@id='custom']")
+        assertEquals("orbit_metal_off", style.need("ListOption[@id='off']").attr("displayName"))
+        assertEquals(emptyList(), style.all("ListOption[@id='custom']"))
         val finishes = style.all("ListOption[starts-with(@id,'metal_')]")
         assertTrue(finishes.isNotEmpty())
         val background = face.need("Scene/Group[@name='original-metal-background']/Condition")
@@ -66,11 +83,37 @@ class OrbitPresentationTest {
             assertTrue("\"${finish.attr("id")}\"" in gate)
         }
         val custom = face.need("Scene/PartDraw[@name='custom-color-background']")
-        assertTrue("\"custom\"" in custom.need("Transform[@target='alpha']").attr("value"))
+        val visibility = custom.need("Transform[@target='alpha']").attr("value")
+        assertContains(visibility, "[CONFIGURATION.orbitDisplayMode] == \"custom\"")
+        assertContains(visibility, "[CONFIGURATION.originalMetalBackground] == \"off\"")
         for (id in listOf("primary", "secondary", "tertiary")) {
             val color = settings.need("ColorConfiguration[@id='$id']")
             assertEquals("70", color.attr("defaultValue"))
             assertTrue("#FFFF5F0D" in color.need("ColorOption[@id='70']").attr("colors"))
         }
+    }
+
+    @Test fun curvedComplicationBackingsAreContinuousInEveryMode() {
+        val backings = face.all("Scene/ComplicationSlot[@slotId='4' or @slotId='5']//Group[contains(@name,'-background')]")
+        assertEquals(4, backings.size)
+        for (backing in backings) {
+            assertEquals(1, backing.all("PartDraw/Arc").size)
+            assertTrue(backing.all(".//Line").isEmpty(), backing.attr("name"))
+            assertContains(backing.need("Transform[@target='tintColor']").attr("value"), "#FF000000")
+        }
+    }
+
+    @Test fun metallicProgressUsesOpaqueBlackTracksAndOneSolidAccent() {
+        val scene = face.need("Scene")
+        val track = scene.need("Group[@name='outer-upper_left-available-track']/PartDraw[@name='progress-track']")
+        assertContains(track.need("Transform[@target='alpha']").attr("value"), "? 255 : 77")
+        assertContains(track.need("Arc/Stroke/Transform[@target='color']").attr("value"), "#FF000000")
+        val gap = scene.need("ComplicationSlot[@slotId='7']/Complication[@type='RANGED_VALUE']/Group[@name='outer-upper_right-gap']")
+        assertContains(gap.need("PartDraw[@name='remainder-after-progress']/Arc/Stroke/Transform[@target='color']").attr("value"), "#FF000000")
+        assertContains(gap.need("PartDraw[@name='filled-progress']/Arc/Stroke/Transform[@target='color']").attr("value"), "[REFERENCE.orbitMetalInk]")
+        assertContains(gap.need("PartDraw[@name='filled-progress-local-gradient']/Transform[@target='alpha']").attr("value"), "[CONFIGURATION.originalMetalBackground] == \"off\"")
+        val steps = gap.parentNode as org.w3c.dom.Element
+        assertContains(steps.need("PartText//Font/Transform[@target='color']").attr("value"), "[REFERENCE.orbitMetalInk]")
+        assertContains(steps.need("Group[@name='step-icon-theme-ink']//Fill/Transform[@target='color']").attr("value"), "[REFERENCE.orbitMetalInk]")
     }
 }

@@ -5,41 +5,19 @@ if (orbitWff5) {
     layout.buildDirectory.set(layout.projectDirectory.dir("build/wff5"))
 }
 
-// Keep the same face and saved option IDs on API 36. API 37 adds nested editor settings.
+// Reuse the same rendering and option IDs. API 37 adds conditional editor settings.
 val wff5Resources = layout.buildDirectory.dir("generated/orbit-wff5/res")
 val generateOrbitWff5Resources =
     tasks.register<Sync>("generateOrbitWff5Resources") {
         val paletteNames = listOf("primary", "secondary", "tertiary")
-        val orange = listOf("#FFFFCCB1", "#FFFF935C", "#FFFF5F0D")
-        val custom = "[CONFIGURATION.originalMetalBackground] == &quot;custom&quot;"
-        val paletteSources =
-            paletteNames.flatMap { palette ->
-                orange.mapIndexed { index, color ->
-                    val setting = "[CONFIGURATION.$palette.$index]"
-                    val reference = "orbit${palette.replaceFirstChar(Char::uppercaseChar)}$index"
-                    Triple(setting, reference, color)
-                }
-            }
-        val declarations =
-            paletteSources.joinToString("") { (setting, reference, color) ->
-                """<PartDraw name="$reference" width="1" height="1" x="0" y="0" tintColor="$color">""" +
-                    """<Transform target="tintColor" value="$custom ? $setting : $color"/>""" +
-                    """<Reference name="$reference" source="tintColor" defaultValue="$color"/>""" +
-                    """<Rectangle width="1" height="1" x="0" y="0"><Fill color="#01000000"/></Rectangle></PartDraw>"""
-            }
-        inputs.property("paletteDeclarations", declarations)
+        inputs.property("customModeSettings", paletteNames)
         into(wff5Resources)
         from("src/main/res") {
             filesMatching("raw/watchface.xml") {
                 filter { line: String ->
-                    var result = line
-                    paletteSources.forEach { (setting, reference, _) ->
-                        result = result.replace(setting, "[REFERENCE.$reference]")
+                    line.replace(Regex("""<ListOption\b(?=[^>]*\bdisplayName="orbit_style_custom")[^>]*?\s*/>""")) {
+                        it.value.dropLast(2).trimEnd() + """ childSettingIds="${paletteNames.joinToString(" ")}"/>"""
                     }
-                    result
-                        .replace(Regex("""<ListOption\b(?=[^>]*\bdisplayName="orbit_style_custom")[^>]*?\s*/>""")) {
-                            it.value.dropLast(2).trimEnd() + """ childSettingIds="${paletteNames.joinToString(" ")}"/>"""
-                        }.replace(Regex("""<Scene\b[^>]*>""")) { it.value + declarations }
                 }
             }
         }

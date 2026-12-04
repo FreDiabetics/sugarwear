@@ -190,10 +190,12 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
             val indices = arcBand(242.0, 32.0, 169.0, 374.0)
             val minuteMarks = band(221.0, 252.0)
             val battery = arcBand(61.0, 10.0, 94.0, 266.0)
+            val accent = EditorArea("accent", slots.drop(3) + listOf(graph, minuteMarks, background))
             mapOf(
                 "apexHands" to EditorArea("hands", listOf(handSweep, secondSweep)),
                 "secondSweep" to EditorArea("seconds", listOf(secondSweep)),
-                "primary" to EditorArea("accent", slots.drop(3) + listOf(graph, minuteMarks, background)),
+                "primary" to accent,
+                "orbitDisplayMode" to accent,
                 "secondary" to EditorArea("progress_color", slots.take(4) + listOf(graph, battery)),
                 "tertiary" to EditorArea("indices_seconds", listOf(indices, secondSweep, slots[3], box(424.0, 230.0, 62.0, 42.0))),
                 "outer_progress_upper_left" to EditorArea("upper_left", listOf(slots[0])),

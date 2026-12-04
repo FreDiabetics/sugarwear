@@ -215,7 +215,7 @@ class StandaloneBuildTest {
                     val gapGroup = ranged.need("Group[@name='outer-$position-cgm-gap']")
                     val remaining = gapGroup.need("PartDraw[@name='remaining-after']")
                     assertEquals(
-                        "$stepExpression > 0 && $stepExpression < 10 ? 77 : 0",
+                        "$stepExpression > 0 && $stepExpression < 10 ? ${remainingTrackAlpha(name)} : 0",
                         remaining.need("Transform[@target='alpha']").attr("value"),
                     )
                     assertEquals(
@@ -286,7 +286,7 @@ class StandaloneBuildTest {
                 val end = rail.attr("endAngle").toDouble()
                 val step = (end - start.toDouble()) / 10
                 val boundary = "($start + $step * $age)"
-                assertTrue(remaining.need("Transform[@target='alpha']").attr("value").startsWith("$ageBranch($age < 10 ? 77 : 0) : ("))
+                assertTrue(remaining.need("Transform[@target='alpha']").attr("value").startsWith("$ageBranch($age < 10 ? ${remainingTrackAlpha(name)} : 0) : ("))
                 assertTrue(filled.need("Transform[@target='alpha']").attr("value").startsWith("$ageBranch($age > 0 ? 255 : 0) : ("))
                 assertTrue(rail.need("Transform[@target='startAngle']").attr("value").startsWith("$ageBranch($boundary + ($age == 0 ? 0 : $halfGap)) : ("))
                 assertTrue(filled.need("Arc/Transform[@target='startAngle']").attr("value").startsWith("$ageBranch($start) : ("))
@@ -355,7 +355,7 @@ class StandaloneBuildTest {
                 if (apex) {
                     listOf("handStyle", "secondStyle", "complicationColorStyle", "materialAccent", "materialSubTheme", "indexColorAreas", "indexInk")
                 } else {
-                    listOf("originalMetalBackground", "apexHands", "secondSweep", "primary", "secondary", "tertiary")
+                    listOf("orbitDisplayMode", "originalMetalBackground", "apexHands", "secondSweep", "primary", "secondary", "tertiary")
                 }
             assertEquals(first, order.take(first.size))
             val gauges = if (apex) listOf("upper_left", "upper_right", "lower_left", "lower_right") else listOf("upper_left", "upper_right", "lower_right")
@@ -377,6 +377,13 @@ class StandaloneBuildTest {
             }
         }
     }
+
+    private fun remainingTrackAlpha(face: String): String =
+        if (face == "orbit") {
+            """(!([CONFIGURATION.originalMetalBackground] == "off" || [CONFIGURATION.originalMetalBackground] == "custom") ? 255 : 77)"""
+        } else {
+            "77"
+        }
 
     @Test fun codefreeVerifierAcceptsResourcesAndRejectsDex() {
         val apk = Files.createTempDirectory("codefree-vigil").resolve("vigil.apk")

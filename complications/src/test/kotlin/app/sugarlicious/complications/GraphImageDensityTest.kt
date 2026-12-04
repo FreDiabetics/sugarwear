@@ -39,6 +39,28 @@ class GraphImageDensityTest {
     }
 
     @Test
+    fun `only the native Orbit graph omits its threshold labels`() {
+        val native = Robolectric.buildService(NativeOrbitGraphComplication::class.java).create().get()
+        val nativeData = native.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData
+        val nativeGraph = (requireNotNull(nativeData.monochromaticImage).image.loadDrawable(native) as BitmapDrawable).bitmap
+        val orbit = Robolectric.buildService(OrbitGlucoseGraphComplication::class.java).create().get()
+        val standaloneData = orbit.getPreviewData(ComplicationType.SMALL_IMAGE) as SmallImageComplicationData
+        val standaloneGraph = (standaloneData.smallImage.image.loadDrawable(orbit) as BitmapDrawable).bitmap
+
+        fun hasLabelInk(bitmap: Bitmap): Boolean =
+            (0 until bitmap.height).any { y ->
+                // Guides span the full width; only labels draw outside the plot on the right.
+                val guideAlpha = Color.alpha(bitmap.getPixel(0, y))
+                (bitmap.width * 9 / 10 until bitmap.width - 1).any { x -> Color.alpha(bitmap.getPixel(x, y)) > guideAlpha }
+            }
+
+        assertTrue("The standalone Orbit complication retains its labels", hasLabelInk(standaloneGraph))
+        assertTrue("The built-in Orbit complication omits its labels", !hasLabelInk(nativeGraph))
+        assertTrue("The built-in Orbit complication retains its guides", (0 until nativeGraph.height).any { Color.alpha(nativeGraph.getPixel(0, it)) > 0 })
+        assertTrue("The built-in Orbit complication retains its data points", whitePixels(nativeGraph) > 0)
+    }
+
+    @Test
     fun `fixed size graph bitmap does not magnify dots when device density increases`() {
         try {
             val normal = whitePixels(preview("mdpi"))
