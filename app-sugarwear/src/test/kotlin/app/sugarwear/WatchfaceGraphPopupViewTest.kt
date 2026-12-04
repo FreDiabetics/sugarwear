@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
 import android.os.Looper
+import androidx.compose.ui.geometry.Rect
 import androidx.test.core.app.ApplicationProvider
 import app.sugarlicious.complications.COMPLICATION_CGM_THRESHOLD_PREFERENCES
 import app.sugarlicious.model.CgmThresholds
@@ -27,6 +28,22 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WatchfaceGraphPopupViewTest {
+    @Test
+    fun `popup returns to the small graph on each face including the inset ApeX layout`() {
+        fun bounds(link: String): Rect {
+            val target = requireNotNull(GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/$link")))
+            return graphPopupComplicationBounds(target, 512f, 512f)
+        }
+
+        assertEquals(Rect(91f, 91f, 421f, 244f), bounds("orbit?color=FFFFFFFF"))
+        assertEquals(Rect(91f, 91f, 421f, 188f), bounds("apex?color=FFFFFFFF"))
+        val inset = bounds("apex?color=FFFFFFFF&inset=1")
+        assertEquals(256f, inset.center.x, 0.001f)
+        assertEquals(105.85f, inset.top, 0.001f)
+        assertEquals(300.3f, inset.width, 0.001f)
+        assertEquals(88.27f, inset.height, 0.001f)
+    }
+
     @Test
     fun `editor colors use popup range settings while guide lines use display thresholds`() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()

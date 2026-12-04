@@ -174,9 +174,11 @@ class ApexProgressPresentationTest {
 
     @Test fun `ApeX popup opens with the same range colors as the small graph`() {
         val tap = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='native-graph-popup-tap']")
-        val links = tap.all(".//Launch")
-        assertEquals(1, links.size)
-        assertEquals("app://sugarwear.watchface-graph/apex?color=FFFFFFFF&low=FFFF4137&high=FFFEBA18", links.single().attr("target"))
+        val url = "app://sugarwear.watchface-graph/apex?color=FFFFFFFF&low=FFFF4137&high=FFFEBA18"
+        val insetScale = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='inset-complication']/Transform[@target='scaleX']").attr("value")
+        assertEquals("($insetScale) != 1", tap.need("Condition/Expressions/Expression[@name='apex_graph_popup_inset']").textContent)
+        assertEquals("$url&inset=1", tap.need("Condition/Compare[@expression='apex_graph_popup_inset']/PartDraw/Launch").attr("target"))
+        assertEquals(url, tap.need("Condition/Default/PartDraw/Launch").attr("target"))
     }
 
     private fun length(tick: Element): Double {

@@ -39,5 +39,13 @@ internal fun configureApexGraphBands(face: Element) {
     val launch = tap.need(".//PartDraw[Launch]")
     tap.appendChild(launch)
     tap.one("Condition")?.remove()
-    launch.need("Launch").set("target" to "app://sugarwear.watchface-graph/apex?color=FFFFFFFF&low=${RED.drop(1)}&high=${YELLOW.drop(1)}")
+    val url = "app://sugarwear.watchface-graph/apex?color=FFFFFFFF&low=${RED.drop(1)}&high=${YELLOW.drop(1)}"
+    launch.need("Launch").set("target" to url)
+    val insetScale = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='inset-complication']/Transform[@target='scaleX']").attr("value")
+    val popupLayout = tap.add("Condition")
+    popupLayout.add("Expressions").add("Expression", "name" to "apex_graph_popup_inset").textContent = "($insetScale) != 1"
+    val insetLaunch = launch.copy()
+    insetLaunch.need("Launch").set("target" to "$url&inset=1")
+    popupLayout.add("Compare", "expression" to "apex_graph_popup_inset").appendChild(insetLaunch)
+    popupLayout.add("Default").appendChild(launch)
 }
