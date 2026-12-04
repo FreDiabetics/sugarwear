@@ -310,7 +310,7 @@ class StandaloneBuildTest {
             val markers = groups.flatMap { it.all("PartDraw[@name='value-indicator' or @name='cgm-value-indicator']/Ellipse") }
             val diameter = if (name == "apex") "20.984" else "19.528"
             val stroke = if (name == "apex") "4.964" else "4.506"
-            assertEquals(if (name == "apex") 7 else 6, markers.size)
+            assertEquals(if (name == "apex") 14 else 6, markers.size)
             for (marker in markers) {
                 assertEquals(diameter, marker.attr("width"))
                 assertEquals(diameter, marker.attr("height"))
@@ -332,11 +332,11 @@ class StandaloneBuildTest {
             val configs = face.need("UserConfigurations")
             val order = configs.all("*[@id]").map { it.attr("id") }
             val apex = name == "apex"
-            val first = if (apex) listOf("handStyle", "secondStyle", "materialAccent", "materialSubTheme", "indexInk") else listOf("apexHands", "secondSweep", "primary", "secondary", "tertiary")
-            assertEquals(first, order.take(5))
+            val first = if (apex) listOf("handStyle", "secondStyle", "complicationColorStyle", "materialAccent", "materialSubTheme", "indexColorAreas", "indexInk") else listOf("apexHands", "secondSweep", "primary", "secondary", "tertiary")
+            assertEquals(first, order.take(first.size))
             val gauges = if (apex) listOf("upper_left", "upper_right", "lower_left", "lower_right") else listOf("upper_left", "upper_right", "lower_right")
-            assertEquals(gauges.map { "outer_progress_$it" }, order.drop(5).take(gauges.size))
-            assertEquals("progressGradient", order[5 + gauges.size])
+            assertEquals(gauges.map { "outer_progress_$it" }, order.drop(first.size).take(gauges.size))
+            assertEquals("progressGradient", order[first.size + gauges.size])
             assertEquals("FALSE", configs.need("BooleanConfiguration[@id='progressGradient']").attr("defaultValue"))
             assertTrue(order.none { it in setOf("arcContent", "weatherLaunch", "progressBars", "glucoseColor", "batteryIndicator", "secondsMotion") })
             val graph = face.need("Scene/ComplicationSlot[@slotId='${if (apex) 7 else 8}']")

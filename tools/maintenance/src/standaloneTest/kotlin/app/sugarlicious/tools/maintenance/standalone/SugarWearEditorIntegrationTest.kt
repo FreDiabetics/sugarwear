@@ -78,7 +78,7 @@ class SugarWearEditorIntegrationTest {
         }
     }
 
-    @Test fun `native graph tap binds every configured color pair to its existing deep link`() {
+    @Test fun `Orbit graph tap binds every configured color pair to its existing deep link`() {
         val rgb = Regex("colorRgb\\((\\d+),(\\d+),(\\d+)\\)")
 
         fun String.colors() =
@@ -94,7 +94,7 @@ class SugarWearEditorIntegrationTest {
                                 .uppercase()
                         }
                 }.toList()
-        for (module in listOf("apex", "orbit")) {
+        for (module in listOf("orbit")) {
             val face = parseXml(watchfaces.resolve("$module/src/main/res/raw/watchface.xml"))
             val popup = face.need("Scene//Group[@name='native-graph-popup-tap']/Condition")
             val primary = popup.all("Compare")

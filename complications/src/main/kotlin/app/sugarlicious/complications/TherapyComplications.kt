@@ -58,6 +58,7 @@ import app.sugarlicious.uishared.SharedWearCgmGraphInput
 import app.sugarlicious.uishared.SharedWearCgmGraphPalette
 import app.sugarlicious.uishared.SharedWearCgmGraphRenderer
 import app.sugarlicious.uishared.SharedWearCgmGraphStyle
+import app.sugarlicious.uishared.WatchfaceGraphLayer
 import kotlinx.coroutines.flow.first
 
 enum class ProviderKind {
@@ -399,19 +400,27 @@ abstract class TherapyComplicationService(
             kind == ProviderKind.GRAPH ||
             kind == ProviderKind.GRAPH_LARGE
         ) {
+            val nativeGraph = kind == ProviderKind.GRAPH && type == ComplicationType.LONG_TEXT
+            val apexBands = nativeGraph && graphProfile == WatchfaceGraphProfile.APEX
             // Keep all dots in the primary image. Some WFF transitions restore this image
             // without the small-image layer that provides the in-range tint.
             val rangeBitmap =
-                if (kind == ProviderKind.GRAPH && type == ComplicationType.LONG_TEXT) {
+                if (nativeGraph && !apexBands) {
                     createGraphBitmap(graphProfile.width, graphProfile.height)
                 } else {
                     null
                 }
-            val bitmap = renderImage(state = therapyState, kind = kind, now = now, rangeBitmap = rangeBitmap)
+            val bitmap = renderImage(state = therapyState, kind = kind, now = now, rangeBitmap = rangeBitmap, apexBands = apexBands)
             // The WFF runtime persists bitmap icons across visibility changes; TYPE_DATA icons
             // render initially but cannot be serialized by the watchface image cache.
             val icon = Icon.createWithBitmap(bitmap)
             return when {
+                apexBands ->
+                    LongTextComplicationData
+                        .Builder(PlainComplicationText.Builder(if (previewMode) "full" else WatchfaceHandsOpacity.text(this, graphProfile)).build(), description)
+                        .setTitle(PlainComplicationText.Builder("ApexGraphBands").build())
+                        .setMonochromaticImage(MonochromaticImage.Builder(icon).setAmbientImage(icon).build())
+                        .build()
                 rangeBitmap != null ->
                     LongTextComplicationData
                         .Builder(PlainComplicationText.Builder(if (previewMode) "full" else WatchfaceHandsOpacity.text(this, graphProfile)).build(), description)
@@ -691,10 +700,11 @@ abstract class TherapyComplicationService(
         kind: ProviderKind,
         now: Long,
         rangeBitmap: Bitmap?,
+        apexBands: Boolean = false,
     ): Bitmap {
         val valueOnly = kind == ProviderKind.GLUCOSE_IMAGE
         val (width, height) = complicationImageSize(kind, graphProfile)
-        val bitmap = createGraphBitmap(width, height)
+        val bitmap = createGraphBitmap(width, if (apexBands) height * 3 else height)
         val canvas = Canvas(bitmap)
 
         val glucose = state?.glucose
@@ -718,6 +728,7 @@ abstract class TherapyComplicationService(
             windowMs = windowMs,
             watchface = kind == ProviderKind.GRAPH,
             inRangeCanvas = rangeBitmap?.let(::Canvas),
+            apexBands = apexBands,
         )
         return bitmap
     }
@@ -770,9 +781,10 @@ abstract class TherapyComplicationService(
         windowMs: Long,
         watchface: Boolean,
         inRangeCanvas: Canvas?,
+        apexBands: Boolean,
     ) {
         val width = canvas.width
-        val thresholds = DirectToWatchPreferences.thresholds(this)
+        val thresholds = if (apexBands) readCgmThresholds() else DirectToWatchPreferences.thresholds(this)
         val timeWindow = standardWearGraphWindow(now, windowMs)
         val samples =
             buildList {
@@ -793,22 +805,42 @@ abstract class TherapyComplicationService(
                 }
             }
         if (watchface) {
-            app.sugarlicious.uishared.WatchfaceCgmGraphRenderer.render(
-                canvas,
-                width,
-                height,
-                samples,
-                timeWindow,
-                thresholds,
-                semicircle = true,
-                dynamicScale = true,
-                displayUnit = DirectToWatchPreferences.glucoseUnit(this),
-                inRangeCanvas = inRangeCanvas,
-                activeIdentity =
-                    app.sugarlicious.model.CgmGraphHistoryPresentation
-                        .identity(state?.glucose) ?: app.sugarlicious.model.CgmGraphHistoryPresentation
-                        .latestIdentity(samples),
-            )
+            val displayUnit = DirectToWatchPreferences.glucoseUnit(this)
+            val identity =
+                app.sugarlicious.model.CgmGraphHistoryPresentation
+                    .identity(state?.glucose)
+                    ?: app.sugarlicious.model.CgmGraphHistoryPresentation
+                        .latestIdentity(samples)
+            val layers =
+                if (apexBands) {
+                    listOf(WatchfaceGraphLayer.BELOW_RANGE, WatchfaceGraphLayer.IN_RANGE, WatchfaceGraphLayer.ABOVE_RANGE)
+                } else {
+                    listOf(WatchfaceGraphLayer.ALL)
+                }
+            for ((index, layer) in layers.withIndex()) {
+                val saved = canvas.save()
+                try {
+                    canvas.translate(0f, index * height.toFloat())
+                    canvas.clipRect(0, 0, width, height)
+                    app.sugarlicious.uishared.WatchfaceCgmGraphRenderer.render(
+                        canvas,
+                        width,
+                        height,
+                        samples,
+                        timeWindow,
+                        thresholds,
+                        semicircle = true,
+                        dynamicScale = true,
+                        displayUnit = displayUnit,
+                        inRangeCanvas = inRangeCanvas,
+                        activeIdentity = identity,
+                        layer = layer,
+                        showThresholdLabels = !apexBands,
+                    )
+                } finally {
+                    canvas.restoreToCount(saved)
+                }
+            }
             return
         }
         val colors = readGraphColors()

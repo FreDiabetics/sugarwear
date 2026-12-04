@@ -2,6 +2,7 @@ package app.sugarlicious.tools.maintenance.standalone
 
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
+import app.sugarlicious.tools.maintenance.watchface.complicationArtwork
 import app.sugarlicious.tools.maintenance.watchface.need
 import app.sugarlicious.tools.maintenance.watchface.parseXml
 import org.w3c.dom.Element
@@ -18,7 +19,7 @@ class ApexProgressPresentationTest {
 
     @Test fun `delta ticks extend evenly from a short center and highlight signed zero`() {
         val groups = face.all("Scene/ComplicationSlot[@slotId='10']//Group[starts-with(@name,'outer-upper_left') and PartDraw/Line]")
-        assertEquals(2, groups.size)
+        assertEquals(4, groups.size)
         for (group in groups) {
             val markers = (0..12).map { group.need("PartDraw[@name='delta-tick-$it']") }
             val lengths = markers.map(::length)
@@ -34,15 +35,16 @@ class ApexProgressPresentationTest {
             val inactiveAlpha = if (group.attr("name").endsWith("-cgm-ticks")) 0 else 77
             assertTrue(centerAlpha.endsWith("== 0 ? 255 : $inactiveAlpha"))
             markers.forEach { marker ->
-                val overlay = group.need("PartDraw[@name='${marker.attr("name")}-local-gradient']")
-                assertEquals(length(marker), length(overlay), 0.001)
+                group.all("PartDraw[@name='${marker.attr("name")}-local-gradient']").forEach { overlay ->
+                    assertEquals(length(marker), length(overlay), 0.001)
+                }
             }
         }
     }
 
     @Test fun `battery and steps use a short run followed by medium and long ticks`() {
         val groups = face.all("Scene/ComplicationSlot[@slotId='1']/Complication//Group[@name='outer-upper_right-ticks']")
-        assertEquals(2, groups.size)
+        assertEquals(4, groups.size)
         for (group in groups) {
             val lengths = (0..9).map { length(group.need("PartDraw[@name='tick-$it']")) }
             for (length in lengths.take(8)) assertEquals(10.24, length, 0.001)
@@ -74,12 +76,41 @@ class ApexProgressPresentationTest {
         assertTrue("ApexGlucoseTarget\") ? #FF14DC6F" in curve)
         assertTrue("ApexGlucoseHigh\") ? #FFFEBA18" in curve)
         assertTrue("ApexGlucoseUnavailable\") ? #FF9E9E9E" in curve)
-        assertTrue(curve.startsWith("[CONFIGURATION.complicationColorStyle] == \"normal\""))
+        val normalOutline = slot.need("Complication[@type='RANGED_VALUE']//Compare/Group[@name='apex-normal-palette']/PartDraw[@name='apex-inner-outline']/Arc/Stroke/Transform")
+        assertEquals(curve, normalOutline.attr("value"))
+    }
+
+    @Test fun `each Apex complication type chooses a complete palette before reading provider data`() {
+        val face = face
+        for (content in face.all("Scene/ComplicationSlot[@isCustomizable='TRUE']/Complication[@type='SHORT_TEXT' or @type='RANGED_VALUE' or @type='GOAL_PROGRESS']")) {
+            val mode = content.need("Group[@name='inset-complication']/Group[@name='complication-origin']/Condition[Expressions/Expression[@name='apex_normal_palette']]")
+            assertEquals("[CONFIGURATION.complicationColorStyle] == \"normal\"", mode.need("Expressions/Expression").textContent)
+            val normal = mode.need("Compare/Group[@name='apex-normal-palette']")
+            val custom = mode.need("Default/Group[@name='apex-user-palette']")
+            assertTrue(
+                normal.all(".//*[@color or @tintColor or @value]").none { node ->
+                    listOf("materialAccent", "materialSubTheme", "indexInk").any { id ->
+                        listOf("color", "tintColor", "value").any { node.attr(it).contains("[CONFIGURATION.$id") }
+                    }
+                },
+            )
+            assertTrue(custom.all(".//Transform[contains(@value, 'ApexGlucoseHigh') and @target='color']").isEmpty())
+        }
+    }
+
+    @Test fun `Apex background patterns are white inside their original footprint`() {
+        for (name in listOf("background-web", "background-target")) {
+            val pattern = face.need(".//Group[@name='$name']")
+            val extent = pattern.need("PartDraw/Ellipse[@width='340' and @height='340']")
+            assertEquals("86", extent.attr("x"))
+            assertEquals("86", extent.attr("y"))
+            assertTrue(pattern.all(".//Stroke").all { it.attr("color") == "#FFFFFFFF" })
+        }
     }
 
     @Test fun `UV marks use their own scale and leave the stepped battery profile available`() {
         val face = face
-        val content = face.need("Scene/ComplicationSlot[@slotId='1']/Complication[@type='RANGED_VALUE']")
+        val content = face.need("Scene/ComplicationSlot[@slotId='1']/Complication[@type='RANGED_VALUE']").complicationArtwork()
         val uv = content.need(".//Group[@name='apex-uv-ticks']")
         val markers = uv.all("PartDraw[Line]")
         assertEquals(10, markers.size)
@@ -90,6 +121,20 @@ class ApexProgressPresentationTest {
         assertTrue("!= \"U\"" in uvVisibility)
         assertTrue(uv.all("PartDraw/Arc").isEmpty())
         assertEquals(10, content.all(".//Group[@name='outer-upper_right-ticks']/PartDraw[Line and not(contains(@name,'local-gradient'))]").size)
+    }
+
+    @Test fun `graph uses three fixed range inks in both watchface modes`() {
+        val graph = face.need("Scene/ComplicationSlot[@slotId='7']//Compare[@expression='apex_graph_bands']")
+        val slices = graph.all("Group/PartImage")
+        assertEquals(listOf("#FFFF4137", "#FFFFFFFF", "#FFFEBA18"), slices.map { it.attr("tintColor") })
+        assertEquals(listOf("0", "-97", "-194"), slices.map { it.attr("y") })
+    }
+
+    @Test fun `ApeX popup opens with the same range colors as the small graph`() {
+        val tap = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='native-graph-popup-tap']")
+        val links = tap.all(".//Launch")
+        assertEquals(1, links.size)
+        assertEquals("app://sugarwear.watchface-graph/apex?color=FFFFFFFF&low=FFFF4137&high=FFFEBA18", links.single().attr("target"))
     }
 
     private fun length(tick: Element): Double {

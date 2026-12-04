@@ -36,15 +36,16 @@ internal fun configureApexUvTicks(face: Element) {
         line.setTickLength(if (bandBoundary) 15.0 else 10.24)
         val stroke = line.need("Stroke")
         stroke.one("Transform[@target='color']")?.remove()
-        val hue =
-            when (index) {
-                in 0..2 -> GREEN
-                3, 4 -> YELLOW
-                5, 6 -> ORANGE
-                7, 8 -> RED
-                else -> PINK
-            }
-        stroke.add("Transform", "target" to "color", "value" to "$APEX_NORMAL_STYLE ? $hue : [CONFIGURATION.materialAccent.0]")
+        stroke.set("color" to "[CONFIGURATION.materialAccent.0]")
     }
     content.insertBefore(uv, regular.nextSibling)
 }
+
+internal fun apexUvColor(index: Int): String =
+    when (index) {
+        in 0..2 -> GREEN
+        3, 4 -> YELLOW
+        5, 6 -> ORANGE
+        7, 8 -> RED
+        else -> PINK
+    }

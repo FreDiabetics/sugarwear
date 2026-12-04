@@ -12,6 +12,7 @@ class ApexInnerComplicationsTest {
     fun shortTextCentersTheCompactProviderIconAboveTheValue() {
         for (id in listOf("4", "5", "6")) {
             val slot = face.need("Scene/ComplicationSlot[@slotId='$id']")
+            val bounds = slot.need("BoundingOval")
             val short = slot.need("Complication[@type='SHORT_TEXT']").complicationArtwork()
             val icon = short.need("PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
             assertEquals("0", icon.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
@@ -29,11 +30,11 @@ class ApexInnerComplicationsTest {
                 val iconCenter = icon.attr("x").toInt() + icon.attr("width").toInt() / 2.0
                 val textCenter = withIcon.attr("x").toInt() + withIcon.attr("width").toInt() / 2.0
                 assertTrue(kotlin.math.abs(iconCenter - textCenter) <= 0.5)
-                assertTrue(kotlin.math.abs(iconCenter - slot.attr("width").toInt() / 2.0) <= 0.5)
+                assertTrue(kotlin.math.abs(iconCenter - bounds.attr("width").toInt() / 2.0) <= 0.5)
                 val title = short.need("Condition[last()]//Condition/Default/PartText")
                 val iconCenterY = icon.attr("y").toInt() + icon.attr("height").toInt() / 2.0
                 val titleCenterY = title.attr("y").toInt() + title.attr("height").toInt() / 2.0
-                val expectedY = if (id == "6") titleCenterY * slot.attr("height").toInt() / 123.0 else titleCenterY
+                val expectedY = if (id == "6") titleCenterY * bounds.attr("height").toInt() / 123.0 else titleCenterY
                 assertTrue(kotlin.math.abs(iconCenterY - expectedY) <= 1.0)
                 assertEquals(plain.attr("y"), withIcon.attr("y"))
                 assertEquals(plain.attr("height"), withIcon.attr("height"))
@@ -65,7 +66,12 @@ class ApexInnerComplicationsTest {
             val slot = face.need("Scene/ComplicationSlot[@slotId='$id']")
             assertEquals(listOf("RANGED_VALUE", "SHORT_TEXT", "EMPTY"), slot.attr("supportedTypes").split(' '))
             assertEquals(listOf("SHORT_TEXT", "RANGED_VALUE", "EMPTY"), slot.all("Complication").map { it.attr("type") })
-            assertEquals(policy.take(4), listOf("x", "y", "width", "height").map(slot::attr))
+            val bounds = slot.need("BoundingOval")
+            for ((offset, axis) in listOf("x", "y").withIndex()) {
+                assertEquals(policy[offset].toInt(), slot.attr(axis).toInt() + bounds.attr(axis).toInt())
+                assertTrue(bounds.attr(axis).toInt() >= 10)
+            }
+            assertEquals(policy.subList(2, 4), listOf("width", "height").map(bounds::attr))
             assertEquals(policy[4], slot.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
             assertTrue(slot.need("DefaultProviderPolicy").attr("primaryProvider").endsWith("." + policy[5]))
             assertEquals(policy[6], slot.need("DefaultProviderPolicy").attr("primaryProviderType"))
@@ -83,7 +89,7 @@ class ApexInnerComplicationsTest {
                         listOf(200, 250, 260, 300, 350, 400).all { "[COMPLICATION.RANGED_VALUE_MAX] == $it" in transform.attr("value") }
                 },
             )
-            assertTrue(image.attr("y").toInt() + image.attr("height").toInt() <= slot.attr("height").toInt())
+            assertTrue(image.attr("y").toInt() + image.attr("height").toInt() <= bounds.attr("height").toInt())
         }
     }
 }

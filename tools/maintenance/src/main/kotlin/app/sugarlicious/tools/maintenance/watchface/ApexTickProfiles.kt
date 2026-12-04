@@ -10,7 +10,7 @@ private const val DELTA_CENTER = 6
 private const val GRADIENT_SUFFIX = "-local-gradient"
 
 internal fun configureApexTickProfiles(face: Element) {
-    val groups = face.all("Scene/ComplicationSlot//Group[starts-with(@name,'outer-') and PartDraw/Line]")
+    val groups = face.all("Scene/ComplicationSlot//Group[starts-with(@name,'outer-') and PartDraw/Line and not(ancestor::Compare[@expression='$APEX_PALETTE_EXPRESSION'])]")
     for (group in groups) {
         val name = group.attr("name")
         for (tick in group.all("PartDraw[Line and not(contains(@name,'$GRADIENT_SUFFIX'))]")) {

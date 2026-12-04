@@ -103,14 +103,29 @@ class ApeXOrbitPresentationTest {
         assertEquals("[CONFIGURATION.indexStyle] == \"1\" ? 255 : 0", additional.need("Transform[@target='alpha']").attr("value"))
     }
 
-    @Test fun `ApeX minute marks follow the index color and the default dots stay gray`() {
+    @Test fun `ApeX outer indices and minute dots use the selected light shade including white`() {
         val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
         val dots = face.need("Scene//Group[@name='minute-dots']")
-        assertEquals(
-            "[CONFIGURATION.indexInk.0] == colorRgb(255, 255, 255) ? colorRgb(97, 100, 106) : [CONFIGURATION.indexInk.0]",
-            dots.need("Transform[@target='tintColor']").attr("value"),
-        )
+        val options = face.need("UserConfigurations/ListConfiguration[@id='indexColorAreas']").all("ListOption")
+        assertEquals(listOf("plain", "large", "outer", "both"), options.map { it.attr("id") })
+        val smallInk = dots.need("Transform[@target='tintColor']").attr("value")
+        assertTrue(smallInk.endsWith("? [CONFIGURATION.indexInk.1] : #FF61646A"))
+        assertTrue("!= #FFFFFFFF" !in smallInk)
         assertTrue(dots.all("PartDraw/Ellipse/Fill").all { it.attr("color") == "#FFFFFFFF" })
-        assertEquals("[CONFIGURATION.indexInk.0]", face.need("Scene/Group[@name='fixed-outer-indices']").attr("tintColor"))
+        val large = face.need("Scene//PartImage[@name='numeric-dial']/Transform[@target='tintColor']").attr("value")
+        assertTrue("[CONFIGURATION.indexInk.2]" in large && "== \"large\"" in large && "== \"outer\"" !in large)
+        val outer = face.need("Scene/Group[@name='fixed-outer-indices']/Transform[@target='tintColor']").attr("value")
+        assertTrue("[CONFIGURATION.indexInk.1]" in outer && "== \"outer\"" in outer && "== \"large\"" !in outer)
+        assertEquals(outer.substringBefore(" ? "), smallInk.substringBefore(" ? "))
+    }
+
+    @Test fun `ApeX index swatches pair the selected strong color with a lighter shade of the same hue`() {
+        val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
+        val options = face.need("UserConfigurations/ColorConfiguration[@id='indexInk']")
+        val red = options.need("ColorOption[@id='99']").attr("colors").split(' ')
+        assertEquals("#FFFF0F0F", red[2])
+        assertEquals("#FFFF5F5F", red[1])
+        val white = options.need("ColorOption[@id='999']").attr("colors").split(' ')
+        assertEquals(listOf("#FFFFFFFF", "#FFFFFFFF"), white.subList(1, 3))
     }
 }

@@ -30,9 +30,11 @@ internal fun generateSugarWearEditor(root: Path) {
             completeApexOuterIndices(face)
             completeApexMinuteDots(face)
             configureApexTickProfiles(face)
-            configureApexNormalStyle(face)
             configureApexUvTicks(face)
             configureApexCompass(face)
+            configureApexNormalStyle(face)
+            configureApexIndexColors(face)
+            configureApexGraphBands(face)
         }
         if (module == "vigil") writeXml(face, source)
         val resources = if (module == "vigil") root.resolve("watchfaces/vigil/src/wff4/res") else source.parent.parent
@@ -163,6 +165,7 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
                 "materialAccent" to EditorArea("accent", slots.take(6) + listOf(graph, secondSweep, indices)),
                 "materialSubTheme" to EditorArea("detail_color", slots.drop(4) + graph),
                 "indexInk" to EditorArea("indices", listOf(indices)),
+                APEX_INDEX_AREAS to EditorArea("indices", listOf(indices)),
                 "outer_progress_upper_left" to EditorArea("upper_left", listOf(slots[0])),
                 "outer_progress_upper_right" to EditorArea("upper_right", listOf(slots[1])),
                 "outer_progress_lower_left" to EditorArea("lower_left", listOf(slots[2])),
