@@ -44,13 +44,15 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
         val setting = config.attr("id")
         val shared = "apex_option_default_dial"
         val options =
-            config.all("ListOption").map { option ->
-                option to "apex_option_${setting.lowercase()}_${option.attr("id")}"
-            }.filter { (option, individual) ->
-                // The authored compass thumbnail keeps the same lettering on every platform.
-                val authoredCompass = setting == "outerIndexRing" && option.attr("id") == "compass"
-                !authoredCompass && option.attr("icon", individual) in setOf(individual, shared)
-            }
+            config
+                .all("ListOption")
+                .map { option ->
+                    option to "apex_option_${setting.lowercase()}_${option.attr("id")}"
+                }.filter { (option, individual) ->
+                    // The authored compass thumbnail keeps the same lettering on every platform.
+                    val authoredCompass = setting == "outerIndexRing" && option.attr("id") == "compass"
+                    !authoredCompass && option.attr("icon", individual) in setOf(individual, shared)
+                }
         for ((option, individual) in options) {
             val id = option.attr("id")
             val isDefaultDial =
