@@ -109,7 +109,6 @@ class WatchfaceGraphActivity : ComponentActivity() {
         }
     }
 
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!select(intent)) return
