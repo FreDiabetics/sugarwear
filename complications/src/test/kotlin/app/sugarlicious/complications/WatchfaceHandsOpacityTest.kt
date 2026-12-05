@@ -51,9 +51,9 @@ class WatchfaceHandsOpacityTest {
             val base = (data.monochromaticImage!!.image.loadDrawable(service) as android.graphics.drawable.BitmapDrawable).bitmap
             val overlay = (data.smallImage!!.image.loadDrawable(service) as android.graphics.drawable.BitmapDrawable).bitmap
             assertEquals(base.width, overlay.width)
-            assertEquals(base.height, overlay.height)
+            assertEquals(3 * base.height, overlay.height)
             var dotPixels = 0
-            for (y in 0 until overlay.height) {
+            for (y in 0 until base.height) {
                 for (x in 0 until overlay.width) {
                     // Skip antialiasing and the opaque black center of the newest dot.
                     if (overlay.getPixel(x, y) == android.graphics.Color.WHITE) {

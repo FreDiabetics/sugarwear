@@ -43,6 +43,20 @@ internal data class GraphPopupTarget(
                     "/apex" -> WatchfaceGraphProfile.APEX
                     else -> return null
                 }
+            if (profile == WatchfaceGraphProfile.ORBIT && uri.getQueryParameters("style") == listOf("normal")) {
+                val ink = WatchfaceGraphRangeInk.ORBIT_NORMAL
+                val normalInk =
+                    when (uri.queryParameterNames) {
+                        setOf("style") -> ink
+                        setOf("style", "accent") -> {
+                            val accent = uri.getQueryParameters("accent").singleOrNull() ?: return null
+                            if (!opaqueArgb.matches(accent)) return null
+                            ink.copy(guideColor = accent.toLong(16).toInt())
+                        }
+                        else -> return null
+                    }
+                return GraphPopupTarget(profile, Color.WHITE, outlineArgb = Color.WHITE, rangeInk = normalInk)
+            }
             val baseKeys = setOf("color", "inRange", "outline")
             val keys = if (profile == WatchfaceGraphProfile.APEX) baseKeys + setOf("low", "high") else baseKeys
             val parameters = mutableMapOf<String, Int>()

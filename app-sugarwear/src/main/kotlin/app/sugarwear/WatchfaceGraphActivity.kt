@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sugarlicious.complications.ActiveProviderUpdates
 import app.sugarlicious.complications.NativeApexGraphComplication
 import app.sugarlicious.complications.NativeOrbitGraphComplication
+import app.sugarlicious.complications.NativeOrbitLayeredGraphComplication
 import app.sugarlicious.complications.WatchfaceGraphProfile
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -169,6 +170,9 @@ class WatchfaceGraphActivity : ComponentActivity() {
                 else -> return
             }
         ActiveProviderUpdates.request(applicationContext, provider)
+        if (requestedTarget.value?.profile == WatchfaceGraphProfile.ORBIT) {
+            ActiveProviderUpdates.request(applicationContext, NativeOrbitLayeredGraphComplication::class.java)
+        }
     }
 
     private fun select(intent: Intent): Boolean {

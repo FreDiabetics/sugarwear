@@ -9,14 +9,19 @@ if (orbitWff5) {
 val wff5Resources = layout.buildDirectory.dir("generated/orbit-wff5/res")
 val generateOrbitWff5Resources =
     tasks.register<Sync>("generateOrbitWff5Resources") {
-        val paletteNames = listOf("primary", "secondary", "tertiary")
-        inputs.property("customModeSettings", paletteNames)
+        val modeSettings =
+            mapOf(
+                "orbit_style_normal" to "normalAccent",
+                "orbit_style_custom" to "primary secondary tertiary",
+            )
+        val modeOption = Regex("""<ListOption\b(?=[^>]*\bdisplayName="(orbit_style_(?:normal|custom))")[^>]*?\s*/>""")
+        inputs.property("modeSettings", modeSettings)
         into(wff5Resources)
         from("src/main/res") {
             filesMatching("raw/watchface.xml") {
                 filter { line: String ->
-                    line.replace(Regex("""<ListOption\b(?=[^>]*\bdisplayName="orbit_style_custom")[^>]*?\s*/>""")) {
-                        it.value.dropLast(2).trimEnd() + """ childSettingIds="${paletteNames.joinToString(" ")}"/>"""
+                    line.replace(modeOption) {
+                        it.value.dropLast(2).trimEnd() + """ childSettingIds="${modeSettings.getValue(it.groupValues[1])}"/>"""
                     }
                 }
             }

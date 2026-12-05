@@ -8,6 +8,7 @@ import androidx.wear.watchface.complications.data.LongTextComplicationData
 import androidx.wear.watchface.complications.data.PhotoImageComplicationData
 import androidx.wear.watchface.complications.data.SmallImageComplicationData
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,6 +62,48 @@ class GraphImageDensityTest {
     }
 
     @Test
+    fun `native Orbit keeps separate rows for custom ink white dots and tintable guides`() {
+        val service = Robolectric.buildService(NativeOrbitGraphComplication::class.java).create().get()
+        val data = service.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData
+        assertEquals("OrbitGraphAccent", data.title?.getTextAt(service.resources, java.time.Instant.EPOCH).toString())
+        val bitmap = (requireNotNull(data.smallImage).image.loadDrawable(service) as BitmapDrawable).bitmap
+        val profile = WatchfaceGraphProfile.ORBIT
+        assertEquals(profile.width, bitmap.width)
+        assertEquals(profile.height * 3, bitmap.height)
+        val normalDots = profile.height until 2 * profile.height
+        val normalGuides = 2 * profile.height until bitmap.height
+        assertTrue(normalDots.all { y -> Color.alpha(bitmap.getPixel(0, y)) == 0 })
+        assertTrue(normalDots.any { y -> (100..500).any { x -> bitmap.getPixel(x, y) == Color.WHITE } })
+        val guides = normalGuides.filter { y -> bitmap.getPixel(0, y) == Color.WHITE }
+        assertTrue(guides.isNotEmpty())
+        assertEquals(1, guides.zipWithNext().count { (a, b) -> b - a > 1 })
+        assertTrue(normalGuides.all { y -> bitmap.getPixel(0, y) == bitmap.getPixel(bitmap.width / 2, y) })
+    }
+
+    @Test
+    fun `native Orbit keeps its graph when only the persistent monochromatic image is restored`() {
+        val service = Robolectric.buildService(NativeOrbitLayeredGraphComplication::class.java).create().get()
+        val data = service.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData
+        assertEquals("OrbitGraphLayers", data.title?.getTextAt(service.resources, java.time.Instant.EPOCH).toString())
+        assertNull(data.smallImage)
+        val image = requireNotNull(data.monochromaticImage)
+        val bitmap = (image.image.loadDrawable(service) as BitmapDrawable).bitmap
+        val ambient = (requireNotNull(image.ambientImage).loadDrawable(service) as BitmapDrawable).bitmap
+        val profile = WatchfaceGraphProfile.ORBIT
+        assertEquals(profile.width, bitmap.width)
+        assertEquals(profile.height * 4, bitmap.height)
+        assertTrue(bitmap.sameAs(ambient))
+        val dots = 2 * profile.height until 3 * profile.height
+        val guides = 3 * profile.height until bitmap.height
+        assertTrue(dots.all { y -> Color.alpha(bitmap.getPixel(0, y)) == 0 })
+        assertTrue(dots.any { y -> (100..500).any { x -> bitmap.getPixel(x, y) == Color.WHITE } })
+        val whiteGuides = guides.filter { y -> bitmap.getPixel(0, y) == Color.WHITE }
+        assertTrue(whiteGuides.isNotEmpty())
+        assertEquals(1, whiteGuides.zipWithNext().count { (a, b) -> b - a > 1 })
+        assertTrue(guides.all { y -> bitmap.getPixel(0, y) == bitmap.getPixel(bitmap.width / 2, y) })
+    }
+
+    @Test
     fun `fixed size graph bitmap does not magnify dots when device density increases`() {
         try {
             val normal = whitePixels(preview("mdpi"))
@@ -78,6 +121,7 @@ class GraphImageDensityTest {
             listOf(
                 NativeApexGraphComplication::class.java to ComplicationType.LONG_TEXT,
                 NativeOrbitGraphComplication::class.java to ComplicationType.LONG_TEXT,
+                NativeOrbitLayeredGraphComplication::class.java to ComplicationType.LONG_TEXT,
                 GlucoseGraphComplication::class.java to ComplicationType.SMALL_IMAGE,
                 OrbitGlucoseGraphComplication::class.java to ComplicationType.SMALL_IMAGE,
                 GlucoseGraphLargeComplication::class.java to ComplicationType.PHOTO_IMAGE,

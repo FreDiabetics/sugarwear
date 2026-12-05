@@ -46,7 +46,13 @@ data class WatchfaceGraphRangeInk(
     val low: Int,
     val target: Int,
     val high: Int,
-)
+    val guideColor: Int? = null,
+) {
+    companion object {
+        val ORBIT_NORMAL = WatchfaceGraphRangeInk(Color.WHITE, Color.WHITE, Color.WHITE, guideColor = 0xFFFF5F0D.toInt())
+        val ORBIT_NORMAL_MASK = ORBIT_NORMAL.copy(guideColor = Color.WHITE)
+    }
+}
 
 /** Transparent, monochrome complication artwork. The receiving watchface owns color and framing. */
 object WatchfaceCgmGraphRenderer {
@@ -75,6 +81,7 @@ object WatchfaceCgmGraphRenderer {
         showTimeAxis: Boolean = false,
         inRangeCanvas: Canvas? = null,
         rangeInk: WatchfaceGraphRangeInk? = null,
+        drawSamples: Boolean = true,
     ) {
         // Native faces composite the monochrome base with a separate, tintable in-range image.
         require(inRangeCanvas == null || (layer == WatchfaceGraphLayer.ALL && semicircle && !showTimeAxis))
@@ -269,11 +276,11 @@ object WatchfaceCgmGraphRenderer {
                     strokeWidth = 1.4f * unit
                 }
             if (layer.showsThreshold(high = true) && yScale.includes(thresholds.highMgDl)) {
-                guide.color = rangeInk?.high ?: toneColor(184)
+                guide.color = rangeInk?.guideColor ?: rangeInk?.high ?: toneColor(184)
                 canvas.drawLine(0f, y(thresholds.highMgDl), width.toFloat(), y(thresholds.highMgDl), guide)
             }
             if (layer.showsThreshold(high = false) && yScale.includes(thresholds.lowMgDl)) {
-                guide.color = rangeInk?.low ?: toneColor(120)
+                guide.color = rangeInk?.guideColor ?: rangeInk?.low ?: toneColor(120)
                 canvas.drawLine(0f, y(thresholds.lowMgDl), width.toFloat(), y(thresholds.lowMgDl), guide)
             }
             if (showThresholdLabels) {
@@ -298,6 +305,7 @@ object WatchfaceCgmGraphRenderer {
                 }
             }
         }
+        if (!drawSamples) return
         val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
 
         fun pointColor(value: Double): Int {

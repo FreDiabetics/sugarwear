@@ -9,6 +9,8 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 private const val GRADIENT_ENABLED = "[CONFIGURATION.progressGradient] == \"TRUE\""
+private const val ORBIT_METALLIC_MODE = "[CONFIGURATION.orbitDisplayMode] == \"normal\""
+private const val ORBIT_NORMAL_GRADIENT_ENABLED = "([CONFIGURATION.orbitDisplayMode] != \"normal\" && $GRADIENT_ENABLED)"
 private const val OVERLAY_SUFFIX = "-local-gradient"
 
 private const val HIGHLIGHT_ALPHA = 178
@@ -44,10 +46,12 @@ private enum class SweepProfile {
 
 /** Rebuilds the SugarWear overlays from the actual solid progress geometry. */
 internal fun configureSugarWearProgressGradients(root: Element) {
+    val orbitModes = root.one("UserConfigurations/ListConfiguration[@id='orbitDisplayMode']") != null
+    val gradientEnabled = if (orbitModes) ORBIT_NORMAL_GRADIENT_ENABLED else GRADIENT_ENABLED
     val contents = root.all("Scene/ComplicationSlot/Complication[@type='RANGED_VALUE' or @type='GOAL_PROGRESS']")
     for (complication in contents) {
         val content = complication.complicationArtwork()
-        content.all("Group[starts-with(@name,'outer-')]").forEach(::configureOuterProgress)
+        content.all("Group[starts-with(@name,'outer-')]").forEach { configureOuterProgress(it, gradientEnabled, orbitModes) }
         val gradients =
             content.all("Group/Group").filter {
                 it.attr("name").matches(Regex("progress-gradient-[456]|(inner-[45]|round(-goal)?)-gradient"))
@@ -57,9 +61,10 @@ internal fun configureSugarWearProgressGradients(root: Element) {
             val solidName = name.replace("gradient", "solid")
             val solid = (gradient.parentNode as Element).need("Group[@name='$solidName']")
             val copy = solid.copy().set("name" to name)
-            copy.need("Transform[@target='alpha']").set("value" to "$GRADIENT_ENABLED ? 255 : 0")
+            copy.need("Transform[@target='alpha']").set("value" to "$gradientEnabled ? 255 : 0")
             val fill = copy.need("PartDraw")
             val arc = fill.need("Arc")
+            if (orbitModes) arc.one("Stroke/Transform[@target='color']")?.remove()
             val clockwise = arc.attr("direction") != "COUNTER_CLOCKWISE"
             val track = content.need("PartDraw/Arc | Group[contains(@name,'-track')]/PartDraw/Arc")
             // Put the entire painted sweep within one turn, with room for both native round caps.
@@ -69,10 +74,10 @@ internal fun configureSugarWearProgressGradients(root: Element) {
             gradient.parentNode.replaceChild(copy, gradient)
         }
     }
-    root.one("Scene//Group[@name='battery-graph']")?.let(::configureBatteryProgress)
+    root.one("Scene//Group[@name='battery-graph']")?.let { configureBatteryProgress(it, gradientEnabled) }
 }
 
-private fun configureOuterProgress(group: Element) {
+private fun configureOuterProgress(group: Element, gradientEnabled: String, orbitModes: Boolean) {
     group.all("PartDraw[contains(@name,'$OVERLAY_SUFFIX')]").forEach { it.remove() }
     val groupName = group.attr("name")
     val delta = groupName.startsWith("outer-upper_left-cgm-")
@@ -89,11 +94,18 @@ private fun configureOuterProgress(group: Element) {
             val dy = arc.attr("centerY").toDouble() - line.attr("endY").toDouble()
             val angle = (Math.toDegrees(atan2(dx, dy)) + 360) % 360
             val position = ((angle - start) / (end - start)).coerceIn(0.0, 1.0)
-            val activeGradient = "$GRADIENT_ENABLED && (${alphaOf(tick)}) == 255"
+            val filled = "(${alphaOf(tick)}) == 255"
+            val activeGradient = "$gradientEnabled && $filled"
             val stroke = line.need("Stroke")
             stroke.one("Transform[@target='color']")?.remove()
             val overlay = tick.copy().set("name" to tick.attr("name") + OVERLAY_SUFFIX)
-            stroke.add("Transform", "target" to "color", "value" to "$activeGradient ? $barColor : ${stroke.attr("color")}")
+            val color =
+                if (orbitModes) {
+                    "$ORBIT_METALLIC_MODE ? [CONFIGURATION.normalAccent.0] : ($filled ? [REFERENCE.orbitSecondary2] : [REFERENCE.orbitSecondary0])"
+                } else {
+                    "$activeGradient ? $barColor : ${stroke.attr("color")}"
+                }
+            stroke.add("Transform", "target" to "color", "value" to color)
             overlay.need("Line/Stroke").set("color" to tickShade(if (delta) abs(2 * position - 1) else position))
             // Some slots draw their compact, inactive Delta ticks with alpha 77 at zero.
             overlay.restrictTo(activeGradient, "255")
@@ -104,11 +116,11 @@ private fun configureOuterProgress(group: Element) {
     val base = group.one("PartDraw[@name='filled-progress' or @name='full-progress-bar']") ?: return
     val profile = if (delta) SweepProfile.MIRRORED else SweepProfile.FORWARD
     val overlay = arcOverlay(base, profile)
-    overlay.restrictTo(GRADIENT_ENABLED, alphaOf(base))
+    overlay.restrictTo(gradientEnabled, alphaOf(base))
     group.insertBefore(overlay, base.nextSibling)
 }
 
-private fun configureBatteryProgress(battery: Element) {
+private fun configureBatteryProgress(battery: Element, gradientEnabled: String) {
     battery.all("PartDraw[contains(@name,'$OVERLAY_SUFFIX')]").forEach { it.remove() }
     val fill =
         battery.one("Group[@name='battery-progress-fill']") ?: run {
@@ -130,7 +142,7 @@ private fun configureBatteryProgress(battery: Element) {
         }
     fill.all("PartDraw[contains(@name,'$OVERLAY_SUFFIX')]").forEach { it.remove() }
     val overlay = arcOverlay(fill.need("PartDraw"), SweepProfile.FORWARD, track = battery.need("PartDraw/Arc")).set("name" to "battery-fill$OVERLAY_SUFFIX")
-    overlay.restrictTo("$GRADIENT_ENABLED && [BATTERY_PERCENT] > 0", "255")
+    overlay.restrictTo("$gradientEnabled && [BATTERY_PERCENT] > 0", "255")
     fill.appendChild(overlay)
 }
 
@@ -167,7 +179,9 @@ private fun arcOverlay(
         listOf(ramp.first().copy(position = 0.0)) +
             ramp.map { it.copy(position = (padding + it.position * span) / (span + 2 * padding)) } +
             ramp.last().copy(position = 1.0)
-    arc.need("Stroke").set("color" to "#FFFFFFFF").add(
+    val stroke = arc.need("Stroke")
+    stroke.one("Transform[@target='color']")?.remove()
+    stroke.set("color" to "#FFFFFFFF").add(
         "SweepGradient",
         "centerX" to arc.attr("centerX"),
         "centerY" to arc.attr("centerY"),

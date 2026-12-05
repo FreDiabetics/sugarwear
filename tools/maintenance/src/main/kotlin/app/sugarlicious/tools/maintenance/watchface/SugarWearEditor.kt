@@ -179,7 +179,7 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
         }
         "orbit" -> {
             val slots = listOf("10", "7", "11", "3", "4", "5").map { slotShape(face, it) }
-            val graphBounds = face.need("Scene/ComplicationSlot[@slotId='8']/BoundingBox")
+            val graphBounds = face.need("Scene/ComplicationSlot[Complication/Group[@name='graph-mode-only']]/BoundingBox")
             val graph =
                 box(
                     graphBounds.attr("x").toDouble(),
@@ -196,6 +196,7 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
                 "secondSweep" to EditorArea("seconds", listOf(secondSweep)),
                 "primary" to accent,
                 "orbitDisplayMode" to accent,
+                "normalAccent" to accent,
                 "secondary" to EditorArea("progress_color", slots.take(4) + listOf(graph, battery)),
                 "tertiary" to EditorArea("indices_seconds", listOf(indices, secondSweep, slots[3], box(424.0, 230.0, 62.0, 42.0))),
                 "outer_progress_upper_left" to EditorArea("upper_left", listOf(slots[0])),
@@ -203,7 +204,6 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
                 "outer_progress_lower_right" to EditorArea("lower_right", listOf(slots[2])),
                 "progressGradient" to EditorArea("progress", slots + battery),
                 "dialInk" to EditorArea("indices", listOf(indices)),
-                "originalMetalBackground" to EditorArea("background", listOf(background)),
             )
         }
         else -> error("Unknown SugarWear face: $module")

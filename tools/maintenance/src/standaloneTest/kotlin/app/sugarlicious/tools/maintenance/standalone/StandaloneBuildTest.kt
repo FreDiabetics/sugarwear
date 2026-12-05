@@ -125,32 +125,35 @@ class StandaloneBuildTest {
                 assertEquals("0", track.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
                 assertNull(ticks.one("PartDraw[@name='progress-track']"))
                 assertTrue(ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]/Line").isNotEmpty())
-                val scaleType = if (id == "10") "delta" else "age"
                 val stepExpression = if (id == "10") "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] + 0.5), -10, 10)" else "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] * 2), 0, 10)"
                 assertContains(marker.attr("value"), stepExpression)
                 val filledArc = ranged.need("Group[@name='outer-$position-cgm-gap']/PartDraw[@name='filled-progress']/Arc")
                 assertContains(filledArc.need("Transform[@target='endAngle']").attr("value"), stepExpression)
-                val inactiveMarks = face.need("Scene//Group[@name='outer-$position-$scaleType-scale']").all("PartDraw[not(contains(@name,'-local-gradient'))]")
                 val activeMarks = ticks.all("PartDraw[not(contains(@name,'-local-gradient')) and not(@name='delta-zero-highlight')]")
-                assertEquals(activeMarks.map { it.attr("name") }, inactiveMarks.map { it.attr("name") })
-                inactiveMarks.zip(activeMarks).forEach { (inactive, active) ->
-                    assertEquals("77", inactive.attr("alpha"))
-                    val short = inactive.need("Line")
-                    val filled = active.need("Line")
-                    assertEquals(filled.attr("endX"), short.attr("endX"))
-                    assertEquals(filled.attr("endY"), short.attr("endY"))
-                    val dx = short.attr("endX").toDouble() - short.attr("startX").toDouble()
-                    val dy = short.attr("endY").toDouble() - short.attr("startY").toDouble()
-                    val expectedLength = 2 * short.need("Stroke").attr("thickness").toDouble()
-                    assertEquals(expectedLength, kotlin.math.hypot(dx, dy), 0.001)
+                if (name == "apex") {
+                    val scaleType = if (id == "10") "delta" else "age"
+                    val scale = face.need("Scene//Group[@name='outer-$position-$scaleType-scale']")
+                    val inactiveMarks = scale.all("PartDraw[not(contains(@name,'-local-gradient'))]")
+                    if (id == "10") assertTrue(scale.all("PartDraw[contains(@name,'-local-gradient')]").isEmpty())
+                    assertEquals(activeMarks.map { it.attr("name") }, inactiveMarks.map { it.attr("name") })
+                    inactiveMarks.zip(activeMarks).forEach { (inactive, active) ->
+                        assertEquals("77", inactive.attr("alpha"))
+                        val short = inactive.need("Line")
+                        val filled = active.need("Line")
+                        assertEquals(filled.attr("endX"), short.attr("endX"))
+                        assertEquals(filled.attr("endY"), short.attr("endY"))
+                        val dx = short.attr("endX").toDouble() - short.attr("startX").toDouble()
+                        val dy = short.attr("endY").toDouble() - short.attr("startY").toDouble()
+                        val expectedLength = 2 * short.need("Stroke").attr("thickness").toDouble()
+                        assertEquals(expectedLength, kotlin.math.hypot(dx, dy), 0.001)
+                    }
                 }
                 if (id == "10") {
-                    val deltaScale = face.need("Scene//Group[@name='outer-$position-delta-scale']")
-                    assertTrue(deltaScale.all("PartDraw[contains(@name,'-local-gradient')]").isEmpty())
                     val marks = activeMarks
                     assertEquals(13, marks.size)
                     assertEquals((0..12).map { "delta-tick-$it" }, marks.map { it.attr("name") })
                     val thresholds = listOf(-10, -9, -7, -5, -4, -1, 0, 1, 4, 5, 7, 9, 10)
+                    val inactiveAlpha = if (name == "orbit") "77" else "0"
                     marks.zip(thresholds).forEach { (mark, threshold) ->
                         val comparison =
                             when {
@@ -158,7 +161,7 @@ class StandaloneBuildTest {
                                 threshold > 0 -> ">= $threshold"
                                 else -> "!= 0"
                             }
-                        assertEquals("$stepExpression $comparison ? 255 : 0", mark.need("Transform[@target='alpha']").attr("value"))
+                        assertEquals("$stepExpression $comparison ? 255 : $inactiveAlpha", mark.need("Transform[@target='alpha']").attr("value"))
                     }
                     assertEquals(13, marks.count { it.one("Line") != null })
                     val arc = track.need("PartDraw/Arc")
@@ -355,7 +358,7 @@ class StandaloneBuildTest {
                 if (apex) {
                     listOf("handStyle", "secondStyle", "complicationColorStyle", "materialAccent", "materialSubTheme", "indexColorAreas", "indexInk")
                 } else {
-                    listOf("orbitDisplayMode", "originalMetalBackground", "apexHands", "secondSweep", "primary", "secondary", "tertiary")
+                    listOf("orbitDisplayMode", "normalAccent", "apexHands", "secondSweep", "primary", "secondary", "tertiary")
                 }
             assertEquals(first, order.take(first.size))
             val gauges = if (apex) listOf("upper_left", "upper_right", "lower_left", "lower_right") else listOf("upper_left", "upper_right", "lower_right")
@@ -363,7 +366,8 @@ class StandaloneBuildTest {
             assertEquals("progressGradient", order[first.size + gauges.size])
             assertEquals("FALSE", configs.need("BooleanConfiguration[@id='progressGradient']").attr("defaultValue"))
             assertTrue(order.none { it in setOf("arcContent", "weatherLaunch", "progressBars", "glucoseColor", "batteryIndicator", "secondsMotion") })
-            val graph = face.need("Scene/ComplicationSlot[@slotId='${if (apex) 7 else 8}']")
+            val provider = if (apex) "NativeApexGraphComplication" else "NativeOrbitLayeredGraphComplication"
+            val graph = face.need("Scene/ComplicationSlot[DefaultProviderPolicy[contains(@primaryProvider,'.$provider')]]")
             assertEquals("FALSE", graph.attr("isCustomizable"))
             assertEquals("LONG_TEXT", graph.need("DefaultProviderPolicy").attr("primaryProviderType"))
             if (!apex) assertNull(face.one("Scene/ComplicationSlot[@slotId='9']"))
@@ -380,7 +384,7 @@ class StandaloneBuildTest {
 
     private fun remainingTrackAlpha(face: String): String =
         if (face == "orbit") {
-            """(!([CONFIGURATION.originalMetalBackground] == "off" || [CONFIGURATION.originalMetalBackground] == "custom") ? 255 : 77)"""
+            """([CONFIGURATION.orbitDisplayMode] == "normal" ? 255 : 77)"""
         } else {
             "77"
         }

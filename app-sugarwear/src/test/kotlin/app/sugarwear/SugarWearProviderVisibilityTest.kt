@@ -27,7 +27,7 @@ class SugarWearProviderVisibilityTest {
                 .services
                 .orEmpty()
                 .filter { it.permission == "com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER" }
-        val nativeFaces = setOf("NativeApexGraphComplication", "NativeOrbitGraphComplication", "OrbitDailyTirComplication")
+        val nativeFaces = setOf("NativeApexGraphComplication", "NativeOrbitGraphComplication", "NativeOrbitLayeredGraphComplication", "OrbitDailyTirComplication")
         val internal =
             services.filter {
                 val name = it.name.substringAfterLast('.')
@@ -35,7 +35,7 @@ class SugarWearProviderVisibilityTest {
             }
         assertEquals(nativeFaces, internal.map { it.name.substringAfterLast('.') }.filter { it in nativeFaces }.toSet())
         val ordinary = services - internal.toSet()
-        assertEquals(15, internal.size)
+        assertEquals(16, internal.size)
         assertEquals(13, ordinary.size)
         assertTrue(ordinary.any { it.name == ApexGlucoseRangeComplication::class.java.name })
         assertTrue(internal.all { it.exported && it.enabled && it.metaData.getBoolean("android.support.wearable.complications.HIDDEN") })

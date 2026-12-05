@@ -58,7 +58,9 @@ import app.sugarlicious.uishared.SharedWearCgmGraphInput
 import app.sugarlicious.uishared.SharedWearCgmGraphPalette
 import app.sugarlicious.uishared.SharedWearCgmGraphRenderer
 import app.sugarlicious.uishared.SharedWearCgmGraphStyle
+import app.sugarlicious.uishared.WatchfaceCgmGraphRenderer
 import app.sugarlicious.uishared.WatchfaceGraphLayer
+import app.sugarlicious.uishared.WatchfaceGraphRangeInk
 import kotlinx.coroutines.flow.first
 
 enum class ProviderKind {
@@ -129,6 +131,7 @@ abstract class TherapyComplicationService(
     private val declaredCatalogId: Int? = null,
     private val graphProfile: WatchfaceGraphProfile = WatchfaceGraphProfile.APEX,
     private val exposeApexGlucoseRange: Boolean = false,
+    private val packOrbitGraphInPrimaryImage: Boolean = false,
 ) : TrackedComplicationService() {
     private val catalogId: Int?
         get() =
@@ -404,13 +407,14 @@ abstract class TherapyComplicationService(
             val apexBands = nativeGraph && graphProfile == WatchfaceGraphProfile.APEX
             // Keep all dots in the primary image. Some WFF transitions restore this image
             // without the small-image layer that provides the in-range tint.
+            val packedOrbit = nativeGraph && packOrbitGraphInPrimaryImage
             val rangeBitmap =
-                if (nativeGraph && !apexBands) {
-                    createGraphBitmap(graphProfile.width, graphProfile.height)
+                if (nativeGraph && !apexBands && !packedOrbit) {
+                    createGraphBitmap(graphProfile.width, graphProfile.height * ORBIT_GRAPH_STYLES)
                 } else {
                     null
                 }
-            val bitmap = renderImage(state = therapyState, kind = kind, now = now, rangeBitmap = rangeBitmap, apexBands = apexBands)
+            val bitmap = renderImage(state = therapyState, kind = kind, now = now, rangeBitmap = rangeBitmap, apexBands = apexBands, packedOrbit = packedOrbit)
             // The WFF runtime persists bitmap icons across visibility changes; TYPE_DATA icons
             // render initially but cannot be serialized by the watchface image cache.
             val icon = Icon.createWithBitmap(bitmap)
@@ -421,9 +425,16 @@ abstract class TherapyComplicationService(
                         .setTitle(PlainComplicationText.Builder("ApexGraphBands").build())
                         .setMonochromaticImage(MonochromaticImage.Builder(icon).setAmbientImage(icon).build())
                         .build()
+                packedOrbit ->
+                    LongTextComplicationData
+                        .Builder(PlainComplicationText.Builder(if (previewMode) "full" else WatchfaceHandsOpacity.text(this, graphProfile)).build(), description)
+                        .setTitle(PlainComplicationText.Builder("OrbitGraphLayers").build())
+                        .setMonochromaticImage(MonochromaticImage.Builder(icon).setAmbientImage(icon).build())
+                        .build()
                 rangeBitmap != null ->
                     LongTextComplicationData
                         .Builder(PlainComplicationText.Builder(if (previewMode) "full" else WatchfaceHandsOpacity.text(this, graphProfile)).build(), description)
+                        .setTitle(PlainComplicationText.Builder("OrbitGraphAccent").build())
                         .setMonochromaticImage(MonochromaticImage.Builder(icon).setAmbientImage(icon).build())
                         .setSmallImage(
                             rangeBitmap.let { range ->
@@ -701,11 +712,26 @@ abstract class TherapyComplicationService(
         now: Long,
         rangeBitmap: Bitmap?,
         apexBands: Boolean = false,
+        packedOrbit: Boolean = false,
     ): Bitmap {
         val valueOnly = kind == ProviderKind.GLUCOSE_IMAGE
         val (width, height) = complicationImageSize(kind, graphProfile)
-        val bitmap = createGraphBitmap(width, if (apexBands) height * 3 else height)
+        val rows =
+            when {
+                apexBands -> 3
+                packedOrbit -> 1 + ORBIT_GRAPH_STYLES
+                else -> 1
+            }
+        val bitmap = createGraphBitmap(width, height * rows)
         val canvas = Canvas(bitmap)
+        // The WFF cache retains the monochrome image across wake and wallpaper recreation.
+        // Row zero is the Custom base, followed by Custom range, Normal dots and Normal guides.
+        val rangeCanvas =
+            if (packedOrbit) {
+                Canvas(bitmap).apply { translate(0f, height.toFloat()) }
+            } else {
+                rangeBitmap?.let(::Canvas)
+            }
 
         val glucose = state?.glucose
         if (valueOnly) {
@@ -727,7 +753,7 @@ abstract class TherapyComplicationService(
             now = now,
             windowMs = windowMs,
             watchface = kind == ProviderKind.GRAPH,
-            inRangeCanvas = rangeBitmap?.let(::Canvas),
+            inRangeCanvas = rangeCanvas,
             apexBands = apexBands,
         )
         return bitmap
@@ -817,29 +843,54 @@ abstract class TherapyComplicationService(
                 } else {
                     listOf(WatchfaceGraphLayer.ALL)
                 }
-            for ((index, layer) in layers.withIndex()) {
-                val saved = canvas.save()
+
+            fun renderLayer(
+                target: Canvas,
+                index: Int,
+                layer: WatchfaceGraphLayer,
+                customRange: Canvas? = null,
+                rangeInk: WatchfaceGraphRangeInk? = null,
+                targetLines: Boolean = true,
+                drawSamples: Boolean = true,
+            ) {
+                val saved = target.save()
                 try {
-                    canvas.translate(0f, index * height.toFloat())
-                    canvas.clipRect(0, 0, width, height)
-                    app.sugarlicious.uishared.WatchfaceCgmGraphRenderer.render(
-                        canvas,
+                    target.translate(0f, index * height.toFloat())
+                    target.clipRect(0, 0, width, height)
+                    WatchfaceCgmGraphRenderer.render(
+                        target,
                         width,
                         height,
                         samples,
                         timeWindow,
                         thresholds,
+                        targetLines = targetLines,
                         semicircle = true,
                         dynamicScale = true,
                         displayUnit = displayUnit,
-                        inRangeCanvas = inRangeCanvas,
+                        inRangeCanvas = customRange,
                         activeIdentity = identity,
                         layer = layer,
                         showThresholdLabels = !apexBands && inRangeCanvas == null,
+                        rangeInk = rangeInk,
+                        drawSamples = drawSamples,
                     )
                 } finally {
-                    canvas.restoreToCount(saved)
+                    target.restoreToCount(saved)
                 }
+            }
+
+            val savedRange = inRangeCanvas?.save()
+            try {
+                inRangeCanvas?.clipRect(0, 0, width, height)
+                layers.forEachIndexed { index, layer -> renderLayer(canvas, index, layer, customRange = inRangeCanvas) }
+            } finally {
+                if (savedRange != null) inRangeCanvas.restoreToCount(savedRange)
+            }
+            // After the custom tint row, keep Normal's white dots and tintable guides on separate rows.
+            inRangeCanvas?.let {
+                renderLayer(it, 1, WatchfaceGraphLayer.ALL, rangeInk = WatchfaceGraphRangeInk.ORBIT_NORMAL_MASK, targetLines = false)
+                renderLayer(it, 2, WatchfaceGraphLayer.ALL, rangeInk = WatchfaceGraphRangeInk.ORBIT_NORMAL_MASK, drawSamples = false)
             }
             return
         }
@@ -1177,6 +1228,7 @@ abstract class TherapyComplicationService(
     }
 
     companion object {
+        private const val ORBIT_GRAPH_STYLES = 3
         private const val DASH = "—"
 
         private const val DISPLAY_LOW_MGDL = 80.0
@@ -1328,6 +1380,15 @@ class NativeOrbitGraphComplication :
         WatchfaceGraphProfile.ORBIT,
     )
 
+class NativeOrbitLayeredGraphComplication :
+    TherapyComplicationService(
+        ProviderKind.GRAPH,
+        ComplicationType.LONG_TEXT,
+        SugarliciousComplicationIds.GRAPH_ORBIT,
+        WatchfaceGraphProfile.ORBIT,
+        packOrbitGraphInPrimaryImage = true,
+    )
+
 class GlucoseGraphLargeComplication :
     TherapyComplicationService(
         ProviderKind.GRAPH_LARGE,
@@ -1435,6 +1496,7 @@ object AllProviders {
             OrbitGlucoseGraphComplication::class.java,
             NativeApexGraphComplication::class.java,
             NativeOrbitGraphComplication::class.java,
+            NativeOrbitLayeredGraphComplication::class.java,
             OrbitDailyTirComplication::class.java,
             GlucoseGraphLargeComplication::class.java,
             TrendOnlyComplication::class.java,

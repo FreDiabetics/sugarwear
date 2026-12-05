@@ -90,7 +90,7 @@ class SugarWearProgressGradientTest {
                 xml.all("Scene//Group").filter {
                     it.attr("name").matches(Regex("outer-(upper_left|lower_right)-(available-track|delta-scale|age-scale)"))
                 }
-            assertEquals(4, referenceGroups.size)
+            assertEquals(if (face == "apex") 4 else 2, referenceGroups.size)
             for (group in referenceGroups) {
                 assertTrue(group.all("PartDraw").none { it.attr("name").endsWith("-local-gradient") })
             }
@@ -100,7 +100,9 @@ class SugarWearProgressGradientTest {
                 val original = group.need("PartDraw[@name='$originalName']")
                 assertEquals("", overlay.attr("tintColor"))
                 val stroke = original.need("Arc/Stroke | Line/Stroke")
-                assertTrue(stroke.attr("color").endsWith(".0]") || stroke.attr("color").endsWith(".2]"))
+                if (face == "apex") {
+                    assertTrue(stroke.attr("color").endsWith(".0]") || stroke.attr("color").endsWith(".2]"))
+                }
                 assertTrue(overlay.need("Transform[@target='alpha']").attr("value").contains("[CONFIGURATION.progressGradient]"))
                 val arc = overlay.one("Arc")
                 if (arc != null) {
@@ -122,7 +124,12 @@ class SugarWearProgressGradientTest {
                 } else {
                     assertEquals(original.need("Line").attrs(), overlay.need("Line").attrs())
                     val baseColor = original.need("Line/Stroke/Transform[@target='color']").attr("value")
-                    assertTrue(".2]" in baseColor && "== 255" in baseColor)
+                    val darkShade = if (face == "apex") ".2]" else "[REFERENCE.orbitSecondary2]"
+                    assertTrue(darkShade in baseColor && "== 255" in baseColor)
+                    if (face == "orbit") {
+                        assertTrue("[CONFIGURATION.normalAccent.0]" in baseColor)
+                        assertEquals(original.all("Line/Transform").map { it.attrs() }, overlay.all("Line/Transform").map { it.attrs() })
+                    }
                     val tickAlpha = original.need("Transform[@target='alpha']").attr("value")
                     assertTrue("($tickAlpha) == 255" in overlay.need("Transform[@target='alpha']").attr("value"))
                 }

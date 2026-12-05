@@ -29,6 +29,34 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WatchfaceGraphPopupViewTest {
     @Test
+    fun `normal Orbit uses white points and outline with the selected guide accent`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertTrue(CgmDirectToWatchSettingsStore(context).saveThresholds(CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0)))
+        val target = requireNotNull(GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/orbit?style=normal&accent=FF00AA66")))
+        val now = 50_000_000L
+        val samples = listOf(reading(60.0, now - 60 * 60_000L), reading(180.0, now - 30 * 60_000L), reading(120.0, now))
+        val view =
+            WatchfaceGraphPopupView(context, target).apply {
+                layout(0, 0, 320, 220)
+                update(CgmOverviewState(CgmOverviewSnapshot(CgmPersistedState(), false, samples, null), now))
+            }
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        try {
+            view.draw(Canvas(bitmap))
+            val green = 0xFF00AA66.toInt()
+            val guides = (25 until 195).filter { bitmap.getPixel(20, it) == green }
+            assertEquals(2, guides.zipWithNext().count { (a, b) -> b - a > 1 } + 1)
+            for (columns in listOf(52..122, 150..205, 223..278)) {
+                assertTrue("A white sample must appear at $columns", columns.any { x -> (25 until 195).any { y -> y !in guides && bitmap.getPixel(x, y) == Color.WHITE } })
+            }
+            assertEquals(Color.WHITE, target.outlineArgb)
+            assertEquals(Color.BLACK, bitmap.getPixel(20, 40))
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    @Test
     fun `popup returns to the small graph on each face including the inset ApeX layout`() {
         fun bounds(link: String): Rect {
             val target = requireNotNull(GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/$link")))

@@ -96,7 +96,22 @@ class SugarWearEditorIntegrationTest {
                 }.toList()
         for (module in listOf("orbit")) {
             val face = parseXml(watchfaces.resolve("$module/src/main/res/raw/watchface.xml"))
-            val popup = face.need("Scene//Group[@name='native-graph-popup-tap']/Condition")
+            val mode = face.need("Scene//Group[@name='native-graph-popup-tap']/Condition")
+            assertEquals("[CONFIGURATION.orbitDisplayMode] == \"normal\"", mode.need("Expressions/Expression").textContent)
+            val normal = mode.need("Compare/Condition")
+            val normalLink = "app://sugarwear.watchface-graph/orbit?style=normal"
+            assertEquals(normalLink, normal.need("Default/PartDraw/Launch").attr("target"))
+            val accents = face.all("UserConfigurations/ColorConfiguration[@id='normalAccent']/ColorOption")
+            assertEquals(accents.size, normal.all("Compare").size)
+            for (accent in accents) {
+                val key = "normal_accent_${accent.attr("id")}"
+                val expression = normal.need("Expressions/Expression[@name='$key']").textContent
+                assertTrue(expression.startsWith("[CONFIGURATION.normalAccent.0] == "))
+                val hex = accent.attr("colors").removePrefix("#")
+                assertEquals(hex, expression.colors().single())
+                assertEquals("$normalLink&accent=$hex", normal.need("Compare[@expression='$key']/PartDraw/Launch").attr("target"))
+            }
+            val popup = mode.need("Default/Condition")
             val primary = popup.all("Compare")
             assertEquals(78, primary.size)
             for (choice in primary) {

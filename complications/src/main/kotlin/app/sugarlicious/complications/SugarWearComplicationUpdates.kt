@@ -19,6 +19,7 @@ object SugarWearComplicationUpdates {
             CgmValueAgeRangedComplication::class.java,
             NativeApexGraphComplication::class.java,
             NativeOrbitGraphComplication::class.java,
+            NativeOrbitLayeredGraphComplication::class.java,
             TirRangedValueComplication::class.java,
             OrbitDailyTirComplication::class.java,
             DateComplication::class.java,

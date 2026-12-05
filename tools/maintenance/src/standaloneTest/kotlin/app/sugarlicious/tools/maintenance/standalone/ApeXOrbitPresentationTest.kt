@@ -39,7 +39,7 @@ class ApeXOrbitPresentationTest {
         }
     }
 
-    @Test fun `metal finishes are only available on Orbit`() {
+    @Test fun `gray is the only metal finish available on Orbit`() {
         val apexResources = watchfaces.resolve("apex/src/main/res")
         val apex = parseXml(apexResources.resolve("raw/watchface.xml"))
         assertNull(apex.one("UserConfigurations/ListConfiguration[@id='originalMetalBackground']"))
@@ -49,10 +49,11 @@ class ApeXOrbitPresentationTest {
         val res = watchfaces.resolve("orbit/src/main/res")
         val orbit = parseXml(res.resolve("raw/watchface.xml"))
         val images = orbit.all("Scene/Group[@name='original-metal-background']//Image").map { it.attr("resource") }
-        val options = orbit.all("UserConfigurations/ListConfiguration[@id='originalMetalBackground']/ListOption[starts-with(@id,'metal_')]")
-        assertEquals(10, images.size)
-        assertEquals(images.map { "${it}_icon" }, options.map { it.attr("icon") })
-        assertTrue(images.all { it.startsWith("orbit_metal_") && Files.isRegularFile(res.resolve("drawable-nodpi/$it.png")) })
+        assertEquals(listOf("orbit_metal_10"), images)
+        assertNull(orbit.one("UserConfigurations/ListConfiguration[@id='originalMetalBackground']"))
+        Files.newDirectoryStream(res.resolve("drawable-nodpi"), "orbit_metal_*").use { files ->
+            assertEquals(setOf("orbit_metal_10.png"), files.map { it.fileName.toString() }.toSet())
+        }
     }
 
     @Test fun `ApeX keeps an opaque backing below its inner complications`() {
