@@ -44,6 +44,8 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
         val setting = config.attr("id")
         for (option in config.all("ListOption")) {
             val id = option.attr("id")
+            // The compass thumbnail is authored artwork. Keep its lettering independent of platform fonts.
+            if (setting == "outerIndexRing" && id == "compass") continue
             val individual = "apex_option_${setting.lowercase()}_$id"
             val shared = "apex_option_default_dial"
             if (option.attr("icon", individual) !in setOf(individual, shared)) continue
@@ -100,7 +102,6 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                     val ink = if (coloredOuterIndices) previewIndexLight else Color(0x8A8D94)
                     canvas.drawTintedIndices(image("original_outer_indices"), ink)
                 }
-                if (setting == "outerIndexRing" && id == "compass") canvas.drawCompassSample()
                 if (setting == APEX_COLOR_STYLE) canvas.drawColorStyleSample(id)
                 progressAngles[setting]?.let { angle -> canvas.drawProgressSample(id, angle) }
                 val hands = if (setting == APEX_HOUR_STYLE) id else defaultHands
@@ -144,17 +145,6 @@ private fun Graphics2D.drawRotatedHand(image: BufferedImage, angle: Double) {
     rotate(Math.toRadians(angle), DIAL_CENTER, DIAL_CENTER)
     drawImage(image, 0, 0, DIAL_SIZE, DIAL_SIZE, null)
     transform = original
-}
-
-private fun Graphics2D.drawCompassSample() {
-    val points = listOf(Triple("N", 256, 21), Triple("O", 490, 256), Triple("S", 256, 490), Triple("W", 21, 256))
-    font = java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 25)
-    for ((label, x, y) in points) {
-        color = Color.BLACK
-        fillOval(x - 18, y - 18, 36, 36)
-        color = Color.WHITE
-        drawString(label, x - fontMetrics.stringWidth(label) / 2, y + fontMetrics.ascent / 3)
-    }
 }
 
 private fun Graphics2D.drawColorStyleSample(id: String) {
