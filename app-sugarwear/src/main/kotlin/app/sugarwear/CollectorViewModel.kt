@@ -150,23 +150,17 @@ internal class AndroidCgmOverviewRepository(
                 }
                 val credentials = CgmCredentialStore(app).read()
                 val (graphReadings, latestValidFromDb) =
-                    try {
-                        CgmReadingDatabase(app).use { database ->
-                            val graph = runCatching { database.getGraphHistory(nowAnchor) }.getOrDefault(emptyList())
-                            val valid =
-                                runCatching {
-                                    persisted.sensor?.let { sensor ->
-                                        database.getLatestValidBefore(
-                                            sensor.sensorId,
-                                            sensor.sessionId ?: persisted.lastReading?.sessionId ?: sensor.sensorId,
-                                            nowAnchor + 1L,
-                                        )
-                                    }
-                                }.getOrNull()
-                            graph to valid
-                        }
-                    } catch (_: Exception) {
-                        emptyList<CgmReading>() to null
+                    CgmReadingDatabase(app).use { database ->
+                        val graph = database.getGraphHistory(nowAnchor)
+                        val valid =
+                            persisted.sensor?.let { sensor ->
+                                database.getLatestValidBefore(
+                                    sensor.sensorId,
+                                    sensor.sessionId ?: persisted.lastReading?.sessionId ?: sensor.sensorId,
+                                    nowAnchor + 1L,
+                                )
+                            }
+                        graph to valid
                     }
                 CgmOverviewSnapshot(
                     persisted = persisted,

@@ -95,13 +95,6 @@ class CgmConnectionsActivity : CgmSettingsHostActivity() {
             },
             cardSpacing(10),
         )
-        root.addView(
-            card(palette).apply {
-                tag = "connections-health-placeholder"
-                addView(label("Health Connect", 14f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
-            },
-            cardSpacing(10),
-        )
 
         scrollView =
             CgmEdgeFadeScrollView(this)

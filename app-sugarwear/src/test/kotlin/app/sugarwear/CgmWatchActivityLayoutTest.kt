@@ -1229,7 +1229,7 @@ class CgmWatchActivityLayoutTest {
 
     @Test
     @Config(qualifiers = "w192dp-h192dp-round")
-    fun `connections show ten lifetime segments and unavailable health placeholder`() {
+    fun `connections show lifetime segments and only available integrations`() {
         val activity =
             Robolectric
                 .buildActivity(CgmConnectionsActivity::class.java)
@@ -1247,11 +1247,9 @@ class CgmWatchActivityLayoutTest {
         assertEquals("sensor-life-grace-segment", segments.getChildAt(0).tag)
         val graceSegment = segments.getChildAt(0).layoutParams as LinearLayout.LayoutParams
         assertEquals(0.5f, graceSegment.weight, 0f)
-        val health = root.findViewWithTag<View>("connections-health-placeholder")
-        assertNotNull(health)
-        assertFalse(health.isClickable)
-        assertNotNull(findText(root, "Health Connect"))
-        assertNull(findText(root, "Noch nicht integriert"))
+        assertNull(root.findViewWithTag<View>("connections-health-placeholder"))
+        assertNull(findText(root, "Health Connect"))
+        assertTrue(root.findViewWithTag<View>("connections-share").isClickable)
         assertNull(findText(root, "Einrichtung und Uploadstatus"))
     }
 
