@@ -13,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -24,6 +25,8 @@ import org.robolectric.shadows.ShadowDialog
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w192dp-h192dp-round")
 class CgmBottomNavigationTest {
+    @get:Rule val mainDispatcher = CgmMainDispatcherRule()
+
     @Test
     fun `shared pill contains three destinations and the fingerstick action and shows labels on long press`() {
         val controller = Robolectric.buildActivity(Activity::class.java).setup()
@@ -91,6 +94,19 @@ class CgmBottomNavigationTest {
     }
 
     @Test
+    fun `fingerstick entry and history are hosted by Compose`() {
+        for (history in listOf(false, true)) {
+            val intent = Intent().putExtra("history", history)
+            val controller = Robolectric.buildActivity(FingerstickActivity::class.java, intent).setup()
+            try {
+                assertTrue(descendants(controller.get().window.decorView).any { it is androidx.compose.ui.platform.ComposeView })
+            } finally {
+                controller.pause().stop().destroy()
+            }
+        }
+    }
+
+    @Test
     fun `dismissed future measurement warning is shown on another save attempt`() {
         val intent =
             Intent().apply {
@@ -102,17 +118,14 @@ class CgmBottomNavigationTest {
         try {
             val activity = controller.get()
             val looper = Shadows.shadowOf(Looper.getMainLooper())
-            val save =
-                descendants(activity.window.decorView)
-                    .filterIsInstance<TextView>()
-                    .single { it.text == activity.getString(R.string.fingerstick_save) }
+            val model = androidx.lifecycle.ViewModelProvider(activity)[FingerstickModel::class.java]
             repeat(2) {
-                save.performClick()
-                looper.idle()
+                model.save()
+                looper.idleFor(java.time.Duration.ofMillis(100))
                 val warning = ShadowDialog.getLatestDialog()
                 assertTrue(warning.isShowing)
                 warning.dismiss()
-                looper.idle()
+                looper.idleFor(java.time.Duration.ofMillis(100))
             }
         } finally {
             controller.pause().stop().destroy()

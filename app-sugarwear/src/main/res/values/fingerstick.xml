@@ -1,5 +1,4 @@
 <resources>
-    <item type="id" name="fingerstick_input" />
     <string name="fingerstick_log">Blutzucker protokollieren</string>
     <string name="fingerstick_value">Gemessener Blutzucker</string>
     <string name="fingerstick_save">Eintrag speichern</string>
@@ -11,6 +10,9 @@
     <string name="fingerstick_add">Hinzufügen</string>
     <string name="fingerstick_history">Verlauf</string>
     <string name="fingerstick_empty">Noch keine BZ-Messungen</string>
+    <string name="fingerstick_loading">Verlauf wird geladen …</string>
+    <string name="fingerstick_history_error">Der Verlauf konnte nicht aktualisiert werden.</string>
+    <string name="fingerstick_retry">Erneut versuchen</string>
     <string name="fingerstick_edit">Bearbeiten</string>
     <string name="fingerstick_delete">Löschen</string>
     <string name="fingerstick_delete_confirm">BZ-Messung löschen?</string>

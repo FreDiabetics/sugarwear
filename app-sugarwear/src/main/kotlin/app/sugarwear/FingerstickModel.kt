@@ -1,0 +1,222 @@
+package app.sugarwear
+
+import android.app.Application
+import android.database.SQLException
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import app.sugarlicious.model.RelativeGraphTimeAxis
+import app.sugarlicious.sensor.protocol.CgmReading
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal data class FingerstickDraft(
+    val value: String = "",
+    val unit: String = "mg/dl",
+    val measuredAt: Long? = null,
+)
+
+internal data class FingerstickUiState(
+    val draft: FingerstickDraft,
+    val history: List<FingerstickEntry> = emptyList(),
+    val loadingHistory: Boolean = true,
+    val historyError: Boolean = false,
+    val busy: Boolean = false,
+    val status: FingerstickModel.Status = FingerstickModel.Status.READY,
+    val prompt: FingerstickPrompt? = null,
+)
+
+internal sealed interface FingerstickPrompt {
+    data class Date(
+        val initialTime: Long,
+    ) : FingerstickPrompt
+
+    data class Time(
+        val date: Long,
+    ) : FingerstickPrompt
+
+    data class Entry(
+        val entry: FingerstickEntry,
+    ) : FingerstickPrompt
+
+    data class Delete(
+        val entry: FingerstickEntry,
+    ) : FingerstickPrompt
+
+    data class Graph(
+        val entry: FingerstickEntry,
+        val readings: List<CgmReading>,
+        val hours: Int,
+        val end: Long,
+    ) : FingerstickPrompt
+}
+
+internal class FingerstickModel(
+    application: Application,
+    private val savedState: SavedStateHandle,
+) : AndroidViewModel(application) {
+    private val context = application.applicationContext
+    private val id =
+        savedState.get<String>("id") ?: java.util.UUID
+            .randomUUID()
+            .toString()
+            .also { savedState["id"] = it }
+    private val mutableUiState = MutableStateFlow(FingerstickUiState(restoredDraft()))
+    val uiState = mutableUiState.asStateFlow()
+    private var historyJob: Job? = null
+
+    enum class Status { READY, SAVING, SAVED, INVALID, FUTURE, ERROR }
+
+    fun initialize(editId: String?, draft: FingerstickDraft) {
+        if (savedState.get<Boolean>("initialized") == true) return
+        savedState["initialized"] = true
+        savedState["editId"] = editId
+        updateDraft(draft)
+    }
+
+    private fun restoredDraft() =
+        FingerstickDraft(savedState.get<String>("value").orEmpty(), savedState["unit"] ?: "mg/dl", savedState["measuredAt"])
+
+    private fun updateDraft(draft: FingerstickDraft) {
+        if (uiState.value.status in setOf(Status.SAVING, Status.SAVED)) return
+        savedState["value"] = draft.value
+        savedState["unit"] = draft.unit
+        savedState["measuredAt"] = draft.measuredAt
+        mutableUiState.update { it.copy(draft = draft, status = Status.READY) }
+    }
+
+    fun updateValue(value: String) {
+        val draft = uiState.value.draft
+        if (draft.value != value) updateDraft(draft.copy(value = value))
+    }
+
+    fun toggleUnit() {
+        val draft = uiState.value.draft
+        updateDraft(draft.copy(unit = if (draft.unit == "mg/dl") "mmol/l" else "mg/dl"))
+    }
+
+    fun useCurrentTime() = updateDraft(uiState.value.draft.copy(measuredAt = null))
+
+    fun requestDate() = showPrompt(FingerstickPrompt.Date(uiState.value.draft.measuredAt ?: System.currentTimeMillis()))
+
+    fun selectDate(date: Long) = showPrompt(FingerstickPrompt.Time(date))
+
+    fun selectTime(time: Long) {
+        updateDraft(uiState.value.draft.copy(measuredAt = time))
+        dismissPrompt()
+    }
+
+    fun showEntry(entry: FingerstickEntry) = showPrompt(FingerstickPrompt.Entry(entry))
+
+    fun confirmDelete(entry: FingerstickEntry) = showPrompt(FingerstickPrompt.Delete(entry))
+
+    private fun showPrompt(prompt: FingerstickPrompt) {
+        mutableUiState.update { it.copy(prompt = prompt) }
+    }
+
+    fun dismissPrompt() {
+        mutableUiState.update { it.copy(prompt = null) }
+    }
+
+    fun dismissFutureTimeWarning() {
+        mutableUiState.update { if (it.status == Status.FUTURE) it.copy(status = Status.READY) else it }
+    }
+
+    fun save() {
+        val current = uiState.value
+        if (current.status == Status.SAVING || current.status == Status.SAVED) return
+        val draft = current.draft
+        val value = draft.value.trim().replace(',', '.')
+        val now = System.currentTimeMillis()
+        val time = draft.measuredAt ?: now
+        if (time > now) {
+            setStatus(Status.FUTURE)
+            return
+        }
+        if (!DECIMAL_VALUE.matches(value) || value.toDoubleOrNull()?.let { it.isFinite() && it > 0 } != true) {
+            setStatus(Status.INVALID)
+            return
+        }
+        val existingId = savedState.get<String>("editId")
+        setStatus(Status.SAVING)
+        viewModelScope.launch {
+            val saved =
+                storage {
+                    FingerstickJournal(context).use { journal ->
+                        if (existingId == null) {
+                            journal.record(id, value, draft.unit, time)
+                            true
+                        } else {
+                            journal.update(existingId, value, draft.unit, time)
+                        }
+                    }
+                }
+            setStatus(if (saved == true) Status.SAVED else Status.ERROR)
+        }
+    }
+
+    private fun setStatus(status: Status) {
+        mutableUiState.update { it.copy(status = status) }
+    }
+
+    fun refreshHistory() {
+        if (uiState.value.busy) return
+        historyJob?.cancel()
+        mutableUiState.update { it.copy(loadingHistory = true, historyError = false) }
+        historyJob =
+            viewModelScope.launch {
+                val rows = storage { FingerstickJournal(context).use { it.entries() } }
+                mutableUiState.update {
+                    it.copy(history = rows ?: it.history, loadingHistory = false, historyError = rows == null)
+                }
+            }
+    }
+
+    fun delete(entry: FingerstickEntry) {
+        if (uiState.value.busy) return
+        historyJob?.cancel()
+        mutableUiState.update { it.copy(prompt = null, busy = true, loadingHistory = false, historyError = false) }
+        viewModelScope.launch {
+            val removed = storage { FingerstickJournal(context).use { it.delete(entry.id) } }
+            mutableUiState.update { it.copy(busy = false, historyError = removed != true) }
+            if (removed == true) refreshHistory()
+        }
+    }
+
+    fun showHistoricalGraph(entry: FingerstickEntry) {
+        if (uiState.value.busy) return
+        mutableUiState.update { it.copy(prompt = null, busy = true, historyError = false) }
+        viewModelScope.launch {
+            val end = minOf(System.currentTimeMillis(), entry.measuredAt + RelativeGraphTimeAxis.HOUR_MS)
+            val start = cgmCollectorGraphWindow(end, HISTORICAL_GRAPH_HOURS).startEpochMs
+            val readings = storage { CgmReadingDatabase(context).use { it.getRange(start, end) } }
+            mutableUiState.update {
+                it.copy(
+                    busy = false,
+                    historyError = readings == null,
+                    prompt = readings?.let { rows -> FingerstickPrompt.Graph(entry, rows, HISTORICAL_GRAPH_HOURS, end) },
+                )
+            }
+        }
+    }
+
+    private suspend fun <T> storage(operation: suspend () -> T): T? =
+        withContext(Dispatchers.IO) {
+            try {
+                operation()
+            } catch (error: SQLException) {
+                android.util.Log.w("FingerstickJournal", "Storage operation failed: ${error.javaClass.simpleName}")
+                null
+            }
+        }
+
+    private companion object {
+        const val HISTORICAL_GRAPH_HOURS = 3
+        val DECIMAL_VALUE = Regex("[0-9]+([.][0-9]+)?")
+    }
+}

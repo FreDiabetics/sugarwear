@@ -1,341 +1,374 @@
 package app.sugarwear
 
-import android.app.Application
+import android.content.Intent
 import android.os.Bundle
-import android.text.InputType
-import android.view.Gravity
+import android.view.ContextThemeWrapper
 import android.widget.Button
 import android.widget.DatePicker
-import android.widget.EditText
-import android.widget.LinearLayout
 import android.widget.TimePicker
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.viewModelScope
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sugarlicious.uishared.WearSettingsUi
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.Calendar
-import java.util.UUID
+import kotlin.math.roundToInt
 
-internal class FingerstickModel(
-    application: Application,
-    private val state: SavedStateHandle,
-) : AndroidViewModel(application) {
-    private val appContext = application.applicationContext
-    private val id = state.get<String>("id") ?: UUID.randomUUID().toString().also { state["id"] = it }
-    var editId: String?
-        get() = state["editId"]
-        set(value) {
-            state["editId"] = value
-        }
+class FingerstickActivity : ComponentActivity() {
+    private val model by viewModels<FingerstickModel>()
+    private val showHistory get() = intent.getBooleanExtra("history", false)
 
-    var measuredAt: Long?
-        get() = state["measuredAt"]
-        set(value) {
-            state["measuredAt"] = value
-        }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val editId = intent.getStringExtra("entryId")
+        model.initialize(
+            editId,
+            FingerstickDraft(
+                value = intent.getStringExtra("value").orEmpty(),
+                unit = intent.getStringExtra("unit") ?: "mg/dl",
+                measuredAt = editId?.let { intent.getLongExtra("measuredAt", 0L) },
+            ),
+        )
+        val palette = CgmAppearanceStore(this).load()
+        setContent {
+            val state by model.uiState.collectAsStateWithLifecycle()
+            FingerstickScreen(state, model, palette, showHistory)
 
-    enum class Status { READY, SAVING, SAVED, INVALID, FUTURE, ERROR }
-
-    val status = MutableStateFlow(Status.READY)
-
-    fun dismissFutureTimeWarning() {
-        status.compareAndSet(Status.FUTURE, Status.READY)
-    }
-
-    fun save(raw: String, unit: String) {
-        if (status.value == Status.SAVING || status.value == Status.SAVED) return
-        val value = raw.trim().replace(',', '.')
-        val now = System.currentTimeMillis()
-        val time = measuredAt ?: now
-        if (time > now) {
-            status.value = Status.FUTURE
-            return
-        }
-        if (!Regex("[0-9]+([.][0-9]+)?").matches(value) || value.toDoubleOrNull()?.let { it.isFinite() && it > 0 } != true) {
-            status.value = Status.INVALID
-            return
-        }
-        val existingId = editId
-        status.value = Status.SAVING
-        viewModelScope.launch {
-            val saved =
-                withContext(Dispatchers.IO) {
-                    try {
-                        FingerstickJournal(appContext).use { journal ->
-                            if (existingId == null) {
-                                journal.record(id, value, unit, time)
-                                true
-                            } else {
-                                journal.update(existingId, value, unit, time)
-                            }
-                        }
-                    } catch (_: android.database.SQLException) {
-                        false
+            LaunchedEffect(state.status) {
+                if (state.status == FingerstickModel.Status.SAVED) {
+                    Toast.makeText(this@FingerstickActivity, R.string.fingerstick_saved, Toast.LENGTH_SHORT).show()
+                    finish()
+                }
+            }
+            if (state.status == FingerstickModel.Status.FUTURE) {
+                DisposableEffect(Unit) {
+                    val dialog = showCgmSettingsDialog(getString(R.string.fingerstick_future), cancel = getString(android.R.string.ok))
+                    dialog.setOnDismissListener { model.dismissFutureTimeWarning() }
+                    onDispose {
+                        dialog.setOnDismissListener(null)
+                        dialog.dismiss()
                     }
                 }
-            status.value = if (saved) Status.SAVED else Status.ERROR
+            }
+            state.prompt?.let { prompt ->
+                FingerstickPromptContent(prompt, model, palette, ::editEntry, ::showNativePrompt)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (showHistory) model.refreshHistory()
+    }
+
+    private fun editEntry(entry: FingerstickEntry) {
+        model.dismissPrompt()
+        startActivity(
+            Intent(this, FingerstickActivity::class.java).apply {
+                putExtra("entryId", entry.id)
+                putExtra("value", entry.value)
+                putExtra("unit", entry.unit)
+                putExtra("measuredAt", entry.measuredAt)
+            },
+        )
+    }
+
+    private fun showNativePrompt(prompt: FingerstickPrompt, palette: CgmAppearancePalette): android.app.Dialog =
+        when (prompt) {
+            is FingerstickPrompt.Date -> showDatePicker(prompt.initialTime)
+            is FingerstickPrompt.Time -> showTimePicker(prompt.date)
+            is FingerstickPrompt.Graph -> {
+                val graph =
+                    CgmCollectorGraphView(this).apply {
+                        minimumHeight = (resources.displayMetrics.density * 135).toInt()
+                        setFingersticks(listOf(prompt.entry))
+                        bind(prompt.readings, palette, prompt.hours, prompt.end, historical = true)
+                    }
+                showCgmSettingsDialog(fingerstickDateTime(prompt.entry.measuredAt), graph, cancel = getString(android.R.string.ok))
+            }
+            is FingerstickPrompt.Entry, is FingerstickPrompt.Delete -> error("Prompt uses Compose actions")
+        }
+
+    private fun showDatePicker(initialTime: Long): android.app.Dialog {
+        val clock = Calendar.getInstance().apply { timeInMillis = initialTime }
+        val picker =
+            DatePicker(ContextThemeWrapper(this, R.style.FingerstickPickerTheme)).apply {
+                maxDate = System.currentTimeMillis()
+                init(clock.get(Calendar.YEAR), clock.get(Calendar.MONTH), clock.get(Calendar.DAY_OF_MONTH), null)
+            }
+        return showCgmSettingsDialog(getString(R.string.fingerstick_date), picker, confirm = getString(android.R.string.ok)) {
+            picker.clearFocus()
+            clock.set(picker.year, picker.month, picker.dayOfMonth)
+            model.selectDate(clock.timeInMillis)
+        }
+    }
+
+    private fun showTimePicker(date: Long): android.app.Dialog {
+        val clock = Calendar.getInstance().apply { timeInMillis = date }
+        val picker =
+            TimePicker(ContextThemeWrapper(this, R.style.FingerstickPickerTheme)).apply {
+                setIs24HourView(
+                    android.text.format.DateFormat
+                        .is24HourFormat(this@FingerstickActivity),
+                )
+                hour = clock.get(Calendar.HOUR_OF_DAY)
+                minute = clock.get(Calendar.MINUTE)
+            }
+        return showCgmSettingsDialog(getString(R.string.fingerstick_measurement_time), picker, confirm = getString(android.R.string.ok)) {
+            picker.clearFocus()
+            clock.set(Calendar.HOUR_OF_DAY, picker.hour)
+            clock.set(Calendar.MINUTE, picker.minute)
+            clock.set(Calendar.SECOND, 0)
+            clock.set(Calendar.MILLISECOND, 0)
+            model.selectTime(clock.timeInMillis)
         }
     }
 }
 
-class FingerstickActivity : ComponentActivity() {
-    private val model by viewModels<FingerstickModel>()
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) {
-            model.editId = intent.getStringExtra("entryId")
-            if (model.editId != null) model.measuredAt = intent.getLongExtra("measuredAt", 0L)
-        }
-        val palette = CgmAppearanceStore(this).load()
-        val surface = palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)
-        val foreground = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)
-        val accent = palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY)
-        val panel =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                isFocusableInTouchMode = true
-                WearSettingsUi.pagePadding(this)
-                setBackgroundColor(android.graphics.Color.BLACK)
-                addView(WearSettingsUi.pageHeader(context, getString(R.string.fingerstick_log), foreground))
-            }
-        setContentView(
-            CgmEdgeFadeScrollView(this)
-                .apply {
-                    isFillViewport = true
-                    addView(panel)
-                }.applyCgmEdgeFade(),
-        )
-        if (intent.getBooleanExtra("history", false)) {
-            historyPanel = panel
-            return
-        }
-        val input =
-            EditText(this).apply {
-                id = R.id.fingerstick_input
-                setTextColor(foreground)
-                setHintTextColor(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY))
-                backgroundTintList =
-                    android.content.res.ColorStateList
-                        .valueOf(accent)
-                setHint(R.string.fingerstick_value)
-                inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-                setSingleLine()
-                setText(intent.getStringExtra("value"))
-            }
-        panel.addView(input)
-        val unit =
-            Button(this).apply {
-                text = savedInstanceState?.getString("unit") ?: intent.getStringExtra("unit") ?: "mg/dl"
-                setOnClickListener { text = if (text == "mg/dl") "mmol/l" else "mg/dl" }
-                WearSettingsUi.actionButton(this, surface, foreground)
-                tag = "fingerstick-unit"
-            }
-        panel.addView(unit)
-        val time = Button(this).apply { WearSettingsUi.actionButton(this, surface, foreground) }
-
-        fun updateTime() {
-            time.text = model.measuredAt?.let {
-                getString(R.string.fingerstick_time, fingerstickDateTime(it))
-            } ?: getString(R.string.fingerstick_now)
-        }
-        updateTime()
-        time.setOnClickListener {
-            val clock = Calendar.getInstance().apply { model.measuredAt?.let { timeInMillis = it } }
-            val themed = android.view.ContextThemeWrapper(this, R.style.FingerstickPickerTheme)
-            val date =
-                DatePicker(themed).apply {
-                    maxDate = System.currentTimeMillis()
-                    init(clock.get(Calendar.YEAR), clock.get(Calendar.MONTH), clock.get(Calendar.DAY_OF_MONTH), null)
+@Composable
+private fun FingerstickScreen(
+    state: FingerstickUiState,
+    model: FingerstickModel,
+    palette: CgmAppearancePalette,
+    history: Boolean,
+) {
+    val modifier =
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .safeDrawingPadding()
+            .imePadding()
+    val padding = fingerstickPadding()
+    if (history) {
+        LazyColumn(
+            modifier = modifier,
+            contentPadding = padding,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            item { FingerstickHeading(stringResource(R.string.fingerstick_history), palette) }
+            if (state.historyError) {
+                item {
+                    FingerstickMessage(stringResource(R.string.fingerstick_history_error), palette)
+                    FingerstickAction(stringResource(R.string.fingerstick_retry), palette, onClick = model::refreshHistory)
                 }
-            showCgmSettingsDialog(getString(R.string.fingerstick_date), date, confirm = getString(android.R.string.ok)) { dialog ->
-                date.clearFocus()
-                clock.set(date.year, date.month, date.dayOfMonth)
-                dialog.dismiss()
-                val picker =
-                    TimePicker(themed).apply {
-                        setIs24HourView(
-                            android.text.format.DateFormat
-                                .is24HourFormat(this@FingerstickActivity),
-                        )
-                        hour = clock.get(Calendar.HOUR_OF_DAY)
-                        minute = clock.get(Calendar.MINUTE)
-                    }
-                showCgmSettingsDialog(getString(R.string.fingerstick_measurement_time), picker, confirm = getString(android.R.string.ok)) { timeDialog ->
-                    picker.clearFocus()
-                    clock.set(Calendar.HOUR_OF_DAY, picker.hour)
-                    clock.set(Calendar.MINUTE, picker.minute)
-                    clock.set(Calendar.SECOND, 0)
-                    clock.set(Calendar.MILLISECOND, 0)
-                    model.measuredAt = clock.timeInMillis
-                    updateTime()
-                    timeDialog.dismiss()
-                }
+            } else if (state.loadingHistory && state.history.isEmpty()) {
+                item { FingerstickMessage(stringResource(R.string.fingerstick_loading), palette) }
+            } else if (state.history.isEmpty()) {
+                item { FingerstickMessage(stringResource(R.string.fingerstick_empty), palette) }
+            }
+            items(state.history, key = FingerstickEntry::id) { entry ->
+                val label = stringResource(R.string.fingerstick_row, entry.value, entry.unit, fingerstickDateTime(entry.measuredAt))
+                FingerstickAction(label, palette, enabled = !state.busy) { model.showEntry(entry) }
             }
         }
-        panel.addView(time)
-        panel.addView(
-            Button(this).apply {
-                setText(R.string.fingerstick_use_now)
-                WearSettingsUi.actionButton(this, surface, foreground)
-                setOnClickListener {
-                    model.measuredAt = null
-                    updateTime()
-                }
-            },
-        )
-        val save =
-            Button(this).apply {
-                setText(R.string.fingerstick_save)
-                WearSettingsUi.actionButton(this, surface, accent)
-                setOnClickListener { model.save(input.text.toString(), unit.text.toString()) }
-            }
-        panel.addView(save)
-        if (savedInstanceState == null) panel.requestFocus()
-        lifecycleScope.launch {
-            model.status.collect { status ->
-                save.isEnabled = status != FingerstickModel.Status.SAVING
-                when (status) {
-                    FingerstickModel.Status.SAVED -> {
-                        Toast.makeText(this@FingerstickActivity, R.string.fingerstick_saved, Toast.LENGTH_SHORT).show()
-                        finish()
-                    }
-                    FingerstickModel.Status.INVALID -> input.error = getString(R.string.fingerstick_invalid)
-                    FingerstickModel.Status.FUTURE -> {
-                        showCgmSettingsDialog(getString(R.string.fingerstick_future), cancel = getString(android.R.string.ok))
-                            .setOnDismissListener { model.dismissFutureTimeWarning() }
-                    }
-                    FingerstickModel.Status.ERROR -> input.error = getString(R.string.fingerstick_error)
-                    else -> Unit
-                }
-            }
+    } else {
+        Column(
+            modifier = modifier.verticalScroll(rememberScrollState()).padding(padding),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            FingerstickHeading(stringResource(R.string.fingerstick_log), palette)
+            FingerstickForm(state, model, palette)
         }
     }
+}
 
-    private var historyPanel: LinearLayout? = null
-
-    override fun onResume() {
-        super.onResume()
-        refreshHistory()
+@Composable
+private fun FingerstickForm(state: FingerstickUiState, model: FingerstickModel, palette: CgmAppearancePalette) {
+    val label = stringResource(R.string.fingerstick_value)
+    val foreground = Color(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY))
+    val accent = Color(palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY))
+    val editable = state.status !in setOf(FingerstickModel.Status.SAVING, FingerstickModel.Status.SAVED)
+    val editor = rememberTextFieldState(initialText = state.draft.value)
+    LaunchedEffect(editor) {
+        snapshotFlow { editor.text.toString() }.collect(model::updateValue)
     }
-
-    private fun refreshHistory() {
-        val panel = historyPanel ?: return
-        lifecycleScope.launch {
-            val rows = journalOperation { entries() } ?: return@launch
-            val palette = CgmAppearanceStore(this@FingerstickActivity).load()
-            panel.removeAllViews()
-            panel.addView(
-                WearSettingsUi.pageHeader(
-                    this@FingerstickActivity,
-                    getString(R.string.fingerstick_history),
-                    palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
-                ),
-            )
-            if (rows.isEmpty()) {
-                panel.addView(
-                    android.widget.TextView(this@FingerstickActivity).apply {
-                        setText(R.string.fingerstick_empty)
-                        setTextColor(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY))
-                        gravity = Gravity.CENTER
-                    },
-                )
+    BasicTextField(
+        state = editor,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+        enabled = editable,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        textStyle = TextStyle(color = foreground, fontSize = 17.sp),
+        cursorBrush = SolidColor(accent),
+        decorator = { input ->
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .background(Color(palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (editor.text.isEmpty()) FingerstickMessage(label, palette)
+                input()
             }
-            rows.forEach { entry ->
-                panel.addView(
-                    fingerstickButton(getString(R.string.fingerstick_row, entry.value, entry.unit, fingerstickDateTime(entry.measuredAt)), palette).apply {
-                        setOnClickListener { showEntryActions(entry, palette) }
-                    },
-                )
-            }
-        }
+        },
+    )
+    when (state.status) {
+        FingerstickModel.Status.INVALID -> FingerstickMessage(stringResource(R.string.fingerstick_invalid), palette)
+        FingerstickModel.Status.ERROR -> FingerstickMessage(stringResource(R.string.fingerstick_error), palette)
+        else -> Unit
     }
+    FingerstickAction(state.draft.unit, palette, enabled = editable, onClick = model::toggleUnit)
+    val timeLabel =
+        state.draft.measuredAt?.let { stringResource(R.string.fingerstick_time, fingerstickDateTime(it)) }
+            ?: stringResource(R.string.fingerstick_now)
+    FingerstickAction(timeLabel, palette, enabled = editable, onClick = model::requestDate)
+    FingerstickAction(stringResource(R.string.fingerstick_use_now), palette, enabled = editable, onClick = model::useCurrentTime)
+    FingerstickAction(stringResource(R.string.fingerstick_save), palette, enabled = editable, emphasized = true) {
+        model.updateValue(editor.text.toString())
+        model.save()
+    }
+}
 
-    private fun showEntryActions(entry: FingerstickEntry, palette: CgmAppearancePalette) {
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val edit = fingerstickButton(getString(R.string.fingerstick_edit), palette)
-        val delete = fingerstickButton(getString(R.string.fingerstick_delete), palette)
-        val graph = fingerstickButton(getString(R.string.fingerstick_show_graph), palette)
-        actions.addView(graph)
-        actions.addView(edit)
-        actions.addView(delete)
-        val menu = showCgmSettingsDialog(getString(R.string.fingerstick_history), actions)
-        graph.setOnClickListener {
-            menu.dismiss()
-            showHistoricalGraph(entry, palette)
-        }
-        edit.setOnClickListener {
-            menu.dismiss()
-            startActivity(
-                android.content.Intent(this, FingerstickActivity::class.java).apply {
-                    putExtra("entryId", entry.id)
-                    putExtra("value", entry.value)
-                    putExtra("unit", entry.unit)
-                    putExtra("measuredAt", entry.measuredAt)
-                },
-            )
-        }
-        delete.setOnClickListener {
-            menu.dismiss()
-            showCgmSettingsDialog(getString(R.string.fingerstick_delete_confirm), confirm = getString(R.string.fingerstick_delete)) { dialog ->
-                dialog.dismiss()
-                lifecycleScope.launch {
-                    journalOperation { delete(entry.id) }
-                    refreshHistory()
+@Composable
+private fun FingerstickPromptContent(
+    prompt: FingerstickPrompt,
+    model: FingerstickModel,
+    palette: CgmAppearancePalette,
+    edit: (FingerstickEntry) -> Unit,
+    showNative: (FingerstickPrompt, CgmAppearancePalette) -> android.app.Dialog,
+) {
+    when (prompt) {
+        is FingerstickPrompt.Entry ->
+            FingerstickDialog(stringResource(R.string.fingerstick_history), palette, model::dismissPrompt) {
+                FingerstickAction(stringResource(R.string.fingerstick_show_graph), palette) { model.showHistoricalGraph(prompt.entry) }
+                FingerstickAction(stringResource(R.string.fingerstick_edit), palette) { edit(prompt.entry) }
+                FingerstickAction(stringResource(R.string.fingerstick_delete), palette) { model.confirmDelete(prompt.entry) }
+            }
+        is FingerstickPrompt.Delete ->
+            FingerstickDialog(stringResource(R.string.fingerstick_delete_confirm), palette, model::dismissPrompt) {
+                FingerstickAction(stringResource(R.string.fingerstick_delete), palette, emphasized = true) { model.delete(prompt.entry) }
+            }
+        else ->
+            DisposableEffect(prompt) {
+                val dialog = showNative(prompt, palette)
+                dialog.setOnDismissListener {
+                    if (model.uiState.value.prompt == prompt) model.dismissPrompt()
+                }
+                onDispose {
+                    dialog.setOnDismissListener(null)
+                    dialog.dismiss()
                 }
             }
+    }
+}
+
+@Composable
+private fun FingerstickDialog(
+    title: String,
+    palette: CgmAppearancePalette,
+    dismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .safeDrawingPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(fingerstickPadding()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            FingerstickHeading(title, palette)
+            content()
+            FingerstickAction(stringResource(android.R.string.cancel), palette, onClick = dismiss)
         }
     }
+}
 
-    private fun showHistoricalGraph(entry: FingerstickEntry, palette: CgmAppearancePalette) {
-        lifecycleScope.launch {
-            val end = minOf(System.currentTimeMillis(), entry.measuredAt + app.sugarlicious.model.RelativeGraphTimeAxis.HOUR_MS)
-            val hours = 3
-            val start = cgmCollectorGraphWindow(end, hours).startEpochMs
-            val rows =
-                try {
-                    withContext(Dispatchers.IO) {
-                        CgmReadingDatabase(applicationContext).use { it.getRange(start, end) }
-                    }
-                } catch (_: android.database.SQLException) {
-                    Toast.makeText(this@FingerstickActivity, R.string.fingerstick_error, Toast.LENGTH_SHORT).show()
-                    return@launch
-                }
-            val graph =
-                CgmCollectorGraphView(this@FingerstickActivity).apply {
-                    minimumHeight = (resources.displayMetrics.density * 135).toInt()
-                    setFingersticks(listOf(entry))
-                    bind(rows, palette, hours, end, historical = true)
-                }
-            showCgmSettingsDialog(
-                fingerstickDateTime(entry.measuredAt),
-                graph,
-                cancel = getString(android.R.string.ok),
-            )
-        }
-    }
+@Composable
+private fun fingerstickPadding(): PaddingValues {
+    val configuration = LocalConfiguration.current
+    val round = configuration.isScreenRound
+    val horizontal = if (round) (configuration.screenWidthDp * .085f).roundToInt().coerceIn(16, 28) else 12
+    return PaddingValues(horizontal.dp, if (round) 32.dp else 16.dp, horizontal.dp, if (round) 56.dp else 24.dp)
+}
 
-    private suspend fun <T> journalOperation(action: FingerstickJournal.() -> T): T? =
-        try {
-            withContext(Dispatchers.IO) { FingerstickJournal(applicationContext).use(action) }
-        } catch (_: android.database.SQLException) {
-            Toast.makeText(this, R.string.fingerstick_error, Toast.LENGTH_SHORT).show()
-            null
-        }
+@Composable
+private fun FingerstickHeading(label: String, palette: CgmAppearancePalette) {
+    BasicText(
+        label,
+        Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 8.dp),
+        style = TextStyle(color = Color(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)), fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+    )
+}
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        val unit = (window.decorView as android.view.ViewGroup).findViewWithTag<Button>("fingerstick-unit")
-        outState.putString("unit", unit?.text?.toString())
+@Composable
+private fun FingerstickMessage(label: String, palette: CgmAppearancePalette) {
+    BasicText(label, style = TextStyle(color = Color(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)), fontSize = 14.sp))
+}
+
+@Composable
+private fun FingerstickAction(
+    label: String,
+    palette: CgmAppearancePalette,
+    enabled: Boolean = true,
+    emphasized: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val surface = Color(palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE))
+    val ink = Color(palette.settingsArgb(if (emphasized) CgmAppearanceRole.MENU_PRIMARY else CgmAppearanceRole.MENU_TEXT_PRIMARY))
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(lerp(surface, ink, .10f))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(label, style = TextStyle(color = ink.copy(alpha = if (enabled) 1f else .5f), fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
     }
 }
 
