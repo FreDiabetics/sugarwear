@@ -53,7 +53,7 @@ second product requires its explicit repository path.
 
 ## Raster backend
 
-SVG rendering uses native **Cairo 1.18.4** through JNA. This is the same native
+SVG rendering uses native **Cairo 1.18.6** through JNA. This is the same native
 raster backend as the original CairoSVG tools, not a Python interpreter.
 Set `SUGARLICIOUS_CAIRO_LIBRARY` to the absolute shared-library path when it is
 not installed in the system search path. On Windows its dependency DLLs must
@@ -62,7 +62,11 @@ An incompatible version fails explicitly. Android application APKs do not
 contain this desktop tooling dependency.
 
 CI builds the checksum-verified official Cairo source in the composite action
-`.github/actions/prepare-cairo`. Meson/Ninja are external native build tools;
+`.github/actions/prepare-cairo`. The local patch preserves the compiler's defaults
+for stack and buffer protection, handles empty raster inputs explicitly, and lets
+the compiler choose whether to inline three helpers. The action builds only the
+image and PNG library target and treats compiler warnings as errors.
+Meson/Ninja are external native build tools;
 Meson's own implementation uses Python on the CI host. No application, owned
 maintenance command or migrated test invokes Python. SVG support is explicitly
 validated for the project's supplied source masters; unsupported artwork is
