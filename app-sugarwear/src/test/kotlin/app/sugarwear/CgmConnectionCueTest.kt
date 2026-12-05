@@ -15,8 +15,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
-import org.robolectric.shadows.ShadowSystemClock
-import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -43,16 +41,13 @@ class CgmConnectionCueTest {
         assertNull(CgmCollectorUiTransitionStore.read(context)!!.connectedAt)
         assertNull(preferences.getString("claimed", null))
         // A future-dated measurement must not confirm a connection.
-        val futureAt = System.currentTimeMillis() + 1L
-        CgmConnectionCue.confirmed(context, liveState(futureAt))
+        val liveAt = transition.startedAt + 1_000L
+        CgmConnectionCue.confirmed(context, liveState(liveAt)) { transition.startedAt }
         assertNull(CgmCollectorUiTransitionStore.read(context)!!.connectedAt)
         assertNull(preferences.getString("claimed", null))
 
-        // PAUSED mode freezes the clock until explicitly advanced.
-        ShadowSystemClock.advanceBy(Duration.ofMillis(1))
-        val liveAt = System.currentTimeMillis()
-        assertTrue(liveAt > transition.startedAt)
-        CgmConnectionCue.confirmed(context, liveState(liveAt))
+        // The same measurement is eligible once the clock reaches it.
+        CgmConnectionCue.confirmed(context, liveState(liveAt)) { liveAt }
         val confirmed = CgmCollectorUiTransitionStore.read(context)!!
         assertNotNull(confirmed.connectedAt)
         assertNotNull(preferences.getString("claimed", null))
@@ -81,12 +76,10 @@ class CgmConnectionCueTest {
     @Test fun `first pairing confirms once but a different session cannot claim its cue`() {
         CgmCollectorUiTransitionStore.record(context, CgmUiSensorAction.PAIR)
         val transition = CgmCollectorUiTransitionStore.read(context)!!
-        ShadowSystemClock.advanceBy(Duration.ofMillis(1))
-        val liveAt = System.currentTimeMillis()
-        assertTrue(liveAt > transition.startedAt)
-        CgmConnectionCue.confirmed(context, liveState(liveAt).copy(sensor = CgmSensor("different", "session")))
+        val liveAt = transition.startedAt + 1_000L
+        CgmConnectionCue.confirmed(context, liveState(liveAt).copy(sensor = CgmSensor("different", "session"))) { liveAt }
         assertNull(preferences.getString("claimed", null))
-        CgmConnectionCue.confirmed(context, liveState(liveAt))
+        CgmConnectionCue.confirmed(context, liveState(liveAt)) { liveAt }
         assertNotNull(CgmCollectorUiTransitionStore.read(context)!!.connectedAt)
         assertNotNull(preferences.getString("claimed", null))
     }

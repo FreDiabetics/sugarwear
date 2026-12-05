@@ -14,11 +14,15 @@ internal object CgmConnectionCue {
             preferences.commitSynchronously { putString("claimed", key) }
         }
 
-    fun confirmed(context: Context, state: CgmPersistedState) {
+    fun confirmed(
+        context: Context,
+        state: CgmPersistedState,
+        nowMillis: () -> Long = System::currentTimeMillis,
+    ) {
         val transition = CgmCollectorUiTransitionStore.read(context)
         transition ?: return
         if (transition.action !in setOf(CgmUiSensorAction.RESUME, CgmUiSensorAction.PAIR) || !state.collectorEnabled || !cgmResumeMatchesSession(state, transition)) return
-        val now = System.currentTimeMillis()
+        val now = nowMillis()
         if (isTerminalCgmPairingFailure(state, transition.startedAt, now)) return
         if (!cgmHasValidatedTransitionLiveValue(state, transition, now)) return
         if (!CgmCollectorUiTransitionStore.confirmConnection(context, transition, now)) return
