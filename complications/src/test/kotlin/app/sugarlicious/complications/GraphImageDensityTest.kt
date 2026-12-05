@@ -50,14 +50,15 @@ class GraphImageDensityTest {
 
         fun hasLabelInk(bitmap: Bitmap): Boolean =
             (0 until bitmap.height).any { y ->
-                // Guides span the full width; only labels draw outside the plot on the right.
-                val guideAlpha = Color.alpha(bitmap.getPixel(0, y))
-                (bitmap.width * 9 / 10 until bitmap.width - 1).any { x -> Color.alpha(bitmap.getPixel(x, y)) > guideAlpha }
+                (bitmap.width * 9 / 10 until bitmap.width - 1).any { x -> Color.alpha(bitmap.getPixel(x, y)) > 0 }
             }
 
         assertTrue("The standalone Orbit complication retains its labels", hasLabelInk(standaloneGraph))
         assertTrue("The built-in Orbit complication omits its labels", !hasLabelInk(nativeGraph))
-        assertTrue("The built-in Orbit complication retains its guides", (0 until nativeGraph.height).any { Color.alpha(nativeGraph.getPixel(0, it)) > 0 })
+        assertTrue(
+            "The built-in Orbit complication retains its guides",
+            (0 until nativeGraph.height).any { y -> (nativeGraph.width / 4..nativeGraph.width * 3 / 4).all { x -> Color.alpha(nativeGraph.getPixel(x, y)) > 0 } },
+        )
         assertTrue("The built-in Orbit complication retains its data points", whitePixels(nativeGraph) > 0)
     }
 
@@ -74,10 +75,10 @@ class GraphImageDensityTest {
         val normalGuides = 2 * profile.height until bitmap.height
         assertTrue(normalDots.all { y -> Color.alpha(bitmap.getPixel(0, y)) == 0 })
         assertTrue(normalDots.any { y -> (100..500).any { x -> bitmap.getPixel(x, y) == Color.WHITE } })
-        val guides = normalGuides.filter { y -> bitmap.getPixel(0, y) == Color.WHITE }
+        val guides = normalGuides.filter { y -> bitmap.getPixel(bitmap.width / 2, y) == Color.WHITE }
         assertTrue(guides.isNotEmpty())
         assertEquals(1, guides.zipWithNext().count { (a, b) -> b - a > 1 })
-        assertTrue(normalGuides.all { y -> bitmap.getPixel(0, y) == bitmap.getPixel(bitmap.width / 2, y) })
+        assertTrue(normalGuides.all { y -> Color.alpha(bitmap.getPixel(0, y)) == 0 && Color.alpha(bitmap.getPixel(bitmap.width - 1, y)) == 0 })
     }
 
     @Test
@@ -97,10 +98,10 @@ class GraphImageDensityTest {
         val guides = 3 * profile.height until bitmap.height
         assertTrue(dots.all { y -> Color.alpha(bitmap.getPixel(0, y)) == 0 })
         assertTrue(dots.any { y -> (100..500).any { x -> bitmap.getPixel(x, y) == Color.WHITE } })
-        val whiteGuides = guides.filter { y -> bitmap.getPixel(0, y) == Color.WHITE }
+        val whiteGuides = guides.filter { y -> bitmap.getPixel(bitmap.width / 2, y) == Color.WHITE }
         assertTrue(whiteGuides.isNotEmpty())
         assertEquals(1, whiteGuides.zipWithNext().count { (a, b) -> b - a > 1 })
-        assertTrue(guides.all { y -> bitmap.getPixel(0, y) == bitmap.getPixel(bitmap.width / 2, y) })
+        assertTrue(guides.all { y -> Color.alpha(bitmap.getPixel(0, y)) == 0 && Color.alpha(bitmap.getPixel(bitmap.width - 1, y)) == 0 })
     }
 
     @Test

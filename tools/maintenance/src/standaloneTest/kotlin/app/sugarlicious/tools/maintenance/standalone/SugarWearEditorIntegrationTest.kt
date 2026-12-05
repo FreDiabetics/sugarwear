@@ -2,7 +2,6 @@ package app.sugarlicious.tools.maintenance.standalone
 
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
-import app.sugarlicious.tools.maintenance.watchface.children
 import app.sugarlicious.tools.maintenance.watchface.generateSugarWearEditor
 import app.sugarlicious.tools.maintenance.watchface.need
 import app.sugarlicious.tools.maintenance.watchface.parseXml
@@ -33,6 +32,10 @@ class SugarWearEditorIntegrationTest {
                 assertEquals(document.attr("width").toInt(), image.width, "$face/$id")
                 assertEquals(document.attr("height").toInt(), image.height, "$face/$id")
                 val pixels = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
+                if (face == "orbit" && id == "normalAccent") {
+                    assertTrue(pixels.all { it ushr 24 == 0 }, "$face/$id must show the live palette without an overlay")
+                    continue
+                }
                 assertTrue(pixels.any { it ushr 24 == 255 }, "$face/$id needs opaque contour pixels")
                 assertTrue(pixels.any { it ushr 24 == 0 }, "$face/$id needs a transparent background")
                 assertTrue(pixels.all { it ushr 24 == 0 || it and 0xffffff == 0xffffff }, "$face/$id must be tintable")
@@ -113,26 +116,18 @@ class SugarWearEditorIntegrationTest {
             }
             val popup = mode.need("Default/Condition")
             val primary = popup.all("Compare")
+            val primaryPalette = face.all("UserConfigurations/ColorConfiguration[@id='primary']/ColorOption")
+            val secondaryPalette = face.all("UserConfigurations/ColorConfiguration[@id='secondary']/ColorOption")
+            val inRangeById = secondaryPalette.associate { it.attr("id") to it.attr("colors").substringBefore(' ').removePrefix("#") }
             assertEquals(78, primary.size)
-            for (choice in primary) {
-                val primaryExpression = popup.need("Expressions/Expression[@name='${choice.attr("expression")}']").textContent
-                val (graphColor, outlineColor) = primaryExpression.colors()
-                val palette = choice.need("Condition")
-                val secondary = palette.all("Compare")
-                assertEquals(75, secondary.size)
-                for ((expression, tap) in palette.all("Expressions/Expression").zip(secondary)) {
-                    assertEquals(expression.attr("name"), tap.attr("expression"))
-                    val target =
-                        tap
-                            .children()
-                            .single()
-                            .children()
-                            .single { it.tagName == "Launch" }
-                            .attr("target")
-                    val uri = URI(target)
-                    assertEquals("app://sugarwear.watchface-graph/$module?color=$graphColor&inRange=${expression.textContent.colors().single()}&outline=$outlineColor", uri.toString())
-                }
+            for ((choice, option) in primary.zip(primaryPalette)) {
+                val expression = popup.need("Expressions/Expression[@name='${choice.attr("expression")}']").textContent
+                val (graphColor, outlineColor) = expression.colors()
+                val inRange = inRangeById[option.attr("id")] ?: graphColor
+                val uri = URI(choice.need("PartDraw/Launch").attr("target"))
+                assertEquals("app://sugarwear.watchface-graph/$module?color=$graphColor&inRange=$inRange&outline=$outlineColor", uri.toString())
             }
+            assertEquals(157, mode.all(".//Launch").size)
         }
     }
 

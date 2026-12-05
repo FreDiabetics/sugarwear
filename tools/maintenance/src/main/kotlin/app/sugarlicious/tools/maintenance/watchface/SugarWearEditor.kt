@@ -47,7 +47,16 @@ internal fun generateSugarWearEditor(root: Path) {
         for (config in configs) {
             val area = masks.getValue(config.attr("id"))
             val name = "editor_${area.name}"
-            config.set("highlight" to "${name}_highlight", "screenReaderText" to config.attr("displayName"))
+            val highlight =
+                if (module == "orbit" && config.attr("id") == "normalAccent") {
+                    // This setting previews the live palette without an overlay on the dial.
+                    val preview = "editor_metallic_accent_highlight"
+                    writeMask(drawable.resolve("$preview.png"), emptyList(), width, height, 4.5f)
+                    preview
+                } else {
+                    "${name}_highlight"
+                }
+            config.set("highlight" to highlight, "screenReaderText" to config.attr("displayName"))
             if (!config.hasAttribute("icon")) config.set("icon" to "${name}_icon")
             config.children().filter { it.hasAttribute("displayName") && !it.hasAttribute("screenReaderText") }.forEach {
                 it.set("screenReaderText" to it.attr("displayName"))
@@ -156,7 +165,7 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
             )
         }
         "apex" -> {
-            val slots = listOf("10", "1", "3", "11", "4", "5", "6").map { slotShape(face, it) }
+            val slots = listOf("10", "1", "3", "11", "4", "5", "6").map { id -> slotShape(face, id, highlightSideArtwork = id == "4" || id == "5") }
             val graph = box(91.0, 91.0, 330.0, 97.0)
             val indices = band(224.0, 247.0)
             mapOf(
@@ -174,7 +183,7 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
                 "indexStyle" to EditorArea("indices", listOf(indices)),
                 "backgroundPattern" to EditorArea("background", listOf(background)),
                 "outerIndexRing" to EditorArea("outer_indices", listOf(band(213.0, 250.0), handSweep, graph) + slots),
-                APEX_COLOR_STYLE to EditorArea("complication_colors", slots),
+                APEX_COLOR_STYLE to EditorArea("progress", slots),
             )
         }
         "orbit" -> {
@@ -221,11 +230,15 @@ private fun arcBand(outer: Double, thickness: Double, start: Double, end: Double
     return sector(outer).apply { subtract(sector(outer - thickness)) }
 }
 
-private fun slotShape(face: Element, id: String): Shape {
+private fun slotShape(face: Element, id: String, highlightSideArtwork: Boolean = false): Shape {
     val slot = face.need("Scene/ComplicationSlot[@slotId='$id']")
     val bounds = slot.need("*[starts-with(name(),'Bounding')]")
 
     fun Element.number(name: String) = attr(name).toDouble()
+    if (highlightSideArtwork) {
+        val artwork = slot.need("Complication[@type='SHORT_TEXT']//Group[@name='complication-origin']")
+        return Ellipse2D.Double(artwork.number("x"), artwork.number("y"), artwork.number("width"), artwork.number("height"))
+    }
     return when (bounds.tagName) {
         "BoundingOval" -> Ellipse2D.Double(slot.number("x") + bounds.number("x"), slot.number("y") + bounds.number("y"), bounds.number("width"), bounds.number("height"))
         "BoundingArc" -> arcBand(bounds.number("width") / 2, bounds.number("thickness"), bounds.number("startAngle"), bounds.number("endAngle"))

@@ -1,5 +1,6 @@
 package app.sugarlicious.complications
 
+import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.NoDataComplicationData
 import androidx.wear.watchface.complications.data.RangedValueComplicationData
 import app.sugarlicious.model.CgmQuality
@@ -25,8 +26,8 @@ class CgmRangedComplicationsTest {
             assertEquals(expected, data.value)
             assertEquals(R.drawable.ic_delta, data.monochromaticImage?.image?.resId)
         }
-        assertTrue(cgmDeltaProgress(context, null) is NoDataComplicationData)
-        assertTrue(cgmDeltaProgress(context, Double.NaN) is NoDataComplicationData)
+        assertUnavailableDelta(cgmDeltaProgress(context, null))
+        assertUnavailableDelta(cgmDeltaProgress(context, Double.NaN))
     }
 
     @Test fun `last validated delta remains visible and is marked when not current`() {
@@ -44,10 +45,19 @@ class CgmRangedComplicationsTest {
         }
         val next = state.copy(glucose = reading.copy(measuredAtEpochMs = now + 300_000L, deltaMgDl = 1.0))
         assertEquals(1f, (cgmDeltaForState(context, next, now + 300_000L) as RangedValueComplicationData).value)
-        assertTrue(cgmDeltaForState(context, state, now - 1L) is NoDataComplicationData)
-        assertTrue(cgmDeltaForState(context, null, now) is NoDataComplicationData)
-        assertTrue(cgmDeltaForState(context, state.copy(glucose = reading.copy(deltaMgDl = null)), now) is NoDataComplicationData)
-        assertTrue(cgmDeltaForState(context, state.copy(glucose = reading.copy(quality = CgmQuality.SENSOR_ERROR)), now) is NoDataComplicationData)
+        assertUnavailableDelta(cgmDeltaForState(context, state, now - 1L))
+        assertUnavailableDelta(cgmDeltaForState(context, null, now))
+        assertUnavailableDelta(cgmDeltaForState(context, state.copy(glucose = reading.copy(deltaMgDl = null)), now))
+        assertUnavailableDelta(cgmDeltaForState(context, state.copy(glucose = reading.copy(quality = CgmQuality.SENSOR_ERROR)), now))
+    }
+
+    private fun assertUnavailableDelta(data: ComplicationData) {
+        val delta = data as RangedValueComplicationData
+        assertEquals(-10f, delta.min)
+        assertEquals(10f, delta.max)
+        assertEquals(0f, delta.value)
+        assertEquals(R.drawable.ic_delta, delta.monochromaticImage?.image?.resId)
+        assertEquals("—", delta.text?.getTextAt(context.resources, java.time.Instant.EPOCH).toString())
     }
 
     @Test fun `age fills for one measurement cycle and resets on a new reading`() {

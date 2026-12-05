@@ -177,11 +177,11 @@ class OrbitPresentationTest {
         val track = scene.need("Group[@name='outer-upper_left-available-track']/PartDraw[@name='progress-track']")
         assertContains(track.need("Transform[@target='alpha']").attr("value"), "? 255 : 77")
         assertContains(track.need("Arc/Stroke/Transform[@target='color']").attr("value"), "#FF000000")
-        val gap = scene.need("ComplicationSlot[@slotId='7']/Complication[@type='RANGED_VALUE']/Group[@name='outer-upper_right-gap']")
+        val gap = scene.need("ComplicationSlot[@slotId='7']/Complication[@type='RANGED_VALUE']//Group[@name='outer-upper_right-gap']")
         assertContains(gap.need("PartDraw[@name='filled-progress']/Arc/Stroke/Transform[@target='color']").attr("value"), accentColor)
         assertContains(gap.need("PartDraw[@name='filled-progress-local-gradient']/Transform[@target='alpha']").attr("value"), customGradient)
-        val steps = gap.parentNode as org.w3c.dom.Element
-        assertEquals("#FF000000", steps.need("PartDraw[@name='normal-outer-progress-backing']/Arc/Stroke").attr("color"))
+        val steps = gap.need("ancestor::Complication")
+        assertEquals("#FF000000", scene.need("PartDraw[@name='metallic-outer-progress-frames']/Arc[@startAngle='19']/Stroke").attr("color"))
         assertEquals("[REFERENCE.orbitOuterTextInk]", steps.need("PartText//Font").attr("color"))
         assertEquals("$metallicMode ? #FFFFFFFF : [REFERENCE.orbitSecondary0]", scene.need("PartDraw[@name='orbitOuterTextInk']/Transform[@target='tintColor']").attr("value"))
         assertEquals(
@@ -205,7 +205,7 @@ class OrbitPresentationTest {
         assertTrue(scene.need("$battery/Arc/Stroke/Transform[@target='color']").attr("value").startsWith("$metallicMode ? $accentColor : [REFERENCE.orbitSecondary2]"))
         val steps = "ComplicationSlot[@slotId='7']/Complication[@type='RANGED_VALUE']"
         assertGrayValue("$steps/Group[@name='step-icon-theme-ink']//Fill/Transform[@target='color']", accentColor)
-        assertGrayValue("$steps/Group[@name='outer-upper_right-ticks']/PartDraw[@name='tick-0']//Stroke/Transform[@target='color']", accentColor)
+        assertGrayValue("$steps//Group[@name='outer-upper_right-ticks']/PartDraw[@name='tick-0']//Stroke/Transform[@target='color']", accentColor)
         val dial = scene.need("Group[@name='dial']")
         assertTrue(dial.all("Group[@name='minute-markers']//Stroke").all { it.attr("color") == "[REFERENCE.orbitMinuteInk]" })
         for (index in dial.all("Group[@name='indices']//PartImage[@name='hour-indices']")) {
@@ -253,27 +253,40 @@ class OrbitPresentationTest {
         for (rail in tickRails) {
             assertTrue(rail.need("Arc/Stroke/Transform[@target='color']").attr("value").startsWith("$metallicMode ? #FF000000 :"))
         }
+        val frames = scene.need("PartDraw[@name='metallic-outer-progress-frames']")
+        assertEquals("$metallicMode ? 255 : 0", frames.need("Transform[@target='alpha']").attr("value"))
+        assertEquals("0", frames.need("Variant[@mode='AMBIENT']").attr("value"))
+        val arcs = frames.all("Arc")
+        assertEquals(3, arcs.size)
         val positions = mapOf("10" to "upper_left", "7" to "upper_right", "11" to "lower_right")
-        for ((id, position) in positions) {
+        for ((index, entry) in positions.entries.withIndex()) {
+            val (id, position) = entry
             val slot = scene.need("ComplicationSlot[@slotId='$id']")
+            val track = arcs[index]
+            assertTrue(frames in slot.all("preceding-sibling::PartDraw"))
             for (art in slot.all("Complication[@type='RANGED_VALUE' or @type='GOAL_PROGRESS']")) {
-                val backing = art.need("PartDraw[@name='normal-outer-progress-backing']")
-                val frameStyle = if (id == "7") metallicMode else "$metallicMode && [CONFIGURATION.outer_progress_$position] == \"gap\""
-                assertTrue(backing.need("Transform[@target='alpha']").attr("value").startsWith("$frameStyle && "))
-                val track = backing.need("Arc")
-                val indicator = art.need("Group[contains(@name,'-indicator')]/PartDraw[contains(@name,'value-indicator')]/Ellipse")
+                val styles = art.all("Condition/Compare/Group[starts-with(@name,'outer-')]")
+                assertTrue(styles.size >= 3)
+                for (style in styles) {
+                    assertTrue(style.all("Transform[@target='alpha']").isEmpty())
+                    val kind = style.attr("name").substringAfterLast('-')
+                    val gate = style.need("ancestor::Condition[1]/Expressions/Expression").textContent
+                    assertContains(gate, "[CONFIGURATION.outer_progress_$position] == \"$kind\"")
+                }
+                val indicator = art.need(".//Group[contains(@name,'-indicator')]/PartDraw[contains(@name,'value-indicator')]/Ellipse")
                 val stroke = track.need("Stroke")
                 assertEquals("#FF000000", stroke.attr("color"))
                 assertEquals(indicator.attr("width").toDouble() + indicator.need("Stroke").attr("thickness").toDouble(), stroke.attr("thickness").toDouble(), 0.001)
-                for (paint in art.all("Group[contains(@name,'-gap') or contains(@name,'-indicator')]/PartDraw[@name='filled-progress' or @name='full-progress-bar']/Arc")) {
-                    for (dimension in listOf("centerX", "centerY", "width", "height")) {
-                        assertEquals(track.attr(dimension), paint.attr(dimension))
-                    }
-                    val color = paint.need("Stroke/Transform[@target='color']").attr("value")
+                for (paint in art.all(".//Group[contains(@name,'-gap') or contains(@name,'-indicator')]/PartDraw[@name='filled-progress' or @name='full-progress-bar']/Arc")) {
+                    assertEquals(track.attrs(), paint.attrs())
+                    val barStroke = paint.need("Stroke")
+                    assertEquals(stroke.attr("cap"), barStroke.attr("cap"))
+                    assertEquals(3.482, (stroke.attr("thickness").toDouble() - barStroke.attr("thickness").toDouble()) / 2, 0.001)
+                    val color = barStroke.need("Transform[@target='color']").attr("value")
                     assertContains(color, accentColor)
                     assertContains(color, "[REFERENCE.orbitSecondary2]")
                 }
-                val remainders = art.all("Group[contains(@name,'-gap')]/PartDraw[starts-with(@name,'remain') or @name='zero-track']/Arc/Stroke")
+                val remainders = art.all(".//Group[contains(@name,'-gap')]/PartDraw[starts-with(@name,'remain') or @name='zero-track']/Arc/Stroke")
                 assertTrue(remainders.isNotEmpty())
                 for (paint in remainders) {
                     assertEquals("$metallicMode ? $metallicRemainder : [REFERENCE.orbitSecondary1]", paint.need("Transform[@target='color']").attr("value"))
@@ -282,17 +295,30 @@ class OrbitPresentationTest {
                 if (id != "7") {
                     val availableTrack = scene.need("Group[@name='outer-$position-available-track']")
                     val rail = availableTrack.need("PartDraw[@name='progress-track']")
-                    val frame = rail.need("preceding-sibling::Group[@name='normal-track-frame']")
-                    assertEquals("$metallicMode ? 255 : 0", frame.need("Transform[@target='alpha']").attr("value"))
-                    val arc = frame.need("PartDraw/Arc")
-                    assertEquals(track.attrs(), arc.attrs())
-                    assertEquals(rail.need("Arc").attrs(), arc.attrs())
-                    assertEquals(stroke.attrs(), arc.need("Stroke").attrs())
+                    assertTrue(frames in availableTrack.all("preceding-sibling::PartDraw"))
+                    assertEquals(rail.need("Arc").attrs(), track.attrs())
                 }
-                for (overlay in art.all("Group[contains(@name,'-gap') or contains(@name,'-indicator') or contains(@name,'-ticks')]/PartDraw[contains(@name,'-gradient')]")) {
+                for (overlay in art.all(".//Group[contains(@name,'-gap') or contains(@name,'-indicator') or contains(@name,'-ticks')]/PartDraw[contains(@name,'-gradient')]")) {
                     assertContains(overlay.need("Transform[@target='alpha']").attr("value"), customGradient)
                 }
             }
+        }
+    }
+
+    @Test fun metallicAccentChangesOnlyInkAndTheGraphPopupTarget() {
+        val scene = face.need("Scene")
+        val references = scene.all(".//*[@*[contains(.,'$accentColor')]]")
+        assertTrue(references.isNotEmpty())
+        for (reference in references) {
+            assertTrue(reference.tagName == "Transform" && reference.attr("target") in setOf("color", "tintColor"))
+        }
+        val selectors = scene.all(".//Expression[contains(text(),'$accentColor')]")
+        assertTrue(selectors.isNotEmpty())
+        for (selector in selectors) {
+            val comparison = selector.need("../../Compare[@expression='${selector.attr("name")}']")
+            val hitArea = comparison.all("*").single()
+            hitArea.need("Launch")
+            assertEquals("#01000000", hitArea.need("Rectangle/Fill").attr("color"))
         }
     }
 
@@ -308,12 +334,14 @@ class OrbitPresentationTest {
         assertEquals("$metallicMode ? 255 : 55", date.need("PartDraw/Transform[@target='alpha']").attr("value"))
         assertEquals("$metallicMode ? #FF000000 : [REFERENCE.orbitSecondary1]", date.need("PartDraw/RoundRectangle/Fill/Transform[@target='color']").attr("value"))
         assertEquals("$metallicMode ? #FFFFFFFF : [REFERENCE.orbitTertiary0]", date.need("PartText//Font/Transform[@target='color']").attr("value"))
+        assertEquals("#FF000000", date.need("PartDraw/RoundRectangle/Fill").attr("color"))
+        assertEquals("#FFFFFFFF", date.need("PartText//Font").attr("color"))
         assertTrue(date.all("PartDraw/RoundRectangle/Stroke").isEmpty())
     }
 
     @Test fun bothModesUseTheSameReadableInactiveTicksAndFullLengthActiveTicks() {
         val scene = face.need("Scene")
-        val ticks = scene.all("ComplicationSlot/Complication/Group[contains(@name,'-ticks')]/PartDraw[Line and not(contains(@name,'-gradient'))]")
+        val ticks = scene.all("ComplicationSlot/Complication//Group[contains(@name,'-ticks')]/PartDraw[Line and not(contains(@name,'-gradient'))]")
         assertEquals(70, ticks.size)
         for (tick in ticks) {
             val alpha = tick.need("Transform[@target='alpha']").attr("value")

@@ -287,7 +287,7 @@ abstract class TherapyComplicationService(
                 ProviderKind.BASAL_IOB -> TherapyDisplayFormatter.therapyBridge(TherapyBridgeDisplayField.BASAL_IOB, therapyState?.insulin?.basalIob, therapyState) to "Basal IOB"
                 ProviderKind.IOB_COB ->
                     "${TherapyDisplayFormatter.therapyBridge(TherapyBridgeDisplayField.IOB, therapyState?.insulin?.totalIob, therapyState)} ${TherapyDisplayFormatter.therapyBridge(TherapyBridgeDisplayField.COB, therapyState?.carbs?.cobGrams, therapyState)}" to
-                        "IOB Â· COB"
+                        "IOB · COB"
                 ProviderKind.TEMP_BASAL ->
                     (
                         therapyState?.basal?.displayText ?: therapyState?.basal?.tempPercent?.let { "$it%" }
@@ -475,7 +475,7 @@ abstract class TherapyComplicationService(
                         }
 
                     val trendValue =
-                        trendText.ifBlank { "â†’" }
+                        trendText.ifBlank { "→" }
 
                     val exposesTrend =
                         kind == ProviderKind.GLUCOSE_TREND ||
@@ -794,7 +794,7 @@ abstract class TherapyComplicationService(
         val meta =
             glucose?.let {
                 val delta = signed(it.deltaMgDl, it.displayUnit).ifBlank { DASH }
-                "$delta Â· ${timeAgo(it.measuredAtEpochMs, now)}"
+                "$delta · ${timeAgo(it.measuredAtEpochMs, now)}"
             } ?: "No data"
         canvas.drawText(meta, width / 2f, height * 0.82f, metaPaint)
     }
@@ -1101,7 +1101,7 @@ abstract class TherapyComplicationService(
     }
 
     private fun compactTherapyStatus(state: TherapyDisplayState?): String =
-        "${TherapyDisplayFormatter.therapyBridge(TherapyBridgeDisplayField.IOB, state?.insulin?.totalIob, state)} Â· " +
+        "${TherapyDisplayFormatter.therapyBridge(TherapyBridgeDisplayField.IOB, state?.insulin?.totalIob, state)} · " +
             TherapyDisplayFormatter.therapyBridge(TherapyBridgeDisplayField.COB, state?.carbs?.cobGrams, state)
 
     private fun longStatus(
@@ -1115,19 +1115,19 @@ abstract class TherapyComplicationService(
         buildString {
             append(glucoseText)
             append(trendText)
-            append(" Â· Î” ")
+            append(" · Δ ")
             append(deltaText.ifBlank { DASH })
-            append(" Â· ")
+            append(" · ")
             append(ageText)
-            append(" Â· IOB ")
+            append(" · IOB ")
             append(TherapyDisplayFormatter.therapyBridge(TherapyBridgeDisplayField.IOB, state?.insulin?.totalIob, state))
-            append(" Â· COB ")
+            append(" · COB ")
             append(TherapyDisplayFormatter.therapyBridge(TherapyBridgeDisplayField.COB, state?.carbs?.cobGrams, state))
-            append(" Â· Basal ")
+            append(" · Basal ")
             append(TherapyDisplayFormatter.therapyBridge(TherapyBridgeDisplayField.BASAL, state?.basal?.currentUnitsPerHour, state))
-            append(" Â· ")
+            append(" · ")
             append(loopLabel(state?.loop?.status))
-            append(" Â· ")
+            append(" · ")
             append(freshnessLabel(freshness))
         }
 

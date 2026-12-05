@@ -36,6 +36,7 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
     val hourLines = face.all("Scene//Group[@name='hour-lines']//Line")
     val minuteDots = face.need("Scene//Group[@name='minute-dots']")
     val images = mutableMapOf<String, BufferedImage>()
+    val written = mutableSetOf<String>()
 
     fun image(name: String): BufferedImage = images.getOrPut(name) { ImageIO.read(drawable.resolve("$name.png").toFile()) }
 
@@ -43,8 +44,20 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
         val setting = config.attr("id")
         for (option in config.all("ListOption")) {
             val id = option.attr("id")
-            val resource = "apex_option_${setting.lowercase()}_$id"
-            if (option.attr("icon", resource) != resource) continue
+            val individual = "apex_option_${setting.lowercase()}_$id"
+            val shared = "apex_option_default_dial"
+            if (option.attr("icon", individual) !in setOf(individual, shared)) continue
+            val isDefaultDial =
+                when (setting) {
+                    "backgroundPattern", "indexStyle" -> id == "0"
+                    APEX_HOUR_STYLE -> id == defaultHands
+                    "outerIndexRing" -> id == "off"
+                    "secondStyle" -> id == "2"
+                    else -> false
+                }
+            val resource = if (isDefaultDial) shared else individual
+            option.set("icon" to resource)
+            if (!written.add(resource)) continue
             val preview = BufferedImage(THUMBNAIL_SIZE, THUMBNAIL_SIZE, BufferedImage.TYPE_INT_ARGB)
             val coloredOuterIndices = setting == APEX_INDEX_AREAS && id in setOf("outer", "both")
             val canvas = preview.createGraphics()
@@ -108,7 +121,6 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                 canvas.dispose()
             }
             ImageIO.write(preview, "png", drawable.resolve("$resource.png").toFile())
-            option.set("icon" to resource)
         }
     }
 }

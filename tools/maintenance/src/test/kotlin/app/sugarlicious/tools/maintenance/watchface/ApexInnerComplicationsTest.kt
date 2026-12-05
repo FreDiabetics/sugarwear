@@ -30,7 +30,7 @@ class ApexInnerComplicationsTest {
                 val iconCenter = icon.attr("x").toInt() + icon.attr("width").toInt() / 2.0
                 val textCenter = withIcon.attr("x").toInt() + withIcon.attr("width").toInt() / 2.0
                 assertTrue(kotlin.math.abs(iconCenter - textCenter) <= 0.5)
-                assertTrue(kotlin.math.abs(iconCenter - bounds.attr("width").toInt() / 2.0) <= 0.5)
+                assertTrue(kotlin.math.abs(iconCenter - short.attr("width").toInt() / 2.0) <= 0.5)
                 val title = short.need("Condition[last()]//Condition/Default/PartText")
                 val iconCenterY = icon.attr("y").toInt() + icon.attr("height").toInt() / 2.0
                 val titleCenterY = title.attr("y").toInt() + title.attr("height").toInt() / 2.0
@@ -58,8 +58,8 @@ class ApexInnerComplicationsTest {
     fun innerGaugeSlotsRetainTheirOwnBoundsDefaultsAndAmbientPolicy() {
         val expected =
             mapOf(
-                "4" to listOf("83", "195", "123", "123", "0", "DateComplication", "SHORT_TEXT"),
-                "5" to listOf("306", "195", "123", "123", "0", "GlucoseDeltaComplication", "SHORT_TEXT"),
+                "4" to listOf("77", "189", "135", "135", "0", "DateComplication", "SHORT_TEXT"),
+                "5" to listOf("300", "189", "135", "135", "0", "GlucoseDeltaComplication", "SHORT_TEXT"),
                 "6" to listOf("181", "281", "150", "149", "160", "ApexGlucoseRangeComplication", "RANGED_VALUE"),
             )
         for ((id, policy) in expected) {
@@ -69,7 +69,7 @@ class ApexInnerComplicationsTest {
             val bounds = slot.need("BoundingOval")
             for ((offset, axis) in listOf("x", "y").withIndex()) {
                 assertEquals(policy[offset].toInt(), slot.attr(axis).toInt() + bounds.attr(axis).toInt())
-                assertTrue(bounds.attr(axis).toInt() >= 10)
+                assertEquals(if (id == "6") 12 else 6, bounds.attr(axis).toInt())
             }
             assertEquals(policy.subList(2, 4), listOf("width", "height").map(bounds::attr))
             assertEquals(policy[4], slot.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))

@@ -86,9 +86,9 @@ internal fun cgmAgeTimeline(context: Context, measuredAtMs: Long?, nowMs: Long):
 }
 
 internal fun cgmDeltaForState(context: Context, state: TherapyDisplayState?, nowMs: Long): ComplicationData {
-    val reading = state?.glucose ?: return NoDataComplicationData()
-    if (reading.measuredAtEpochMs !in 1..nowMs || !TherapyDisplayFormatter.isGlucoseDisplayable(state, nowMs)) {
-        return NoDataComplicationData()
+    val reading = state?.glucose
+    if (reading == null || reading.measuredAtEpochMs !in 1..nowMs || !TherapyDisplayFormatter.isGlucoseDisplayable(state, nowMs)) {
+        return cgmDeltaProgress(context, null)
     }
     return cgmDeltaProgress(context, reading.deltaMgDl, TherapyDisplayFormatter.freshness(state, nowMs))
 }
@@ -98,17 +98,22 @@ internal fun cgmDeltaProgress(
     deltaMgDl: Double?,
     freshness: Freshness = Freshness.CURRENT,
 ): ComplicationData {
-    if (deltaMgDl == null || !deltaMgDl.isFinite()) return NoDataComplicationData()
-    val rounded = deltaMgDl.roundToInt()
-    val signed = if (rounded > 0) "+$rounded" else rounded.toString()
-    val text = if (freshness == Freshness.CURRENT) signed else "$signed*"
+    val rounded = deltaMgDl?.takeIf(Double::isFinite)?.roundToInt()
+    val signed = rounded?.let { if (it > 0) "+$it" else it.toString() }
+    val text =
+        when {
+            signed == null -> "—"
+            freshness == Freshness.CURRENT -> signed
+            else -> "$signed*"
+        }
     val status = TherapyDisplayFormatter.freshnessLabel(freshness)
+    val description = if (signed == null) "Glukose-Delta nicht verfügbar" else "Glukose-Delta $signed mg/dL – $status"
     return RangedValueComplicationData
         .Builder(
-            rounded.toFloat().coerceIn(-DELTA_LIMIT, DELTA_LIMIT),
+            rounded?.toFloat()?.coerceIn(-DELTA_LIMIT, DELTA_LIMIT) ?: 0f,
             -DELTA_LIMIT,
             DELTA_LIMIT,
-            PlainComplicationText.Builder("Glukose-Delta $signed mg/dL – $status").build(),
+            PlainComplicationText.Builder(description).build(),
         ).setText(PlainComplicationText.Builder(text).build())
         .setTitle(PlainComplicationText.Builder("Delta").build())
         .setMonochromaticImage(metadataIcon(context, R.drawable.ic_delta))

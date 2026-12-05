@@ -271,17 +271,20 @@ object WatchfaceCgmGraphRenderer {
         }
         if (samples.isEmpty()) return
         if (targetLines && layer != WatchfaceGraphLayer.IN_RANGE) {
+            // Leave room beyond the outer edge of the newest sample's ring.
+            val guideInset = if (semicircle) inset - 5.4f * unit else 0f
+            val guideEnd = width - guideInset
             val guide =
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     strokeWidth = 1.4f * unit
                 }
             if (layer.showsThreshold(high = true) && yScale.includes(thresholds.highMgDl)) {
                 guide.color = rangeInk?.guideColor ?: rangeInk?.high ?: toneColor(184)
-                canvas.drawLine(0f, y(thresholds.highMgDl), width.toFloat(), y(thresholds.highMgDl), guide)
+                canvas.drawLine(guideInset, y(thresholds.highMgDl), guideEnd, y(thresholds.highMgDl), guide)
             }
             if (layer.showsThreshold(high = false) && yScale.includes(thresholds.lowMgDl)) {
                 guide.color = rangeInk?.guideColor ?: rangeInk?.low ?: toneColor(120)
-                canvas.drawLine(0f, y(thresholds.lowMgDl), width.toFloat(), y(thresholds.lowMgDl), guide)
+                canvas.drawLine(guideInset, y(thresholds.lowMgDl), guideEnd, y(thresholds.lowMgDl), guide)
             }
             if (showThresholdLabels) {
                 label.textAlign = if (popupLabels) Paint.Align.LEFT else Paint.Align.RIGHT

@@ -112,14 +112,14 @@ class StandaloneBuildTest {
                 val position = if (id == "10") "upper_left" else "lower_right"
                 val config = face.need("UserConfigurations/ListConfiguration[@id='outer_progress_$position']")
                 assertEquals(listOf("gap", "indicator", "ticks"), config.all("ListOption").map { it.attr("id") })
-                val indicator = ranged.need("Group[@name='outer-$position-cgm-indicator']")
+                val indicator = ranged.need(".//Group[@name='outer-$position-cgm-indicator']")
                 val fullBar = indicator.need("PartDraw[@name='full-progress-bar']")
                 assertEquals("255", fullBar.attr("alpha"))
                 assertNull(fullBar.one(".//Transform[@target!='color']"))
                 assertEquals(2, indicator.all("PartDraw[not(contains(@name,'-local-gradient'))]").size)
                 assertNotNull(indicator.one("PartDraw[@name='full-progress-bar-local-gradient']/Arc/Stroke/SweepGradient"))
                 val marker = indicator.need("PartDraw[@name='cgm-value-indicator']/Ellipse/Transform[@target='x']")
-                val ticks = ranged.need("Group[@name='outer-$position-cgm-ticks']")
+                val ticks = ranged.need(".//Group[@name='outer-$position-cgm-ticks']")
                 val track = face.need("Scene//Group[@name='outer-$position-available-track']")
                 assertEquals("77", track.need("PartDraw[@name='progress-track']").attr("alpha"))
                 assertEquals("0", track.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
@@ -127,7 +127,7 @@ class StandaloneBuildTest {
                 assertTrue(ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]/Line").isNotEmpty())
                 val stepExpression = if (id == "10") "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] + 0.5), -10, 10)" else "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] * 2), 0, 10)"
                 assertContains(marker.attr("value"), stepExpression)
-                val filledArc = ranged.need("Group[@name='outer-$position-cgm-gap']/PartDraw[@name='filled-progress']/Arc")
+                val filledArc = ranged.need(".//Group[@name='outer-$position-cgm-gap']/PartDraw[@name='filled-progress']/Arc")
                 assertContains(filledArc.need("Transform[@target='endAngle']").attr("value"), stepExpression)
                 val activeMarks = ticks.all("PartDraw[not(contains(@name,'-local-gradient')) and not(@name='delta-zero-highlight')]")
                 if (name == "apex") {
@@ -204,7 +204,7 @@ class StandaloneBuildTest {
                     assertEquals((1..10).map { "age-tick-$it" }, ageMarks.map { it.attr("name") })
                     // Ten half-minute intervals occupy the same centered angular bins
                     // as the regular ranged-value scale; no offset or doubled marks.
-                    val genericMarks = ranged.need("Group[@name='outer-$position-ticks']").all("PartDraw[not(contains(@name,'-local-gradient'))]")
+                    val genericMarks = ranged.need(".//Group[@name='outer-$position-ticks']").all("PartDraw[not(contains(@name,'-local-gradient'))]")
                     assertEquals(ageMarks.size, genericMarks.size)
                     val rail = track.need("PartDraw/Arc")
                     val cx = rail.attr("centerX").toDouble()
@@ -215,7 +215,7 @@ class StandaloneBuildTest {
                     val halfGap = if (name == "apex") 3.5 else 3.0
                     val halfGapText = if (name == "apex") "3.5" else "3"
                     val boundary = "(103 + $step * $stepExpression)"
-                    val gapGroup = ranged.need("Group[@name='outer-$position-cgm-gap']")
+                    val gapGroup = ranged.need(".//Group[@name='outer-$position-cgm-gap']")
                     val remaining = gapGroup.need("PartDraw[@name='remaining-after']")
                     assertEquals(
                         "$stepExpression > 0 && $stepExpression < 10 ? ${remainingTrackAlpha(name)} : 0",
@@ -281,7 +281,7 @@ class StandaloneBuildTest {
             val halfGap = if (name == "apex") "3.5" else "3"
             for ((id, position) in slots) {
                 val ranged = face.need("Scene/ComplicationSlot[@slotId='$id']/Complication[@type='RANGED_VALUE']").complicationArtwork()
-                val gap = ranged.need("Group[@name='outer-$position-gap']")
+                val gap = ranged.need(".//Group[@name='outer-$position-gap']")
                 val remaining = gap.need("PartDraw[@name='remainder-after-progress']")
                 val filled = gap.need("PartDraw[@name='filled-progress']")
                 val rail = remaining.need("Arc")
@@ -297,7 +297,7 @@ class StandaloneBuildTest {
                 if (position == "upper_left") {
                     assertTrue(gap.need("PartDraw[@name='remainder-before-delta']/Transform[@target='alpha']").attr("value").startsWith("$ageBranch(0) : ("))
                 }
-                val marker = ranged.need("Group[@name='outer-$position-indicator']/PartDraw[@name='value-indicator']/Ellipse")
+                val marker = ranged.need(".//Group[@name='outer-$position-indicator']/PartDraw[@name='value-indicator']/Ellipse")
                 for (axis in listOf("x", "y")) {
                     val expression = marker.need("Transform[@target='$axis']").attr("value")
                     assertTrue(expression.startsWith(ageBranch))
@@ -324,7 +324,7 @@ class StandaloneBuildTest {
             val stepsVariants = face.all("Scene/ComplicationSlot[@slotId='$stepsSlot']/Complication[.//Group[@name='outer-upper_right-indicator']/PartDraw[@name='value-indicator']/Ellipse]")
             assertEquals(listOf("GOAL_PROGRESS", "RANGED_VALUE"), stepsVariants.map { it.attr("type") }.sorted())
             val goal = stepsVariants.single { it.attr("type") == "GOAL_PROGRESS" }
-            val goalMarker = goal.complicationArtwork().need("Group[@name='outer-upper_right-indicator']/PartDraw[@name='value-indicator']/Ellipse")
+            val goalMarker = goal.complicationArtwork().need(".//Group[@name='outer-upper_right-indicator']/PartDraw[@name='value-indicator']/Ellipse")
             for (axis in listOf("x", "y")) {
                 assertContains(goalMarker.need("Transform[@target='$axis']").attr("value"), "[COMPLICATION.GOAL_PROGRESS_TARGET_VALUE] > 0")
             }

@@ -8,14 +8,87 @@ import app.sugarlicious.tools.maintenance.watchface.parseXml
 import org.w3c.dom.Element
 import java.nio.file.Files
 import java.nio.file.Path
+import javax.imageio.ImageIO
 import kotlin.math.hypot
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ApexProgressPresentationTest {
     private val resources = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces/apex/src/main/res")
     private val face get() = parseXml(resources.resolve("raw/watchface.xml"))
+
+    @Test fun `normal weather icons use the provider pixels in every short text slot`() {
+        val face = face
+        val palettes = face.all("Scene/ComplicationSlot/Complication[@type='SHORT_TEXT']//Group[@name='apex-normal-palette']")
+        assertEquals(7, palettes.size)
+        for (palette in palettes) {
+            val weather = palette.need("Condition[Expressions/Expression[@name='apex_weather_provider_icon']]")
+            val gate = weather.need("Expressions/Expression").textContent
+            for (label in listOf("Wetter", "Weather", "°", "°C", "°F")) {
+                assertContains(gate, "\"$label\"")
+            }
+            val weatherIcon = weather.need("Compare/PartImage")
+            val regularIcon = weather.need("Default/PartImage")
+            for (icon in listOf(weatherIcon, regularIcon)) {
+                assertEquals("[COMPLICATION.MONOCHROMATIC_IMAGE]", icon.need("Image").attr("resource"))
+            }
+            assertEquals(
+                regularIcon.all("Variant[@mode='AMBIENT']").map { it.attr("value") },
+                weatherIcon.all("Variant[@mode='AMBIENT']").map { it.attr("value") },
+            )
+            assertTrue(weatherIcon.attr("tintColor").isEmpty())
+            assertTrue(weatherIcon.all("Transform[@target='tintColor']").isEmpty())
+            assertTrue("WEATHER.CONDITION" !in regularIcon.need("Transform[@target='tintColor']").attr("value"))
+        }
+        val custom = face.all("Scene/ComplicationSlot/Complication[@type='SHORT_TEXT']//Group[@name='apex-user-palette']")
+        assertEquals(7, custom.size)
+        for (palette in custom) {
+            assertTrue(palette.all(".//Expression[@name='apex_weather_provider_icon']").isEmpty())
+        }
+    }
+
+    @Test fun `both side outlines fit their clipping oval in every dial layout`() {
+        val face = face
+        val pivot = face.attr("width").toDouble() / 2
+        val slots = face.all("Scene/ComplicationSlot[@slotId='4' or @slotId='5']")
+        assertEquals(2, slots.size)
+        for (slot in slots) {
+            val oval = slot.need("BoundingOval")
+            val clipRadius = oval.attr("width").toDouble() / 2
+            assertEquals(oval.attr("width"), oval.attr("height"))
+            val clipX = slot.attr("x").toDouble() + oval.attr("x").toDouble() + clipRadius
+            val clipY = slot.attr("y").toDouble() + oval.attr("y").toDouble() + clipRadius
+            val outlines = slot.all(".//PartDraw[@name='apex-inner-outline']/Arc")
+            assertEquals(4, outlines.size)
+            for (outline in outlines) {
+                val origin = outline.need("ancestor::Group[@name='complication-origin']")
+                val inset = outline.need("ancestor::Group[@name='inset-complication']/Transform[@target='scaleX']").attr("value")
+                val scales = inset.substringAfter("? ").split(" : ").map(String::toDouble)
+                val x = origin.attr("x").toDouble() + outline.attr("centerX").toDouble()
+                val y = origin.attr("y").toDouble() + outline.attr("centerY").toDouble()
+                val outlineRadius = (outline.attr("width").toDouble() + outline.need("Stroke").attr("thickness").toDouble()) / 2
+                for (scale in scales) {
+                    val dx = pivot + (x - pivot) * scale - clipX
+                    val dy = pivot + (y - pivot) * scale - clipY
+                    assertTrue(hypot(dx, dy) + outlineRadius * scale < clipRadius, "slot ${slot.attr("slotId")}, scale $scale")
+                }
+            }
+        }
+    }
+
+    @Test fun `the graph mask rounds both lower corners inside the circular cap`() {
+        val mask = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='graph-clipped-content']/PartImage[@renderMode='MASK']")
+        val asset = mask.need("Image").attr("resource")
+        val image = ImageIO.read(resources.resolve("drawable-nodpi/$asset.png").toFile())
+        assertEquals(2 * mask.attr("width").toInt(), image.width)
+        assertEquals(2 * mask.attr("height").toInt(), image.height)
+        for (x in listOf(58, image.width - 1 - 58)) {
+            assertEquals(255, image.getRGB(x, 171) ushr 24)
+            assertEquals(0, image.getRGB(x, image.height - 1) ushr 24)
+        }
+    }
 
     @Test fun `delta ticks extend evenly from a short center and highlight signed zero`() {
         val inactive = face.need("Scene//Group[@name='outer-upper_left-delta-scale']")

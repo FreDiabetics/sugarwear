@@ -103,7 +103,7 @@ class WatchfaceCgmGraphRendererTest {
                 dynamicScale = true,
             )
             assertTrue((0 until width).any { x -> (0 until height).any { y -> bitmap.getPixel(x, y) == Color.WHITE } })
-            return (0 until height).filter { Color.alpha(bitmap.getPixel(30, it)) > 127 }
+            return (0 until height).filter { Color.alpha(bitmap.getPixel(width / 3, it)) > 127 }
         }
         val low = rows(WatchfaceGraphLayer.BELOW_RANGE)
         val high = rows(WatchfaceGraphLayer.ABOVE_RANGE)
@@ -158,6 +158,50 @@ class WatchfaceCgmGraphRendererTest {
         WatchfaceCgmGraphRenderer.render(Canvas(apex), 660, 330, listOf(GlucoseSample(120.0, now)), GraphTimeWindow.live(now, 90 * minute), CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0), semicircle = true, showThresholdLabels = false)
         assertTrue("ApeX has no high label", (500 until 660).all { x -> (195 until 237).all { y -> Color.alpha(apex.getPixel(x, y)) == 0 } })
         assertTrue("ApeX has no low label", (540 until 660).all { x -> (288 until 329).all { y -> Color.alpha(apex.getPixel(x, y)) == 0 } })
+    }
+
+    @Test
+    fun `complication guides keep symmetric clearance inside both face panels`() {
+        for (height in listOf(194, 306)) {
+            val bitmap = Bitmap.createBitmap(660, height, Bitmap.Config.ARGB_8888)
+            val dots = Bitmap.createBitmap(660, height, Bitmap.Config.ARGB_8888)
+            val history = listOf(GlucoseSample(120.0, now - 90 * minute), GlucoseSample(120.0, now))
+            val window = GraphTimeWindow.live(now, 90 * minute)
+            val thresholds = CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0)
+            WatchfaceCgmGraphRenderer.render(
+                Canvas(bitmap),
+                bitmap.width,
+                bitmap.height,
+                history,
+                window,
+                thresholds,
+                semicircle = true,
+                showThresholdLabels = false,
+                drawSamples = false,
+            )
+            WatchfaceCgmGraphRenderer.render(
+                Canvas(dots),
+                dots.width,
+                dots.height,
+                history,
+                window,
+                thresholds,
+                targetLines = false,
+                semicircle = true,
+                showThresholdLabels = false,
+            )
+            val dotColumns = (0 until dots.width).filter { x -> (0 until height).any { Color.alpha(dots.getPixel(x, it)) > 128 } }
+            val rows = (0 until height).filter { Color.alpha(bitmap.getPixel(330, it)) > 128 }
+            assertTrue(rows.isNotEmpty())
+            assertTrue(rows.zipWithNext().any { (first, next) -> next - first > 1 })
+            for (row in rows) {
+                val ink = (0 until bitmap.width).filter { Color.alpha(bitmap.getPixel(it, row)) > 128 }
+                val fromEdge = ink.first()
+                assertTrue(fromEdge >= 85)
+                assertTrue(fromEdge <= dotColumns.first() && ink.last() >= dotColumns.last())
+                assertTrue(kotlin.math.abs(fromEdge - (bitmap.width - 1 - ink.last())) <= 1)
+            }
+        }
     }
 
     @Test
