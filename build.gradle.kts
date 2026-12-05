@@ -4,8 +4,8 @@ plugins {
     id("org.jetbrains.kotlinx.kover") version "0.9.11"
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.10" apply false
 
-    id("com.android.application") version "9.4.1" apply false
-    id("com.android.library") version "9.4.1" apply false
+    id("com.android.application") version "9.5.3" apply false
+    id("com.android.library") version "9.5.3" apply false
     kotlin("android") version "2.4.10" apply false
     kotlin("jvm") version "2.4.10" apply false
     kotlin("plugin.serialization") version "2.4.10" apply false
