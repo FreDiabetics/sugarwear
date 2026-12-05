@@ -37,6 +37,21 @@ class CgmOverviewPresentationPolicyTest {
         ).forEach { assertEquals(CgmOverviewMode.CONNECTING, display(state.copy(lastReading = it)).mode) }
     }
 
+    @Test fun `fresh resume reading ends progress even when connection marker was missed`() {
+        val noConnectionMarker = state.copy(lastSuccessfulConnectionEpochMs = null)
+        assertEquals(CgmOverviewMode.LIVE, display(noConnectionMarker).mode)
+        assertEquals(CgmOverviewMode.CONNECTING, display(noConnectionMarker, resume.copy(action = CgmUiSensorAction.PAIR)).mode)
+    }
+
+    @Test fun `completed resume ignores an older pairing marker`() {
+        val stalePairing =
+            state.copy(
+                lastReading = null,
+                pairingStartedAtEpochMs = start - 1,
+            )
+        assertEquals(CgmOverviewMode.SIGNAL_LOSS, display(stalePairing, resume.copy(completed = true)).mode)
+    }
+
     @Test fun `pause deadline is exact and survives reconstruction`() {
         val pause = resume.copy(action = CgmUiSensorAction.PAUSE)
         val paused = state.copy(collectorEnabled = false)
@@ -45,18 +60,66 @@ class CgmOverviewPresentationPolicyTest {
         assertEquals(CgmOverviewMode.PAUSED, display(paused, pause, start + CGM_PAUSED_VALUE_DURATION_MS).mode)
     }
 
-    @Test fun `no sensor and pause take precedence over radio and historical errors`() {
+    @Test fun `no sensor and explicit pause take precedence over radio and historical errors`() {
+        val pause = resume.copy(action = CgmUiSensorAction.PAUSE)
         assertEquals(CgmOverviewMode.NO_SENSOR, display(state.copy(sensor = null)).mode)
-        assertEquals(CgmOverviewMode.PAUSED, cgmOverviewPresentation(state.copy(collectorEnabled = false), true, resume, start + 100, false, false).mode)
+        assertEquals(
+            CgmOverviewMode.PAUSED,
+            cgmOverviewPresentation(
+                state.copy(collectorEnabled = false),
+                true,
+                pause,
+                start + 100,
+                false,
+                false,
+            ).mode,
+        )
         assertEquals(CgmOverviewMode.BLUETOOTH_OFF, cgmOverviewPresentation(state, true, resume, start + 100, false).mode)
         assertEquals(CgmOverviewMode.PERMISSION_REQUIRED, cgmOverviewPresentation(state, true, resume, start + 100, true, false).mode)
+    }
+
+    @Test fun `failed first pairing never looks like a paused established sensor`() {
+        val incomplete =
+            state.copy(
+                collectorEnabled = false,
+                lastReading = null,
+                lastSuccessfulConnectionEpochMs = null,
+                lastError = CgmCollectorError("G7-AUTH-204", false, start + 2, "Authentifizierung fehlgeschlagen"),
+            )
+        assertEquals(CgmOverviewMode.NO_SENSOR, display(incomplete, resume.copy(action = CgmUiSensorAction.PAUSE)).mode)
+        assertEquals(CgmOverviewMode.NO_SENSOR, display(incomplete, resume.copy(action = CgmUiSensorAction.PAIR)).mode)
+        assertEquals(CgmOverviewMode.NO_SENSOR, display(incomplete, null).mode)
+        assertEquals(
+            CgmOverviewMode.PAUSED,
+            cgmOverviewPresentation(
+                incomplete,
+                true,
+                resume.copy(action = CgmUiSensorAction.PAUSE),
+                start + 100,
+                lastValidReading = reading,
+            ).mode,
+        )
+    }
+
+    @Test fun `disabled collector without explicit pause never renders paused during pairing`() {
+        val waiting =
+            state.copy(
+                collectorEnabled = false,
+                lastReading = reading.copy(timestampEpochMs = start - 1),
+            )
+        val result = display(waiting, resume, start + 100)
+        assertEquals(CgmOverviewMode.CONNECTING, result.mode)
+        assertNotEquals(CgmOverviewMode.PAUSED, result.mode)
     }
 
     @Test fun `terminal failure stops resume and completed resume never reappears`() {
         val error = CgmCollectorError("G7-AUTH-204", false, start + 2, "Authentifizierung fehlgeschlagen")
         assertEquals(CgmOverviewMode.ERROR, display(state.copy(lastReading = null, lastError = error)).mode)
         assertEquals(CgmOverviewMode.SIGNAL_LOSS, display(state.copy(lastReading = null), resume.copy(completed = true)).mode)
-        assertEquals(CgmOverviewMode.PAUSED, display(state.copy(collectorEnabled = false)).mode)
+        assertEquals(
+            CgmOverviewMode.SIGNAL_LOSS,
+            display(state.copy(collectorEnabled = false), resume.copy(completed = true)).mode,
+        )
     }
 
     @Test fun `a replacement sensor cannot inherit previous resume`() {

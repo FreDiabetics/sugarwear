@@ -1,0 +1,194 @@
+package app.sugarwear
+
+import android.app.Activity
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.net.Uri
+import android.os.Looper
+import androidx.compose.ui.geometry.Rect
+import androidx.test.core.app.ApplicationProvider
+import app.sugarlicious.complications.COMPLICATION_CGM_THRESHOLD_PREFERENCES
+import app.sugarlicious.model.CgmThresholds
+import app.sugarlicious.model.DataSourceId
+import app.sugarlicious.sensor.protocol.CgmPersistedState
+import app.sugarlicious.sensor.protocol.CgmReading
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class WatchfaceGraphPopupViewTest {
+    @Test
+    fun `normal Orbit uses white points and outline with the selected guide accent`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertTrue(CgmDirectToWatchSettingsStore(context).saveThresholds(CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0)))
+        val target = requireNotNull(GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/orbit?style=normal&accent=FF00AA66")))
+        val now = 50_000_000L
+        val samples = listOf(reading(60.0, now - 60 * 60_000L), reading(180.0, now - 30 * 60_000L), reading(120.0, now))
+        val view =
+            WatchfaceGraphPopupView(context, target).apply {
+                layout(0, 0, 320, 220)
+                update(CgmOverviewState(CgmOverviewSnapshot(CgmPersistedState(), false, samples, null), now))
+            }
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        try {
+            view.draw(Canvas(bitmap))
+            val green = 0xFF00AA66.toInt()
+            val guides = (25 until 195).filter { bitmap.getPixel(20, it) == green }
+            assertEquals(2, guides.zipWithNext().count { (a, b) -> b - a > 1 } + 1)
+            for (columns in listOf(52..122, 150..205, 223..278)) {
+                assertTrue("A white sample must appear at $columns", columns.any { x -> (25 until 195).any { y -> y !in guides && bitmap.getPixel(x, y) == Color.WHITE } })
+            }
+            assertEquals(Color.WHITE, target.outlineArgb)
+            assertEquals(Color.BLACK, bitmap.getPixel(20, 40))
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    @Test
+    fun `popup returns to the small graph on each face including the inset ApeX layout`() {
+        fun bounds(link: String): Rect {
+            val target = requireNotNull(GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/$link")))
+            return graphPopupComplicationBounds(target, 512f, 512f)
+        }
+
+        assertEquals(Rect(91f, 91f, 421f, 244f), bounds("orbit?color=FFFFFFFF"))
+        assertEquals(Rect(91f, 91f, 421f, 188f), bounds("apex?color=FFFFFFFF"))
+        val inset = bounds("apex?color=FFFFFFFF&inset=1")
+        assertEquals(256f, inset.center.x, 0.001f)
+        assertEquals(105.85f, inset.top, 0.001f)
+        assertEquals(300.3f, inset.width, 0.001f)
+        assertEquals(88.27f, inset.height, 0.001f)
+    }
+
+    @Test
+    fun `editor colors use popup range settings while guide lines use display thresholds`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val displayThresholds = CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0)
+        assertTrue(CgmDirectToWatchSettingsStore(context).saveThresholds(displayThresholds))
+        val colorStore = CgmGraphColorStore(context)
+        val now = 50_000_000L
+        val samples = listOf(reading(165.0, now - 60 * 60_000L), reading(165.0, now))
+        val snapshot = CgmOverviewSnapshot(CgmPersistedState(), false, samples, null)
+        val target = requireNotNull(GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/orbit?color=FFFFFF00&inRange=FFFF00FF&outline=FF00FFFF")))
+        val controller = Robolectric.buildActivity(Activity::class.java).setup().visible()
+        try {
+            val activity = controller.get()
+            val view = WatchfaceGraphPopupView(activity, target)
+            activity.setContentView(view)
+            view.apply {
+                layout(0, 0, 320, 220)
+                update(CgmOverviewState(snapshot, now))
+            }
+
+            fun render(pointHigh: Double): Bitmap {
+                colorStore.saveThresholds(displayThresholds.copy(highMgDl = pointHigh))
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                view.layout(0, 0, 320, 220)
+                val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                view.draw(Canvas(image))
+                return image
+            }
+
+            fun containsColor(image: Bitmap, columns: IntRange, color: Int) =
+                columns.any { x -> (40..180).any { y -> image.getPixel(x, y) == color } }
+
+            val inRange = render(180.0)
+            val outside = render(160.0)
+            try {
+                for (columns in listOf(50..150, 210..310)) {
+                    assertTrue("Editor in-range color on dot or ring", containsColor(inRange, columns, Color.MAGENTA))
+                    assertTrue("Editor base color on dot or ring", containsColor(outside, columns, Color.YELLOW))
+                }
+                val highGuide = Color.rgb(184, 184, 0)
+                val guideRows = (0 until view.height).filter { inRange.getPixel(20, it) == highGuide }
+                assertTrue(guideRows.isNotEmpty())
+                assertEquals(guideRows, (0 until view.height).filter { outside.getPixel(20, it) == highGuide })
+            } finally {
+                inRange.recycle()
+                outside.recycle()
+            }
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    fun `ApeX and Orbit popup dots use the compact low range`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        assertTrue(CgmDirectToWatchSettingsStore(context).saveThresholds(CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0)))
+        assertTrue(
+            context
+                .getSharedPreferences(COMPLICATION_CGM_THRESHOLD_PREFERENCES, Context.MODE_PRIVATE)
+                .edit()
+                .putFloat("threshold_low", 80f)
+                .putFloat("threshold_high", 160f)
+                .commit(),
+        )
+        val now = 50_000_000L
+        val samples =
+            listOf(
+                reading(40.0, now - 75 * 60_000L),
+                reading(80.0, now - 45 * 60_000L),
+                reading(120.0, now - 15 * 60_000L),
+                reading(120.0, now),
+            )
+        val snapshot = CgmOverviewSnapshot(CgmPersistedState(), false, samples, null)
+        for (profile in listOf("apex", "orbit")) {
+            val colors = if (profile == "apex") "color=FFFFFFFF&low=FFFF4137&high=FFFEBA18" else "color=FF00FFFF&inRange=FF00FFFF&outline=FFFFFFFF"
+            val uri = Uri.parse("app://sugarwear.watchface-graph/$profile?$colors")
+            val view =
+                WatchfaceGraphPopupView(context, requireNotNull(GraphPopupTarget.parse(uri))).apply {
+                    layout(0, 0, 320, 220)
+                    update(CgmOverviewState(snapshot, now))
+                }
+            val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(image))
+            assertEquals(Color.BLACK, image.getPixel(20, 40))
+            assertEquals(Color.BLACK, image.getPixel(20, image.height - 35))
+            val centers =
+                listOf(20..84, 105..182, 198..255).mapIndexed { index, columns ->
+                    val dotColor =
+                        if (profile == "orbit") {
+                            Color.CYAN
+                        } else if (index == 0) {
+                            0xFFFF4137.toInt()
+                        } else {
+                            Color.WHITE
+                        }
+                    val rows =
+                        (25 until image.height - 26).filter { y ->
+                            image.getPixel(8, y) != dotColor && columns.any { x -> image.getPixel(x, y) == dotColor }
+                        }
+                    assertTrue("$profile: sample visible", rows.isNotEmpty())
+                    rows.average()
+                }
+            val lower = centers[0] - centers[1]
+            val upper = centers[1] - centers[2]
+            assertTrue("$profile: 40 and 80 have separate positions", lower > 0)
+            assertEquals("$profile: compact interval", upper * (0.03 * 320.0 / (0.97 * 40.0)), lower, 1.0)
+        }
+    }
+
+    private fun reading(value: Double, measuredAt: Long) =
+        CgmReading(
+            id = "popup-$measuredAt",
+            source = DataSourceId.DEXCOM_G7_WATCH,
+            sensorId = "sensor",
+            sessionId = "session",
+            glucoseMgDl = value,
+            timestampEpochMs = measuredAt,
+            receivedAtEpochMs = measuredAt,
+        )
+}

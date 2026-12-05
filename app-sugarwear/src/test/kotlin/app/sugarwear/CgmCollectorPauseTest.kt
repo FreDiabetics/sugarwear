@@ -2,7 +2,9 @@ package app.sugarwear
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.sugarlicious.model.DataSourceId
 import app.sugarlicious.sensor.protocol.CgmPersistedState
+import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmSensor
 import app.sugarlicious.sensor.protocol.CgmSessionManager
 import kotlinx.coroutines.CancellationException
@@ -30,7 +32,7 @@ class CgmCollectorPauseTest {
 
     @Before fun reset() {
         store.save(active)
-        CgmAlertPolicyStore.setPolicy(context, false)
+        CgmAlertPolicyStore.setLocalEnabled(context, false)
     }
 
     @Test fun `late collector snapshots cannot reactivate paused sensor`() {
@@ -57,8 +59,36 @@ class CgmCollectorPauseTest {
         assertTrue(store.saveFromCollector(resumed, store.collectorGeneration()))
     }
 
+    @Test fun `unlink from pause or scheduled reconnect rejects old callbacks after replacement`() {
+        for (before in listOf(active, CgmSessionManager(active).stop())) {
+            store.save(before)
+            val oldGeneration = store.collectorGeneration()
+            val result = unlinkCgmSensor(context, CgmBondRemover { _, _ -> CgmBondRemovalStatus.FAILED })
+            assertTrue(result.detached)
+            val reopened = CgmSensorStateStore(context)
+            CgmCollectorService.resumeEnabled(context)
+            assertNull(reopened.read().sensor)
+            assertNull(reopened.read().nextReconnectEpochMs)
+            val replacement = moveCgmSensorToThisWatch(context, "5678", saveSetup = {})
+            reopened.save(CgmSessionManager(reopened.read()).startCollector())
+            assertFalse(reopened.saveFromCollector(before, oldGeneration))
+            assertEquals(replacement.sessionId, reopened.read().sensor?.sessionId)
+        }
+    }
+
     @Test fun `automatic source and recovery cannot enable intentional pause`() {
-        store.save(CgmSessionManager(active).stop())
+        val now = System.currentTimeMillis()
+        val reading =
+            CgmReading(
+                id = "last-valid-reading",
+                source = DataSourceId.DEXCOM_G7_WATCH,
+                sensorId = "sensor-a",
+                sessionId = "session-a",
+                glucoseMgDl = 110.0,
+                timestampEpochMs = now,
+                receivedAtEpochMs = now,
+            )
+        store.save(CgmSessionManager(active.copy(lastReading = reading)).stop())
         CgmCollectorService.resumeEnabled(context)
         assertFalse(store.read().collectorEnabled)
         assertEquals(CgmStatusPillState.PAUSED, deriveCgmStatusPillState(store.read(), true))
@@ -78,7 +108,7 @@ class CgmCollectorPauseTest {
     }
 
     @Test fun `source alarm policy cannot restore alarms while paused`() {
-        CgmAlertPolicyStore.setPolicy(context, true)
+        CgmAlertPolicyStore.setLocalEnabled(context, true)
         assertTrue(CgmAlertPolicyStore.alarmsEnabled(context))
         store.save(CgmSessionManager(active).stop())
         assertFalse(CgmAlertPolicyStore.alarmsEnabled(context))

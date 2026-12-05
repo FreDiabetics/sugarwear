@@ -19,6 +19,9 @@ import kotlin.math.roundToInt
 
 internal object CgmAlarmDesignTokens {
     const val SIZE = 450f
+    const val ACTION_WIDTH = 280f
+    const val ACTION_HEIGHT = 85f
+    const val ACTION_TEXT_SIZE = 34f
     val HIGH = 0xFFFCC93B.toInt()
     val LOW = 0xFFF73D45.toInt()
     val SECONDARY = 0xFF848484.toInt()
@@ -52,6 +55,9 @@ internal fun cgmAlarmArtwork(type: SugarWearAlarmType): CgmAlarmArtwork? =
         SugarWearAlarmType.SIGNAL_LOSS -> CgmAlarmArtwork.SIGNAL_LOSS
         SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM -> CgmAlarmArtwork.SENSOR_ERROR
         SugarWearAlarmType.TECHNICAL_WARNING -> CgmAlarmArtwork.TECHNICAL_WARNING
+        // Alarm types without dedicated full-bleed artwork (for example sensor-lifetime
+        // notices) deliberately stay out of the high/low/error artwork paths.
+        else -> null
     }
 
 /** Native children laid out on the original 450-unit Illustrator artboard. No text paths. */
@@ -80,8 +86,11 @@ internal class CgmAlarmFullBleedView(
     )
 
     private val placements = mutableListOf<Placement>()
+    private val noticeIcon: ImageView
+    private val noticeCenterX: Float
+    private val noticeCenterY: Float
     private val longTitle = artwork in setOf(CgmAlarmArtwork.RAPID_RISE, CgmAlarmArtwork.RAPID_FALL)
-    private val tileArtboardHeight = 520f
+    private val artboardHeight = if (mode == CgmAlarmContentMode.IN_GLUCOSE_TILE || onAcknowledge != null) 520f else CgmAlarmDesignTokens.SIZE
 
     init {
         setBackgroundColor(if (mode == CgmAlarmContentMode.FULL_BLEED) Color.BLACK else Color.TRANSPARENT)
@@ -92,9 +101,9 @@ internal class CgmAlarmFullBleedView(
                 CgmAlarmArtwork.LOW_SOON -> R.drawable.ic_artwork_low_soon
                 CgmAlarmArtwork.SENSOR_ERROR -> R.drawable.ic_artwork_sensor_error
                 CgmAlarmArtwork.TECHNICAL_WARNING -> R.drawable.ic_artwork_low
-                CgmAlarmArtwork.SIGNAL_LOSS -> R.drawable.ic_artwork_signal_loss
+                CgmAlarmArtwork.SIGNAL_LOSS -> R.drawable.ic_status_signal_loss
                 CgmAlarmArtwork.BLUETOOTH -> R.drawable.ic_artwork_bluetooth
-                CgmAlarmArtwork.PAUSED -> R.drawable.ic_artwork_paused
+                CgmAlarmArtwork.PAUSED -> R.drawable.ic_status_paused
             }
         val box =
             when (artwork) {
@@ -104,17 +113,10 @@ internal class CgmAlarmFullBleedView(
                 CgmAlarmArtwork.PAUSED -> floatArrayOf(193.14f, 53.51f, 83.37f, 101.23f)
                 else -> floatArrayOf(185.01f, 68.59f, 80f, 72.83f)
             }
-        place(
-            ImageView(context).apply {
-                setImageResource(icon)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                tag = "original-alarm-artwork"
-            },
-            box[0],
-            box[1],
-            box[2],
-            box[3],
-        )
+        noticeCenterX = box[0] + box[2] / 2f
+        noticeCenterY = box[1] + box[3] / 2f
+        noticeIcon = cgmNoticeIcon(context, icon).apply { tag = "original-alarm-artwork" }
+        addView(noticeIcon)
         when (artwork) {
             CgmAlarmArtwork.HIGH, CgmAlarmArtwork.LOW, CgmAlarmArtwork.LOW_SOON, CgmAlarmArtwork.RAPID_RISE, CgmAlarmArtwork.RAPID_FALL -> {
                 val rapid = artwork == CgmAlarmArtwork.RAPID_RISE || artwork == CgmAlarmArtwork.RAPID_FALL
@@ -127,19 +129,16 @@ internal class CgmAlarmFullBleedView(
                     } else {
                         cgmGlucoseOnlyNumberText(reading)
                     }
+                val triggerTrend = if (frozenGlucoseMgDl != null) frozenTrend else reading?.trend
                 val arrowTrend =
-                    if (frozenGlucoseMgDl != null) {
-                        frozenTrend
-                    } else if (reading == null) {
-                        null
-                    } else if (rapid) {
+                    if (rapid) {
                         when {
-                            artwork == CgmAlarmArtwork.RAPID_RISE && reading.trend in setOf(app.sugarlicious.model.Trend.SINGLE_UP, app.sugarlicious.model.Trend.DOUBLE_UP) -> app.sugarlicious.model.Trend.SINGLE_UP
-                            artwork == CgmAlarmArtwork.RAPID_FALL && reading.trend in setOf(app.sugarlicious.model.Trend.SINGLE_DOWN, app.sugarlicious.model.Trend.DOUBLE_DOWN) -> app.sugarlicious.model.Trend.SINGLE_DOWN
+                            artwork == CgmAlarmArtwork.RAPID_RISE && triggerTrend in setOf(app.sugarlicious.model.Trend.SINGLE_UP, app.sugarlicious.model.Trend.DOUBLE_UP) -> app.sugarlicious.model.Trend.SINGLE_UP
+                            artwork == CgmAlarmArtwork.RAPID_FALL && triggerTrend in setOf(app.sugarlicious.model.Trend.SINGLE_DOWN, app.sugarlicious.model.Trend.DOUBLE_DOWN) -> app.sugarlicious.model.Trend.SINGLE_DOWN
                             else -> null
                         }
                     } else {
-                        reading.trend
+                        triggerTrend
                     }
                 val hasTrend = trendDrawableRes(arrowTrend) != null
                 val high = artwork == CgmAlarmArtwork.HIGH || artwork == CgmAlarmArtwork.RAPID_RISE
@@ -270,7 +269,7 @@ internal class CgmAlarmFullBleedView(
                 place(button, 80.72f, 303.45f, 280f, 85f, 34f)
             }
         }
-        if (mode == CgmAlarmContentMode.IN_GLUCOSE_TILE && onAcknowledge != null) {
+        if (onAcknowledge != null) {
             val button =
                 Button(context).apply {
                     text = context.getString(android.R.string.ok)
@@ -278,7 +277,7 @@ internal class CgmAlarmFullBleedView(
                     tag = "alarm-acknowledge"
                     setOnClickListener { onAcknowledge() }
                 }
-            place(button, 85f, 405f, 280f, 85f, 34f)
+            place(button, 85f, 405f, CgmAlarmDesignTokens.ACTION_WIDTH, CgmAlarmDesignTokens.ACTION_HEIGHT, CgmAlarmDesignTokens.ACTION_TEXT_SIZE)
         }
     }
 
@@ -306,8 +305,11 @@ internal class CgmAlarmFullBleedView(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
-        val h = if (mode == CgmAlarmContentMode.IN_GLUCOSE_TILE) (w * tileArtboardHeight / CgmAlarmDesignTokens.SIZE).roundToInt() else MeasureSpec.getSize(heightMeasureSpec)
-        val scale = if (mode == CgmAlarmContentMode.IN_GLUCOSE_TILE) w / CgmAlarmDesignTokens.SIZE else minOf(w, h) / CgmAlarmDesignTokens.SIZE
+        val h = if (mode == CgmAlarmContentMode.IN_GLUCOSE_TILE) (w * artboardHeight / CgmAlarmDesignTokens.SIZE).roundToInt() else MeasureSpec.getSize(heightMeasureSpec)
+        val scale = if (mode == CgmAlarmContentMode.IN_GLUCOSE_TILE) w / CgmAlarmDesignTokens.SIZE else minOf(w / CgmAlarmDesignTokens.SIZE, h / artboardHeight)
+        val iconSize = (CGM_NOTICE_ICON_SIZE_DP * resources.displayMetrics.density).roundToInt().coerceAtMost((90f * scale).roundToInt())
+        val iconSpec = MeasureSpec.makeMeasureSpec(iconSize, MeasureSpec.EXACTLY)
+        noticeIcon.measure(iconSpec, iconSpec)
         placements.forEach {
             if (it.child is TextView) {
                 val size = it.textSize * scale * resources.configuration.fontScale
@@ -324,9 +326,12 @@ internal class CgmAlarmFullBleedView(
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        val scale = if (mode == CgmAlarmContentMode.IN_GLUCOSE_TILE) width / CgmAlarmDesignTokens.SIZE else minOf(width, height) / CgmAlarmDesignTokens.SIZE
+        val scale = if (mode == CgmAlarmContentMode.IN_GLUCOSE_TILE) width / CgmAlarmDesignTokens.SIZE else minOf(width / CgmAlarmDesignTokens.SIZE, height / artboardHeight)
         val ox = (width - CgmAlarmDesignTokens.SIZE * scale) / 2f
-        val oy = if (mode == CgmAlarmContentMode.IN_GLUCOSE_TILE) 0f else (height - CgmAlarmDesignTokens.SIZE * scale) / 2f
+        val oy = if (mode == CgmAlarmContentMode.IN_GLUCOSE_TILE) 0f else (height - artboardHeight * scale) / 2f
+        val iconX = (ox + noticeCenterX * scale - noticeIcon.measuredWidth / 2f).roundToInt()
+        val iconY = (oy + noticeCenterY * scale - noticeIcon.measuredHeight / 2f).roundToInt()
+        noticeIcon.layout(iconX, iconY, iconX + noticeIcon.measuredWidth, iconY + noticeIcon.measuredHeight)
         placements.forEach {
             val x = (ox + it.x * scale).roundToInt()
             val y = (oy + it.y * scale).roundToInt() - if (it.baseline) (it.child as TextView).baseline else 0
@@ -364,8 +369,9 @@ internal fun cgmAlarmTrendIcon(context: Context, reading: CgmReading?, type: Sug
     val bitmap = createBitmap(width * count + gap * (count - 1) + inset * 2, height + inset * 2)
     val canvas = android.graphics.Canvas(bitmap)
     val drawable =
-        context
+        androidx.core.content.ContextCompat
             .getDrawable(
+                context,
                 app.sugarlicious.uishared.TrendDrawableResources
                     .forAsset(spec.asset),
             )!!

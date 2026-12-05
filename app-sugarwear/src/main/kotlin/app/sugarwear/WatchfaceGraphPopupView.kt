@@ -1,0 +1,260 @@
+package app.sugarwear
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.SharedPreferences
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.net.Uri
+import android.view.View
+import androidx.compose.ui.geometry.Rect
+import app.sugarlicious.complications.COMPLICATION_CGM_THRESHOLD_PREFERENCES
+import app.sugarlicious.complications.DirectToWatchPreferences
+import app.sugarlicious.complications.WatchfaceGraphProfile
+import app.sugarlicious.complications.complicationCgmThresholds
+import app.sugarlicious.model.CgmGraphSensorIdentity
+import app.sugarlicious.model.CgmThresholds
+import app.sugarlicious.model.DataSourceId
+import app.sugarlicious.model.GlucoseSample
+import app.sugarlicious.model.GlucoseUnit
+import app.sugarlicious.model.GraphTimeWindow
+import app.sugarlicious.uishared.SystemTypography
+import app.sugarlicious.uishared.WatchfaceCgmGraphRenderer
+import app.sugarlicious.uishared.WatchfaceGraphRangeInk
+
+internal data class GraphPopupTarget(
+    val profile: WatchfaceGraphProfile,
+    val argb: Int,
+    val inRangeArgb: Int? = null,
+    val outlineArgb: Int? = null,
+    val rangeInk: WatchfaceGraphRangeInk? = null,
+    val inset: Boolean = false,
+) {
+    companion object {
+        private val legacyApexRangeInk = WatchfaceGraphRangeInk(Color.WHITE, Color.WHITE, Color.WHITE)
+        private val opaqueArgb = Regex("FF[0-9A-Fa-f]{6}")
+
+        fun parse(uri: Uri?): GraphPopupTarget? {
+            if (uri == null || !uri.isHierarchical || uri.scheme != "app" || uri.host != "sugarwear.watchface-graph" || uri.port != -1 || uri.userInfo != null || uri.fragment != null) return null
+            val profile =
+                when (uri.path) {
+                    "/orbit" -> WatchfaceGraphProfile.ORBIT
+                    "/apex" -> WatchfaceGraphProfile.APEX
+                    else -> return null
+                }
+            if (profile == WatchfaceGraphProfile.ORBIT && uri.getQueryParameters("style") == listOf("normal")) {
+                val ink = WatchfaceGraphRangeInk.ORBIT_NORMAL
+                val normalInk =
+                    when (uri.queryParameterNames) {
+                        setOf("style") -> ink
+                        setOf("style", "accent") -> {
+                            val accent = uri.getQueryParameters("accent").singleOrNull() ?: return null
+                            if (!opaqueArgb.matches(accent)) return null
+                            ink.copy(guideColor = accent.toLong(16).toInt())
+                        }
+                        else -> return null
+                    }
+                return GraphPopupTarget(profile, Color.WHITE, outlineArgb = Color.WHITE, rangeInk = normalInk)
+            }
+            val baseKeys = setOf("color", "inRange", "outline")
+            val keys = if (profile == WatchfaceGraphProfile.APEX) baseKeys + setOf("low", "high") else baseKeys
+            val parameters = mutableMapOf<String, Int>()
+            var inset = false
+            for (name in uri.queryParameterNames) {
+                val value = uri.getQueryParameters(name).singleOrNull() ?: return null
+                if (profile == WatchfaceGraphProfile.APEX && name == "inset" && value == "1") {
+                    inset = true
+                    continue
+                }
+                if (name !in keys || !opaqueArgb.matches(value)) return null
+                parameters[name] = value.toLong(16).toInt()
+            }
+            val color = parameters["color"] ?: return null
+            if (profile == WatchfaceGraphProfile.ORBIT) return GraphPopupTarget(profile, color, parameters["inRange"], parameters["outline"])
+
+            val low = parameters["low"]
+            val high = parameters["high"]
+            if ((low == null) != (high == null)) return null
+            val ink = if (low != null && high != null) WatchfaceGraphRangeInk(low, Color.WHITE, high) else legacyApexRangeInk
+            return GraphPopupTarget(profile, Color.WHITE, outlineArgb = Color.LTGRAY, rangeInk = ink, inset = inset)
+        }
+    }
+}
+
+internal data class GraphPopupGeometry(
+    val widthDp: Float,
+    val heightDp: Float,
+    val cornerRadiusDp: Float,
+)
+
+/** Same physical geometry as SugarWear's cgmGraphTileContentSpec, including its 21-dp header. */
+internal fun graphPopupGeometry(screenWidthDp: Int, screenHeightDp: Int): GraphPopupGeometry {
+    val shortest = minOf(screenWidthDp.takeIf { it > 0 } ?: 192, screenHeightDp.takeIf { it > 0 } ?: 192)
+    val side = shortest * 0.76f
+    return GraphPopupGeometry(side, (side - 21f).coerceAtLeast(1f), side * 0.13f)
+}
+
+private const val WATCHFACE_SIDE = 512f
+private const val GRAPH_START = 91f
+private const val GRAPH_WIDTH = 330f
+private const val APEX_GRAPH_HEIGHT = 97f
+private const val ORBIT_GRAPH_HEIGHT = 153f
+private const val APEX_INSET_SCALE = 0.91f
+
+/** Projects the WFF graph panel into the translucent popup window's coordinates. */
+internal fun graphPopupComplicationBounds(target: GraphPopupTarget, width: Float, height: Float): Rect {
+    val scale = if (target.inset) APEX_INSET_SCALE else 1f
+    val inset = WATCHFACE_SIDE * (1f - scale) / 2f
+    val graphHeight = if (target.profile == WatchfaceGraphProfile.APEX) APEX_GRAPH_HEIGHT else ORBIT_GRAPH_HEIGHT
+    return Rect(
+        left = (GRAPH_START * scale + inset) * (width / WATCHFACE_SIDE),
+        top = (GRAPH_START * scale + inset) * (height / WATCHFACE_SIDE),
+        right = ((GRAPH_START + GRAPH_WIDTH) * scale + inset) * (width / WATCHFACE_SIDE),
+        bottom = ((GRAPH_START + graphHeight) * scale + inset) * (height / WATCHFACE_SIDE),
+    )
+}
+
+/** Rendering only; the existing overview ViewModel owns source selection and lifecycle. */
+@SuppressLint("ViewConstructor") // Created by the activity with a validated, required watchface target.
+internal class WatchfaceGraphPopupView(
+    context: Context,
+    private val target: GraphPopupTarget,
+) : View(context) {
+    private data class Presentation(
+        val samples: List<GlucoseSample>,
+        val timeWindow: GraphTimeWindow,
+        val settings: GraphSettings,
+        val activeIdentity: CgmGraphSensorIdentity?,
+        val message: String?,
+    )
+
+    private data class GraphSettings(
+        val thresholds: CgmThresholds,
+        val pointColorThresholds: CgmThresholds,
+        val maximumMgDl: Int,
+        val displayUnit: GlucoseUnit,
+    )
+
+    private val pointColorStore = CgmGraphColorStore(context)
+    private val graphPreferences by lazy {
+        val thresholds = if (target.profile == WatchfaceGraphProfile.APEX) COMPLICATION_CGM_THRESHOLD_PREFERENCES else CgmGraphColorStore.PREFERENCES
+        listOf(DirectToWatchPreferences.NAME, thresholds)
+            .map { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
+    }
+    private val graphPreferencesListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshGraphSettings() }
+    private var presentation: Presentation? = null
+    private val border =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = target.outlineArgb ?: target.argb
+            style = Paint.Style.STROKE
+        }
+    private val messagePaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = target.argb
+            textAlign = Paint.Align.CENTER
+            SystemTypography.apply(this, false)
+        }
+
+    init {
+        contentDescription = "Glukoseverlauf · ${if (target.profile == WatchfaceGraphProfile.ORBIT) "Orbit" else "ApeX"}"
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        graphPreferences.forEach { it.registerOnSharedPreferenceChangeListener(graphPreferencesListener) }
+        refreshGraphSettings()
+    }
+
+    override fun onDetachedFromWindow() {
+        graphPreferences.forEach { it.unregisterOnSharedPreferenceChangeListener(graphPreferencesListener) }
+        super.onDetachedFromWindow()
+    }
+
+    private fun refreshGraphSettings() {
+        val current = presentation ?: return
+        display(current.copy(settings = readGraphSettings()))
+    }
+
+    private fun readGraphSettings(): GraphSettings {
+        val apex = target.profile == WatchfaceGraphProfile.APEX
+        val thresholds = if (apex) context.complicationCgmThresholds() else pointColorStore.readThresholds()
+        return GraphSettings(
+            thresholds = if (apex) thresholds else DirectToWatchPreferences.thresholds(context),
+            pointColorThresholds = thresholds,
+            maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(context),
+            displayUnit = DirectToWatchPreferences.glucoseUnit(context),
+        )
+    }
+
+    fun update(value: CgmOverviewState) {
+        val samples = normalizeCgmGraphHistory(value.snapshot?.graphReadings.orEmpty()).map { it.toCgmGraphSample() }
+        val message =
+            when {
+                value.failed -> "Graph konnte nicht geladen werden"
+                value.now <= 0 -> "Graph wird geladen"
+                samples.none { it.measuredAtEpochMs in (value.now - HISTORY_MS)..value.now } -> "Keine Messwerte"
+                else -> null
+            }
+        val next =
+            Presentation(
+                samples = if (message == null) samples else emptyList(),
+                timeWindow = GraphTimeWindow.live(value.now, HISTORY_MS),
+                settings = readGraphSettings(),
+                activeIdentity = value.snapshot?.activeHistoryIdentity?.let { (sensor, session) -> CgmGraphSensorIdentity(DataSourceId.DEXCOM_G7_WATCH, sensor, session) },
+                message = message,
+            )
+        display(next)
+    }
+
+    private fun display(next: Presentation) {
+        if (next != presentation) {
+            presentation = next
+            invalidate()
+        }
+    }
+
+    override fun draw(canvas: Canvas) {
+        super.draw(canvas)
+        val stroke = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_PT, OUTLINE_WIDTH_PT, resources.displayMetrics)
+        border.strokeWidth = stroke
+        val inset = stroke / 2f
+        val radius = (width * .13f - inset).coerceAtLeast(0f)
+        canvas.drawRoundRect(inset, inset, width - inset, height - inset, radius, radius, border)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        canvas.drawColor(Color.BLACK)
+        val graph = presentation ?: return
+        WatchfaceCgmGraphRenderer.render(
+            canvas,
+            width,
+            height,
+            graph.samples,
+            graph.timeWindow,
+            graph.settings.thresholds,
+            color = target.argb,
+            inRangeColor = target.inRangeArgb,
+            semicircle = false,
+            showThresholdLabels = true,
+            maximumMgDl = graph.settings.maximumMgDl,
+            displayUnit = graph.settings.displayUnit,
+            showMaximum = true,
+            compactLowRange = true,
+            showTimeAxis = true,
+            pointColorThresholds = graph.settings.pointColorThresholds,
+            activeIdentity = graph.activeIdentity,
+            rangeInk = target.rangeInk,
+        )
+        graph.message?.let { message ->
+            messagePaint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12f, resources.displayMetrics)
+            canvas.drawText(message, width / 2f, height / 2f - (messagePaint.ascent() + messagePaint.descent()) / 2f, messagePaint)
+        }
+    }
+
+    private companion object {
+        const val HISTORY_MS = 90 * 60_000L
+        const val OUTLINE_WIDTH_PT = 0.25f
+    }
+}

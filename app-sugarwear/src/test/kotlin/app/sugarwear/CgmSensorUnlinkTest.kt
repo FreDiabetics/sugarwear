@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config
 class CgmSensorUnlinkTest {
     @Test
     @Config(sdk = [35, 36])
-    fun `disabled Bluetooth cannot confirm removal or erase the retry session`() {
+    fun `disabled Bluetooth permits local detach and immediate replacement setup`() {
         val context = ApplicationProvider.getApplicationContext<android.app.Application>()
         setup(context)
         org.robolectric.Shadows
@@ -32,10 +32,11 @@ class CgmSensorUnlinkTest {
 
         val result = unlinkCgmSensor(context)
 
-        assertFalse(result.detached)
+        assertTrue(result.detached)
         assertEquals(CgmBondRemovalStatus.FAILED, result.bondRemovalStatus)
-        assertEquals(target, CgmSensorStateStore(context).read().sensor?.deviceAddress)
-        assertTrue(CgmCredentialStore(context).hasSetupMaterial())
+        assertNull(CgmSensorStateStore(context).read().sensor)
+        assertFalse(CgmCredentialStore(context).hasSetupMaterial())
+        assertNull(moveCgmSensorToThisWatch(context, "4321", saveSetup = {}).deviceAddress)
     }
 
     private val target = "AA:BB:CC:DD:EE:11"
@@ -65,6 +66,31 @@ class CgmSensorUnlinkTest {
         }
     }
 
+    @Test fun `confirmed full unlink keeps association and credentials when Android refuses exact bond removal`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        setup(context)
+        val store = CgmSensorStateStore(context)
+        store.save(store.read().copy(collectorEnabled = false))
+        val before = store.read().sensor
+        val removed = mutableListOf<String?>()
+
+        val result =
+            unlinkCgmSensor(
+                context,
+                CgmBondRemover { _, address ->
+                    removed.add(address)
+                    CgmBondRemovalStatus.FAILED
+                },
+                requireBondRemoval = true,
+                confirmedAddress = target,
+            )
+
+        assertFalse(result.detached)
+        assertEquals(listOf(target), removed)
+        assertEquals(before, store.read().sensor)
+        assertTrue(CgmCredentialStore(context).hasSetupMaterial())
+    }
+
     @Test fun `confirmed explicit unlink removes only recorded sensor metadata and keeps glucose history`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         setup(context)
@@ -82,12 +108,14 @@ class CgmSensorUnlinkTest {
                     removed.add(address)
                     CgmBondRemovalStatus.REMOVED
                 },
+                requireBondRemoval = true,
+                confirmedAddress = target,
             )
 
         assertTrue(result.detached)
         assertEquals(listOf(target), removed)
         assertNull(CgmSensorStateStore(context).read().sensor)
-        assertTrue(preferences(context, "g7_collector_state").all.isEmpty())
+        assertTrue(preferences(context, "g7_collector_state").all.filterKeys { it != "lifecycle_generation" }.isEmpty())
         assertFalse(CgmCredentialStore(context).hasSetupMaterial())
         assertTrue(preferences(context, "g7_collector_attempt_history").all.isEmpty())
         assertTrue(preferences(context, "g7_expected_window_ledger").all.isEmpty())
@@ -117,7 +145,7 @@ class CgmSensorUnlinkTest {
         }
     }
 
-    @Test fun `unconfirmed bond keeps retry identity and never claims success`() {
+    @Test fun `unconfirmed OS bond does not retain an active local identity`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         setup(context)
         val result =
@@ -128,11 +156,11 @@ class CgmSensorUnlinkTest {
                     CgmBondRemovalStatus.FAILED
                 },
             )
-        assertFalse(result.detached)
+        assertTrue(result.detached)
         assertEquals(CgmBondRemovalStatus.FAILED, result.bondRemovalStatus)
-        assertEquals(target, CgmSensorStateStore(context).read().sensor?.deviceAddress)
+        assertNull(CgmSensorStateStore(context).read().sensor)
         assertFalse(CgmSensorStateStore(context).read().collectorEnabled)
-        assertTrue(CgmCredentialStore(context).hasSetupMaterial())
+        assertFalse(CgmCredentialStore(context).hasSetupMaterial())
     }
 
     @Test fun `mismatched recorded addresses fail closed without touching another sensor`() {
@@ -149,10 +177,10 @@ class CgmSensorUnlinkTest {
                     CgmBondRemovalStatus.REMOVED
                 },
             )
-        assertFalse(result.detached)
+        assertTrue(result.detached)
         assertEquals(0, removals)
-        assertTrue(result.failureReason?.contains("Widersprüchliche") == true)
-        assertEquals(target, CgmSensorStateStore(context).read().sensor?.deviceAddress)
+        assertEquals(CgmBondRemovalStatus.FAILED, result.bondRemovalStatus)
+        assertNull(CgmSensorStateStore(context).read().sensor)
     }
 
     @Test fun `new sensor setup must not silently erase previous session`() {

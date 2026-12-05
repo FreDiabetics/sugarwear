@@ -137,4 +137,72 @@ class CgmViewModelTest {
             assertTrue(vm.state.value.failed)
             assertNull(vm.state.value.snapshot)
         }
+
+    @Test fun `nextCgmOverviewRefresh handles all deterministic boundaries correctly`() {
+        val reading =
+            app.sugarlicious.sensor.protocol.CgmReading(
+                id = "r1",
+                source = app.sugarlicious.model.DataSourceId.DEXCOM_G7_WATCH,
+                sensorId = "s",
+                sessionId = "ss",
+                glucoseMgDl = 100.0,
+                timestampEpochMs = 100_000L,
+                receivedAtEpochMs = 100_000L,
+                status = app.sugarlicious.sensor.protocol.CgmReadingStatus.VALID,
+            )
+        val snapRegular =
+            CgmOverviewSnapshot(
+                CgmPersistedState(
+                    sensor =
+                        app.sugarlicious.sensor.protocol
+                            .CgmSensor("s", "ss"),
+                    lastReading = reading,
+                    collectorEnabled = true,
+                ),
+                false,
+                listOf(reading),
+                null,
+            )
+        assertEquals(60_000L, nextCgmOverviewRefresh(snapRegular, 100_000L))
+
+        val snapFuture =
+            CgmOverviewSnapshot(
+                CgmPersistedState(
+                    sensor =
+                        app.sugarlicious.sensor.protocol
+                            .CgmSensor("s", "ss"),
+                    lastReading = reading.copy(timestampEpochMs = 200_000L),
+                    collectorEnabled = true,
+                ),
+                false,
+                emptyList(),
+                null,
+            )
+        assertEquals(100_000L, nextCgmOverviewRefresh(snapFuture, 100_000L))
+
+        val snapMissing = CgmOverviewSnapshot(CgmPersistedState(collectorEnabled = true), false, emptyList(), null)
+        assertEquals(45_000L, nextCgmOverviewRefresh(snapMissing, 15_000L))
+
+        val snapPause500 =
+            CgmOverviewSnapshot(
+                CgmPersistedState(collectorEnabled = false),
+                false,
+                emptyList(),
+                CgmUiSensorTransition(CgmUiSensorAction.PAUSE, 0L),
+            )
+        assertEquals(500L, nextCgmOverviewRefresh(snapPause500, 119_500L))
+
+        assertEquals(60_000L, nextCgmOverviewRefresh(snapPause500, 120_000L))
+
+        assertEquals(55_000L, nextCgmOverviewRefresh(snapPause500, 125_000L))
+
+        val snapUnlink =
+            CgmOverviewSnapshot(
+                CgmPersistedState(collectorEnabled = false),
+                false,
+                emptyList(),
+                CgmUiSensorTransition(CgmUiSensorAction.UNLINK, 0L),
+            )
+        assertEquals(60_000L, nextCgmOverviewRefresh(snapUnlink, 60_000L))
+    }
 }

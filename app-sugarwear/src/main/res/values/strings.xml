@@ -1,5 +1,12 @@
 <resources>
     <string name="app_name">SugarWear</string>
+    <string name="cgm_alarm_tone">Alarmton</string>
+    <string name="cgm_alarm_tone_all">Alarmton für alle</string>
+    <string name="cgm_alarm_tone_softer">Leise</string>
+    <string name="cgm_alarm_tone_normal">Normal</string>
+    <string name="cgm_alarm_tone_louder">Laut</string>
+    <string name="cgm_alarm_tone_all_description">Gilt für Tag und Nacht. Schalte die gemeinsame Auswahl aus, um die einzelnen Alarmtöne zu verwenden.</string>
+    <string name="cgm_alarm_tone_override_description">Für alle Alarme ist „%1$s“ aktiv.</string>
     <string name="tile_cgm_label">SugarWear</string>
     <string name="tile_cgm_description">Lokaler Sensorwert mit Trend, Delta und Alter</string>
     <string name="tile_graph_label">SugarWear Verlauf</string>
@@ -7,4 +14,24 @@
     <string name="settings_retry">Erneut versuchen</string>
     <string name="cgm_action_stop_app">App Stoppen</string>
     <string name="cgm_action_resume">Fortsetzen</string>
+    <string name="dexcom_share_enable">Dexcom Share aktivieren</string>
+    <string name="dexcom_password_selected">Passwort sicher ausgewählt</string>
+    <string name="dexcom_password_not_found">Keine passenden gespeicherten Zugangsdaten.</string>
+    <string name="settings_load_failed">Einstellungen konnten nicht geladen werden.</string>
+    <string name="cgm_graph_period_hours">Glukoseverlauf · %1$dh</string>
+    <string name="cgm_graph_quick_settings_title">Graph-Einstellungen</string>
+    <string name="cgm_graph_quick_warnings">Warnungen</string>
+    <string name="cgm_graph_quick_profile">Alarmprofil · %1$s</string>
+    <string name="cgm_graph_quick_warnings_disabled">SugarWear-Alarme sind ausgeschaltet.</string>
+    <string name="cgm_graph_quick_high_warning">Hoher Wert</string>
+    <string name="cgm_graph_quick_low_warning">Niedriger Wert</string>
+    <string name="cgm_graph_quick_threshold">Grenzwert · %1$s</string>
+    <string name="cgm_graph_quick_quiet_modes">Ruhemodi</string>
+    <string name="cgm_graph_quick_quiet_modes_open">Anzeigen</string>
+    <string name="cgm_graph_quick_quiet_modes_close">Ausblenden</string>
+    <string name="cgm_graph_quick_vibrate">Vibrieren</string>
+    <string name="cgm_graph_quick_mute">Alle stumm</string>
+    <string name="cgm_graph_quick_quiet_modes_description">Ruhemodi gelten für alle Alarmprofile. „Alle stumm“ schaltet Ton und Vibration aus.</string>
+    <string name="cgm_graph_maximum_title">Graph-Höchstwert</string>
+    <string name="cgm_graph_maximum_option">%1$s %2$s</string>
 </resources>

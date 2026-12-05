@@ -49,4 +49,10 @@ internal fun shouldDeferUnverifiedCgmCandidate(
     initialSensor.deviceAddress.isNullOrBlank() &&
         !hasSessionKey &&
         recoverable &&
-        errorCode in setOf(CGM_GATT_133_ERROR_CODE, CGM_DIRECT_CONNECT_TIMEOUT_ERROR_CODE, "G7-GATT-201")
+        errorCode in
+        setOf(
+            CGM_GATT_133_ERROR_CODE,
+            CGM_DIRECT_CONNECT_TIMEOUT_ERROR_CODE,
+            CGM_GATT_DISCONNECTED_ERROR_CODE,
+            "G7-GATT-201",
+        )

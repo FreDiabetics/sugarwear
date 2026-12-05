@@ -88,6 +88,8 @@ class CgmAlarmAudioService : Service() {
                 .build(),
         )
         val test = intent.getBooleanExtra("test", false)
+        val requestedLevel = intent.getStringExtra("sound_level")
+        val soundLevel = SugarWearAlarmSoundLevel.entries.firstOrNull { it.name == requestedLevel } ?: SugarWearAlarmSoundLevel.NORMAL
         if (!test && CgmAlarmDelivery.mode(this, type) != null) {
             if (activeType == null || activeType == type) stopSelf()
             return START_NOT_STICKY
@@ -118,7 +120,7 @@ class CgmAlarmAudioService : Service() {
             player = next
             next.setAudioAttributes(attributes)
             next.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK)
-            openCgmAlarmSoundAsset(this, type).use { next.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            openCgmAlarmSoundAsset(this, type, soundLevel).use { next.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
             next.setOnCompletionListener { if (player === it) stopSelf() }
             next.setOnErrorListener { _, what, extra ->
                 android.util.Log.e("G7AlarmAudio", "Alarm playback failed: $what/$extra")
@@ -142,7 +144,7 @@ class CgmAlarmAudioService : Service() {
             }
             next.start()
             val policy = CgmAlarmSystemAccess.snapshot(this)
-            android.util.Log.i("G7AlarmAudio", "Bundled playback started ${type.name} test=$test systemAllowsAlarmAudio=${policy.dndAllowsAlarmAudio}")
+            android.util.Log.i("G7AlarmAudio", "Bundled playback started ${type.name} level=$soundLevel test=$test systemAllowsAlarmAudio=${policy.dndAllowsAlarmAudio}")
             cgmAlarmAudioWarning(policy)?.let { warning ->
                 android.util.Log.w("G7AlarmAudio", warning)
             }
@@ -176,9 +178,15 @@ class CgmAlarmAudioService : Service() {
 
         internal fun isPlaying(): Boolean = playingType != null
 
-        fun play(context: Context, type: SugarWearAlarmType, test: Boolean = false) {
-            runCatching { context.startForegroundService(Intent(context, CgmAlarmAudioService::class.java).putExtra("type", type.name).putExtra("test", test)) }
-                .onFailure { android.util.Log.e("G7AlarmAudio", "Alarm service start rejected", it) }
+        internal fun play(context: Context, type: SugarWearAlarmType, soundLevel: SugarWearAlarmSoundLevel, test: Boolean) {
+            runCatching {
+                context.startForegroundService(
+                    Intent(context, CgmAlarmAudioService::class.java)
+                        .putExtra("type", type.name)
+                        .putExtra("sound_level", soundLevel.name)
+                        .putExtra("test", test),
+                )
+            }.onFailure { android.util.Log.e("G7AlarmAudio", "Alarm service start rejected", it) }
         }
 
         fun stop(context: Context, type: SugarWearAlarmType? = null) {

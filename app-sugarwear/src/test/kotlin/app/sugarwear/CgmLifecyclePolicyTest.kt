@@ -103,13 +103,19 @@ class CgmLifecyclePolicyTest {
     }
 
     @Test fun `pairing survives restoration but expires without renewing its original budget`() {
-        val initial = CgmPersistedState(sensor = CgmSensor("sensor"), collectorEnabled = true)
+        val initial =
+            CgmPersistedState(
+                sensor = CgmSensor("sensor"),
+                collectorEnabled = true,
+                otherSensorCount = 3,
+            )
         val started = startCgmPairingAttempt(initial, 1_000L)
         val restored = ensureCgmPairingAttempt(started, 20_000L)
         val expired = ensureCgmPairingAttempt(started, 1_000L + CGM_INITIAL_PAIRING_SCAN_TIMEOUT_MS)
 
         assertEquals(1_000L, started.pairingStartedAtEpochMs)
         assertEquals(1_000L + CGM_INITIAL_PAIRING_SCAN_TIMEOUT_MS, started.pairingDeadlineEpochMs)
+        assertEquals(0, started.otherSensorCount)
         assertEquals(started.pairingAttemptId, restored.pairingAttemptId)
         assertEquals(started.pairingStartedAtEpochMs, restored.pairingStartedAtEpochMs)
         assertEquals(started.pairingDeadlineEpochMs, restored.pairingDeadlineEpochMs)
@@ -125,6 +131,7 @@ class CgmLifecyclePolicyTest {
                 24L * 60 * 60_000L,
             )
         assertTrue(explicitResume.collectorEnabled)
+        assertEquals(0, explicitResume.otherSensorCount)
         assertEquals(24L * 60 * 60_000L + CGM_INITIAL_PAIRING_SCAN_TIMEOUT_MS, explicitResume.pairingDeadlineEpochMs)
 
         val discoveredButNotValidated = started.copy(sensor = CgmSensor("sensor", deviceAddress = "AA:BB:CC:DD:EE:FF"))
@@ -170,28 +177,36 @@ class CgmLifecyclePolicyTest {
         assertEquals(known, ensureCgmPairingAttempt(known, 24L * 60 * 60_000L))
     }
 
-    @Test fun `authenticated bonded session without first glucose is not an abandoned setup`() {
+    @Test fun `authenticated bonded session without first glucose remains an incomplete setup`() {
         val paired =
             CgmPersistedState(
                 collectorEnabled = true,
                 sensor = CgmSensor("sensor", deviceAddress = "AA:BB:CC:DD:EE:FF"),
                 authenticationState = app.sugarlicious.sensor.protocol.CgmAuthenticationState.AUTHENTICATED,
+                pairingStartedAtEpochMs = 500L,
                 pairingDeadlineEpochMs = 1_000L,
             )
-        assertEquals(paired, ensureCgmPairingAttempt(paired, 2_000L))
-        assertFalse(ensureCgmPairingAttempt(paired.copy(authenticationState = app.sugarlicious.sensor.protocol.CgmAuthenticationState.REQUIRED), 2_000L).collectorEnabled)
+        val expired = ensureCgmPairingAttempt(paired, 2_000L)
+        assertFalse(expired.collectorEnabled)
+        assertEquals("G7-PAIRING-TIMEOUT", expired.lastError?.code)
     }
 
-    @Test fun `runtime restart retains authenticated session authority before its first valid value`() {
+    @Test fun `runtime restart keeps the original pairing budget until the first valid value`() {
         val paired =
             CgmPersistedState(
                 collectorEnabled = true,
                 sensor = CgmSensor("sensor", deviceAddress = "AA:BB:CC:DD:EE:FF"),
                 authenticationState = app.sugarlicious.sensor.protocol.CgmAuthenticationState.AUTHENTICATED,
+                pairingAttemptId = "pairing",
+                pairingStartedAtEpochMs = 1_000L,
+                pairingDeadlineEpochMs = 1_000L + CGM_INITIAL_PAIRING_SCAN_TIMEOUT_MS,
             )
         val reset = resetCgmRuntimeForRestart(paired)
-        assertEquals(paired.authenticationState, reset.authenticationState)
-        assertTrue(ensureCgmPairingAttempt(reset, 24L * 60 * 60_000L).collectorEnabled)
+        assertEquals(app.sugarlicious.sensor.protocol.CgmAuthenticationState.UNKNOWN, reset.authenticationState)
+        val resumed = ensureCgmPairingAttempt(reset, 2_000L)
+        assertTrue(resumed.collectorEnabled)
+        assertEquals(paired.pairingAttemptId, resumed.pairingAttemptId)
+        assertEquals(paired.pairingDeadlineEpochMs, resumed.pairingDeadlineEpochMs)
     }
 
     @Test fun `collector repairs missing or expired follow up but preserves future alarm`() {
@@ -209,6 +224,8 @@ class CgmLifecyclePolicyTest {
 
     @Test fun `enabled collector restores after app update`() {
         assertTrue(shouldRestoreCgmCollector(Intent.ACTION_MY_PACKAGE_REPLACED, collectorEnabled = true))
+        assertTrue(shouldRestoreCgmCollector(android.app.AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED, collectorEnabled = true))
+        assertFalse(shouldRestoreCgmCollector(android.app.AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED, collectorEnabled = false))
     }
 
     @Test fun `disabled collector stays disabled after lifecycle broadcasts`() {
@@ -230,33 +247,6 @@ class CgmLifecyclePolicyTest {
         assertFalse(shouldRepairCgmRuntimeOnServiceStart(CgmCollectorService.ACTION_RECONNECT))
         assertTrue(shouldRepairCgmRuntimeOnServiceStart(CgmCollectorService.ACTION_RESTART))
         assertTrue(shouldRepairCgmRuntimeOnServiceStart(null))
-    }
-
-    @Test fun `source selection cannot enable a user-disabled collector`() {
-        assertFalse(
-            shouldResumeEnabledCollectorForSourceSignal(
-                cgmSelected = true,
-                collectorEnabled = false,
-            ),
-        )
-    }
-
-    @Test fun `leaving direct source never stops or restarts collector`() {
-        assertFalse(
-            shouldResumeEnabledCollectorForSourceSignal(
-                cgmSelected = false,
-                collectorEnabled = true,
-            ),
-        )
-    }
-
-    @Test fun `direct source signal may only resume an already enabled collector`() {
-        assertTrue(
-            shouldResumeEnabledCollectorForSourceSignal(
-                cgmSelected = true,
-                collectorEnabled = true,
-            ),
-        )
     }
 
     @Test fun `scheduled cycle stages next five minute safety slot before BLE work`() {

@@ -1,8 +1,6 @@
 package app.sugarwear
 
-import android.app.AlertDialog
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -12,12 +10,15 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.viewModels
+import androidx.core.view.doOnLayout
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.GetPasswordOption
 import androidx.credentials.PasswordCredential
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.lifecycle.lifecycleScope
+import app.sugarlicious.uishared.WearSettingsUi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -25,8 +26,9 @@ import java.util.Date
 
 /** One UI Watch layout: confirmed Share & Follow design, independent of the collector screens. */
 @dagger.hilt.android.AndroidEntryPoint
-class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
+class CgmShareSettingsActivity : CgmSettingsHostActivity() {
     private val settings by viewModels<DexcomShareSettingsViewModel>()
+    private var settingsScroll: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,6 +39,7 @@ class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
     override fun onResume() {
         super.onResume()
         settings.refresh()
+        settings.loadFollowers()
         render()
     }
 
@@ -56,35 +59,30 @@ class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
                     .pagePadding(this)
                 setBackgroundColor(Color.BLACK)
             }
-        val title =
-            TextView(this).apply {
-                text = "Share & Follow"
-                textSize = 18f
-                setTextColor(white)
-                gravity = Gravity.CENTER
-                minimumHeight = dp(56)
-                includeFontPadding = false
-                app.sugarlicious.uishared.SystemTypography
-                    .apply(this, true)
-                if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
-            }
-        root.addView(title, LinearLayout.LayoutParams(-1, -2))
-        root.addView(
-            View(this).apply { setBackgroundColor(0x225F6368) },
-            LinearLayout.LayoutParams(-1, dp(1)).apply {
-                topMargin = dp(3)
-                bottomMargin = dp(12)
-            },
-        )
+        root.addView(WearSettingsUi.pageHeader(this, "Follower Funktion", white))
 
-        val heading =
-            LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                orientation = LinearLayout.HORIZONTAL
-            }
-        heading.addView(label("Dexcom Share", white, true, 15f), LinearLayout.LayoutParams(0, -2, 1f))
-        heading.addView(label(if (status.enabled) "Aktiviert" else "Deaktiviert", gray, false, 12f))
-        root.addView(heading, spacing(0))
+        root.addView(
+            card(palette).apply {
+                addView(
+                    app.sugarlicious.uishared.ScrollSafeSwitch(this@CgmShareSettingsActivity).apply {
+                        app.sugarlicious.uishared.WearSettingsUi
+                            .toggle(this, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), white)
+                        setText(R.string.dexcom_share_enable)
+                        setTextColor(white)
+                        textSize = 15f
+                        isChecked = status.enabled
+                        isEnabled = !ui.updating && !connecting
+                        setOnClickListener {
+                            // Keep showing the saved state until consent and the settings update finish.
+                            isChecked = settings.state.value.status.enabled
+                            toggle()
+                        }
+                    },
+                )
+                addView(label("Nur bestätigte G7-Messwerte. Dexcom Follow ist keine garantierte Alarmübertragung.", gray, false, 12f))
+            },
+            spacing(0),
+        )
 
         val uploadFresh =
             status.enabled &&
@@ -92,10 +90,12 @@ class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
                 System.currentTimeMillis() - status.lastUploadEpochMs in 0L..900_000L
         val connectionText =
             when {
-                connecting -> "Konto wird geprüft"
+                connecting -> "Share wird geprüft"
                 ui.setupError -> "Einstellungen fehlgeschlagen"
+                status.lastConnectionEpochMs > 0L && status.error == DexcomShareUploadError.RECEIVER_NOT_ASSIGNED -> "Konto bestätigt · Kennung fehlt"
                 status.error != DexcomShareUploadError.NONE -> "Verbindungsfehler"
-                !status.enabled -> "Nicht verbunden"
+                !status.enabled && status.lastConnectionEpochMs > 0L -> "Konto bestätigt"
+                !status.enabled -> "Übertragung aus"
                 uploadFresh -> "Upload bestätigt"
                 status.lastUploadEpochMs > 0L -> "Upload verzögert"
                 status.lastConnectionEpochMs > 0L -> "Konto bestätigt"
@@ -105,7 +105,8 @@ class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
             when {
                 connecting -> "Anmeldung bei Dexcom Share läuft."
                 ui.setupError -> "Share-Einstellungen konnten nicht gespeichert oder entfernt werden."
-                status.error != DexcomShareUploadError.NONE -> errorDescription(status.error)
+                status.error != DexcomShareUploadError.NONE -> errorDescription(status.error) + status.httpStatus?.let { " (HTTP $it)" }.orEmpty()
+                status.configured && !status.hasReceiver -> "Beim Aktivieren ordnet SugarWear die Uhr automatisch zu."
                 !status.enabled -> "Die Übertragung an Dexcom Share ist derzeit deaktiviert."
                 uploadFresh -> "Letzter Upload vom Share-Server bestätigt."
                 status.lastUploadEpochMs > 0L -> "Kein neuer Upload bestätigt. Letzten Upload unten prüfen."
@@ -131,57 +132,217 @@ class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
             spacing(10),
         )
 
-        root.addView(
-            card(palette).apply {
-                addView(detailRow("Übertragung", if (status.enabled) "Ein" else "Aus", white, gray) { toggle() })
-                addView(label("Nur bestätigte G7-Messwerte. Dexcom Follow ist keine garantierte Alarmübertragung.", gray, false, 12f))
-            },
-            spacing(10),
-        )
+        if (status.configured) {
+            root.addView(followersCard(ui, palette, white, gray), spacing(10))
+        }
 
         root.addView(action("Konto einrichten", palette) { accountDialog() }, spacing(10))
-        root.addView(action(if (connecting) "Bitte prüfen …" else "Verbindung testen", palette) { testConnection() }, spacing(4))
+        root.addView(
+            android.widget.Button(this).apply {
+                text = if (connecting) "Wird geprüft …" else "Verbindung testen"
+                isAllCaps = false
+                app.sugarlicious.uishared.WearSettingsUi
+                    .actionButton(this, palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE), white)
+                setTextColor(white)
+                isEnabled = !ui.updating && !connecting
+                setOnClickListener { testConnection() }
+            },
+            spacing(4),
+        )
         if (status.configured) {
             root.addView(action("Konto entfernen", palette) { confirmClear() }, spacing(4))
         }
-        root.addView(
-            label("Experimenteller, von Dexcom nicht offiziell unterstützter Share-Uploader. Nur nach eigener Freigabe aktivieren.", gray, false, 12f).apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(6), dp(12), dp(6), dp(12))
-            },
-            spacing(5),
-        )
         val scroll =
             CgmEdgeFadeScrollView(this)
                 .apply {
                     isFillViewport = true
                     addView(root, ViewGroup.LayoutParams(-1, -2))
                 }.applyCgmEdgeFade()
+        val scrollY = settingsScroll?.scrollY ?: 0
+        settingsScroll = scroll
         showSettingsView(scroll)
+        scroll.doOnLayout { it.scrollTo(0, scrollY) }
     }
 
     private fun toggle() {
-        if (settings.state.value.status.enabled) {
-            settings.toggleUpload()
+        val status = settings.state.value.status
+        if (status.enabled) {
+            settings.stopUpload()
             return
         }
-        if (!settings.state.value.status.configured) {
+        if (!status.configured) {
             accountDialog()
             return
         }
-        AlertDialog
-            .Builder(this)
-            .setTitle("Dexcom Share aktivieren?")
-            .setMessage("Eigene Glukosewerte werden über das Internet an Dexcom übertragen. Die inoffizielle Anbindung kann ausfallen und ersetzt keine medizinischen Alarme.")
-            .setNegativeButton("Abbrechen", null)
-            .setPositiveButton("Aktivieren") { _, _ ->
-                settings.toggleUpload()
-            }.show()
+        showCgmSettingsDialog(
+            "Dexcom Share aktivieren?",
+            message = "Die Uhr prüft die Zuordnung bei Dexcom und überträgt Glukosewerte. Eine neue Zuordnung kann einen bisherigen Share-Uploader ablösen.",
+            confirm = "Aktivieren",
+        ) { dialog ->
+            settings.setupWatch(status.revision)
+            dialog.dismiss()
+        }
     }
+
+    private fun followersCard(ui: DexcomShareSettingsUiState, palette: CgmAppearancePalette, white: Int, gray: Int) =
+        card(palette).apply {
+            addView(label("Follower", white, true, 15f))
+            val available = !ui.updating && !ui.connecting
+            ui.followers.forEach { follower ->
+                addView(
+                    followerRow(follower, white, gray, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY)),
+                )
+                addView(separator())
+            }
+            val message =
+                when {
+                    ui.followersLoading -> "Follower werden geladen …"
+                    ui.followersMessage != null -> ui.followersMessage
+                    ui.followers.isEmpty() -> "Keine Follower vorhanden"
+                    else -> null
+                }
+            message?.let {
+                addView(label(it, gray, false, 12f).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE })
+            }
+            addView(action("Follower aktualisieren", palette) { settings.loadFollowers() }.apply { isEnabled = available && !ui.followersLoading })
+            addView(action("Follower einladen", palette) { invitationDialog() }.apply { isEnabled = available })
+            ui.invitationMessage?.let {
+                addView(label(it, white, false, 13f).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE })
+            }
+        }
+
+    private fun followerRow(follower: DexcomShareFollower, white: Int, gray: Int, accent: Int) =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(48)
+            val status = followerStatus(follower)
+            addView(
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(label(follower.name, white, true, 14f))
+                    addView(label(status, gray, false, 12f))
+                },
+                LinearLayout.LayoutParams(0, -2, 1f),
+            )
+            addView(label("Details \u203A", accent, true, 12f).apply { setPadding(dp(8), 0, 0, 0) })
+            isFocusable = true
+            contentDescription = "${follower.name}, $status. Follower-Details öffnen."
+            setOnClickListener { followerDialog(follower) }
+        }
+
+    private fun followerStatus(follower: DexcomShareFollower): String =
+        when {
+            follower.accepted == false -> "Einladung ausstehend"
+            follower.accepted == null -> "Einladungsstatus unbekannt"
+            follower.enabled == true -> "Aktiv"
+            follower.enabled == false -> "Pausiert"
+            else -> "Unbekannt"
+        }
+
+    private fun followerDialog(follower: DexcomShareFollower) {
+        val fields =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(4), dp(16), dp(8))
+            }
+
+        fun heading(text: String) = fields.addView(label(text, menuText, true, 14f))
+
+        fun info(text: String) = fields.addView(label(text, menuSecondary, false, 13f))
+        follower.email?.let { info(it) }
+        info(followerStatus(follower))
+        when (follower.accepted) {
+            false -> info("Dexcom meldet diese Einladung als noch nicht angenommen.")
+            null -> info("Dexcom meldet nicht, ob die Einladung angenommen wurde.")
+            true -> Unit
+        }
+        heading("Geteilte Daten (Anzeige)")
+        info(follower.sharing?.label ?: "Freigabe von Dexcom unbekannt")
+        heading("Benachrichtigungen (Anzeige)")
+        DexcomShareFollowerAlert.entries.forEach { alert ->
+            val value =
+                when (follower.alerts[alert]) {
+                    true -> "An"
+                    false -> "Aus"
+                    null -> "Unbekannt"
+                }
+            fields.addView(detailRow(alert.label, value, menuText, menuSecondary))
+        }
+        info("Grafikfreigabe und Pause änderst du in der Dexcom-App. Benachrichtigungen stellt der Follower in Dexcom Follow ein.")
+        showCgmSettingsDialog(follower.name, fields, cancel = null, confirm = "Follower entfernen") { detail ->
+            detail.dismiss()
+            showCgmSettingsDialog(
+                "Follower entfernen?",
+                message = "${follower.name} verliert den Zugriff auf deine geteilten Glukosewerte.",
+                confirm = "Entfernen",
+            ) { dialog ->
+                settings.removeFollower(follower)
+                dialog.dismiss()
+            }
+        }
+    }
+
+    private fun invitationDialog() {
+        val fields =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(4), dp(16), dp(8))
+            }
+
+        fun entry(title: String, input: Int): EditText =
+            EditText(this).apply {
+                hint = title
+                isSingleLine = true
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or input
+                fields.addView(this)
+            }
+        val name = entry("Name des Followers", android.text.InputType.TYPE_TEXT_VARIATION_PERSON_NAME)
+        val email = entry("E-Mail des Followers", android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        val displayName = entry("Dein Anzeigename (sonst SugarWear)", android.text.InputType.TYPE_TEXT_VARIATION_PERSON_NAME)
+        val graph = invitationToggle("Trenddiagramm teilen", checked = true)
+        fields.addView(graph)
+        fields.addView(label("Benachrichtigungen für diesen Follower", menuText, true, 14f))
+        val alerts =
+            DexcomShareFollowerAlert.entries.associateWith { alert ->
+                invitationToggle(alert.label, checked = false).also { fields.addView(it) }
+            }
+        showCgmSettingsDialog("Follower einladen", fields, confirm = "Einladung senden") { dialog ->
+            val invite =
+                DexcomShareInvitation(
+                    name.text.toString().trim(),
+                    email.text.toString().trim(),
+                    displayName.text
+                        .toString()
+                        .trim()
+                        .ifEmpty { "SugarWear" },
+                    sharing = if (graph.isChecked) DexcomShareDataSharing.TREND_GRAPH else DexcomShareDataSharing.CURRENT_VALUE,
+                    alerts = alerts.filterValues { it.isChecked }.keys,
+                )
+            when {
+                invite.contactName.isEmpty() -> name.error = "Namen eingeben"
+                !android.util.Patterns.EMAIL_ADDRESS
+                    .matcher(invite.email)
+                    .matches() -> email.error = "E-Mail-Adresse prüfen"
+                else -> {
+                    settings.inviteFollower(invite)
+                    dialog.dismiss()
+                }
+            }
+        }
+    }
+
+    private fun invitationToggle(title: String, checked: Boolean) =
+        app.sugarlicious.uishared.ScrollSafeSwitch(this).apply {
+            text = title
+            WearSettingsUi.toggle(this, menuAccent, menuText)
+            minimumHeight = dp(48)
+            isChecked = checked
+        }
 
     private fun accountDialog() {
         val region = settings.state.value.status.region
-        val items = arrayOf("EU / International", "USA")
+        val items = arrayOf("International (z. B. Deutschland)", "USA")
         val fields =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -196,12 +357,15 @@ class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
                 fields.addView(this, LinearLayout.LayoutParams(-1, dp(52)))
             }
         val account = field("Dexcom-Kontoname")
-        val serial = field("Share-Receiver-Seriennummer")
-        // Wear OS must not request passwords using a watch text field. The system
-        // credential picker handles user verification and never exposes the secret in a View.
+        val password =
+            manualSharePasswordField(this)?.also { editor ->
+                fields.addView(editor, LinearLayout.LayoutParams(-1, dp(52)))
+            }
+        account.isFocusableInTouchMode = password != null
+        account.isFocusable = password != null
         var selectedPassword: String? = null
         val credentialPicker =
-            label("Gespeichertes Dexcom-Passwort wählen", Color.WHITE, true, 13f).apply {
+            label("Gespeichertes Dexcom-Passwort wählen", menuText, true, 13f).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(48)
                 isClickable = true
@@ -222,18 +386,20 @@ class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
                     if (passwordCredential == null) {
                         Toast.makeText(this@CgmShareSettingsActivity, "Kein Passwort ausgewählt", Toast.LENGTH_SHORT).show()
                     } else {
-                        selectedPassword = passwordCredential.password
+                        if (password == null) selectedPassword = passwordCredential.password else password.setText(passwordCredential.password)
                         account.setText(passwordCredential.id)
-                        credentialPicker.text = "Passwort sicher ausgewählt"
+                        credentialPicker.setText(R.string.dexcom_password_selected)
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
+                } catch (_: NoCredentialException) {
+                    Toast.makeText(this@CgmShareSettingsActivity, R.string.dexcom_password_not_found, Toast.LENGTH_LONG).show()
                 } catch (error: GetCredentialException) {
                     android.util.Log.i("SugarWearShare", "Credential selection unavailable: ${error.javaClass.simpleName}")
                     Toast
                         .makeText(
                             this@CgmShareSettingsActivity,
-                            "Keine passenden gespeicherten Zugangsdaten. Bitte einen unterstützten Passwortmanager einrichten.",
+                            R.string.dexcom_password_not_found,
                             Toast.LENGTH_LONG,
                         ).show()
                 } catch (error: Exception) {
@@ -248,50 +414,45 @@ class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
             }
         }
         fields.addView(credentialPicker)
-        fields.addView(label("Die Share-Seriennummer ist nicht der G7-Kopplungscode.", Color.LTGRAY, false, 12f))
         var selected = if (region == DexcomShareRegion.INTERNATIONAL) 0 else 1
-        fields.addView(label("Serverregion", Color.LTGRAY, true, 13f))
+        fields.addView(label("Land des Dexcom-Kontos", menuSecondary, true, 13f))
         val regionPicker =
-            label(items[selected], Color.WHITE, true, 14f).apply {
+            label(items[selected], menuText, true, 14f).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(48)
                 isClickable = true
                 isFocusable = true
-                contentDescription = "Serverregion wählen"
+                contentDescription = "Land des Dexcom-Kontos wählen"
             }
         regionPicker.setOnClickListener {
-            AlertDialog
-                .Builder(this)
-                .setTitle("Serverregion")
-                .setItems(items) { _, which ->
-                    selected = which
-                    regionPicker.text = items[which]
-                }.show()
+            val choices = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val chooser = showCgmSettingsDialog("Land des Dexcom-Kontos", choices)
+            items.forEachIndexed { index, item ->
+                choices.addView(
+                    WearSettingsUi.choice(this, item, selected == index, menuAccent, menuSurface) {
+                        selected = index
+                        regionPicker.text = item
+                        chooser.dismiss()
+                    },
+                )
+            }
         }
         fields.addView(regionPicker)
         val dialog =
-            AlertDialog
-                .Builder(this)
-                .setTitle("Dexcom Share")
-                .setView(android.widget.ScrollView(this).apply { addView(fields) })
-                .setNegativeButton("Abbrechen", null)
-                .setPositiveButton("Speichern", null)
-                .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            showCgmSettingsDialog("Dexcom Share", fields, confirm = "Speichern und prüfen", secure = true) { dialog ->
                 val user = account.text.toString().trim()
-                val secret = selectedPassword
-                val receiver = serial.text.toString().trim()
-                if (user.isBlank() || secret.isNullOrBlank() || !receiver.matches(Regex("[A-Za-z0-9_-]{5,40}"))) {
-                    Toast.makeText(this, "Gespeichertes Passwort wählen und gültige Share-Seriennummer eingeben", Toast.LENGTH_LONG).show()
-                    return@setOnClickListener
+                val secret = password?.text?.toString() ?: selectedPassword
+                if (user.isBlank() || secret.isNullOrBlank()) {
+                    Toast.makeText(this, "Dexcom-Kontoname und Passwort angeben", Toast.LENGTH_LONG).show()
+                    return@showCgmSettingsDialog
                 }
                 dialog.dismiss()
-                settings.saveAccount(user, secret, receiver, if (selected == 0) DexcomShareRegion.INTERNATIONAL else DexcomShareRegion.US)
+                settings.saveAccount(user, secret, if (selected == 0) DexcomShareRegion.INTERNATIONAL else DexcomShareRegion.US)
             }
+        dialog.setOnDismissListener {
+            password?.text?.clear()
+            selectedPassword = null
         }
-        dialog.setOnDismissListener { selectedPassword = null }
-        dialog.show()
     }
 
     private fun testConnection() {
@@ -303,14 +464,14 @@ class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
     }
 
     private fun confirmClear() {
-        AlertDialog
-            .Builder(this)
-            .setTitle("Share-Konto entfernen?")
-            .setMessage("Die Zugangsdaten werden von der Watch entfernt und Uploads gestoppt. Sensordaten bleiben erhalten.")
-            .setNegativeButton("Abbrechen", null)
-            .setPositiveButton("Entfernen") { _, _ ->
-                settings.clearAccount()
-            }.show()
+        showCgmSettingsDialog(
+            "Share-Konto entfernen?",
+            message = "Die Zugangsdaten werden von der Watch entfernt und Uploads gestoppt. Sensordaten bleiben erhalten.",
+            confirm = "Entfernen",
+        ) { dialog ->
+            settings.clearAccount()
+            dialog.dismiss()
+        }
     }
 
     private fun errorDescription(issue: DexcomShareUploadError): String =
@@ -319,22 +480,25 @@ class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
             DexcomShareUploadError.NETWORK -> "Dexcom Share derzeit nicht erreichbar."
             DexcomShareUploadError.SCHEDULING -> "Hintergrundübertragung konnte nicht gestartet werden."
             DexcomShareUploadError.AUTHENTICATION -> "Konto oder Passwort prüfen."
-            DexcomShareUploadError.RECEIVER_NOT_ASSIGNED -> "Share-Receiver ist dem Konto nicht zugeordnet."
-            DexcomShareUploadError.RECEIVER_MISMATCH -> "Share-Receiver-Seriennummer stimmt nicht überein."
+            DexcomShareUploadError.RECEIVER_NOT_ASSIGNED -> "Dexcom hat die Uhr noch nicht zugeordnet. Aktiviere Share, um die Einrichtung abzuschließen."
+            DexcomShareUploadError.RECEIVER_MISMATCH -> "Dexcom hat die Zuordnung für den Upload abgelehnt."
             DexcomShareUploadError.MONITORING -> "Remote-Monitoring-Sitzung nicht aktiv."
             DexcomShareUploadError.RATE_LIMIT -> "Server begrenzt die Anfragehäufigkeit."
-            DexcomShareUploadError.SERVER -> "Dexcom-Server hat den Upload nicht bestätigt."
+            DexcomShareUploadError.SERVER -> "Share-Fehler aus der letzten Prüfung. Tippe auf „Verbindung testen“ für Einzelheiten."
+            DexcomShareUploadError.ACCOUNT_SERVER -> "Dexcom konnte die Anmeldung nicht abschließen."
+            DexcomShareUploadError.ACCOUNT_RESPONSE -> "Die Antwort von Dexcom bei der Anmeldung war unerwartet."
+            DexcomShareUploadError.LOGIN_LIMIT -> "Dexcom hat weitere Anmeldeversuche vorübergehend gesperrt. Bitte später erneut versuchen."
+            DexcomShareUploadError.RECEIVER_SERVER -> "Konto bestätigt. Dexcom konnte die Zuordnung der Empfängerkennung nicht prüfen."
+            DexcomShareUploadError.RECEIVER_RESPONSE -> "Konto bestätigt. Die Antwort von Dexcom zur Empfängerkennung war unerwartet."
+            DexcomShareUploadError.INVITATION -> "Dexcom hat die Einladung nicht bestätigt."
+            DexcomShareUploadError.UPLOAD_SERVER -> "Dexcom hat die Übertragung der Messwerte nicht bestätigt."
         }
 
     private fun card(palette: CgmAppearancePalette) =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(13), dp(13), dp(13))
-            background =
-                GradientDrawable().apply {
-                    setColor(palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE))
-                    cornerRadius = dp(26).toFloat()
-                }
+            background = WearSettingsUi.background(context, palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE))
         }
 
     private fun detailRow(name: String, value: String, white: Int, gray: Int, click: (() -> Unit)? = null) =
@@ -364,19 +528,9 @@ class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
         }
 
     private fun action(textValue: String, palette: CgmAppearancePalette, click: () -> Unit) =
-        TextView(this).apply {
+        android.widget.Button(this).apply {
             text = textValue
-            textSize = 14f
-            gravity = Gravity.CENTER
-            minimumHeight = dp(48)
-            setTextColor(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY))
-            app.sugarlicious.uishared.SystemTypography
-                .apply(this, true)
-            background =
-                GradientDrawable().apply {
-                    setColor(palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE))
-                    cornerRadius = dp(26).toFloat()
-                }
+            WearSettingsUi.actionButton(this, palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE), menuText)
             setOnClickListener { click() }
         }
 
@@ -387,6 +541,12 @@ class CgmShareSettingsActivity : CgmSettingsComposeActivity() {
 
     private fun formatTime(epochMs: Long): String =
         if (epochMs <= 0L) "—" else DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(epochMs))
+
+    private val menuPalette by lazy { CgmAppearanceStore(this).load() }
+    private val menuAccent get() = menuPalette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY)
+    private val menuSurface get() = menuPalette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)
+    private val menuText get() = menuPalette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)
+    private val menuSecondary get() = menuPalette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 }

@@ -101,7 +101,11 @@ internal val cairo: Cairo by lazy {
         com.sun.jna.FunctionMapper { _, method ->
             method.name.replace(Regex("[A-Z]")) { "_${it.value.lowercase()}" }
         }
-    Native.load(name, Cairo::class.java, mapOf(Library.OPTION_FUNCTION_MAPPER to symbols)).also { require(it.cairoVersionString() == "1.18.4") { "Asset parity requires Cairo 1.18.4; use SUGARLICIOUS_CAIRO_LIBRARY to select the pinned library" } }
+    Native.load(name, Cairo::class.java, mapOf(Library.OPTION_FUNCTION_MAPPER to symbols)).also {
+        require(it.cairoVersionString() == "1.18.6") {
+            "Asset parity requires Cairo 1.18.6. Use SUGARLICIOUS_CAIRO_LIBRARY to select the pinned library."
+        }
+    }
 }
 
 internal data class VectorBounds(

@@ -5,12 +5,17 @@ import android.graphics.Color
 import androidx.wear.protolayout.DeviceParametersBuilders.DeviceParameters
 import androidx.wear.protolayout.ResourceBuilders.IMAGE_FORMAT_RGB_565
 import androidx.wear.tiles.RequestBuilders
+import app.sugarlicious.model.CgmGraphScaleMode
 import app.sugarlicious.model.DataSourceId
+import app.sugarlicious.model.GraphAxisScale
+import app.sugarlicious.model.GraphBounds
+import app.sugarlicious.model.GraphScaleAnchor
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingOrigin
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import app.sugarlicious.sensor.protocol.CgmSensor
 import app.sugarlicious.uishared.SharedWearCgmGraphRenderer
+import app.sugarlicious.uishared.WearCgmGraphScale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,7 +41,17 @@ class CgmGraphTileTest {
             view.draw(android.graphics.Canvas(bitmap))
             val input = cgmSharedGraphInput(listOf(active), palette, CgmDirectToWatchSettingsStore(context), 3, now, styleOverride = CgmAppearanceStore(context).inAppGraphStyle())
             val density = context.resources.displayMetrics.density
-            val metrics = SharedWearCgmGraphRenderer.metrics(454, 220, density, input.thresholds, input.style)
+            val scale =
+                GraphAxisScale(
+                    CgmGraphScaleMode.STATIC,
+                    GraphBounds(WearCgmGraphScale.MINIMUM_MG_DL, input.maximumMgDl.toDouble()),
+                    anchors =
+                        listOf(
+                            GraphScaleAnchor(70.0, 35.0 / 260.0),
+                            GraphScaleAnchor(180.0, 110.0 / 260.0),
+                        ),
+                )
+            val metrics = SharedWearCgmGraphRenderer.metrics(454, 220, density, input.thresholds, input.style, yScale = scale)
             val x = metrics.sampleXFor(input.timeWindow, retired.timestampEpochMs).toInt()
             val y = metrics.yFor(retired.glucoseMgDl).toInt()
             val radius = (input.style.dotRadiusDp.coerceIn(1.5f, 6f) * density).toInt()
@@ -46,6 +61,43 @@ class CgmGraphTileTest {
         } finally {
             bitmap.recycle()
         }
+    }
+
+    @Test fun `graph maximum survives store recreation and changes the tile cache key`() {
+        val settings = CgmDirectToWatchSettingsStore(context)
+        val palette = CgmAppearanceStore(context).load()
+        val snapshot = CgmGraphTileSnapshot(emptyList(), palette, CgmStatusPillState.CONNECTED, 2, now)
+        assertEquals(400, settings.graphMaximumMgDl())
+        assertTrue(cgmSharedGraphInput(emptyList(), palette, settings, 2, now).style.maximumScaleEnabled)
+        assertTrue(cgmGraphTileGraphInput(snapshot, settings).style.maximumScaleEnabled)
+        val mmol = app.sugarlicious.model.GlucoseUnit.MMOL_L
+        settings.saveGlucoseUnit(mmol)
+        assertEquals(mmol, cgmSharedGraphInput(emptyList(), palette, settings, 2, now).displayUnit)
+        assertEquals(mmol, cgmGraphTileGraphInput(snapshot.copy(displayUnit = mmol), settings).displayUnit)
+        assertTrue(snapshot.resourceVersion != snapshot.copy(displayUnit = mmol).resourceVersion)
+        val adjusted = snapshot.copy(thresholds = snapshot.thresholds.copy(highMgDl = 190.0))
+        assertEquals(190.0, cgmGraphTileGraphInput(adjusted, settings).thresholds.highMgDl, 0.0)
+        assertTrue(snapshot.resourceVersion != adjusted.resourceVersion)
+        listOf(200, 250, 300, 350, 400).forEach { maximum ->
+            settings.saveGraphMaximumMgDl(maximum)
+            val recreated = CgmDirectToWatchSettingsStore(context)
+            assertEquals(maximum, recreated.graphMaximumMgDl())
+            assertEquals(maximum, cgmSharedGraphInput(emptyList(), palette, recreated, 2, now).maximumMgDl)
+            val changed = snapshot.copy(maximumMgDl = maximum)
+            assertEquals(maximum, cgmGraphTileGraphInput(changed, recreated).maximumMgDl)
+            if (maximum != snapshot.maximumMgDl) assertTrue(changed.resourceVersion != snapshot.resourceVersion)
+        }
+    }
+
+    @Test fun `in app graph settings target is visually empty and accessible`() {
+        var opened = false
+        val target = cgmGraphMaximumSettingsButton(context) { opened = true }
+        assertEquals(null, target.background)
+        assertEquals("", target.text.toString())
+        assertEquals(context.getString(R.string.cgm_graph_quick_settings_title), target.contentDescription)
+        assertTrue(target.isClickable)
+        assertTrue(target.performClick())
+        assertTrue(opened)
     }
 
     @Test fun `graph tile header contains scale and latest CGM age`() {
@@ -251,7 +303,7 @@ class CgmGraphTileTest {
         val tile = service.onTileRequest(request).get()
         val resources = request.scope.collectResources()
 
-        assertTrue(tile.resourcesVersion.startsWith("g7-graph-14-retired-"))
+        assertTrue(tile.resourcesVersion.startsWith("g7-graph-15-fixed-scale-400-MG_DL-"))
         assertTrue(request.scope.hasResources())
         val inline = resources.idToImageMapping.getValue("sugarwear_graph").inlineResource!!
         val content = cgmGraphTileContentSpec(192, 192)
@@ -278,6 +330,30 @@ class CgmGraphTileTest {
             )
 
         assertTrue(base.resourceVersion != withBackfill.resourceVersion)
+    }
+
+    @Test fun `light dark and pure black tiles keep stale samples at the measured time on every ceiling`() {
+        val appearance = CgmAppearanceStore(context)
+        val dark = appearance.tileGraphPalette(app.sugarlicious.model.AppearanceMode.DARK)
+        val light = appearance.tileGraphPalette(app.sugarlicious.model.AppearanceMode.LIGHT)
+        val black = CgmAppearancePalette(mapOf(CgmAppearanceRole.GRAPH_BACKGROUND to Color.BLACK))
+        val settings = CgmDirectToWatchSettingsStore(context)
+        val sample = reading("sensor", "session", 1, now - 20 * 60_000L, CgmReadingOrigin.LIVE)
+        val service = Robolectric.buildService(CgmGraphTileService::class.java).create().get()
+        for (palette in listOf(light, dark, black)) {
+            for (ceiling in listOf(200, 250, 300, 350, 400)) {
+                val snapshot = CgmGraphTileSnapshot(listOf(sample), palette, CgmStatusPillState.SIGNAL_LOSS, 2, now, maximumMgDl = ceiling)
+                val input = cgmGraphTileGraphInput(snapshot, settings)
+                val metrics = SharedWearCgmGraphRenderer.metrics(240, 150, 1f, input.thresholds, input.style, ceiling)
+                val x = metrics.sampleXFor(input.timeWindow, sample.timestampEpochMs).toInt()
+                val y = metrics.yFor(sample.glucoseMgDl).toInt()
+                val image = service.renderGraphBitmap(snapshot, 240, 150, 1f)
+                assertEquals(input.palette.dotInRange, image.getPixel(x, y))
+                assertTrue(x < metrics.plot.right - 10)
+                image.recycle()
+            }
+        }
+        service.onDestroy()
     }
 
     @Test fun `stored history produces visible graph dots at small and Galaxy round sizes`() {

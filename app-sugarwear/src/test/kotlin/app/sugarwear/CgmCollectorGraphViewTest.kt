@@ -9,7 +9,6 @@ import app.sugarlicious.model.Trend
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,6 +46,63 @@ class CgmCollectorGraphViewTest {
     }
 
     @Test
+    fun `in app scale places both gray endpoints below the rounded edge in one column`() {
+        val timeColor = Color.BLUE
+        val bitmap = render(listOf(reading("1", 120.0, now)), graphHours = 3, nowEpochMs = now, palette = testPalette(timeColor))
+        val gray = Color.rgb(160, 160, 160)
+
+        fun columns(rows: IntRange) =
+            (330 until bitmap.width).filter { x ->
+                rows.any { y -> bitmap.getPixel(x, y) == gray }
+            }
+
+        val top = columns(15..42)
+        val bottom = columns(110..129)
+        assertTrue(top.isNotEmpty() && bottom.isNotEmpty())
+        assertTrue(kotlin.math.abs(top.first() - bottom.first()) <= 3)
+        val floorTextBottom = (110..129).last { y -> bottom.any { x -> bitmap.getPixel(x, y) == gray } }
+        val timeTextTop = (75 until bitmap.height).first { y -> (0 until 340).any { x -> bitmap.getPixel(x, y) == timeColor } }
+        assertTrue("The time axis belongs below the floor label", timeTextTop > floorTextBottom)
+    }
+
+    @Test
+    fun `in app plot reserves the reference share below the fixed target band`() {
+        val palette =
+            CgmAppearancePalette(
+                CgmAppearanceRole.entries.associateWith {
+                    when (it) {
+                        CgmAppearanceRole.GRAPH_DOT_LOW, CgmAppearanceRole.GRAPH_DOT_IN_RANGE -> Color.CYAN
+                        else -> testPalette().argb(it)
+                    }
+                },
+            )
+        val bitmap =
+            render(
+                listOf(
+                    reading("low", 40.0, now - 150 * 60_000L),
+                    reading("target-start", 70.0, now - 90 * 60_000L),
+                    reading("target-middle", 125.0, now - 30 * 60_000L),
+                    reading("latest", 125.0, now),
+                ),
+                3,
+                now,
+                palette,
+            )
+        val centers =
+            listOf(20..103, 140..215, 260..345).map { columns ->
+                val rows = (25 until bitmap.height).filter { y -> columns.any { x -> bitmap.getPixel(x, y) == Color.CYAN } }
+                assertTrue(rows.isNotEmpty())
+                rows.average()
+            }
+        val lower = centers[0] - centers[1]
+        val upper = centers[1] - centers[2]
+        assertTrue("The lower interval must remain visible", lower > 0)
+        val lowShare = 35.0 / 260.0
+        val halfTargetShare = (75.0 / 260.0) / 2.0
+        assertEquals(upper * (lowShare / halfTargetShare), lower, 1.0)
+    }
+
+    @Test
     fun `range fill in label gutter uses configured focus opacity`() {
         val graph =
             render(
@@ -56,40 +112,19 @@ class CgmCollectorGraphViewTest {
                 palette = testPalette(),
             )
 
-        val gutter = graph.getPixel(380, 75)
+        val gutter = graph.getPixel(380, 95)
         assertEquals(255, Color.alpha(gutter))
         assertTrue(gutter != background)
     }
 
     @Test
-    fun `first high reading turns on configured high area`() {
-        val oneHigh = render(listOf(reading("1", 166.0, now)))
-        val twoHigh =
-            render(
-                listOf(
-                    reading("1", 166.0, now - 5 * 60_000L),
-                    reading("2", 171.0, now),
-                ),
-            )
-
-        val x = 137
-        val y = 12
-        assertEquals(highArea, oneHigh.getPixel(x, y))
-        assertEquals(highArea, twoHigh.getPixel(x, y))
-    }
-
-    @Test
-    fun `return to target immediately removes high area`() {
-        val graph =
-            render(
-                listOf(
-                    reading("1", 166.0, now - 10 * 60_000L),
-                    reading("2", 171.0, now - 5 * 60_000L),
-                    reading("3", 150.0, now),
-                ),
-            )
-
-        assertNotEquals(highArea, graph.getPixel(137, 12))
+    fun `high and low excursions leave the plot background neutral`() {
+        for (values in listOf(listOf(166.0), listOf(166.0, 171.0), listOf(68.0), listOf(68.0, 63.0))) {
+            val readings = values.mapIndexed { index, value -> reading("$index", value, now - index * 5 * 60_000L) }
+            val graph = render(readings)
+            assertEquals(background, graph.getPixel(137, 12))
+            assertEquals(background, graph.getPixel(137, 120))
+        }
     }
 
     @Test
@@ -155,8 +190,8 @@ class CgmCollectorGraphViewTest {
     }
 
     @Test
-    fun `scale and age contrast follows rendered high area including transparency`() {
-        for ((area, expected) in listOf(Color.YELLOW to Color.BLACK, Color.DKGRAY to Color.WHITE, 0x10FFFF00 to Color.WHITE)) {
+    fun `scale and age contrast ignores configured excursion colors`() {
+        for (area in listOf(Color.YELLOW, Color.DKGRAY, 0x10FFFF00)) {
             val palette =
                 CgmAppearancePalette(
                     CgmAppearanceRole.entries.associateWith {
@@ -169,7 +204,7 @@ class CgmCollectorGraphViewTest {
                 )
             var actual: Int? = null
             render(listOf(reading("high", 210.0, now)), 3, now, palette) { actual = it }
-            assertEquals("High-area color $area", expected, actual)
+            assertEquals("High-area color $area", Color.WHITE, actual)
             render(listOf(reading("target", 110.0, now)), 3, now, palette) { actual = it }
             assertEquals("Target reading must remove high-area contrast", Color.WHITE, actual)
         }
@@ -239,16 +274,17 @@ class CgmCollectorGraphViewTest {
         return bitmap
     }
 
-    private fun testPalette(): CgmAppearancePalette {
+    private fun testPalette(axisColor: Int = Color.TRANSPARENT): CgmAppearancePalette {
         val colors =
             CgmAppearanceRole.entries.associateWith { it.defaultArgb }.toMutableMap().apply {
                 this[CgmAppearanceRole.GRAPH_BACKGROUND] = background
                 this[CgmAppearanceRole.GRAPH_HIGH_AREA] = highArea
+                this[CgmAppearanceRole.GRAPH_LOW_AREA] = Color.BLUE
                 this[CgmAppearanceRole.GRAPH_TARGET_AREA] = Color.rgb(88, 88, 88)
                 this[CgmAppearanceRole.GRAPH_HIGH_LINE] = Color.YELLOW
                 this[CgmAppearanceRole.GRAPH_LOW_LINE] = Color.RED
                 this[CgmAppearanceRole.GRAPH_GRID] = Color.TRANSPARENT
-                this[CgmAppearanceRole.GRAPH_AXIS_TEXT] = Color.TRANSPARENT
+                this[CgmAppearanceRole.GRAPH_AXIS_TEXT] = axisColor
                 this[CgmAppearanceRole.GRAPH_TILE_BORDER] = Color.TRANSPARENT
             }
         return CgmAppearancePalette(colors)

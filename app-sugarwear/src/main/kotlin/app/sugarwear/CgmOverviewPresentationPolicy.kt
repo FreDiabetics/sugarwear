@@ -26,18 +26,39 @@ internal fun cgmResumeMatchesSession(state: CgmPersistedState, transition: CgmUi
         state.sensor?.sensorId == transition.sensorId &&
         (transition.sessionId == null || state.sensor?.sessionId == transition.sessionId)
 
-internal fun cgmHasResumedLiveValue(state: CgmPersistedState, transition: CgmUiSensorTransition, now: Long): Boolean {
+internal fun cgmHasValidatedTransitionLiveValue(
+    state: CgmPersistedState,
+    transition: CgmUiSensorTransition,
+    now: Long,
+): Boolean {
     val reading = state.lastReading ?: return false
     return cgmResumeMatchesSession(state, transition) &&
         cgmReadingBelongsToSession(state, reading) &&
         reading.status == CgmReadingStatus.VALID &&
         !reading.displayOnly &&
+        reading.glucoseMgDl.isFinite() &&
         reading.origin == CgmReadingOrigin.LIVE &&
         reading.timestampEpochMs > transition.startedAt &&
         reading.receivedAtEpochMs >= transition.startedAt &&
         reading.timestampEpochMs <= now &&
-        now - reading.timestampEpochMs < CGM_SIGNAL_LOSS_AFTER_MS &&
-        (transition.connectedAt ?: state.lastSuccessfulConnectionEpochMs ?: 0L) >= transition.startedAt
+        now - reading.timestampEpochMs < CGM_SIGNAL_LOSS_AFTER_MS
+}
+
+internal fun cgmHasResumedLiveValue(state: CgmPersistedState, transition: CgmUiSensorTransition, now: Long): Boolean =
+    cgmHasValidatedTransitionLiveValue(state, transition, now) &&
+        (transition.action == CgmUiSensorAction.RESUME || maxOf(transition.connectedAt ?: 0L, state.lastSuccessfulConnectionEpochMs ?: 0L) >= transition.startedAt)
+
+internal fun cgmHasResumedLiveValue(state: CgmPersistedState, startedAtEpochMs: Long, now: Long): Boolean {
+    val reading = state.lastReading ?: return false
+    return cgmReadingBelongsToSession(state, reading) &&
+        reading.status == CgmReadingStatus.VALID &&
+        !reading.displayOnly &&
+        reading.glucoseMgDl.isFinite() &&
+        reading.origin == CgmReadingOrigin.LIVE &&
+        reading.timestampEpochMs > startedAtEpochMs &&
+        reading.receivedAtEpochMs >= startedAtEpochMs &&
+        reading.timestampEpochMs <= now &&
+        now - reading.timestampEpochMs < CGM_SIGNAL_LOSS_AFTER_MS
 }
 
 /** Single UI projection. Alarm visibility never participates in sensor status selection. */
@@ -50,25 +71,44 @@ internal fun cgmOverviewPresentation(
     bluetoothPermission: Boolean = true,
     lastValidReading: CgmReading? = null,
 ): CgmOverviewPresentation {
-    val status = deriveCgmStatusPillState(state, credentialsPresent, now)
+    val status = deriveCgmStatusPillState(state, credentialsPresent, now, lastValidReading)
     if (status == CgmStatusPillState.NO_ACTIVE_SENSOR) return CgmOverviewPresentation(CgmOverviewMode.NO_SENSOR)
     val reading = state.lastReading?.takeIf { cgmReadingBelongsToSession(state, it) && it.status == CgmReadingStatus.VALID && !it.displayOnly && it.glucoseMgDl.isFinite() && it.timestampEpochMs <= now }
-    if (!state.collectorEnabled) {
-        val pause = transition?.takeIf { it.action == CgmUiSensorAction.PAUSE && cgmResumeMatchesSession(state, it) }
-        val previous = reading ?: lastValidReading?.takeIf { cgmReadingBelongsToSession(state, it) && it.status == CgmReadingStatus.VALID && !it.displayOnly && it.timestampEpochMs <= now }
-        val historical = previous?.takeIf { pause != null && now >= pause.startedAt && now - pause.startedAt < CGM_PAUSED_VALUE_DURATION_MS }
+    val pause =
+        transition?.takeIf {
+            it.action == CgmUiSensorAction.PAUSE &&
+                cgmResumeMatchesSession(state, it)
+        }
+    if (!state.collectorEnabled && pause != null) {
+        val previous =
+            reading
+                ?: lastValidReading?.takeIf {
+                    cgmReadingBelongsToSession(state, it) &&
+                        it.status == CgmReadingStatus.VALID &&
+                        !it.displayOnly &&
+                        it.timestampEpochMs <= now
+                }
+        val historical =
+            previous?.takeIf {
+                now >= pause.startedAt &&
+                    now - pause.startedAt < CGM_PAUSED_VALUE_DURATION_MS
+            }
         return CgmOverviewPresentation(CgmOverviewMode.PAUSED, historical)
     }
     if (!bluetoothPermission) return CgmOverviewPresentation(CgmOverviewMode.PERMISSION_REQUIRED, phase = "Bluetooth-Berechtigung erforderlich")
     if (!bluetoothEnabled) return CgmOverviewPresentation(CgmOverviewMode.BLUETOOTH_OFF)
     if (status == CgmStatusPillState.SENSOR_ERROR) return CgmOverviewPresentation(CgmOverviewMode.SENSOR_ERROR)
     val resume = transition?.takeIf { it.action in setOf(CgmUiSensorAction.RESUME, CgmUiSensorAction.PAIR) && !it.completed && it.startedAt <= now && cgmResumeMatchesSession(state, it) }
-    if (resume != null && !cgmHasResumedLiveValue(state, resume, now)) {
-        val progress = cgmPairingProgress(state, resume.startedAt)
-        if (isTerminalCgmPairingFailure(state, resume.startedAt, now)) return CgmOverviewPresentation(CgmOverviewMode.ERROR, phase = progress.message)
-        val connected = (resume.connectedAt ?: state.lastSuccessfulConnectionEpochMs ?: 0L) >= resume.startedAt
+    val completedResume = transition?.takeIf { it.action == CgmUiSensorAction.RESUME && it.completed && cgmResumeMatchesSession(state, it) }
+    val pairingStartedAt = resume?.startedAt ?: state.pairingStartedAtEpochMs?.takeIf { it <= now && (completedResume == null || it > completedResume.startedAt) }
+    val hasResumed = if (resume != null) cgmHasResumedLiveValue(state, resume, now) else pairingStartedAt?.let { cgmHasResumedLiveValue(state, it, now) } == true
+    if (pairingStartedAt != null && !hasResumed) {
+        val progress = cgmPairingProgress(state, pairingStartedAt)
+        if (isTerminalCgmPairingFailure(state, pairingStartedAt, now)) return CgmOverviewPresentation(CgmOverviewMode.ERROR, phase = progress.message)
+        val connected = (resume?.connectedAt ?: state.lastSuccessfulConnectionEpochMs ?: 0L) >= pairingStartedAt
         return CgmOverviewPresentation(CgmOverviewMode.CONNECTING, phase = if (connected) "Verbunden – warte auf Glukosewert" else progress.message, animate = !connected && progress.animate, connectionConfirmed = connected)
     }
+    if (!state.collectorEnabled) return CgmOverviewPresentation(CgmOverviewMode.SIGNAL_LOSS)
     if (status == CgmStatusPillState.SIGNAL_LOSS) return CgmOverviewPresentation(CgmOverviewMode.SIGNAL_LOSS)
     return if (reading != null) CgmOverviewPresentation(CgmOverviewMode.LIVE, reading) else CgmOverviewPresentation(CgmOverviewMode.ERROR, phase = "Keine aktuellen Daten")
 }

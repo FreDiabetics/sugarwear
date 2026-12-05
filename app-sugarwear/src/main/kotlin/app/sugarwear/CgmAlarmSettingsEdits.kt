@@ -10,6 +10,10 @@ internal sealed interface CgmAlarmSettingsEdit {
         val enabled: Boolean,
     ) : CgmAlarmSettingsEdit
 
+    data class GlobalSoundLevel(
+        val level: SugarWearAlarmSoundLevel?,
+    ) : CgmAlarmSettingsEdit
+
     data class AlarmEnabled(
         val type: SugarWearAlarmType,
         val enabled: Boolean,
@@ -55,6 +59,11 @@ internal sealed interface CgmAlarmSettingsEdit {
         val mode: SugarWearAlertDeliveryMode,
     ) : CgmAlarmSettingsEdit
 
+    data class SoundLevel(
+        val type: SugarWearAlarmType,
+        val level: SugarWearAlarmSoundLevel,
+    ) : CgmAlarmSettingsEdit
+
     data class ManualProfile(
         val profile: SugarWearAlarmProfile,
     ) : CgmAlarmSettingsEdit
@@ -65,6 +74,13 @@ internal sealed interface CgmAlarmSettingsEdit {
 
     object ResetAll : CgmAlarmSettingsEdit
 }
+
+internal fun SugarWearAlarmType.thresholdEditRangeMgDl(): IntRange? =
+    when (this) {
+        SugarWearAlarmType.LOW -> 60..100
+        SugarWearAlarmType.HIGH -> 120..400
+        else -> null
+    }
 
 internal fun applyCgmAlarmSettingsEdit(
     current: SugarWearAlarmSettings,
@@ -86,6 +102,7 @@ internal fun applyCgmAlarmSettingsEdit(
             )
         is CgmAlarmSettingsEdit.GlobalMuteAll,
         is CgmAlarmSettingsEdit.GlobalVibrateOnly,
+        is CgmAlarmSettingsEdit.GlobalSoundLevel,
         CgmAlarmSettingsEdit.ResetAll,
         -> editAlarmRules(current, edit)
         else -> {
@@ -102,6 +119,7 @@ private fun editAlarmRules(current: SugarWearAlarmSettings, edit: CgmAlarmSettin
         is CgmAlarmSettingsEdit.ManualProfile, is CgmAlarmSettingsEdit.Schedule -> error("Profile selection is applied before editing rules")
         is CgmAlarmSettingsEdit.GlobalMuteAll -> current.copy(globalMuteAll = edit.enabled)
         is CgmAlarmSettingsEdit.GlobalVibrateOnly -> current.copy(globalVibrateOnly = edit.enabled)
+        is CgmAlarmSettingsEdit.GlobalSoundLevel -> current.copy(globalSoundLevel = edit.level)
         is CgmAlarmSettingsEdit.ResetAll -> SugarWearAlarmDefaults.defaultSettings()
         is CgmAlarmSettingsEdit.AlarmEnabled -> {
             // Reject domain-level disable for URGENT_LOW and TECHNICAL_WARNING
@@ -115,12 +133,8 @@ private fun editAlarmRules(current: SugarWearAlarmSettings, edit: CgmAlarmSettin
         }
         is CgmAlarmSettingsEdit.Threshold -> {
             val rule = current.ruleFor(edit.type)
-            val validated =
-                when (edit.type) {
-                    SugarWearAlarmType.LOW -> edit.value.coerceIn(60.0, 100.0)
-                    SugarWearAlarmType.HIGH -> edit.value.coerceIn(120.0, 400.0)
-                    else -> edit.value
-                }
+            val range = edit.type.thresholdEditRangeMgDl()
+            val validated = if (range == null) edit.value else edit.value.coerceIn(range.first.toDouble(), range.last.toDouble())
             val updatedRules = current.rules.toMutableMap()
             updatedRules[edit.type] = rule.copy(thresholdMgDl = validated)
             current.copy(rules = updatedRules)
@@ -167,5 +181,7 @@ private fun editAlarmRules(current: SugarWearAlarmSettings, edit: CgmAlarmSettin
             updatedRules[edit.type] = rule.copy(deliveryMode = edit.mode)
             current.copy(rules = updatedRules)
         }
+        is CgmAlarmSettingsEdit.SoundLevel ->
+            current.copy(rules = current.rules + (edit.type to current.ruleFor(edit.type).copy(soundLevel = edit.level)))
     }
 }

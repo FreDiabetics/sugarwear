@@ -1,0 +1,29 @@
+<WatchFace width="512" height="512">
+    <UserConfigurations>
+        <ListConfiguration id="frequency" displayName="sweep_frequency" defaultValue="fixed">
+            <ListOption id="fixed" displayName="sweep_fixed" />
+            <ListOption id="device" displayName="sweep_device" />
+        </ListConfiguration>
+    </UserConfigurations>
+    <Scene backgroundColor="#FF000000">
+        <Condition>
+            <Expressions><Expression name="device">[CONFIGURATION.frequency] == "device"</Expression></Expressions>
+            <Compare expression="device">
+                <AnalogClock x="0" y="0" width="512" height="512">
+                    <SecondHand x="0" y="0" width="512" height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_transparent">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                        <Sweep frequency="SYNC_TO_DEVICE" />
+                    </SecondHand>
+                </AnalogClock>
+            </Compare>
+            <Default>
+                <AnalogClock x="0" y="0" width="512" height="512">
+                    <SecondHand x="0" y="0" width="512" height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_transparent">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                        <Sweep frequency="15" />
+                    </SecondHand>
+                </AnalogClock>
+            </Default>
+        </Condition>
+    </Scene>
+</WatchFace>

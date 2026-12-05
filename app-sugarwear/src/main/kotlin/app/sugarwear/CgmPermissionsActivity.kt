@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 
 /** User-initiated access setup, shared by Pixel Watch and Galaxy Watch. */
 @dagger.hilt.android.AndroidEntryPoint
-class CgmPermissionsActivity : CgmSettingsComposeActivity() {
+class CgmPermissionsActivity : CgmSettingsHostActivity() {
     private val access by viewModels<CgmSettingsAccessViewModel>()
     private val requests by viewModels<CgmPermissionRequestViewModel>(extrasProducer = {
         defaultViewModelCreationExtras.withCreationCallback<CgmPermissionRequestViewModel.Factory> { it.create(access::recordRequests) }

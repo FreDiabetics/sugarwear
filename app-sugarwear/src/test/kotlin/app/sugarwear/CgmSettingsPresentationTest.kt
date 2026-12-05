@@ -7,12 +7,14 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import app.sugarlicious.model.AppearanceMode
+import app.sugarlicious.uishared.ScrollSafeSwitch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -171,17 +173,82 @@ class CgmSettingsPresentationTest {
     }
 
     @Test
+    @Config(qualifiers = "w192dp-h192dp-round")
+    fun `alarm tone switches apply directly and clearing the shared choice restores individual tones`() {
+        val controller = Robolectric.buildActivity(CgmAlarmSettingsActivity::class.java).setup().visible()
+        val activity = controller.get()
+        val mainLooper = shadowOf(android.os.Looper.getMainLooper())
+        val high = SugarWearAlarmType.HIGH
+        val labels = listOf("Leise", "Normal", "Laut")
+
+        fun clickRow(text: String) {
+            var target: View = descendants(activity.window.decorView).filterIsInstance<TextView>().single { it.text.toString() == text }
+            while (!target.isClickable) target = target.parent as View
+            target.performClick()
+        }
+
+        fun switches() =
+            descendants(activity.window.decorView)
+                .filterIsInstance<ScrollSafeSwitch>()
+                .filter { it.text.toString() in labels }
+                .toList()
+
+        fun checkSwitches(vararg selected: String) {
+            assertEquals(labels, switches().map { it.text.toString() })
+            assertEquals(selected.toList(), switches().filter { it.isChecked }.map { it.text.toString() })
+        }
+
+        fun toggleTone(label: String, vararg selected: String) {
+            switches().single { it.text.toString() == label }.performClick()
+            checkSwitches(*selected)
+            mainLooper.idle()
+            checkSwitches(*selected)
+        }
+
+        try {
+            awaitReady(activity)
+            checkSwitches()
+            toggleTone("Normal", "Normal")
+            toggleTone("Laut", "Laut")
+            assertEquals(SugarWearAlarmSoundLevel.LOUD, CgmAlarmSettingsStore.read(activity).globalSoundLevel)
+
+            clickRow(cgmAlarmTitle(high))
+            checkSwitches("Normal")
+            toggleTone("Leise", "Leise")
+            toggleTone("Leise", "Leise")
+            val shared = CgmAlarmSettingsStore.read(activity)
+            assertEquals(SugarWearAlarmSoundLevel.SOFT, shared.ruleFor(high).soundLevel)
+            assertEquals(SugarWearAlarmSoundLevel.LOUD, shared.soundLevelFor(high))
+            assertEquals(SugarWearAlarmSoundLevel.NORMAL, shared.ruleFor(SugarWearAlarmType.LOW).soundLevel)
+
+            activity.onBackPressedDispatcher.onBackPressed()
+            mainLooper.idle()
+            checkSwitches("Laut")
+            toggleTone("Laut")
+            assertEquals(SugarWearAlarmSoundLevel.SOFT, CgmAlarmSettingsStore.read(activity).soundLevelFor(high))
+            clickRow(cgmAlarmTitle(high))
+            checkSwitches("Leise")
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
     fun `alarm list opens each type without triggering or changing an alarm`() {
         val controller = Robolectric.buildActivity(CgmAlarmSettingsActivity::class.java).setup().visible()
         val activity = controller.get()
         try {
             awaitReady(activity)
             val before = CgmAlarmSettingsStore.read(activity)
+            assertTrue(descendants(activity.window.decorView).filterIsInstance<TextView>().any { it.text.toString() == "Alarmton für alle" })
             for (type in SugarWearAlarmType.entries) {
                 var target: View = descendants(activity.window.decorView).filterIsInstance<TextView>().single { it.text.toString() == cgmAlarmTitle(type) }
                 while (!target.isClickable) target = target.parent as View
                 target.performClick()
+                assertTrue(descendants(activity.window.decorView).filterIsInstance<TextView>().any { it.text.toString() == "Alarmton" })
                 assertTrue(descendants(activity.window.decorView).filterIsInstance<TextView>().any { it.text.toString() == "Test-Ton abspielen" })
+                val labels = descendants(activity.window.decorView).filterIsInstance<ScrollSafeSwitch>().map { it.text.toString() }.toList()
+                assertEquals(listOf("Leise", "Normal", "Laut"), labels.filter { it in setOf("Leise", "Normal", "Laut") })
                 activity.onBackPressedDispatcher.onBackPressed()
                 org.robolectric.Shadows
                     .shadowOf(android.os.Looper.getMainLooper())
@@ -194,14 +261,11 @@ class CgmSettingsPresentationTest {
     }
 
     private fun awaitReady(activity: android.app.Activity) {
-        val deadline =
-            System.nanoTime() +
-                java.util.concurrent.TimeUnit.SECONDS
-                    .toNanos(5)
-        while (System.nanoTime() < deadline) {
+        var attempts = 0
+        while (attempts++ < 200) {
             org.robolectric.Shadows
                 .shadowOf(android.os.Looper.getMainLooper())
-                .idleFor(java.time.Duration.ofMillis(16))
+                .idle()
             val decor = activity.window.decorView
             decor.measure(View.MeasureSpec.makeMeasureSpec(454, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(454, View.MeasureSpec.EXACTLY))
             decor.layout(0, 0, 454, 454)
@@ -210,7 +274,6 @@ class CgmSettingsPresentationTest {
             ) {
                 return
             }
-            Thread.sleep(2)
         }
         throw AssertionError("Settings snapshot must load in its Compose host")
     }

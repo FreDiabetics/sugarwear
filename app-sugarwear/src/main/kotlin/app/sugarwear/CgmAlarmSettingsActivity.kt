@@ -15,7 +15,7 @@ import app.sugarlicious.uishared.SharedNumberEditor
 import java.util.Locale
 
 @dagger.hilt.android.AndroidEntryPoint
-class CgmAlarmSettingsActivity : CgmSettingsComposeActivity() {
+class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
     private lateinit var root: LinearLayout
     private lateinit var scrollView: ScrollView
     private val access by viewModels<CgmSettingsAccessViewModel>()
@@ -28,7 +28,7 @@ class CgmAlarmSettingsActivity : CgmSettingsComposeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        bindSettingsState(access.state, { old, new -> old.snapshot != new.snapshot || old.error != new.error }, ::render)
+        bindSettingsState(access.state, { old, new -> old.snapshot != new.snapshot || old.error != new.error }, render = ::render)
         bindSettingsState(access.navigation, render = ::render)
 
         onBackPressedDispatcher.addCallback(
@@ -91,6 +91,10 @@ class CgmAlarmSettingsActivity : CgmSettingsComposeActivity() {
                         addView(toggle("SugarWear-Alarme", checkNotNull(access.state.value.snapshot).localAlarmsEnabled, palette) { access.localAlarms(it) })
                         addView(label("Unabhängig von der Glukosequelle in Sugarlicious. Bei pausiertem Sensor bleiben Alarme aus.", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
                     },
+                    cardParams(7),
+                )
+                addView(
+                    card(palette).apply { addAlarmToneSwitches(settings, null, palette) },
                     cardParams(7),
                 )
                 if (!alarmAccess.notificationPermissionGranted || !alarmAccess.appNotificationsEnabled) {
@@ -173,12 +177,14 @@ class CgmAlarmSettingsActivity : CgmSettingsComposeActivity() {
                         SugarWearAlarmType.SIGNAL_LOSS,
                         SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM,
                         SugarWearAlarmType.TECHNICAL_WARNING,
+                        SugarWearAlarmType.SENSOR_END_24H,
+                        SugarWearAlarmType.SENSOR_GRACE_START,
                     )
                 val systemRows =
                     systemAlarmTypes.map { type ->
                         val rule = settings.ruleFor(type)
                         val statusText =
-                            if (type == SugarWearAlarmType.TECHNICAL_WARNING) {
+                            if (type == SugarWearAlarmType.TECHNICAL_WARNING || type.isMandatory) {
                                 "Aktiv"
                             } else if (rule.enabled) {
                                 "Aktiv"
@@ -304,9 +310,17 @@ class CgmAlarmSettingsActivity : CgmSettingsComposeActivity() {
             } else {
                 addView(toggle("Alarm aktiv", rule.enabled, palette) { edit(CgmAlarmSettingsEdit.AlarmEnabled(type, it)) })
             }
+            addAlarmToneSwitches(settings, type, palette)
+            addView(
+                actionButton("Test-Ton abspielen", palette) {
+                    access.test(type, editedProfile())
+                },
+            )
 
             // Specific type rules & controls
             when (type) {
+                SugarWearAlarmType.SENSOR_END_24H, SugarWearAlarmType.SENSOR_GRACE_START ->
+                    addView(label(requireNotNull(type.lifetimeDescription), 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
                 SugarWearAlarmType.URGENT_LOW -> {
                     addView(label("Feste Warnstufe: 55 mg/dL", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
                     addView(label("Schlummerzeit: 30 Min. (nicht änderbar)", 10f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
@@ -454,14 +468,45 @@ class CgmAlarmSettingsActivity : CgmSettingsComposeActivity() {
                     },
                 )
             }
-
-            // Test Button
-            addView(
-                actionButton("Test-Ton abspielen", palette) {
-                    access.test(type, editedProfile())
-                },
-            )
         }
+
+    private fun LinearLayout.addAlarmToneSwitches(settings: SugarWearAlarmSettings, type: SugarWearAlarmType?, palette: CgmAppearancePalette) {
+        val global = settings.globalSoundLevel
+        val selected = if (type == null) global else settings.ruleFor(type).soundLevel
+        val primary = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)
+        val secondary = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)
+        addView(label(getString(if (type == null) R.string.cgm_alarm_tone_all else R.string.cgm_alarm_tone), 12f, primary, true))
+        if (type != null && global != null) {
+            addView(label(getString(R.string.cgm_alarm_tone_override_description, soundLevelLabel(global)), 10f, secondary))
+        }
+        val switches = SugarWearAlarmSoundLevel.entries.associateWith { level -> toggle(soundLevelLabel(level), level == selected, palette) }
+        switches.forEach { (level, control) ->
+            addView(control)
+            control.setOnClickListener {
+                if (type != null && !control.isChecked) {
+                    control.isChecked = true
+                    return@setOnClickListener
+                }
+                val next = level.takeIf { control.isChecked }
+                switches.forEach { (choice, toneSwitch) -> toneSwitch.isChecked = choice == next }
+                val edit =
+                    if (type == null) CgmAlarmSettingsEdit.GlobalSoundLevel(next) else CgmAlarmSettingsEdit.SoundLevel(type, level)
+                access.edit(edit, editedProfile())
+            }
+        }
+        if (type == null) {
+            addView(label(getString(R.string.cgm_alarm_tone_all_description), 10f, secondary))
+        }
+    }
+
+    private fun soundLevelLabel(level: SugarWearAlarmSoundLevel): String =
+        getString(
+            when (level) {
+                SugarWearAlarmSoundLevel.SOFT -> R.string.cgm_alarm_tone_softer
+                SugarWearAlarmSoundLevel.NORMAL -> R.string.cgm_alarm_tone_normal
+                SugarWearAlarmSoundLevel.LOUD -> R.string.cgm_alarm_tone_louder
+            },
+        )
 
     private fun edit(edit: CgmAlarmSettingsEdit) {
         access.edit(edit, editedProfile())
@@ -595,7 +640,7 @@ class CgmAlarmSettingsActivity : CgmSettingsComposeActivity() {
         title: String,
         checked: Boolean,
         palette: CgmAppearancePalette,
-        changed: (Boolean) -> Unit,
+        changed: ((Boolean) -> Unit)? = null,
     ) = app.sugarlicious.uishared.ScrollSafeSwitch(this).apply {
         app.sugarlicious.uishared.WearSettingsUi
             .toggle(this, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY))
@@ -605,7 +650,7 @@ class CgmAlarmSettingsActivity : CgmSettingsComposeActivity() {
         textSize = 15f
         app.sugarlicious.uishared.SystemTypography
             .apply(this, true)
-        setOnCheckedChangeListener { _, value -> changed(value) }
+        if (changed != null) setOnCheckedChangeListener { _, value -> changed(value) }
     }
 
     private fun stepper(

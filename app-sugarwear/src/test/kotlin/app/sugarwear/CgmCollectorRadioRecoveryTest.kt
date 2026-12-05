@@ -61,7 +61,7 @@ class CgmCollectorRadioRecoveryTest {
             var scans = 0
             val scanner =
                 object : CgmScanner {
-                    override suspend fun findKnownSensor(sensor: CgmSensor?, timeoutMs: Long): CgmSensor {
+                    override suspend fun findKnownSensor(sensor: CgmSensor?, timeoutMs: Long, candidateAddressHint: String?): CgmSensor {
                         scans++
                         return requireNotNull(sensor)
                     }

@@ -31,6 +31,9 @@ internal fun cgmSharedGraphInput(
     outsideClipColor: Int? = null,
     topLeftLabel: String = "",
     activeIdentity: app.sugarlicious.model.CgmGraphSensorIdentity? = null,
+    maximumMgDl: Int = settings.graphMaximumMgDl(),
+    displayUnit: app.sugarlicious.model.GlucoseUnit = settings.glucoseUnit(),
+    thresholds: app.sugarlicious.model.CgmThresholds = settings.thresholds(),
 ): SharedWearCgmGraphInput {
     val colors =
         settings.graphColors().copy(
@@ -60,7 +63,7 @@ internal fun cgmSharedGraphInput(
                 .latestIdentity(history),
         timeWindow = cgmCollectorGraphWindow(nowEpochMs, hours),
         nowEpochMs = nowEpochMs,
-        thresholds = settings.thresholds(),
+        thresholds = thresholds,
         palette =
             SharedWearCgmGraphPalette(
                 background = colors.graphBackground,
@@ -88,10 +91,13 @@ internal fun cgmSharedGraphInput(
             ),
         style =
             (styleOverride ?: settings.graphStyle()).copy(
+                maximumScaleEnabled = true,
                 dotOutlineWidthDp = 0.95f,
                 historicalDotOutlineWidthDp = 0.95f,
                 currentDotOutlineWidthDp = 0.95f,
             ),
+        maximumMgDl = maximumMgDl,
+        displayUnit = displayUnit,
         emptyLabel = emptyLabel,
         topLeftLabel = topLeftLabel,
         outsideClipColor = outsideClipColor ?: colors.graphBackground,
@@ -125,7 +131,7 @@ internal fun normalizeCgmGraphHistory(readings: List<CgmReading>): List<CgmReadi
         .flatMap(::normalizeCgmLocalHistory)
         .sortedBy(CgmReading::timestampEpochMs)
 
-private fun CgmReading.toCgmGraphSample() =
+internal fun CgmReading.toCgmGraphSample() =
     GlucoseSample(
         valueMgDl = glucoseMgDl,
         measuredAtEpochMs = timestampEpochMs,

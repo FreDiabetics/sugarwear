@@ -1,9 +1,7 @@
 # Kotlin maintenance tools
 
-One Kotlin/JVM application owns product migration, watchface transformations,
-artwork import, raster rendering and code-free Vigil verification. SugarWear
-references this module through its pinned `shared/sugarlicious` submodule;
-there is no second source copy. No project-owned Python runtime is used.
+The local Kotlin/JVM module owns product migration, watchface transformations,
+artwork import, raster rendering and code-free Vigil verification.
 
 ## Run
 
@@ -55,7 +53,7 @@ second product requires its explicit repository path.
 
 ## Raster backend
 
-SVG rendering uses native **Cairo 1.18.4** through JNA. This is the same native
+SVG rendering uses native **Cairo 1.18.6** through JNA. This is the same native
 raster backend as the original CairoSVG tools, not a Python interpreter.
 Set `SUGARLICIOUS_CAIRO_LIBRARY` to the absolute shared-library path when it is
 not installed in the system search path. On Windows its dependency DLLs must
@@ -64,7 +62,11 @@ An incompatible version fails explicitly. Android application APKs do not
 contain this desktop tooling dependency.
 
 CI builds the checksum-verified official Cairo source in the composite action
-`.github/actions/prepare-cairo`. Meson/Ninja are external native build tools;
+`.github/actions/prepare-cairo`. The local patch preserves the compiler's defaults
+for stack and buffer protection, handles empty raster inputs explicitly, and lets
+the compiler choose whether to inline three helpers. The action builds only the
+image and PNG library target and treats compiler warnings as errors.
+Meson/Ninja are external native build tools;
 Meson's own implementation uses Python on the CI host. No application, owned
 maintenance command or migrated test invokes Python. SVG support is explicitly
 validated for the project's supplied source masters; unsupported artwork is
@@ -92,5 +94,4 @@ Kotlin supplies current palettes/weather/defaults and transformations. XML
 comparison preserves structure, order and expressions; numeric literals allow
 12 significant digits for CPython/libm versus JVM trigonometric rounding.
 
-For development against a separate reviewed canonical checkout, SugarWear
-accepts `-PsharedSourceRoot=ABSOLUTE_PATH`. Normal builds use the pinned submodule.
+SugarWear builds and tests the maintenance module in this checkout.

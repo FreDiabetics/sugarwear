@@ -26,11 +26,14 @@ import androidx.wear.protolayout.TimelineBuilders.Timeline
 import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders.Tile
 import androidx.wear.tiles.TileService
+import app.sugarlicious.model.CgmThresholds
+import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.SugarWearTypography
 import app.sugarlicious.model.SugarWearTypographyRole
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.uishared.Rgb565Image
 import app.sugarlicious.uishared.SharedWearCgmGraphRenderer
+import app.sugarlicious.uishared.WearCgmGraphScale
 import app.sugarlicious.uishared.toRgb565Image
 import com.google.common.util.concurrent.SettableFuture
 import kotlinx.coroutines.CoroutineScope
@@ -49,9 +52,12 @@ internal data class CgmGraphTileSnapshot(
         app.sugarlicious.uishared.DirectToWatchGraphDefaults
             .style(),
     val activeHistoryIdentity: Pair<String, String>? = null,
+    val maximumMgDl: Int = WearCgmGraphScale.MAXIMUM_MG_DL.toInt(),
+    val displayUnit: GlucoseUnit = GlucoseUnit.MG_DL,
+    val thresholds: CgmThresholds = CgmThresholds.DEFAULT,
 ) {
     val resourceVersion: String
-        get() = "g7-graph-14-retired-${cgmGraphHistoryFingerprint(readings)}-${activeHistoryIdentity.hashCode()}-${nowEpochMs / CGM_GRAPH_TILE_FRESHNESS_INTERVAL_MS}-${palette.hashCode()}-$graphHours-${graphStyle.hashCode()}-${pillState.name}"
+        get() = "g7-graph-15-fixed-scale-$maximumMgDl-$displayUnit-${thresholds.hashCode()}-${cgmGraphHistoryFingerprint(readings)}-${activeHistoryIdentity.hashCode()}-${nowEpochMs / CGM_GRAPH_TILE_FRESHNESS_INTERVAL_MS}-${palette.hashCode()}-$graphHours-${graphStyle.hashCode()}-${pillState.name}"
 }
 
 internal data class CgmGraphTileContentSpec(
@@ -117,6 +123,9 @@ internal fun cgmGraphTileGraphInput(
     nowEpochMs = snapshot.nowEpochMs,
     emptyLabel = cgmGraphEmptyLabel(snapshot.pillState, normalizeCgmLocalHistory(snapshot.readings).isNotEmpty()),
     styleOverride = snapshot.graphStyle,
+    maximumMgDl = snapshot.maximumMgDl,
+    displayUnit = snapshot.displayUnit,
+    thresholds = snapshot.thresholds,
     outsideClipColor = snapshot.palette.argb(CgmAppearanceRole.MENU_BACKGROUND),
     activeIdentity = snapshot.activeHistoryIdentity?.let { app.sugarlicious.model.CgmGraphSensorIdentity(app.sugarlicious.model.DataSourceId.DEXCOM_G7_WATCH, it.first, it.second) },
 )
@@ -270,6 +279,7 @@ class CgmGraphTileService : TileService() {
                 }
             }
         val state = CgmSensorStateStore(this).read()
+        val settings = CgmDirectToWatchSettingsStore(this)
         return CgmGraphTileSnapshot(
             readings = readings,
             palette = appearance.tileGraphPalette(),
@@ -278,6 +288,9 @@ class CgmGraphTileService : TileService() {
             nowEpochMs = now,
             activeHistoryIdentity = state.sensor?.let { CgmHistoryIdentityStore(this).canonical(it.sensorId, it.sessionId ?: it.sensorId) },
             graphStyle = appearance.tileGraphStyle(),
+            maximumMgDl = settings.graphMaximumMgDl(),
+            displayUnit = settings.glucoseUnit(),
+            thresholds = settings.thresholds(),
         )
     }
 

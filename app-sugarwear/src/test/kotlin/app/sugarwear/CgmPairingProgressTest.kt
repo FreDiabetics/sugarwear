@@ -9,36 +9,70 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CgmPairingProgressTest {
-    @Test fun `radio failure stays visible while retry phase never masquerades as an active scan`() {
+    @Test fun `recoverable radio retry keeps stable sensor search text`() {
         val state =
             CgmPersistedState(
                 collectorEnabled = true,
                 protocolState = CgmProtocolState.RECOVERING,
-                lastError = CgmCollectorError("G7-GATT-133", true, 2_000L, "Bluetooth-Verbindungsfehler (133)"),
+                activeAttemptId = 7L,
+                lastError =
+                    CgmCollectorError(
+                        "G7-GATT-133",
+                        true,
+                        2_000L,
+                        "G7-Kandidat nicht erreichbar · weitere Sensoren werden gesucht",
+                    ),
             )
-        val waiting = cgmPairingProgress(state, 1_000L)
-        assertTrue(waiting.message.contains("133"))
-        assertFalse(waiting.animate)
-        val scanning = cgmPairingProgress(state.copy(protocolState = CgmProtocolState.SCANNING, activeAttemptId = 1L), 1_000L)
+        val retrying = cgmPairingProgress(state, 1_000L)
+        assertEquals("Sensor suchen", retrying.message)
+        assertFalse(retrying.message.contains("Kandidat"))
+        assertTrue(retrying.animate)
+
+        val scanning =
+            cgmPairingProgress(
+                state.copy(protocolState = CgmProtocolState.SCANNING),
+                1_000L,
+            )
         assertTrue(scanning.message.contains("Sensor suchen"))
+        assertFalse(scanning.message.contains("Kandidat"))
         assertTrue(scanning.animate)
-        assertFalse(cgmPairingProgress(state, 3_000L).message.contains("133"))
     }
 
-    @Test fun `rejected G7 candidate is visible without claiming Bluetooth scan failure`() {
+    @Test fun `rejected G7 candidate never replaces the stable search message`() {
         val state =
             CgmPersistedState(
                 collectorEnabled = true,
                 protocolState = CgmProtocolState.SCANNING,
                 activeAttemptId = 7L,
+                otherSensorCount = 2,
                 lastError = CgmCollectorError("G7-AUTH-MISMATCH", true, 2_000L, "Internal detail never shown"),
             )
         val progress = cgmPairingProgress(state, 1_000L)
-        assertTrue(progress.message.contains("G7 erkannt"))
-        assertTrue(progress.message.contains("Kopplungscode prüfen"))
+        assertTrue(progress.message.contains("Sensor suchen"))
+        assertFalse(progress.message.contains("G7 erkannt"))
+        assertFalse(progress.message.contains("Kopplungscode"))
         assertFalse(progress.message.contains("Internal detail"))
         assertTrue(progress.animate)
-        assertFalse(cgmPairingProgress(state, 3_000L).message.contains("Kopplungscode"))
+    }
+
+    @Test fun `overview pairing exposes only search authentication connecting and pairing request`() {
+        val state = CgmPersistedState(collectorEnabled = true, activeAttemptId = 7L)
+        val phases =
+            mapOf(
+                CgmProtocolState.SCANNING to "Suche Sensor",
+                CgmProtocolState.SENSOR_FOUND to "Suche Sensor",
+                CgmProtocolState.CONNECTING to "Suche Sensor",
+                CgmProtocolState.AUTHENTICATING to "Authentifiziere",
+                CgmProtocolState.AUTHENTICATED to "Verbinde",
+                CgmProtocolState.REQUESTING_GLUCOSE to "Verbinde",
+                CgmProtocolState.RECEIVING_GLUCOSE to "Verbinde",
+                CgmProtocolState.BONDING to "Kopplungsanfrage",
+            )
+        phases.forEach { (phase, expected) ->
+            assertEquals(expected, cgmPairingProgress(state.copy(protocolState = phase), 1_000L, overviewPairing = true).message)
+        }
+        val failure = state.copy(lastError = CgmCollectorError("G7-PAIRING-TIMEOUT", false, 2_000L, "Verbindung beendet"))
+        assertEquals(CgmPairingProgress("Verbindung beendet", false), cgmPairingProgress(failure, 1_000L, overviewPairing = true))
     }
 
     @Test fun `paused setup and terminal timeout do not animate but explicit preparation does`() {

@@ -30,7 +30,13 @@ class OrbitDailyTirComplication : SuspendingComplicationDataSourceService() {
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData {
         val now = System.currentTimeMillis()
         val store = TherapyStateStore(this)
-        val resolved = DirectSensorReadingResolver.resolve(this, store.state.first())
+        val resolved =
+            if (packageName == "app.sugarwear") {
+                DirectSensorReadingResolver.resolveWatchDirect(this, now)
+            } else {
+                DirectSensorReadingResolver.resolve(this, store.state.first(), now)
+            }
+        ActiveProviderUpdates.activate(this, javaClass, request.complicationInstanceId)
         val history = store.recordHistory(resolved, now)
         val days = DailyTimeInRange.calculate(history, now, ZoneId.systemDefault(), complicationCgmThresholds())
         return payload(days)
@@ -85,8 +91,10 @@ internal fun renderDailyTir(days: List<DailyTir>): Bitmap {
     return bitmap
 }
 
-internal fun android.content.Context.complicationCgmThresholds(): CgmThresholds {
-    val preferences = getSharedPreferences("watch_display", android.content.Context.MODE_PRIVATE)
+const val COMPLICATION_CGM_THRESHOLD_PREFERENCES = "watch_display"
+
+fun android.content.Context.complicationCgmThresholds(): CgmThresholds {
+    val preferences = getSharedPreferences(COMPLICATION_CGM_THRESHOLD_PREFERENCES, android.content.Context.MODE_PRIVATE)
     return CgmThresholds(
         veryHighMgDl = preferences.getFloat("threshold_very_high", 250f).toDouble(),
         highMgDl = preferences.getFloat("threshold_high", 180f).toDouble(),

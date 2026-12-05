@@ -1,0 +1,281 @@
+package app.sugarlicious.tools.maintenance.watchface
+
+import org.w3c.dom.Element
+import java.awt.BasicStroke
+import java.awt.Color
+import java.awt.RenderingHints
+import java.awt.Shape
+import java.awt.geom.Arc2D
+import java.awt.geom.Area
+import java.awt.geom.Ellipse2D
+import java.awt.geom.RoundRectangle2D
+import java.awt.image.BufferedImage
+import java.nio.file.Files
+import java.nio.file.Path
+import javax.imageio.ImageIO
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+private const val APEX_INDEX_COLOR = "[CONFIGURATION.indexInk.0]"
+
+internal fun generateSugarWearEditor(root: Path) {
+    for (module in listOf("vigil", "apex", "orbit")) {
+        val source = root.resolve("watchfaces/$module/src/main/res/raw/watchface.xml")
+        val face = parseXml(source, preserveLayout = true)
+        configureSugarWearHandSelection(face, module)
+        if (module == "apex") {
+            completeApexOuterIndices(face)
+            completeApexMinuteDots(face)
+            configureApexTickProfiles(face)
+            configureApexUvTicks(face)
+            configureApexCompass(face)
+            configureApexNormalStyle(face)
+            configureApexIndexColors(face)
+            configureApexGraphBands(face)
+        }
+        if (module == "vigil") writeXml(face, source)
+        val resources = if (module == "vigil") root.resolve("watchfaces/vigil/src/wff4/res") else source.parent.parent
+        val masks = editorMasks(face, module)
+        val configs = face.all("UserConfigurations/*[@id]")
+        require(configs.map { it.attr("id") }.toSet() == masks.keys) { "Missing editor geometry for $module" }
+        val drawable = Files.createDirectories(resources.resolve("drawable-nodpi"))
+        val width = face.attr("width").toInt()
+        val height = face.attr("height").toInt()
+        for (config in configs) {
+            val area = masks.getValue(config.attr("id"))
+            val name = "editor_${area.name}"
+            val highlight =
+                if (module == "orbit" && config.attr("id") == "normalAccent") {
+                    // This setting previews the live palette without an overlay on the dial.
+                    val preview = "editor_metallic_accent_highlight"
+                    writeMask(drawable.resolve("$preview.png"), emptyList(), width, height, 4.5f)
+                    preview
+                } else {
+                    "${name}_highlight"
+                }
+            config.set("highlight" to highlight, "screenReaderText" to config.attr("displayName"))
+            if (!config.hasAttribute("icon")) config.set("icon" to "${name}_icon")
+            config.children().filter { it.hasAttribute("displayName") && !it.hasAttribute("screenReaderText") }.forEach {
+                it.set("screenReaderText" to it.attr("displayName"))
+            }
+        }
+        for (area in masks.values.distinctBy(EditorArea::name)) {
+            writeMask(drawable.resolve("editor_${area.name}_highlight.png"), area.shapes, width, height, 4.5f)
+            writeMask(drawable.resolve("editor_${area.name}_icon.png"), area.shapes, 96, 96, 12f)
+        }
+        if (module == "apex") generateApexOptionPreviews(face, drawable)
+        configureSlotOutlines(face, module, resources)
+        face.all(".//SecondHand/Sweep").forEach { it.set("frequency" to "SYNC_TO_DEVICE") }
+        writeXml(face, resources.resolve("raw/watchface.xml"))
+    }
+}
+
+private fun completeApexOuterIndices(face: Element) {
+    val outerIndices = face.need("Scene/Group[@name='fixed-outer-indices']").set("tintColor" to APEX_INDEX_COLOR)
+    if (outerIndices.one("PartDraw[@name='outer-hour-ticks']") != null) return
+
+    // The existing 480px artwork has a gap at each hour. Match the length and width of its long ticks in WFF coordinates.
+    val size = outerIndices.attr("width").toInt()
+    val center = size / 2.0
+    val innerRadius = 240.0
+    val outerRadius = 249.0
+    val strokeWidth = 2.6
+    val ticks = outerIndices.add("PartDraw", "name" to "outer-hour-ticks", "x" to 0, "y" to 0, "width" to size, "height" to size)
+    for (hour in 0 until 12) {
+        val angle = hour * PI / 6
+        ticks
+            .add(
+                "Line",
+                "startX" to (center + innerRadius * sin(angle)),
+                "startY" to (center - innerRadius * cos(angle)),
+                "endX" to (center + outerRadius * sin(angle)),
+                "endY" to (center - outerRadius * cos(angle)),
+            ).add("Stroke", "color" to "#FFFFFFFF", "cap" to "ROUND", "thickness" to strokeWidth)
+    }
+}
+
+private fun completeApexMinuteDots(face: Element) {
+    val dots = face.need("Scene//Group[@name='minute-dots']")
+    if (dots.one("PartDraw[@name='minute-dots-between-hour-lines']") != null) return
+
+    val shared = dots.need("PartDraw[not(@name)]")
+    val size = dots.attr("width").toInt()
+    val center = size / 2.0
+    val diameter = shared.need("Ellipse").attr("width").toDouble()
+    val radius = 236.0
+    val anglePerMinute = PI / 30
+    val occupied =
+        shared
+            .all("Ellipse")
+            .map { dot ->
+                val x = dot.attr("x").toDouble() + diameter / 2 - center
+                val y = center - dot.attr("y").toDouble() - diameter / 2
+                (atan2(x, y) / anglePerMinute).roundToInt().mod(60)
+            }.toSet()
+
+    // Keep the original gray on the white palette and use the selected index color for all other palettes.
+    val tint = dots.add("Transform", "target" to "tintColor", "value" to "$APEX_INDEX_COLOR == colorRgb(255, 255, 255) ? colorRgb(97, 100, 106) : $APEX_INDEX_COLOR")
+    dots.insertBefore(tint, shared)
+    shared.all("Ellipse/Fill").forEach { it.set("color" to "#FFFFFFFF") }
+
+    // The numerals still use the existing positions. The line style has room for all minute marks.
+    val additional = dots.add("PartDraw", "name" to "minute-dots-between-hour-lines", "x" to 0, "y" to 0, "width" to size, "height" to size)
+    additional.add("Transform", "target" to "alpha", "value" to "[CONFIGURATION.indexStyle] == \"1\" ? 255 : 0")
+    for (minute in (1 until 60).filter { it % 5 != 0 && it !in occupied }) {
+        val angle = minute * anglePerMinute
+        additional
+            .add(
+                "Ellipse",
+                "x" to (center + radius * sin(angle) - diameter / 2),
+                "y" to (center - radius * cos(angle) - diameter / 2),
+                "width" to diameter,
+                "height" to diameter,
+            ).add("Fill", "color" to "#FFFFFFFF")
+    }
+}
+
+private data class EditorArea(
+    val name: String,
+    val shapes: List<Shape>,
+)
+
+private fun editorMasks(face: Element, module: String): Map<String, EditorArea> {
+    val handSweep = circle(224.0)
+    val secondSweep = circle(252.0)
+    val background = circle(247.0)
+    return when (module) {
+        "vigil" -> {
+            val digital = box(102.0, 395.0, 308.0, 88.0)
+            val minutes = band(168.0, 195.0)
+            val hours = band(171.0, 214.0)
+            mapOf(
+                "showHands" to EditorArea("display", listOf(handSweep, secondSweep, digital, box(102.0, 32.0, 367.0, 122.0))),
+                "showDigitalTime" to EditorArea("digital", listOf(digital)),
+                "handStyle" to EditorArea("hands", listOf(handSweep, secondSweep)),
+                "showSecondHand" to EditorArea("seconds", listOf(secondSweep)),
+                "secondColor" to EditorArea("seconds", listOf(secondSweep)),
+                "showMinuteMarkers" to EditorArea("minute_markers", listOf(minutes)),
+                "showHourMarkers" to EditorArea("hour_markers", listOf(hours)),
+                "markerSet" to EditorArea("markers", listOf(band(168.0, 214.0))),
+                "minuteMarkerColor" to EditorArea("minute_markers", listOf(minutes)),
+                "hourMarkerColor" to EditorArea("hour_markers", listOf(hours)),
+            )
+        }
+        "apex" -> {
+            val slots = listOf("10", "1", "3", "11", "4", "5", "6").map { id -> slotShape(face, id, highlightSideArtwork = id == "4" || id == "5") }
+            val graph = box(91.0, 91.0, 330.0, 97.0)
+            val indices = band(224.0, 247.0)
+            mapOf(
+                "handStyle" to EditorArea("hands", listOf(handSweep, secondSweep)),
+                "secondStyle" to EditorArea("seconds", listOf(secondSweep)),
+                "materialAccent" to EditorArea("accent", slots.take(6) + listOf(graph, secondSweep, indices)),
+                "materialSubTheme" to EditorArea("detail_color", slots.drop(4) + graph),
+                "indexInk" to EditorArea("indices", listOf(indices)),
+                APEX_INDEX_AREAS to EditorArea("indices", listOf(indices)),
+                "outer_progress_upper_left" to EditorArea("upper_left", listOf(slots[0])),
+                "outer_progress_upper_right" to EditorArea("upper_right", listOf(slots[1])),
+                "outer_progress_lower_left" to EditorArea("lower_left", listOf(slots[2])),
+                "outer_progress_lower_right" to EditorArea("lower_right", listOf(slots[3])),
+                "progressGradient" to EditorArea("progress", slots),
+                "indexStyle" to EditorArea("indices", listOf(indices)),
+                "backgroundPattern" to EditorArea("background", listOf(background)),
+                "outerIndexRing" to EditorArea("outer_indices", listOf(band(213.0, 250.0), handSweep, graph) + slots),
+                APEX_COLOR_STYLE to EditorArea("progress", slots),
+            )
+        }
+        "orbit" -> {
+            val slots = listOf("10", "7", "11", "3", "4", "5").map { slotShape(face, it) }
+            val graphBounds = face.need("Scene/ComplicationSlot[Complication/Group[@name='graph-mode-only']]/BoundingBox")
+            val graph =
+                box(
+                    graphBounds.attr("x").toDouble(),
+                    graphBounds.attr("y").toDouble(),
+                    graphBounds.attr("width").toDouble(),
+                    graphBounds.attr("height").toDouble(),
+                )
+            val indices = arcBand(242.0, 32.0, 169.0, 374.0)
+            val minuteMarks = band(221.0, 252.0)
+            val battery = arcBand(61.0, 10.0, 94.0, 266.0)
+            val accent = EditorArea("accent", slots.drop(3) + listOf(graph, minuteMarks, background))
+            mapOf(
+                "apexHands" to EditorArea("hands", listOf(handSweep, secondSweep)),
+                "secondSweep" to EditorArea("seconds", listOf(secondSweep)),
+                "primary" to accent,
+                "orbitDisplayMode" to accent,
+                "normalAccent" to accent,
+                "secondary" to EditorArea("progress_color", slots.take(4) + listOf(graph, battery)),
+                "tertiary" to EditorArea("indices_seconds", listOf(indices, secondSweep, slots[3], box(424.0, 230.0, 62.0, 42.0))),
+                "outer_progress_upper_left" to EditorArea("upper_left", listOf(slots[0])),
+                "outer_progress_upper_right" to EditorArea("upper_right", listOf(slots[1])),
+                "outer_progress_lower_right" to EditorArea("lower_right", listOf(slots[2])),
+                "progressGradient" to EditorArea("progress", slots + battery),
+                "dialInk" to EditorArea("indices", listOf(indices)),
+            )
+        }
+        else -> error("Unknown SugarWear face: $module")
+    }
+}
+
+private fun circle(radius: Double) = Ellipse2D.Double(256 - radius, 256 - radius, radius * 2, radius * 2)
+
+private fun band(inner: Double, outer: Double) = Area(circle(outer)).apply { subtract(Area(circle(inner))) }
+
+private fun box(x: Double, y: Double, width: Double, height: Double) = RoundRectangle2D.Double(x, y, width, height, 14.0, 14.0)
+
+private fun arcBand(outer: Double, thickness: Double, start: Double, end: Double): Area {
+    fun sector(radius: Double) = Area(Arc2D.Double(256 - radius, 256 - radius, radius * 2, radius * 2, 90 - start, start - end, Arc2D.PIE))
+    return sector(outer).apply { subtract(sector(outer - thickness)) }
+}
+
+private fun slotShape(face: Element, id: String, highlightSideArtwork: Boolean = false): Shape {
+    val slot = face.need("Scene/ComplicationSlot[@slotId='$id']")
+    val bounds = slot.need("*[starts-with(name(),'Bounding')]")
+
+    fun Element.number(name: String) = attr(name).toDouble()
+    if (highlightSideArtwork) {
+        val artwork = slot.need("Complication[@type='SHORT_TEXT']//Group[@name='complication-origin']")
+        return Ellipse2D.Double(artwork.number("x"), artwork.number("y"), artwork.number("width"), artwork.number("height"))
+    }
+    return when (bounds.tagName) {
+        "BoundingOval" -> Ellipse2D.Double(slot.number("x") + bounds.number("x"), slot.number("y") + bounds.number("y"), bounds.number("width"), bounds.number("height"))
+        "BoundingArc" -> arcBand(bounds.number("width") / 2, bounds.number("thickness"), bounds.number("startAngle"), bounds.number("endAngle"))
+        else -> error("Unexpected outline ${bounds.tagName} for slot $id")
+    }
+}
+
+private fun configureSlotOutlines(face: Element, module: String, resources: Path) {
+    val slots = face.all("Scene/ComplicationSlot[@isCustomizable='TRUE']")
+    slots.forEach { it.need("*[starts-with(name(),'Bounding')]").set("outlinePadding" to 3) }
+    if (module != "apex") return
+    val names = mapOf("10" to "Oben links", "1" to "Oben rechts", "11" to "Unten rechts", "3" to "Unten links", "4" to "Mitte links", "5" to "Mitte rechts", "6" to "Unten Mitte")
+    val labels =
+        buildString {
+            appendLine("<resources>")
+            for (slot in slots) {
+                val id = slot.attr("slotId")
+                val key = "editor_slot_$id"
+                slot.set("displayName" to key)
+                appendLine("    <string name=\"$key\">${names.getValue(id)}</string>")
+            }
+            appendLine("</resources>")
+        }
+    Files.writeString(resources.resolve("values/editor_slots.xml"), labels)
+}
+
+private fun writeMask(path: Path, shapes: List<Shape>, width: Int, height: Int, stroke: Float) {
+    val image = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
+    val graphics = image.createGraphics()
+    try {
+        graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        graphics.scale(width / 512.0, height / 512.0)
+        graphics.color = Color.WHITE
+        graphics.stroke = BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+        shapes.forEach(graphics::draw)
+    } finally {
+        graphics.dispose()
+    }
+    check(ImageIO.write(image, "png", path.toFile())) { "PNG writer missing" }
+}

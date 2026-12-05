@@ -5,12 +5,23 @@ import org.junit.Test
 
 class CgmSensorRecoveryTest {
     @Test
+    fun `bond repair uses one verified peer and rejects conflicting identities`() {
+        val verified = "AA:BB:CC:DD:EE:FF"
+        val scanHint = "00:11:22:33:44:55"
+        assertEquals(verified, cgmBondRepairAddress(setOf(verified), scanHint))
+        assertEquals(scanHint, cgmBondRepairAddress(emptySet(), scanHint))
+        assertNull(cgmBondRepairAddress(setOf(verified, scanHint), null))
+        assertNull(cgmBondRepairAddress(emptySet(), null))
+    }
+
+    @Test
     fun `returns bluetooth unavailable when radio is off`() {
         val state =
             CgmSensorRecoveryPlanner.determine(
                 bluetoothAvailable = false,
                 permissionGranted = true,
                 recordedAddress = "AA:BB:CC:DD:EE:FF",
+                hasSharedKey = false,
                 candidates = emptyList(),
             )
         assertEquals(CgmRecoveryState.BluetoothUnavailable, state)
@@ -23,6 +34,7 @@ class CgmSensorRecoveryTest {
                 bluetoothAvailable = true,
                 permissionGranted = false,
                 recordedAddress = "AA:BB:CC:DD:EE:FF",
+                hasSharedKey = false,
                 candidates = emptyList(),
             )
         assertEquals(CgmRecoveryState.PermissionRequired, state)
@@ -36,6 +48,7 @@ class CgmSensorRecoveryTest {
                 bluetoothAvailable = true,
                 permissionGranted = true,
                 recordedAddress = "AA:BB:CC:DD:EE:FF",
+                hasSharedKey = false,
                 candidates = listOf(candidate),
             )
         assertTrue(state is CgmRecoveryState.ExistingBondDetected)
@@ -51,6 +64,7 @@ class CgmSensorRecoveryTest {
                 bluetoothAvailable = true,
                 permissionGranted = true,
                 recordedAddress = null,
+                hasSharedKey = false,
                 candidates = listOf(c1, c2),
             )
         assertTrue(state is CgmRecoveryState.CandidateSelectionRequired)

@@ -9,11 +9,14 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewOutlineProvider
-import app.sugarlicious.model.CgmGraphPolicy
+import app.sugarlicious.model.CgmGraphSensorIdentity
+import app.sugarlicious.model.CgmThresholds
+import app.sugarlicious.model.DataSourceId
 import app.sugarlicious.model.GraphTimeWindow
-import app.sugarlicious.model.RangeExcursion
 import app.sugarlicious.model.RelativeGraphTimeAxis
 import app.sugarlicious.sensor.protocol.CgmReading
+import app.sugarlicious.uishared.GraphBloodGlucoseMarker
+import app.sugarlicious.uishared.SharedWearCgmGraphInput
 import app.sugarlicious.uishared.SharedWearCgmGraphRenderer
 import app.sugarlicious.uishared.graphTextContrast
 
@@ -35,11 +38,21 @@ internal class CgmCollectorGraphView
         private val density = resources.displayMetrics.density
         private val directSettings by lazy { CgmDirectToWatchSettingsStore(context) }
         private val appearanceStore by lazy { CgmAppearanceStore(context) }
-        private var readings: List<CgmReading> = emptyList()
-        private var nowOverrideEpochMs: Long? = null
-        private var boundGraphHours: Int = 3
-        private var boundPalette: CgmAppearancePalette? = null
-        private var activeHistoryIdentity: Pair<String, String>? = null
+        private var bloodGlucoseMarkers = emptyList<GraphBloodGlucoseMarker>()
+
+        fun setFingersticks(entries: List<FingerstickEntry>) {
+            bloodGlucoseMarkers =
+                entries.mapNotNull { entry ->
+                    val value = entry.value.toDoubleOrNull() ?: return@mapNotNull null
+                    val valueMgDl = if (entry.unit.equals("mmol/l", ignoreCase = true)) value * 18.0 else value
+                    GraphBloodGlucoseMarker(entry.measuredAt, valueMgDl)
+                }
+            boundInput = boundInput?.copy(bloodGlucoseMarkers = bloodGlucoseMarkers)
+            invalidate()
+        }
+
+        private var boundInput: SharedWearCgmGraphInput? = null
+        private var outlineRadiusPx = 0f
 
         init {
             outlineProvider =
@@ -54,7 +67,7 @@ internal class CgmCollectorGraphView
                                 0,
                                 view.width,
                                 view.height,
-                                directSettings.graphStyle().cornerRadiusDp * density,
+                                outlineRadiusPx,
                             )
                         }
                     }
@@ -78,23 +91,22 @@ internal class CgmCollectorGraphView
             graphHours: Int,
             nowEpochMs: Long? = null,
             activeHistoryIdentity: Pair<String, String>? = null,
+            historical: Boolean = false,
         ) {
-            // The in-app graph belongs to SugarWear and therefore follows SugarWear's appearance
-            // palette. Direct-to-Watch settings remain exclusive to Vigil.
-            boundPalette = palette
-            boundGraphHours = graphHours.takeIf { it in CgmDirectToWatchSettingsStore.HOUR_OPTIONS } ?: 3
-            this.readings = readings
-            this.activeHistoryIdentity = activeHistoryIdentity
-            this.nowOverrideEpochMs = nowEpochMs
-            invalidateOutline()
-            invalidate()
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-            val now = nowOverrideEpochMs ?: System.currentTimeMillis()
-            val graphHours = boundGraphHours
-            val palette = boundPalette ?: CgmAppearanceStore(context).load()
+            val now = nowEpochMs ?: System.currentTimeMillis()
+            val alarms = CgmAlarmSettingsStore.readActive(context, now)
+            val defaults = CgmThresholds.DEFAULT
+            val low = alarms.ruleFor(SugarWearAlarmType.LOW).thresholdMgDl
+            val high = alarms.ruleFor(SugarWearAlarmType.HIGH).thresholdMgDl
+            val guides =
+                defaults
+                    .copy(
+                        lowMgDl = low,
+                        highMgDl = high,
+                        veryLowMgDl = minOf(defaults.veryLowMgDl, low - 1),
+                        veryHighMgDl = maxOf(defaults.veryHighMgDl, high + 1),
+                    ).takeIf { it.isValid } ?: defaults
+            val cornerRadiusDp = directSettings.graphStyle().cornerRadiusDp
             val input =
                 cgmSharedGraphInput(
                     readings,
@@ -103,8 +115,28 @@ internal class CgmCollectorGraphView
                     graphHours,
                     now,
                     styleOverride = appearanceStore.inAppGraphStyle(),
-                    activeIdentity = activeHistoryIdentity?.let { app.sugarlicious.model.CgmGraphSensorIdentity(app.sugarlicious.model.DataSourceId.DEXCOM_G7_WATCH, it.first, it.second) },
+                    activeIdentity = activeHistoryIdentity?.let { CgmGraphSensorIdentity(DataSourceId.DEXCOM_G7_WATCH, it.first, it.second) },
+                ).copy(
+                    compactLowRange = true,
+                    guideThresholds = guides,
+                    bloodGlucoseMarkers = bloodGlucoseMarkers,
+                    absoluteTimeAxis = historical,
+                    bloodGlucoseMarkerCornerRadiusDp = cornerRadiusDp,
                 )
+            val radius = cornerRadiusDp * density
+            if (radius != outlineRadiusPx) {
+                outlineRadiusPx = radius
+                invalidateOutline()
+            }
+            if (input != boundInput) {
+                boundInput = input
+                invalidate()
+            }
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val input = boundInput ?: return
             val metrics =
                 SharedWearCgmGraphRenderer.render(
                     canvas,
@@ -116,22 +148,11 @@ internal class CgmCollectorGraphView
                 ) ?: return
             // Match the surface underneath the centre of the scale/age control.
             val labelY = (CgmGraphOverlayStyle.INSET_DP + CgmGraphOverlayStyle.MIN_HEIGHT_DP / 2f) * density
-            val visibleHistory =
-                input.history.filter {
-                    it.measuredAtEpochMs in input.timeWindow.startEpochMs..input.timeWindow.endEpochMs &&
-                        !app.sugarlicious.model.CgmGraphHistoryPresentation
-                            .isRetired(it, input.activeIdentity)
-                }
             val area =
-                when {
-                    labelY in metrics.highY..metrics.lowY -> input.palette.targetArea
-                    labelY < metrics.highY &&
-                        input.style.rangeBackgroundEnabled &&
-                        CgmGraphPolicy.rangeExcursion(visibleHistory, input.thresholds) == RangeExcursion.HIGH -> input.palette.highArea
-                    labelY > metrics.lowY &&
-                        input.style.rangeBackgroundEnabled &&
-                        CgmGraphPolicy.rangeExcursion(visibleHistory, input.thresholds) == RangeExcursion.LOW -> input.palette.lowArea
-                    else -> Color.TRANSPARENT
+                if (labelY in metrics.yFor(CgmThresholds.DEFAULT_HIGH_MG_DL)..metrics.yFor(CgmThresholds.DEFAULT_LOW_MG_DL)) {
+                    input.palette.targetArea
+                } else {
+                    Color.TRANSPARENT
                 }
             val color = graphTextContrast(input.palette.background, area)
             if (headerColor != color) {

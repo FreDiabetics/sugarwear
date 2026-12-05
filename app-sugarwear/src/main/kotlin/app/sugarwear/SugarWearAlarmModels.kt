@@ -16,17 +16,30 @@ enum class SugarWearAlarmType(
     SIGNAL_LOSS("signal_loss", "Signalverlust"),
     TEMPORARY_SENSOR_PROBLEM("temporary_sensor_problem", "Kurzes Sensorproblem"),
     TECHNICAL_WARNING("technical_warning", "Technisches Problem"),
+    SENSOR_END_24H("sensor_end_24h", "Sensor läuft in 24 Stunden ab"),
+    SENSOR_GRACE_START("sensor_grace_start", "Toleranzzeit"),
     ;
+
+    val lifetimeDescription: String?
+        get() =
+            when (this) {
+                SENSOR_END_24H -> "Dann erhalten Sie eine Toleranzzeit von 12 Stunden, um den Sensor zu wechseln."
+                SENSOR_GRACE_START -> "Sensor befindet sich nun in der Toleranzzeit und läuft in 12h endgültig ab."
+                else -> null
+            }
+
+    val isSensorLifetime: Boolean
+        get() = this == SENSOR_END_24H || this == SENSOR_GRACE_START
 
     val usesGlucoseReading: Boolean
         get() =
             when (this) {
-                SIGNAL_LOSS, TEMPORARY_SENSOR_PROBLEM, TECHNICAL_WARNING -> false
+                SIGNAL_LOSS, TEMPORARY_SENSOR_PROBLEM, TECHNICAL_WARNING, SENSOR_END_24H, SENSOR_GRACE_START -> false
                 else -> true
             }
 
     val isMandatory: Boolean
-        get() = this == URGENT_LOW || this == TECHNICAL_WARNING
+        get() = this == URGENT_LOW || this == TECHNICAL_WARNING || isSensorLifetime
 
     companion object {
         fun fromId(id: String): SugarWearAlarmType? = entries.firstOrNull { it.id == id }
@@ -43,6 +56,13 @@ enum class SugarWearAlertDeliveryMode(
 }
 
 @Serializable
+enum class SugarWearAlarmSoundLevel {
+    SOFT,
+    NORMAL,
+    LOUD,
+}
+
+@Serializable
 data class SugarWearAlarmRule(
     val type: SugarWearAlarmType,
     val enabled: Boolean,
@@ -54,6 +74,7 @@ data class SugarWearAlarmRule(
     val snoozeMinutes: Int = 60,
     val durationMinutes: Int = 20, // for system warnings
     val deliveryMode: SugarWearAlertDeliveryMode = SugarWearAlertDeliveryMode.MATCH_DEVICE,
+    val soundLevel: SugarWearAlarmSoundLevel = SugarWearAlarmSoundLevel.NORMAL,
 )
 
 @Serializable
@@ -65,6 +86,7 @@ data class SugarWearAlarmSettings(
     val manualProfile: SugarWearAlarmProfile = SugarWearAlarmProfile.DAY,
     val schedule: SugarWearAlarmSchedule = SugarWearAlarmSchedule(),
     val scheduleEnabled: Boolean = false,
+    val globalSoundLevel: SugarWearAlarmSoundLevel? = null,
 ) {
     fun forProfile(profile: SugarWearAlarmProfile): SugarWearAlarmSettings =
         if (profile == SugarWearAlarmProfile.NIGHT && nightRules != null) copy(rules = nightRules) else this
@@ -76,6 +98,8 @@ data class SugarWearAlarmSettings(
         val rule = rules[type] ?: SugarWearAlarmDefaults.defaultRule(type)
         return if (type.isMandatory && !rule.enabled) rule.copy(enabled = true) else rule
     }
+
+    fun soundLevelFor(type: SugarWearAlarmType): SugarWearAlarmSoundLevel = globalSoundLevel ?: ruleFor(type).soundLevel
 }
 
 @Serializable
@@ -102,10 +126,21 @@ data class SugarWearAlarmInstance(
     val acknowledgedAtEpochMs: Long? = null,
     val snoozedUntilEpochMs: Long? = null,
     val lastNotifiedAtEpochMs: Long? = null,
+    val initialDeliveryPending: Boolean = false,
     val triggerGlucoseMgDl: Double? = null,
     /** Trend captured with the triggering reading; never replaced by later CGM samples. */
     val triggerTrend: String? = null,
     val technicalErrorSignature: String? = null,
+)
+
+@Serializable
+data class SugarWearTechnicalSensorState(
+    val sensorId: String,
+    val sessionId: String,
+    val state: app.sugarlicious.sensor.protocol.CgmSensorState = app.sugarlicious.sensor.protocol.CgmSensorState.UNKNOWN,
+    val stateTimestampEpochMs: Long,
+    val receivedAtEpochMs: Long,
+    val episodeStartEpochMs: Long,
 )
 
 @Serializable
@@ -114,6 +149,8 @@ data class SugarWearAlarmSnapshot(
     val sessionId: String? = null,
     val alarms: List<SugarWearAlarmInstance> = emptyList(),
     val sensorErrorSinceEpochMs: Long? = null,
+    val technicalSensorState: SugarWearTechnicalSensorState? = null,
     val activeProfile: ActiveSugarWearAlarmProfile = ActiveSugarWearAlarmProfile(SugarWearAlarmProfile.DAY),
     val glucoseProfileStartedAtEpochMs: Long? = null,
+    val lastEvaluatedLiveReadingKey: String? = null,
 )

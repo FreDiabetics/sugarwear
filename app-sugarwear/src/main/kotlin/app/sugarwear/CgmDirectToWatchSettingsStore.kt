@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.core.content.edit
+import app.sugarlicious.complications.DirectToWatchPreferences
+import app.sugarlicious.complications.SugarWearComplicationUpdates
 import app.sugarlicious.model.AppearanceMode
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.GlucoseUnit
@@ -35,12 +37,23 @@ class CgmDirectToWatchSettingsStore(
 
     fun saveGraphHours(value: Int) = update { putInt(KEY_HOURS, value.takeIf { it in HOUR_OPTIONS } ?: 3) }
 
+    fun graphMaximumMgDl(): Int = DirectToWatchPreferences.graphMaximumMgDl(context)
+
+    fun saveGraphMaximumMgDl(value: Int) {
+        DirectToWatchPreferences.saveGraphMaximumMgDl(context, value)
+        SugarWearComplicationUpdates.request(context)
+        CgmCollectorTileService.requestUpdate(context)
+    }
+
     fun glucoseUnit(): GlucoseUnit =
         runCatching {
             GlucoseUnit.valueOf(preferences.getString(KEY_GLUCOSE_UNIT, GlucoseUnit.MG_DL.name)!!)
         }.getOrDefault(GlucoseUnit.MG_DL)
 
-    fun saveGlucoseUnit(value: GlucoseUnit) = update { putString(KEY_GLUCOSE_UNIT, value.name) }
+    fun saveGlucoseUnit(value: GlucoseUnit) {
+        update { putString(KEY_GLUCOSE_UNIT, value.name) }
+        CgmCollectorTileService.requestUpdate(context)
+    }
 
     fun glucoseBold(): Boolean = preferences.getBoolean(KEY_GLUCOSE_BOLD, true)
 
@@ -113,6 +126,7 @@ class CgmDirectToWatchSettingsStore(
             putFloat(KEY_TARGET_LOW, value.lowMgDl.toFloat())
             putFloat(KEY_TARGET_HIGH, value.highMgDl.toFloat())
         }
+        CgmCollectorTileService.requestUpdate(context)
         return true
     }
 

@@ -10,12 +10,16 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.media.AudioAttributes
+import android.os.Build
+import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.content.edit
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
 import androidx.wear.ongoing.OngoingActivity
+import androidx.wear.ongoing.Status
 import app.sugarlicious.sensor.protocol.CgmCollectorError
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
@@ -42,7 +46,7 @@ internal object CgmAlarmSettingsStore {
 }
 
 internal object CgmAlarmCoordinator {
-    private const val PREFERENCES = "g7_cgm_alarm_state"
+    const val PREFERENCES = "g7_cgm_alarm_state"
     private const val KEY_STATE = "state_v2"
     private const val KEY_NOTICES = "pending_notices_v2"
     private val json =
@@ -89,6 +93,31 @@ internal object CgmAlarmCoordinator {
         evaluate(context, reading = reading, nowEpochMs = nowEpochMs)
     }
 
+    fun onLiveReading(
+        context: Context,
+        reading: CgmReading,
+        nowEpochMs: Long = System.currentTimeMillis(),
+    ) = synchronized(CgmSensorStateStore.lifecycleLock) {
+        val state = CgmSensorStateStore(context).read()
+        val sensor = state.sensor ?: return@synchronized
+        if (!state.collectorEnabled || !shouldPublishAsCurrentReading(reading, sensor, state.lastReading, nowEpochMs)) {
+            return@synchronized
+        }
+        if (!CgmAlertPolicyStore.alarmsEnabled(context, nowEpochMs)) {
+            clearSuppressed(context)
+            return@synchronized
+        }
+        val readingKey = reading.measurementSensorClock()?.let { "clock:$it" } ?: reading.id
+        val snapshot = read(context)
+        if (snapshot.sensorId == reading.sensorId &&
+            snapshot.sessionId == reading.sessionId &&
+            snapshot.lastEvaluatedLiveReadingKey == readingKey
+        ) {
+            return@synchronized
+        }
+        evaluate(context, reading = reading, nowEpochMs = nowEpochMs, liveReadingKey = readingKey)
+    }
+
     fun onSignalLoss(
         context: Context,
         reading: CgmReading?,
@@ -98,7 +127,7 @@ internal object CgmAlarmCoordinator {
             clearSuppressed(context)
             return@synchronized
         }
-        evaluate(context, reading = reading, nowEpochMs = nowEpochMs)
+        evaluate(context, reading = null, nowEpochMs = nowEpochMs)
     }
 
     fun onTechnicalError(
@@ -117,10 +146,16 @@ internal object CgmAlarmCoordinator {
         context: Context,
         type: SugarWearAlarmType,
         nowEpochMs: Long = System.currentTimeMillis(),
+        episodeKey: String? = null,
     ) = synchronized(CgmSensorStateStore.lifecycleLock) {
-        dismissNotice(context, type)
+        if (episodeKey != null) {
+            val currentNotice = pendingNotices(context).firstOrNull { it.type == type }
+            if (currentNotice == null || cgmAlarmEpisodeKey(currentNotice) != episodeKey) return@synchronized
+        }
         val snapshot = read(context)
-        val dismissesAudibleAlarm = CgmAlarmArbitrator.select(snapshot.alarms)?.type == type
+        val visibleAlarms = pendingNotices(context)
+        val dismissesAudibleAlarm = CgmAlarmArbitrator.select(visibleAlarms)?.type == type
+        dismissNotice(context, type)
         val next =
             snapshot.alarms.map { alarm ->
                 if (alarm.type == type && (alarm.state == SugarWearAlarmState.ACTIVE || alarm.state == SugarWearAlarmState.PENDING_DELAY)) {
@@ -139,6 +174,7 @@ internal object CgmAlarmCoordinator {
         CgmAlarmNotifier.cancel(context, type)
         if (dismissesAudibleAlarm) context.getSystemService(android.os.Vibrator::class.java)?.cancel()
         CgmAlarmRepeatScheduler.cancel(context, type)
+        CgmAlarmDelivery.reset(context, type)
     }
 
     fun isActive(context: Context, type: SugarWearAlarmType): Boolean =
@@ -156,7 +192,8 @@ internal object CgmAlarmCoordinator {
                         runCatching { json.decodeFromString<List<SugarWearAlarmInstance>>(it) }.getOrNull()
                     }.orEmpty()
             val activeList = read(context).alarms.filter { it.state == SugarWearAlarmState.ACTIVE }
-            val list = (saved + activeList).distinctBy { it.type }.sortedByDescending { SugarWearAlarmDefaults.priority(it.type) }
+            val byType = (saved + activeList).associateBy { it.type }
+            val list = byType.values.sortedByDescending { SugarWearAlarmDefaults.priority(it.type) }
             list.filterNot { CgmAlarmPauseStore.isPaused(context, it.type) }
         }
 
@@ -164,7 +201,7 @@ internal object CgmAlarmCoordinator {
 
     private fun saveNotices(context: Context, notices: List<SugarWearAlarmInstance>) {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit {
-            putString(KEY_NOTICES, json.encodeToString(kotlinx.serialization.builtins.ListSerializer(SugarWearAlarmInstance.serializer()), notices))
+            putString(KEY_NOTICES, json.encodeToString(kotlinx.serialization.builtins.ListSerializer(SugarWearAlarmInstance.serializer()), notices.filterNot { it.type.isSensorLifetime }))
         }
     }
 
@@ -179,11 +216,22 @@ internal object CgmAlarmCoordinator {
             if (settings.ruleFor(type).enabled) CgmAlarmNotifier.show(context, alarm, settings, onlyAlertOnce = true)
         }
 
-    fun snooze(context: Context, type: SugarWearAlarmType, now: Long = System.currentTimeMillis()) =
+    fun snooze(
+        context: Context,
+        type: SugarWearAlarmType,
+        now: Long = System.currentTimeMillis(),
+        useConfiguredDuration: Boolean = false,
+    ) =
         synchronized(CgmSensorStateStore.lifecycleLock) {
             val snapshot = read(context)
             dismissNotice(context, type)
-            val until = now + CgmAlarmDelivery.snoozeMinutes(context, type, now) * 60_000L
+            val minutes =
+                if (useConfiguredDuration) {
+                    CgmAlarmSettingsStore.readActive(context, now).ruleFor(type).snoozeMinutes
+                } else {
+                    CgmAlarmDelivery.snoozeMinutes(context, type, now)
+                }
+            val until = now + minutes * 60_000L
             save(
                 context,
                 snapshot.copy(
@@ -195,6 +243,7 @@ internal object CgmAlarmCoordinator {
             )
             CgmAlarmNotifier.cancel(context, type)
             CgmAlarmRepeatScheduler.scheduleAt(context, type, until)
+            CgmAlarmDelivery.reset(context, type)
         }
 
     fun repeatActive(
@@ -237,7 +286,7 @@ internal object CgmAlarmCoordinator {
         synchronized(CgmSensorStateStore.lifecycleLock) {
             val notices = pendingNotices(context)
             val snapshot = read(context)
-            save(context, snapshot.copy(sensorId = null, sessionId = null, alarms = emptyList(), sensorErrorSinceEpochMs = null))
+            save(context, snapshot.copy(sensorId = null, sessionId = null, alarms = snapshot.alarms.filter { it.type.isSensorLifetime }, sensorErrorSinceEpochMs = null))
             saveNotices(context, notices)
             CgmAlarmNotifier.cancelAll(context)
             CgmAlarmRepeatScheduler.cancelAll(context)
@@ -253,7 +302,7 @@ internal object CgmAlarmCoordinator {
         context: Context,
         nowEpochMs: Long = System.currentTimeMillis(),
     ) = synchronized(CgmSensorStateStore.lifecycleLock) {
-        if (!CgmAlertPolicyStore.alarmsEnabled(context)) {
+        if (!CgmAlertPolicyStore.alarmsEnabled(context, nowEpochMs)) {
             clearSuppressed(context)
             return@synchronized
         }
@@ -268,11 +317,24 @@ internal object CgmAlarmCoordinator {
             if (alarm?.state == SugarWearAlarmState.SNOOZED) {
                 alarm.snoozedUntilEpochMs?.let { CgmAlarmRepeatScheduler.scheduleAt(context, type, it) }
             } else if (alarm?.state == SugarWearAlarmState.ACTIVE) {
-                CgmAlarmNotifier.show(context, alarm, settings, onlyAlertOnce = true)
+                val lastReading = CgmSensorStateStore(context).read().lastReading
+                val shouldDeliver =
+                    alarm.initialDeliveryPending &&
+                        (
+                            !type.usesGlucoseReading ||
+                                (
+                                    lastReading?.sensorId == alarm.sensorId &&
+                                        lastReading?.sessionId == alarm.sessionId &&
+                                        lastReading?.isFreshAlarmReading(nowEpochMs) == true
+                                )
+                        )
+                CgmAlarmNotifier.show(context, alarm, settings, onlyAlertOnce = !shouldDeliver)
+                if (alarm.initialDeliveryPending) finishInitialDelivery(context, alarm, nowEpochMs)
                 val rule = settings.ruleFor(type)
                 if (rule.snoozeEnabled) {
                     val intervalMs = rule.snoozeMinutes * 60_000L
-                    val nextRepeat = (alarm.lastNotifiedAtEpochMs ?: alarm.triggeredAtEpochMs ?: nowEpochMs) + intervalMs
+                    val lastDelivery = nowEpochMs.takeIf { shouldDeliver } ?: alarm.lastNotifiedAtEpochMs ?: alarm.triggeredAtEpochMs ?: nowEpochMs
+                    val nextRepeat = lastDelivery + intervalMs
                     CgmAlarmRepeatScheduler.scheduleAt(context, type, maxOf(nextRepeat, nowEpochMs + 1_000L))
                 } else {
                     CgmAlarmRepeatScheduler.cancel(context, type)
@@ -289,55 +351,151 @@ internal object CgmAlarmCoordinator {
         reading: CgmReading? = null,
         technicalError: CgmCollectorError? = null,
         nowEpochMs: Long,
+        liveReadingKey: String? = null,
     ) {
         val (previous, settings) = readRuntime(context, nowEpochMs)
         val stateStore = CgmSensorStateStore(context).read()
-        val currentReading = reading ?: stateStore.lastReading
+
+        val activeSensor = stateStore.sensor
+        val canonicalSensorId = activeSensor?.sensorId
+        val canonicalSessionId = activeSensor?.sessionId ?: activeSensor?.sensorId
+
+        val isForeignPacket =
+            reading != null &&
+                (
+                    canonicalSensorId == null ||
+                        canonicalSessionId == null ||
+                        reading.sensorId != canonicalSensorId ||
+                        reading.sessionId != canonicalSessionId
+                )
+
+        if (isForeignPacket) return
+
+        if (
+            reading?.status == CgmReadingStatus.SENSOR_ERROR &&
+            !acceptsSensorError(reading, stateStore, previous.technicalSensorState, nowEpochMs)
+        ) {
+            return
+        }
+
+        val currentReading =
+            (reading ?: stateStore.lastReading)?.takeIf {
+                canonicalSensorId != null &&
+                    canonicalSessionId != null &&
+                    it.sensorId == canonicalSensorId &&
+                    it.sessionId == canonicalSessionId
+            }
 
         val sameSession =
-            currentReading == null ||
-                previous.alarms.isEmpty() ||
-                (previous.sensorId == currentReading.sensorId && previous.sessionId == currentReading.sessionId)
+            canonicalSensorId != null &&
+                canonicalSessionId != null &&
+                previous.sensorId == canonicalSensorId &&
+                previous.sessionId == canonicalSessionId
         if (!sameSession) {
-            CgmAlarmNotifier.cancelAll(context)
+            SugarWearAlarmType.entries.filterNot { it.isSensorLifetime }.forEach { CgmAlarmNotifier.cancel(context, it) }
             CgmAlarmRepeatScheduler.cancelAll(context)
         }
 
+        val effectiveReading = reading
+        val effectiveCurrentReading = currentReading
+
         val previousMap =
             if (sameSession) {
-                previous.alarms.associateBy(SugarWearAlarmInstance::type).mapValues { (_, alarm) ->
-                    if (alarm.state == SugarWearAlarmState.SNOOZED && alarm.snoozedUntilEpochMs?.let { nowEpochMs >= it } == true) {
-                        alarm.copy(state = SugarWearAlarmState.INACTIVE)
-                    } else {
-                        alarm
-                    }
-                }
+                previous.alarms.associateBy(SugarWearAlarmInstance::type)
             } else {
-                emptyMap()
+                previous.alarms.filter { it.type.isSensorLifetime }.associateBy(SugarWearAlarmInstance::type)
             }
 
-        val lastReadingAt = currentReading?.timestampEpochMs
+        val lastContactAt =
+            listOfNotNull(
+                stateStore.correctedLiveContactAt(nowEpochMs),
+                effectiveCurrentReading?.takeUnless { it == stateStore.lastReading }?.timestampEpochMs,
+                reading?.takeIf { it.status == CgmReadingStatus.SENSOR_ERROR }?.receivedAtEpochMs,
+                previous.technicalSensorState?.takeIf { sameSession }?.receivedAtEpochMs,
+            ).filter { it in 1L..nowEpochMs }.maxOrNull() ?: 0L
         val signalLossDuration =
-            if (lastReadingAt != null && lastReadingAt > 0) {
-                (nowEpochMs - lastReadingAt) / 60_000L
+            if (lastContactAt > 0L) {
+                (nowEpochMs - lastContactAt) / 60_000L
             } else {
                 0L
             }
 
-        // Fresh error packets prove radio contact, but do not restart a continuous sensor fault.
-        // Keep this anchor in the existing session-bound alarm snapshot across process restarts.
+        val previousErrorTimestamp = maxOf(previous.sensorErrorSinceEpochMs ?: 0L, previous.technicalSensorState?.stateTimestampEpochMs ?: 0L)
+
+        val isOutOfOrder =
+            sameSession &&
+                effectiveReading != null &&
+                previous.technicalSensorState?.stateTimestampEpochMs != null &&
+                effectiveReading.timestampEpochMs < previous.technicalSensorState.stateTimestampEpochMs
+
+        val isExplicitFreshRecovery =
+            effectiveReading != null &&
+                effectiveReading.status == CgmReadingStatus.VALID &&
+                effectiveReading.origin == app.sugarlicious.sensor.protocol.CgmReadingOrigin.LIVE &&
+                isFreshCgmCycleReading(effectiveReading, nowEpochMs) &&
+                sameSession &&
+                previousErrorTimestamp > 0L &&
+                effectiveReading.timestampEpochMs > previousErrorTimestamp &&
+                activeSensor.state != app.sugarlicious.sensor.protocol.CgmSensorState.ERROR
+
+        val isSensorInErrorState =
+            (effectiveReading?.status == CgmReadingStatus.SENSOR_ERROR && effectiveReading.origin == app.sugarlicious.sensor.protocol.CgmReadingOrigin.LIVE && !isOutOfOrder) ||
+                activeSensor?.state == app.sugarlicious.sensor.protocol.CgmSensorState.ERROR
+
+        val activeTechnicalSensorFault =
+            if (!sameSession) {
+                isSensorInErrorState
+            } else {
+                !isExplicitFreshRecovery &&
+                    (isSensorInErrorState || previous.sensorErrorSinceEpochMs != null)
+            }
+
         val sensorErrorSince =
-            if (currentReading?.status == CgmReadingStatus.SENSOR_ERROR) {
-                (previous.sensorErrorSinceEpochMs.takeIf { sameSession } ?: lastReadingAt ?: nowEpochMs).coerceAtMost(nowEpochMs)
+            if (activeTechnicalSensorFault) {
+                val existingEpisodeStart =
+                    previous.sensorErrorSinceEpochMs?.takeIf {
+                        sameSession && it in 1L..nowEpochMs
+                    }
+
+                val errorMeasurementAt =
+                    effectiveReading
+                        ?.takeIf {
+                            it.status == CgmReadingStatus.SENSOR_ERROR &&
+                                it.origin == app.sugarlicious.sensor.protocol.CgmReadingOrigin.LIVE &&
+                                it.timestampEpochMs in 1L..nowEpochMs
+                        }?.timestampEpochMs
+
+                existingEpisodeStart ?: errorMeasurementAt ?: nowEpochMs
             } else {
                 null
             }
+
         val sensorErrorDuration = sensorErrorSince?.let { (nowEpochMs - it).coerceAtLeast(0L) / 60_000L } ?: 0L
+
+        val updatedTechnicalState =
+            when {
+                !activeTechnicalSensorFault || canonicalSensorId == null || canonicalSessionId == null || sensorErrorSince == null -> null
+                isOutOfOrder && sameSession -> previous.technicalSensorState
+                effectiveReading != null && effectiveReading.status == CgmReadingStatus.SENSOR_ERROR && effectiveReading.origin == app.sugarlicious.sensor.protocol.CgmReadingOrigin.LIVE -> {
+                    SugarWearTechnicalSensorState(
+                        sensorId = canonicalSensorId,
+                        sessionId = canonicalSessionId,
+                        state = app.sugarlicious.sensor.protocol.CgmSensorState.ERROR,
+                        stateTimestampEpochMs = effectiveReading.timestampEpochMs,
+                        receivedAtEpochMs = effectiveReading.receivedAtEpochMs,
+                        episodeStartEpochMs = sensorErrorSince,
+                    )
+                }
+                sameSession -> previous.technicalSensorState
+                else -> null
+            }
 
         val result =
             SugarWearAlarmEngine.evaluate(
-                reading = currentReading,
+                // The sensor rate alone cannot establish continuity after a gap.
+                reading = currentReading?.let { if (it.deltaMgDl == null) it.copy(trendRateMgDlPerMinute = null) else it },
                 technicalError = technicalError,
+                activeTechnicalSensorFault = (sensorErrorSince != null),
                 signalLossDurationMinutes = signalLossDuration,
                 sensorErrorDurationMinutes = sensorErrorDuration,
                 previousState = previousMap,
@@ -346,10 +504,12 @@ internal object CgmAlarmCoordinator {
                 evaluateGlucose = previous.acceptsGlucoseFrom(currentReading?.timestampEpochMs),
             )
 
+        val newlyActive = mutableListOf<SugarWearAlarmInstance>()
         val withNotifications = result.updatedInstances.toMutableMap()
         val notices = pendingNotices(context).associateBy { it.type }.toMutableMap()
 
         SugarWearAlarmType.entries.forEach { type ->
+            if (type.isSensorLifetime) return@forEach
             val old = previousMap[type]
             val current = result.updatedInstances[type]
             val isPaused = CgmAlarmPauseStore.isPaused(context, type, nowEpochMs)
@@ -366,14 +526,10 @@ internal object CgmAlarmCoordinator {
                     }
                 }
                 current?.state == SugarWearAlarmState.ACTIVE && old?.state != SugarWearAlarmState.ACTIVE -> {
+                    val pending = current.copy(initialDeliveryPending = true)
                     notices[type] = current
-                    CgmAlarmDelivery.reset(context, type)
-                    CgmAlarmNotifier.show(context, current, settings, onlyAlertOnce = false, reading = currentReading)
-                    withNotifications[type] = current.copy(lastNotifiedAtEpochMs = nowEpochMs)
-                    val rule = settings.ruleFor(type)
-                    if (rule.snoozeEnabled) {
-                        CgmAlarmRepeatScheduler.schedule(context, type, rule.snoozeMinutes)
-                    }
+                    newlyActive += pending
+                    withNotifications[type] = pending
                 }
                 current?.state == SugarWearAlarmState.RESOLVED -> {
                     CgmAlarmDelivery.reset(context, type)
@@ -382,7 +538,7 @@ internal object CgmAlarmCoordinator {
                 }
                 current?.state == SugarWearAlarmState.ACTIVE -> {
                     if (settings.ruleFor(type).enabled) {
-                        CgmAlarmNotifier.show(context, current, settings, onlyAlertOnce = true, reading = currentReading)
+                        CgmAlarmNotifier.show(context, current, settings, onlyAlertOnce = true)
                     } else {
                         CgmAlarmNotifier.cancel(context, type)
                         CgmAlarmRepeatScheduler.cancel(context, type)
@@ -391,27 +547,112 @@ internal object CgmAlarmCoordinator {
             }
         }
 
-        save(
-            context,
+        val nextSnapshot =
             SugarWearAlarmSnapshot(
-                sensorId = currentReading?.sensorId ?: previous.sensorId,
-                sessionId = currentReading?.sessionId ?: previous.sessionId,
-                alarms = withNotifications.values.sortedBy { SugarWearAlarmDefaults.priority(it.type) },
+                sensorId = canonicalSensorId,
+                sessionId = canonicalSessionId,
+                alarms = (withNotifications.values + previous.alarms.filter { it.type.isSensorLifetime }).sortedBy { SugarWearAlarmDefaults.priority(it.type) },
                 sensorErrorSinceEpochMs = sensorErrorSince,
+                technicalSensorState = updatedTechnicalState,
                 activeProfile = previous.activeProfile,
                 glucoseProfileStartedAtEpochMs = previous.glucoseProfileStartedAtEpochMs,
-            ),
+                lastEvaluatedLiveReadingKey = liveReadingKey ?: previous.lastEvaluatedLiveReadingKey.takeIf { sameSession },
+            )
+        val editor = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
+        editor.putString(KEY_STATE, json.encodeToString(SugarWearAlarmSnapshot.serializer(), nextSnapshot))
+        editor.putString(
+            KEY_NOTICES,
+            json.encodeToString(notices.values.filterNot { it.type.isSensorLifetime }),
         )
-        saveNotices(context, notices.values.toList())
+        // Commit the measurement and episode together before requesting external delivery.
+        if (liveReadingKey == null) {
+            editor.apply()
+        } else if (!editor.commit()) {
+            android.util.Log.e("CgmAlarmCoordinator", "Live alarm state could not be persisted")
+        }
+        for (alarm in newlyActive) {
+            CgmAlarmDelivery.reset(context, alarm.type)
+            CgmAlarmNotifier.show(context, alarm, settings, onlyAlertOnce = false)
+            finishInitialDelivery(context, alarm, nowEpochMs)
+            val rule = settings.ruleFor(alarm.type)
+            if (rule.snoozeEnabled) CgmAlarmRepeatScheduler.schedule(context, alarm.type, rule.snoozeMinutes)
+        }
     }
+
+    private fun finishInitialDelivery(context: Context, alarm: SugarWearAlarmInstance, now: Long) {
+        val snapshot = read(context)
+        val alarms =
+            snapshot.alarms.map {
+                if (it.initialDeliveryPending && cgmAlarmEpisodeKey(it) == cgmAlarmEpisodeKey(alarm)) {
+                    it.copy(initialDeliveryPending = false, lastNotifiedAtEpochMs = now)
+                } else {
+                    it
+                }
+            }
+        save(context, snapshot.copy(alarms = alarms), durable = true)
+    }
+
+    /** Reconciles persisted episodes and returns the next verified sensor deadline. */
+    fun reconcileSensorLifetime(context: Context, now: Long): Long? =
+        synchronized(CgmSensorStateStore.lifecycleLock) {
+            val state = CgmSensorStateStore(context).read()
+            val sensor = state.sensor
+            val session = sensor?.sessionId
+            val snapshot = read(context)
+            val previous = snapshot.alarms.filter { it.type.isSensorLifetime }
+            val current = previous.filter { sensor != null && session != null && it.sensorId == sensor.sensorId && it.sessionId == session }
+            val lifetime = cgmSensorLifetime(state, now)
+            val end = lifetime?.regularEndEpochMs
+            val graceEnd = lifetime?.verifiedGraceEndEpochMs
+            val deadlines =
+                if (end != null && graceEnd != null && state.collectorEnabled && session != null) {
+                    listOf(SugarWearAlarmType.SENSOR_END_24H to end - 86_400_000L, SugarWearAlarmType.SENSOR_GRACE_START to end)
+                } else {
+                    emptyList()
+                }
+            val enabled = CgmAlertPolicyStore.alarmsEnabled(context, now)
+            val additions =
+                deadlines.mapNotNull { (type, deadline) ->
+                    if (!enabled || now < deadline || current.any { it.type == type }) return@mapNotNull null
+                    SugarWearAlarmInstance(
+                        type = type,
+                        state = SugarWearAlarmState.ACTIVE,
+                        sensorId = sensor?.sensorId,
+                        sessionId = session,
+                        conditionFirstMetAtEpochMs = deadline,
+                        triggeredAtEpochMs = deadline,
+                        lastNotifiedAtEpochMs = now,
+                    )
+                }
+            if (current != previous || additions.isNotEmpty()) {
+                save(context, snapshot.copy(alarms = snapshot.alarms.filterNot { it.type.isSensorLifetime } + current + additions))
+                previous.filterNot { it in current }.forEach { CgmAlarmNotifier.cancel(context, it.type) }
+                if (additions.isNotEmpty()) {
+                    val settings = CgmAlarmSettingsStore.readActive(context, now)
+                    additions.forEach { CgmAlarmNotifier.show(context, it, settings, onlyAlertOnce = false) }
+                }
+            }
+            deadlines
+                .filter { (type, deadline) -> deadline > now && current.none { it.type == type } }
+                .minOfOrNull { it.second }
+        }
 
     /** Additional deadlines for the existing monitor, independent of the overview's 16-minute label. */
     fun nextTimedEvaluationAt(context: Context, state: app.sugarlicious.sensor.protocol.CgmPersistedState, now: Long): Long? =
         synchronized(CgmSensorStateStore.lifecycleLock) {
             if (!state.collectorEnabled || !CgmAlertPolicyStore.alarmsEnabled(context, now)) return@synchronized null
-            val reading = state.lastReading ?: return@synchronized null
+            val activeSensor = state.sensor ?: return@synchronized null
+            val sensorId = activeSensor.sensorId
+            val sessionId = activeSensor.sessionId ?: activeSensor.sensorId
+
+            val reading =
+                state.lastReading?.takeIf {
+                    it.sensorId == sensorId &&
+                        it.sessionId == sessionId
+                }
+
             val snapshot = read(context)
-            val sameSession = snapshot.sensorId == reading.sensorId && snapshot.sessionId == reading.sessionId
+            val sameSession = snapshot.sensorId == sensorId && snapshot.sessionId == sessionId
             val configured = CgmAlarmSettingsStore.read(context)
             val settings = configured.forProfile(configured.activeProfile(now).profile)
             val alarmDeadline =
@@ -423,14 +664,29 @@ internal object CgmAlarmCoordinator {
                         if (alarm?.state in setOf(SugarWearAlarmState.ACTIVE, SugarWearAlarmState.ACKNOWLEDGED, SugarWearAlarmState.SNOOZED)) return@mapNotNull null
                         val since =
                             when (type) {
-                                SugarWearAlarmType.SIGNAL_LOSS -> reading.timestampEpochMs
+                                SugarWearAlarmType.SIGNAL_LOSS -> {
+                                    val lastContact =
+                                        listOfNotNull(
+                                            state.correctedLiveContactAt(now),
+                                            snapshot.technicalSensorState?.takeIf { sameSession }?.receivedAtEpochMs,
+                                        ).filter { it in 1L..now }.maxOrNull() ?: return@mapNotNull null
+                                    lastContact
+                                }
                                 SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM -> {
-                                    if (reading.status != CgmReadingStatus.SENSOR_ERROR) return@mapNotNull null
-                                    snapshot.sensorErrorSinceEpochMs.takeIf { sameSession } ?: reading.timestampEpochMs
+                                    val errorSince = snapshot.sensorErrorSinceEpochMs.takeIf { sameSession }
+                                    if (errorSince == null && reading?.status != CgmReadingStatus.SENSOR_ERROR && state.sensor?.state != app.sugarlicious.sensor.protocol.CgmSensorState.ERROR) {
+                                        return@mapNotNull null
+                                    }
+                                    errorSince ?: reading?.timestampEpochMs ?: return@mapNotNull null
                                 }
                                 else -> return@mapNotNull null
                             }
-                        since + rule.durationMinutes * 60_000L
+                        val rawDeadline = since + rule.durationMinutes * 60_000L
+                        if (rawDeadline > now) {
+                            rawDeadline
+                        } else {
+                            now + 1_000L
+                        }
                     }.minOrNull()
             val profileDeadline = configured.schedule.takeIf { configured.scheduleEnabled }?.nextChangeAfter(now)
             listOfNotNull(alarmDeadline, profileDeadline).minOrNull()
@@ -445,7 +701,41 @@ internal object CgmAlarmCoordinator {
         return updated to configured.forProfile(selection.profile)
     }
 
-    private fun read(context: Context): SugarWearAlarmSnapshot =
+    internal fun acceptsSensorError(
+        reading: CgmReading,
+        state: app.sugarlicious.sensor.protocol.CgmPersistedState,
+        technicalState: SugarWearTechnicalSensorState?,
+        nowEpochMs: Long,
+    ): Boolean {
+        val sensor = state.sensor ?: return false
+        val sessionId = sensor.sessionId ?: sensor.sensorId
+        if (
+            reading.status != CgmReadingStatus.SENSOR_ERROR ||
+            reading.sensorId != sensor.sensorId ||
+            reading.sessionId != sessionId ||
+            reading.source != app.sugarlicious.model.DataSourceId.DEXCOM_G7_WATCH ||
+            reading.origin != app.sugarlicious.sensor.protocol.CgmReadingOrigin.LIVE ||
+            reading.timestampEpochMs !in 1L..nowEpochMs ||
+            reading.receivedAtEpochMs !in reading.timestampEpochMs..nowEpochMs
+        ) {
+            return false
+        }
+        val lastValidAt =
+            state.lastReading
+                ?.takeIf {
+                    it.sensorId == sensor.sensorId &&
+                        it.sessionId == sessionId &&
+                        it.status == CgmReadingStatus.VALID &&
+                        it.origin == app.sugarlicious.sensor.protocol.CgmReadingOrigin.LIVE
+                }?.timestampEpochMs ?: 0L
+        val lastTechnicalAt =
+            technicalState
+                ?.takeIf { it.sensorId == sensor.sensorId && it.sessionId == sessionId }
+                ?.stateTimestampEpochMs ?: 0L
+        return reading.timestampEpochMs > maxOf(lastValidAt, lastTechnicalAt)
+    }
+
+    internal fun read(context: Context): SugarWearAlarmSnapshot =
         context.applicationContext
             .getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
             .getString(KEY_STATE, null)
@@ -455,8 +745,9 @@ internal object CgmAlarmCoordinator {
     private fun save(
         context: Context,
         snapshot: SugarWearAlarmSnapshot,
+        durable: Boolean = false,
     ) {
-        context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit {
+        context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit(commit = durable) {
             putString(KEY_STATE, json.encodeToString(SugarWearAlarmSnapshot.serializer(), snapshot))
         }
     }
@@ -476,6 +767,8 @@ internal object CgmAlarmNotifier {
             SugarWearAlarmType.RAPID_FALL -> 7106
             SugarWearAlarmType.SIGNAL_LOSS -> 7107
             SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM -> 7108
+            SugarWearAlarmType.SENSOR_END_24H -> 7110
+            SugarWearAlarmType.SENSOR_GRACE_START -> 7111
             SugarWearAlarmType.TECHNICAL_WARNING -> 7109
         }
 
@@ -484,7 +777,6 @@ internal object CgmAlarmNotifier {
         alarm: SugarWearAlarmInstance,
         settings: SugarWearAlarmSettings,
         onlyAlertOnce: Boolean,
-        reading: CgmReading? = null,
     ) {
         val channelId = channelId(context, alarm.type, settings)
         val episode = cgmAlarmEpisodeKey(alarm)
@@ -496,20 +788,16 @@ internal object CgmAlarmNotifier {
                 android.util.Log.e("CgmAlarmNotifier", "Cannot prepare alarm channels", error)
                 false
             }
+        val destination = Intent(context, CgmWatchActivity::class.java)
         val open =
             PendingIntent.getActivity(
                 context,
                 notificationId(alarm.type),
-                CgmAlarmActivity
-                    .intent(context, alarm.type)
-                    .putExtra("episode", episode)
+                destination
+                    .putExtra(CgmWatchActivity.EXTRA_OPEN_ALARM_EPISODE, episode)
                     .setData("sugarwear:alarm/${android.net.Uri.encode(episode)}".toUri()),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-        val presentationReading =
-            (reading ?: CgmSensorStateStore(context).read().lastReading)?.takeIf {
-                (alarm.sensorId == null || alarm.sensorId == it.sensorId) && (alarm.sessionId == null || alarm.sessionId == it.sessionId)
-            }
         if (!onlyAlertOnce) {
             try {
                 playAlarm(context, alarm.type, settings)
@@ -535,19 +823,27 @@ internal object CgmAlarmNotifier {
         val icon = IconCompat.createWithResource(context, app.sugarlicious.uishared.R.drawable.ic_alert)
         val body =
             when {
+                alarm.type.isSensorLifetime -> requireNotNull(alarm.type.lifetimeDescription)
                 alarm.type == SugarWearAlarmType.TECHNICAL_WARNING -> "Bitte den Systemstatus prüfen."
-                alarm.triggerGlucoseMgDl != null -> "${kotlin.math.round(alarm.triggerGlucoseMgDl).toInt()} mg/dL"
-                else -> cgmAlarmValue(presentationReading)
+                alarm.type.usesGlucoseReading && alarm.triggerGlucoseMgDl?.isFinite() == true -> "${kotlin.math.round(alarm.triggerGlucoseMgDl).toInt()} mg/dL"
+                else -> cgmAlarmTitle(alarm.type)
             }
-        // Supported Wear OS path: a high-importance notification with a one-tap
-        // route to the existing full-bleed Activity. Wear does not support FSI.
+        val alarmColor = color(context, alarm.type)
+        val nowBarTitle =
+            when (alarm.type) {
+                SugarWearAlarmType.LOW, SugarWearAlarmType.URGENT_LOW -> "Tief"
+                SugarWearAlarmType.URGENT_LOW_SOON -> "Bald Tief"
+                SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM -> "Sensorfehler"
+                else -> cgmAlarmTitle(alarm.type)
+            }
+        // The notification body opens the active alarm in the app's glucose tile.
         val builder =
             NotificationCompat
                 .Builder(context, channelId)
-                .setSmallIcon(R.drawable.ic_cgm_notification)
-                .setColor(color(context, alarm.type))
+                .setSmallIcon(if (alarm.type == SugarWearAlarmType.SENSOR_END_24H) R.drawable.ic_sensorend else R.drawable.ic_cgm_notification)
+                .setColor(alarmColor)
                 .setContentTitle(cgmAlarmHeadline(alarm.type))
-                .setContentText(audioAwareBody(context, body, settings))
+                .setContentText(if (alarm.type.isSensorLifetime) body else audioAwareBody(context, body, settings))
                 .setContentIntent(open)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -555,22 +851,63 @@ internal object CgmAlarmNotifier {
                 .setOngoing(true)
                 .setAutoCancel(false)
                 .setOnlyAlertOnce(onlyAlertOnce)
-                .addAction(NotificationCompat.Action.Builder(icon, "Schlummerzeit · ${CgmAlarmDelivery.snoozeMinutes(context, alarm.type)} Min.", open).build())
+        if (alarm.type.isSensorLifetime) {
+            builder
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .addAction(NotificationCompat.Action.Builder(icon, "OK", CgmAlarmDelivery.pending(context, alarm.type, "ack", episode)).build())
+        } else {
+            val snooze =
+                PendingIntent.getActivity(
+                    context,
+                    notificationId(alarm.type),
+                    CgmAlarmActivity
+                        .intent(context, alarm.type)
+                        .putExtra("episode", episode)
+                        .setData(destination.data),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+            builder
+                .addAction(NotificationCompat.Action.Builder(icon, "Schlummerzeit · ${settings.ruleFor(alarm.type).snoozeMinutes} Min.", snooze).build())
                 .addAction(NotificationCompat.Action.Builder(icon, "Stumm", CgmAlarmDelivery.pending(context, alarm.type, "mute", episode)).build())
                 .addAction(NotificationCompat.Action.Builder(icon, "Vibrieren", CgmAlarmDelivery.pending(context, alarm.type, "vibrate", episode)).build())
-        // The system-owned ongoing chip is reachable on the watch face/launcher.
-        // Its lifecycle is tied to this episode's notification (ACK/snooze/cancel).
-        // OngoingActivity is optional UI. Its failure cannot suppress the
-        // underlying notification or corrupt the persisted alarm episode.
-        try {
-            OngoingActivity
-                .Builder(context, notificationId(alarm.type), builder)
-                .setStaticIcon(R.drawable.ic_cgm_notification)
-                .setTouchIntent(open)
-                .build()
-                .apply(context)
-        } catch (error: RuntimeException) {
-            android.util.Log.w("CgmAlarmNotifier", "Wear ongoing indicator unavailable", error)
+        }
+        val usesSamsungNowBar = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+        if (usesSamsungNowBar) {
+            val card =
+                Bundle().apply {
+                    putInt("type", 1)
+                    putString("cardContents", nowBarTitle)
+                    putString("expandPrimaryInfo", nowBarTitle)
+                    putString("expandSecondaryInfo", body)
+                    putParcelable("cardIconLeft", Icon.createWithResource(context, app.sugarlicious.uishared.R.drawable.ic_sugarwear_filled))
+                    putInt("cardColorStart", alarmColor)
+                    putInt("cardColorEnd", alarmColor)
+                }
+            // One UI Watch chooses the uncolored Wear OS chip when the notification contains both cards.
+            builder.extras.putBundle(
+                "customDisplayBundle",
+                Bundle().apply {
+                    putBoolean("enableNowBar", true)
+                    putBundle("nowBarData", card)
+                },
+            )
+        } else {
+            try {
+                OngoingActivity
+                    .Builder(context, notificationId(alarm.type), builder)
+                    .setStaticIcon(app.sugarlicious.uishared.R.drawable.ic_sugarwear_filled)
+                    .setStatus(
+                        Status
+                            .Builder()
+                            .addTemplate("#alarm#")
+                            .addPart("alarm", Status.TextPart(nowBarTitle))
+                            .build(),
+                    ).setTouchIntent(open)
+                    .build()
+                    .apply(context)
+            } catch (error: RuntimeException) {
+                android.util.Log.w("CgmAlarmNotifier", "Wear ongoing indicator unavailable", error)
+            }
         }
         try {
             notifications.notify(notificationId(alarm.type), builder.build())
@@ -641,7 +978,7 @@ internal object CgmAlarmNotifier {
         val mode = if (test) null else CgmAlarmDelivery.mode(context, type)
         val rule = settings.ruleFor(type)
         val allowSound = !settings.globalMuteAll && !settings.globalVibrateOnly && rule.deliveryMode != SugarWearAlertDeliveryMode.VIBRATE
-        if (allowSound && mode == null) CgmAlarmAudioService.play(context, type, test)
+        if (allowSound && mode == null) CgmAlarmAudioService.play(context, type, settings.soundLevelFor(type), test)
         val allowVibration = !settings.globalMuteAll && mode != "mute"
         if (allowVibration && (settings.globalVibrateOnly || rule.deliveryMode == SugarWearAlertDeliveryMode.VIBRATE || mode == "vibrate")) {
             context.getSystemService(android.os.Vibrator::class.java)?.vibrate(
@@ -680,7 +1017,19 @@ internal object CgmAlarmNotifier {
 
     private fun color(context: Context, type: SugarWearAlarmType): Int =
         CgmAppearanceStore(context).load().argb(
-            if (type in setOf(SugarWearAlarmType.HIGH, SugarWearAlarmType.RAPID_RISE)) CgmAppearanceRole.GLUCOSE_HIGH else CgmAppearanceRole.GLUCOSE_LOW,
+            when (type) {
+                SugarWearAlarmType.HIGH, SugarWearAlarmType.RAPID_RISE, SugarWearAlarmType.SENSOR_END_24H -> CgmAppearanceRole.GLUCOSE_HIGH
+                SugarWearAlarmType.LOW,
+                SugarWearAlarmType.URGENT_LOW,
+                SugarWearAlarmType.URGENT_LOW_SOON,
+                SugarWearAlarmType.RAPID_FALL,
+                -> CgmAppearanceRole.GLUCOSE_LOW
+                SugarWearAlarmType.SIGNAL_LOSS,
+                SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM,
+                SugarWearAlarmType.TECHNICAL_WARNING,
+                SugarWearAlarmType.SENSOR_GRACE_START,
+                -> CgmAppearanceRole.GLUCOSE_ERROR
+            },
         )
 
     internal fun channelId(
@@ -722,6 +1071,7 @@ internal fun cgmAlarmSoundName(type: SugarWearAlarmType): String =
         SugarWearAlarmType.RAPID_FALL -> "Fall Rate"
         SugarWearAlarmType.SIGNAL_LOSS -> "Signal Loss"
         SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM -> "Sensorfehler-Beep"
+        SugarWearAlarmType.SENSOR_END_24H, SugarWearAlarmType.SENSOR_GRACE_START -> "Systemhinweis"
         SugarWearAlarmType.TECHNICAL_WARNING -> "Beep"
     }
 

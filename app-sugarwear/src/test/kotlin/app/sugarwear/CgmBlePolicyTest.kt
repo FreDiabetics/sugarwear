@@ -10,13 +10,69 @@ import app.sugarlicious.sensor.protocol.CollectorCycleClassification
 import app.sugarlicious.sensor.protocol.CollectorCycleTiming
 import app.sugarlicious.sensor.protocol.CollectorDiagnosticAttempt
 import app.sugarlicious.sensor.protocol.DirectConnectResult
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.UUID
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class CgmBlePolicyTest {
+    @Test fun `exhausted 133 recovery requires a fresh advertisement and remaining connection budget`() =
+        runTest {
+            var scans = 0
+            val windowDeadline = testScheduler.currentTime + 40_000L
+            val result =
+                probeCgmGatt133SameWindow(windowDeadline, { testScheduler.currentTime }) {
+                    scans++
+                    assertTrue(it in 1L..6_000L)
+                    true
+                }
+            assertEquals(CgmGatt133ExtraOutcome.STARTED, result)
+            assertEquals(1, scans)
+        }
+
+    @Test fun `133 recovery without a new advertisement does not connect`() =
+        runTest {
+            val result = probeCgmGatt133SameWindow(40_000L, { testScheduler.currentTime }) { false }
+            assertEquals(CgmGatt133ExtraOutcome.NO_FRESH_ADVERTISEMENT, result)
+        }
+
+    @Test fun `expired 133 retry budget skips the recovery scan`() =
+        runTest {
+            val result =
+                probeCgmGatt133SameWindow(20_000L, { testScheduler.currentTime }) {
+                    error("a scan would rely on time reserved for the connection")
+                }
+            assertEquals(CgmGatt133ExtraOutcome.BUDGET_EXPIRED, result)
+        }
+
+    @Test fun `absent bond recovery is bounded and handles a fresh setup without a recorded peer`() {
+        val address = "AA:BB:CC:DD:EE:FF"
+        assertTrue(shouldRetryAbsentCgmBond(address, address.lowercase(), BluetoothDevice.BOND_NONE, "G7-AUTH-211", false))
+        assertFalse(shouldRetryAbsentCgmBond(address, address, BluetoothDevice.BOND_NONE, "G7-AUTH-211", true))
+        assertTrue(shouldRetryAbsentCgmBond(null, address, BluetoothDevice.BOND_NONE, "G7-AUTH-211", false))
+        assertFalse(shouldRetryAbsentCgmBond(null, address, BluetoothDevice.BOND_NONE, "G7-AUTH-211", true))
+        assertFalse(shouldRetryAbsentCgmBond(null, null, BluetoothDevice.BOND_NONE, "G7-AUTH-211", false))
+        assertFalse(shouldRetryAbsentCgmBond(address, "AA:BB:CC:DD:EE:00", BluetoothDevice.BOND_NONE, "G7-AUTH-211", false))
+        assertFalse(shouldRetryAbsentCgmBond(address, address, null, "G7-AUTH-211", false))
+        assertFalse(shouldRetryAbsentCgmBond(address, address, BluetoothDevice.BOND_BONDED, "G7-AUTH-211", false))
+        assertFalse(shouldRetryAbsentCgmBond(address, address, BluetoothDevice.BOND_BONDING, "G7-AUTH-211", false))
+        assertFalse(shouldRetryAbsentCgmBond(address, address, BluetoothDevice.BOND_NONE, "G7-AUTH-MISMATCH", false))
+    }
+
+    @Test fun `manual unpair instruction is conditional on confirmed existing bond`() {
+        assertTrue(cgmBondRepairFailureMessage(BluetoothDevice.BOND_BONDED).contains("entkoppeln"))
+        assertFalse(cgmBondRepairFailureMessage(BluetoothDevice.BOND_NONE).contains("entkoppeln"))
+        assertFalse(cgmBondRepairFailureMessage(BluetoothDevice.BOND_BONDING).contains("entkoppeln"))
+        assertFalse(cgmBondRepairFailureMessage(null).contains("entkoppeln"))
+        assertFalse(cgmAuthenticationRejectionMessage(BluetoothDevice.BOND_NONE).contains("entkoppeln"))
+        assertFalse(cgmAuthenticationRejectionMessage(null).contains("entkoppeln"))
+    }
+
     @Test fun `interrupted initial bond searches across next sensor window within remaining budget`() {
         val sensor = CgmSensor("setup", deviceAddress = "AA:BB:CC:DD:EE:FF")
         val remaining = 12L * 60_000L
@@ -85,6 +141,16 @@ class CgmBlePolicyTest {
         assertFalse(shouldResumeCgmPairing(key, BluetoothDevice.BOND_BONDING))
         assertFalse(shouldResumeCgmPairing(key, BluetoothDevice.BOND_BONDED))
         assertFalse(shouldResumeCgmPairing(null, BluetoothDevice.BOND_NONE))
+    }
+
+    @Test fun `gatt disconnect or auth error never removes platform bond`() {
+        assertFalse(shouldUseFallbackDiscovery(CgmReconnectStrategy.KNOWN_ADDRESS_DIRECT, "AA:BB:CC:DD:EE:FF", fallbackUsed = true, recoverable = true))
+    }
+
+    @Test fun `unconfirmed candidate address is not saved as confirmed sensor identity`() {
+        val unconfirmedState = CgmPersistedState(sensor = CgmSensor("s1"), unconfirmedCandidateAddress = "AA:BB:CC:DD:EE:FF")
+        assertFalse(hasEstablishedCgmSensorSession(unconfirmedState))
+        assertNull(unconfirmedState.sensor?.deviceAddress)
     }
 
     @Test fun `authenticated address anchors an addressless sensor change`() {

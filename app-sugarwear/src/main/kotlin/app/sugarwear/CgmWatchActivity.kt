@@ -1,6 +1,7 @@
 package app.sugarwear
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -12,6 +13,7 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -26,7 +28,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.edit
+import androidx.core.view.isEmpty
+import androidx.core.view.isNotEmpty
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import app.sugarlicious.model.CgmQuality
 import app.sugarlicious.model.CgmRangeClass
 import app.sugarlicious.model.GlucoseTrendSizing
@@ -40,9 +45,26 @@ import app.sugarlicious.model.wearGlucoseCardPresentation
 import app.sugarlicious.sensor.protocol.CgmPersistedState
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
+import app.sugarlicious.sensor.protocol.CgmSensorState
 import app.sugarlicious.uishared.TrendDrawableResources
 import app.sugarlicious.uishared.centerOnGlucoseMetadata
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+
+internal fun cgmGraphMaximumSettingsButton(context: Context, action: () -> Unit): Button =
+    Button(context).apply {
+        background = null
+        stateListAnimator = null
+        text = ""
+        contentDescription = context.getString(R.string.cgm_graph_quick_settings_title)
+        tag = "graph-maximum-settings"
+        isFocusable = true
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        setPadding(0, 0, 0, 0)
+        setOnClickListener { action() }
+    }
 
 internal fun nextDirectGraphHours(current: Int): Int {
     val options = CgmDirectToWatchSettingsStore.HOUR_OPTIONS
@@ -70,8 +92,10 @@ class CgmWatchActivity : ComponentActivity() {
             refreshScreen()
         }
     private val overviewModel by viewModels<CollectorViewModel>()
+    private val graphAlarmSettings by viewModels<CgmSettingsAccessViewModel>()
+    private var graphSettingsDialog: android.app.Dialog? = null
     private val sensorStatusModel by viewModels<CgmSystemStatusViewModel>()
-    private val screenHost by lazy { FrameLayout(this) }
+    private val screenHost by lazy { FrameLayout(this).apply { setBackgroundColor(Color.BLACK) } }
     private var overviewState = CgmOverviewState()
     private val systemBackCallback = android.window.OnBackInvokedCallback { handleSystemBack() }
     private val appearanceStore by lazy { CgmAppearanceStore(this) }
@@ -128,11 +152,13 @@ class CgmWatchActivity : ComponentActivity() {
     private lateinit var statusHost: LinearLayout
     private var stopRequested = false
     private var renderedTileMode: CgmGlucoseTileMode? = null
-    private val pairingTileSize = CgmPairingTileSize()
     private lateinit var glucoseHost: LinearLayout
     private lateinit var graphHost: LinearLayout
+    private var fingersticks = emptyList<FingerstickEntry>()
+    private var fingerstickLoad: kotlinx.coroutines.Job? = null
     private lateinit var graphView: CgmCollectorGraphView
     private lateinit var graphPeriodPill: TextView
+    private var revealAlarmTile = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -159,6 +185,7 @@ class CgmWatchActivity : ComponentActivity() {
         restoredStep?.let { pairingModel.open(it) }
         stopRequested = savedInstanceState?.getBoolean("offer_stop", false) == true
         consumePairingIntent()
+        revealAlarmTile = intent.hasExtra(EXTRA_OPEN_ALARM_EPISODE)
         if (setup.getBoolean("productAccessReview", false)) {
             setup.edit { remove("productAccessReview") }
             val access = CgmSystemAccess.snapshot(this)
@@ -187,13 +214,14 @@ class CgmWatchActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         consumePairingIntent()
+        revealAlarmTile = intent.hasExtra(EXTRA_OPEN_ALARM_EPISODE)
         refreshScreen()
     }
 
     private fun consumePairingIntent() {
         if (intent?.getBooleanExtra(EXTRA_SENSOR_UNLINKED, false) == true) {
             intent.removeExtra(EXTRA_SENSOR_UNLINKED)
-            if (!hasCgmSensorAssociation(CgmSensorStateStore(this).read())) stopRequested = true
+            stopRequested = false
         }
         if (intent?.getBooleanExtra(EXTRA_OPEN_PAIRING, false) == true) {
             intent.removeExtra(EXTRA_OPEN_PAIRING)
@@ -209,6 +237,22 @@ class CgmWatchActivity : ComponentActivity() {
         // repairs settings after that package was reinstalled while SugarWear data stayed intact.
         directSettings.sync()
         refreshScreen()
+        fingerstickLoad?.cancel()
+        fingerstickLoad =
+            lifecycleScope.launch {
+                val entries =
+                    try {
+                        withContext(Dispatchers.IO) {
+                            val since = cgmCollectorGraphWindow(System.currentTimeMillis(), CgmDirectToWatchSettingsStore.HOUR_OPTIONS.max()).startEpochMs
+                            FingerstickJournal(applicationContext).use { it.entries(since) }
+                        }
+                    } catch (error: android.database.SQLException) {
+                        android.util.Log.w("SugarWear", "Unable to load fingerstick graph markers", error)
+                        return@launch
+                    }
+                fingersticks = entries
+                if (::graphView.isInitialized) graphView.setFingersticks(entries)
+            }
     }
 
     override fun onPause() {
@@ -218,26 +262,40 @@ class CgmWatchActivity : ComponentActivity() {
     }
 
     private fun showScreen(view: View) {
+        (view.parent as? ViewGroup)?.removeView(view)
         screenHost.removeAllViews()
-        screenHost.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        screenHost.addView(view, FrameLayout.LayoutParams(-1, -1))
     }
 
     private fun refreshScreen() {
-        val palette = appearanceStore.load()
         val state =
             overviewState.snapshot?.persisted ?: if (pairingStep != null) {
                 CgmPersistedState()
             } else {
                 screenBuilt = false
-                showScreen(
-                    label(if (overviewState.failed) "Anzeigedaten konnten nicht geladen werden. Zum Wiederholen tippen." else "Daten werden geladen", 13f, palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY)).apply {
-                        if (overviewState.failed) setOnClickListener { overviewModel.retry() }
-                    },
-                )
+                if (overviewState.failed) {
+                    val palette = appearanceStore.load()
+                    showScreen(
+                        label("Anzeigedaten konnten nicht geladen werden. Zum Wiederholen tippen.", 13f, palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY)).apply {
+                            setOnClickListener { overviewModel.retry() }
+                        },
+                    )
+                } else if (screenHost.isNotEmpty()) {
+                    screenHost.removeAllViews()
+                }
                 return
             }
+        val palette = appearanceStore.load()
         pairingModel.sensorChanged(state)
         if (!screenBuilt || palette != activePalette) buildScreen(palette) else refreshLiveContent()
+        if (revealAlarmTile && screenBuilt) {
+            revealAlarmTile = false
+            glucoseHost.post {
+                val bounds = android.graphics.Rect(0, 0, glucoseHost.width, glucoseHost.height)
+                scrollView.offsetDescendantRectToMyCoords(glucoseHost, bounds)
+                scrollView.scrollTo(0, bounds.top)
+            }
+        }
     }
 
     private fun renderPairingTile(
@@ -247,31 +305,35 @@ class CgmWatchActivity : ComponentActivity() {
         activePalette = palette
         val background = palette.argb(CgmAppearanceRole.MENU_BACKGROUND)
         applyCgmSystemChrome(window, background)
-        val content =
-            CgmPairingTileLayout(this, pairingTileSize).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                setPadding(12.dp, 12.dp, 12.dp, 16.dp)
-                tag = "glucose-tile-pairing"
-                this.background = rounded(palette.argb(CgmAppearanceRole.MENU_SURFACE), Color.TRANSPARENT, WearGlucoseCardStyle.CARD_RADIUS_DP)
-            }
+        val content = CgmPairingTileLayout(this)
         val step = pairingStep ?: CgmPairingScreenStep.ENTER_CODE
         val pairingFailed = pairingBondAccessFailure != null || isTerminalCgmPairingFailure(state, pairingStartedAtEpochMs, System.currentTimeMillis())
-        val progress = cgmPairingProgress(state, pairingStartedAtEpochMs, pairingStartInFlight, pairingBondAccessInFlight, pairingBondAccessFailure)
+        val progress = cgmPairingProgress(state, pairingStartedAtEpochMs, pairingStartInFlight, pairingAccessPending || pairingBondAccessInFlight, pairingBondAccessFailure, overviewPairing = true)
         val accessMessage =
             when {
-                pairingAccessPending -> "Bluetooth-Berechtigung wird benötigt. Bitte die Systemfreigabe bestätigen."
                 state.collectorEnabled && overviewState.snapshot?.bluetoothPermission == false -> "Bluetooth-Berechtigung fehlt. Bitte Geräte in der Nähe für SugarWear erlauben."
                 state.collectorEnabled && overviewState.snapshot?.bluetoothEnabled == false -> "Bluetooth deaktiviert! Bitte Bluetooth in den Systemeinstellungen aktivieren."
                 else -> null
             }
         renderedPairingProgress = progress
         renderedPairingRadio = overviewState.snapshot?.bluetoothPermission to overviewState.snapshot?.bluetoothEnabled
+        if (step == CgmPairingScreenStep.CONNECTED) {
+            content.addView(
+                ImageView(this).apply {
+                    setImageResource(R.drawable.ic_success_check)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },
+                LinearLayout.LayoutParams(26.dp, 26.dp).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    bottomMargin = 6.dp
+                },
+            )
+        }
         content.addView(
             label(
                 when (step) {
-                    CgmPairingScreenStep.ENTER_CODE -> "Sensor verbinden"
-                    CgmPairingScreenStep.CONNECTING -> "Sensor verbinden"
+                    CgmPairingScreenStep.ENTER_CODE -> "Sensorcode eingeben"
+                    CgmPairingScreenStep.CONNECTING -> if (pairingFailed) "Verbindung fehlgeschlagen" else accessMessage ?: progress.message
                     CgmPairingScreenStep.CONNECTED -> "Sensor verbunden"
                 },
                 15f,
@@ -279,56 +341,29 @@ class CgmWatchActivity : ComponentActivity() {
                 true,
             ).apply {
                 gravity = Gravity.CENTER
-                maxLines = 2
+                if (step == CgmPairingScreenStep.CONNECTING) {
+                    tag = "pairing-progress-status"
+                    setPadding(0, 0, 0, PAIRING_PROGRESS_GAP_DP.dp)
+                }
             },
         )
-        if (step == CgmPairingScreenStep.CONNECTING || step == CgmPairingScreenStep.CONNECTED) {
+        if (step == CgmPairingScreenStep.CONNECTING) {
             content.addView(
-                CgmSensorConnectionProgressView(this, palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY), palette.argb(if (pairingFailed) CgmAppearanceRole.GLUCOSE_ERROR else CgmAppearanceRole.MENU_PRIMARY), !pairingFailed && step == CgmPairingScreenStep.CONNECTING && progress.animate, 28),
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    topMargin = 10.dp
-                    gravity = Gravity.CENTER_HORIZONTAL
-                },
-            )
-            content.addView(
-                label(
-                    if (step ==
-                        CgmPairingScreenStep.CONNECTED
-                    ) {
-                        "Sensor erfolgreich verbunden"
-                    } else {
-                        accessMessage ?: progress.message
-                    },
-                    16f,
+                CgmSensorConnectionProgressView(
+                    this,
                     palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
-                    true,
-                ).apply {
-                    gravity = Gravity.CENTER
-                    setPadding(4.dp, 9.dp, 4.dp, 6.dp)
-                },
+                    palette.argb(if (pairingFailed) CgmAppearanceRole.GLUCOSE_ERROR else CgmAppearanceRole.MENU_PRIMARY),
+                    !pairingFailed && progress.animate,
+                    28,
+                ),
             )
-            if (step == CgmPairingScreenStep.CONNECTING) {
-                (pairingCodeDraft.takeIf { it.length == 4 } ?: overviewState.snapshot?.pairingCode)?.let { content.addView(connectionCodeLabel(it, palette)) }
-            }
-            if (step == CgmPairingScreenStep.CONNECTED) {
-                content.addView(
-                    ImageView(this).apply {
-                        setImageResource(R.drawable.ic_success_check)
-                        contentDescription = "Sensor erfolgreich verbunden"
-                    },
-                    LinearLayout.LayoutParams(32.dp, 32.dp).apply {
-                        gravity = Gravity.CENTER_HORIZONTAL
-                        bottomMargin = 6.dp
-                    },
-                )
-            }
-            if (step == CgmPairingScreenStep.CONNECTING && pairingFailed) {
+            if (pairingFailed) {
                 content.addView(
                     ImageView(this).apply {
                         setImageResource(R.drawable.ic_pairing_error)
                         contentDescription = "Sensorverbindung fehlgeschlagen"
                     },
-                    LinearLayout.LayoutParams(52.dp, 52.dp).apply {
+                    LinearLayout.LayoutParams(30.dp, 30.dp).apply {
                         gravity = Gravity.CENTER_HORIZONTAL
                         bottomMargin = 4.dp
                     },
@@ -341,69 +376,53 @@ class CgmWatchActivity : ComponentActivity() {
                         true,
                     ).apply {
                         gravity = Gravity.CENTER
-                        setPadding(4.dp, 10.dp, 4.dp, 0)
+                        setPadding(4.dp, 4.dp, 4.dp, 0)
                     },
                 )
+            } else if (accessMessage == null) {
                 content.addView(
-                    pill("Erneut versuchen") {
+                    label(
+                        "Der Sensor wird anhand des Kopplungscodes gesucht.",
+                        12f,
+                        palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY),
+                    ).apply {
+                        setPadding(4.dp, PAIRING_PROGRESS_GAP_DP.dp, 4.dp, 0)
+                    },
+                )
+            }
+            (pairingCodeDraft.takeIf { it.length == 4 } ?: overviewState.snapshot?.pairingCode)?.let { code ->
+                content.addView(connectionCodeLabel(code, Color.WHITE))
+            }
+            if (pairingFailed) {
+                content.addView(
+                    pairingPill("Erneut versuchen") {
                         pairingModel.retry()
                         refreshScreen()
-                    },
-                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        topMargin = 5.dp
-                        gravity = Gravity.CENTER_HORIZONTAL
-                    },
+                    }.apply { isEnabled = !pairingModel.state.value.unlinkInFlight && !pairingStartInFlight },
                 )
             }
-            if (step == CgmPairingScreenStep.CONNECTING) {
-                content.addView(
-                    pill("Sensorcode korrigieren") {
-                        companionBondAccess.cancel()
+            content.addView(
+                pairingPill("Zurück") {
+                    if (pairingAccessPending) {
+                        pairingModel.cancelPendingAccess()
+                    } else {
                         pairingModel.correctCode()
-                        refreshScreen()
-                    },
-                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        topMargin = 6.dp
-                        gravity = Gravity.CENTER_HORIZONTAL
-                    },
-                )
-                content.addView(
-                    pill("Zurück") {
-                        if (pairingAccessPending) {
-                            pairingModel.cancelPendingAccess()
-                            companionBondAccess.cancel()
-                            refreshScreen()
-                        } else {
-                            performSensorUnlink(closePairing = true)
-                        }
-                    },
-                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        topMargin = 6.dp
-                        gravity = Gravity.CENTER_HORIZONTAL
-                    },
-                )
-            }
-        } else {
+                    }
+                    companionBondAccess.cancel()
+                    refreshScreen()
+                }.apply { isEnabled = !pairingModel.state.value.unlinkInFlight },
+            )
+        } else if (step == CgmPairingScreenStep.ENTER_CODE) {
             content.addView(
                 ImageView(this).apply {
                     setImageResource(R.drawable.ic_sensor_outline)
                     setColorFilter(palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY), PorterDuff.Mode.SRC_IN)
-                    contentDescription = "Sensor verbinden"
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 },
-                LinearLayout.LayoutParams(42.dp, 42.dp).apply {
+                LinearLayout.LayoutParams(28.dp, 28.dp).apply {
                     gravity = Gravity.CENTER_HORIZONTAL
-                    topMargin = 6.dp
-                },
-            )
-            content.addView(
-                label(
-                    "Sensorcode eingeben",
-                    13f,
-                    palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY),
-                ).apply {
-                    gravity = Gravity.CENTER
-                    setPadding(0, 4.dp, 0, 3.dp)
-                    maxLines = 1
+                    topMargin = PAIRING_CODE_OUTER_GAP_DP.dp
+                    bottomMargin = PAIRING_CODE_ICON_GAP_DP.dp
                 },
             )
             pairingFailureMessage?.let { message ->
@@ -413,6 +432,11 @@ class CgmWatchActivity : ComponentActivity() {
                 EditText(this).apply {
                     hint = "0000"
                     inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                    isSingleLine = true
+                    maxLines = 1
+                    includeFontPadding = false
+                    minHeight = 0
+                    minimumHeight = 0
                     filters = arrayOf(android.text.InputFilter.LengthFilter(4))
                     gravity = Gravity.CENTER
                     textSize = 24f
@@ -447,36 +471,39 @@ class CgmWatchActivity : ComponentActivity() {
                     )
                     contentDescription = "Vierstelliger G7 Verbindungscode"
                 }
-            content.addView(code, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 44.dp).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            content.addView(code, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 28.dp).apply { gravity = Gravity.CENTER_HORIZONTAL })
             content.addView(
-                pill("Verbinden") {
+                pairingPill("Verbinden") {
                     val entered = code.text?.toString().orEmpty()
                     if (!canStartCgmPairing(pairingStep, pairingStartInFlight, entered)) {
-                        if (pairingStartInFlight) return@pill
+                        if (pairingStartInFlight) return@pairingPill
                         code.error = "Bitte genau vier Ziffern eingeben"
-                        return@pill
+                        return@pairingPill
                     }
                     code.isEnabled = false
                     pairingModel.start(entered)
                     refreshScreen()
-                },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    topMargin = 7.dp
-                    gravity = Gravity.CENTER_HORIZONTAL
+                }.apply {
+                    (layoutParams as LinearLayout.LayoutParams).topMargin = PAIRING_CODE_OUTER_GAP_DP.dp
                 },
             )
         }
 
         if (step == CgmPairingScreenStep.ENTER_CODE) {
             content.addView(
-                pill("Zurück") {
+                pairingPill("Zurück") {
                     pairingModel.close()
                     refreshScreen()
                 },
             )
         }
         renderedPairingStep = step
-        glucoseHost.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        glucoseHost.addView(
+            content.viewport().apply {
+                tag = "glucose-tile-pairing"
+                this.background = rounded(palette.argb(CgmAppearanceRole.MENU_SURFACE), Color.TRANSPARENT, WearGlucoseCardStyle.CARD_RADIUS_DP)
+            },
+        )
     }
 
     private fun buildScreen(palette: CgmAppearancePalette) {
@@ -501,24 +528,8 @@ class CgmWatchActivity : ComponentActivity() {
             }
         content.addView(glucoseHost, cardParams(top = 4))
         graphHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        content.addView(graphHost, cardParams(top = 18))
+        content.addView(graphHost, cardParams(top = 8))
         content.addView(header())
-
-        content.addView(
-            android.widget.Button(this).apply {
-                app.sugarlicious.uishared.WearOverviewSettingsButton.apply(
-                    this,
-                    R.drawable.ic_settings,
-                    palette.argb(CgmAppearanceRole.MENU_SURFACE),
-                    palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
-                )
-                setOnClickListener { startActivity(Intent(this@CgmWatchActivity, CgmSettingsActivity::class.java)) }
-            },
-            cardParams(top = 12).apply {
-                marginStart = 6.dp
-                marginEnd = 6.dp
-            },
-        )
         scrollView =
             CgmEdgeFadeScrollView(this)
                 .apply {
@@ -544,33 +555,56 @@ class CgmWatchActivity : ComponentActivity() {
             addView(statusHost)
         }
 
+    private fun lifetimeAlarmCard(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette): View =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            tag = "glucose-tile-alarm"
+            minimumHeight = WearGlucoseCardStyle.CARD_HEIGHT_DP.dp
+            setPadding(16.dp, 14.dp, 16.dp, 12.dp)
+            background =
+                rounded(
+                    palette.argb(CgmAppearanceRole.MENU_SURFACE),
+                    palette.argb(CgmAppearanceRole.MENU_BORDER),
+                    WearGlucoseCardStyle.CARD_RADIUS_DP,
+                )
+            if (alarm.type == SugarWearAlarmType.SENSOR_END_24H) {
+                addView(
+                    cgmNoticeIcon(this@CgmWatchActivity, R.drawable.ic_sensorend),
+                    LinearLayout.LayoutParams(CGM_NOTICE_ICON_SIZE_DP.dp, CGM_NOTICE_ICON_SIZE_DP.dp),
+                )
+            }
+            addView(
+                label(alarm.type.titleGerman, 18f, palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true).apply {
+                    gravity = Gravity.CENTER
+                },
+            )
+            addView(
+                label(requireNotNull(alarm.type.lifetimeDescription), 12f, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY)).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, 4.dp, 0, 6.dp)
+                },
+            )
+            addView(
+                pill("OK") {
+                    CgmAlarmCoordinator.acknowledgeEpisode(this@CgmWatchActivity, alarm)
+                    overviewModel.retry()
+                },
+            )
+        }
+
     private fun buildAlarmCard(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette): View {
-        val persisted = overviewState.snapshot?.persisted ?: CgmPersistedState()
-        val reading =
-            persisted.lastReading?.takeIf {
-                (alarm.sensorId == null || alarm.sensorId == it.sensorId) &&
-                    (alarm.sessionId == null || alarm.sessionId == it.sessionId) &&
-                    cgmReadingBelongsToSession(persisted, it) &&
-                    it.status == CgmReadingStatus.VALID &&
-                    !it.displayOnly &&
-                    it.glucoseMgDl.isFinite() &&
-                    overviewState.now - it.timestampEpochMs in 0 until CGM_SIGNAL_LOSS_AFTER_MS
-            }
+        val trigger = alarm.triggerGlucoseMgDl?.takeIf(Double::isFinite)
         val thresholds = CgmGraphColorStore(this).readThresholds()
-        val role =
-            when (reading?.let { thresholds.classify(it.glucoseMgDl) }) {
-                CgmRangeClass.VERY_HIGH, CgmRangeClass.HIGH -> CgmAppearanceRole.GLUCOSE_HIGH
-                CgmRangeClass.VERY_LOW, CgmRangeClass.LOW -> CgmAppearanceRole.GLUCOSE_LOW
-                CgmRangeClass.IN_RANGE -> CgmAppearanceRole.GLUCOSE_IN_RANGE
-                null -> CgmAppearanceRole.GLUCOSE_NO_SOURCE
-            }
+        val role = cgmAlarmColorRole(alarm.type, trigger?.let(thresholds::classify))
         return CgmAlarmFullBleedView(
             this,
             cgmAlarmArtwork(alarm.type) ?: CgmAlarmArtwork.SENSOR_ERROR,
-            reading,
-            palette.argb(role),
-            appearanceStore.trendArrowStyle().renderSpec(),
+            glucoseColor = palette.argb(role),
+            trendStyle = appearanceStore.trendArrowStyle().renderSpec(),
             mode = CgmAlarmContentMode.IN_GLUCOSE_TILE,
+            frozenGlucoseMgDl = trigger,
+            frozenTrend = alarm.triggerTrend?.let { name -> Trend.entries.firstOrNull { it.name == name } },
             titleOverride = if (alarm.type == SugarWearAlarmType.TECHNICAL_WARNING) cgmAlarmHeadline(alarm.type) else null,
             onAcknowledge = {
                 CgmAlarmCoordinator.acknowledgeEpisode(this, alarm)
@@ -584,8 +618,8 @@ class CgmWatchActivity : ComponentActivity() {
         }
     }
 
-    private fun connectionCodeLabel(code: String, palette: CgmAppearancePalette) =
-        label(code, 24f, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY), true).apply {
+    private fun connectionCodeLabel(code: String, color: Int) =
+        label(code, 24f, color, true).apply {
             gravity = Gravity.CENTER
             tag = "connection-sensor-code"
             setPadding(0, 6.dp, 0, 6.dp)
@@ -601,7 +635,7 @@ class CgmWatchActivity : ComponentActivity() {
     }
 
     private fun glucoseTile(
-        transition: CgmUiSensorTransition?,
+        snapshot: CgmOverviewSnapshot,
         warningText: String?,
         palette: CgmAppearancePalette,
     ): LinearLayout {
@@ -624,11 +658,13 @@ class CgmWatchActivity : ComponentActivity() {
                     )
             }
 
-        val now = overviewState.now
-        val persisted = overviewState.snapshot?.persisted ?: CgmPersistedState()
-        val bluetoothPermission = overviewState.snapshot?.bluetoothPermission == true
-        val bluetoothEnabled = overviewState.snapshot?.bluetoothEnabled == true
-        val display = cgmOverviewPresentation(persisted, overviewState.snapshot?.credentialsPresent == true, transition, now, bluetoothEnabled, bluetoothPermission, overviewState.snapshot?.lastValidReading)
+        val transition = snapshot.transition
+        val now = if (overviewState.now > 0L) overviewState.now else System.currentTimeMillis()
+        val persisted = snapshot.persisted
+        val credentialsPresent = snapshot.credentialsPresent
+        val bluetoothPermission = snapshot.bluetoothPermission
+        val bluetoothEnabled = snapshot.bluetoothEnabled
+        val display = cgmOverviewPresentation(persisted, credentialsPresent, transition, now, bluetoothEnabled, bluetoothPermission, snapshot.lastValidReading)
         val isPaused = display.mode == CgmOverviewMode.PAUSED
         val noActiveSensor = display.mode == CgmOverviewMode.NO_SENSOR
         val isResumeInFlight = display.mode == CgmOverviewMode.CONNECTING
@@ -673,9 +709,9 @@ class CgmWatchActivity : ComponentActivity() {
                     titleText = "Datenempfang pausiert"
                 }
                 noActiveSensor -> {
-                    iconRes = R.drawable.ic_artwork_low
+                    iconRes = R.drawable.ic_status_no_active_sensor
                     iconTint = null
-                    titleText = "Kein aktiver Sensor verbunden"
+                    titleText = "Kein Sensor\nverbunden"
                 }
                 else -> {
                     iconRes = app.sugarlicious.uishared.R.drawable.ic_alert
@@ -689,31 +725,17 @@ class CgmWatchActivity : ComponentActivity() {
                 }
             }
 
-            val statusIconLayout = cgmStatusIconLayout(iconRes)
-            val iconDensity = resources.displayMetrics.density * if (iconRes == R.drawable.ic_status_bluetooth) 0.65f else 1f
-            val fallbackIconSize = if (noActiveSensor) 40.dp else 66.dp
+            val iconSize = CGM_NOTICE_ICON_SIZE_DP.dp
             tile.addView(
                 LinearLayout(this@CgmWatchActivity).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
                     setPadding(0, 4.dp, 0, 4.dp)
                     addView(
-                        ImageView(this@CgmWatchActivity).apply {
-                            setImageResource(iconRes)
+                        cgmNoticeIcon(this@CgmWatchActivity, iconRes, iconTint).apply {
                             visibility = if (isResumeInFlight) View.GONE else View.VISIBLE
-                            if (iconTint != null) {
-                                imageTintList =
-                                    android.content.res.ColorStateList
-                                        .valueOf(iconTint)
-                            } else {
-                                imageTintList = null
-                            }
-                            adjustViewBounds = statusIconLayout == null
-                            scaleType = if (statusIconLayout == null) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.MATRIX
-                            if (statusIconLayout != null) imageMatrix = statusIconLayout.matrix(iconDensity, drawable.intrinsicWidth)
-                            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                         },
-                        LinearLayout.LayoutParams(statusIconLayout?.width(iconDensity) ?: fallbackIconSize, statusIconLayout?.height(iconDensity) ?: fallbackIconSize).apply {
+                        LinearLayout.LayoutParams(iconSize, iconSize).apply {
                             bottomMargin = 8.dp
                             gravity = Gravity.CENTER_HORIZONTAL
                         },
@@ -756,20 +778,15 @@ class CgmWatchActivity : ComponentActivity() {
                         )
                     }
                 overviewState.snapshot?.pairingCode?.let { code ->
-                    inlineProgress.addView(connectionCodeLabel(code, palette))
+                    inlineProgress.addView(connectionCodeLabel(code, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
                 }
                 tile.addView(
                     inlineProgress,
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
                 )
-                tile.addView(
-                    pill("Sensorcode korrigieren") {
-                        companionBondAccess.cancel()
-                        pairingModel.correctCode()
-                        refreshScreen()
-                    },
-                )
-                tile.addView(pill("Zurück") { sensorStatusModel.pause() })
+                if (transition?.action != CgmUiSensorAction.RESUME || !cgmResumeMatchesSession(persisted, transition)) {
+                    tile.addView(pill("Zurück") { sensorStatusModel.pause() })
+                }
             } else if (isPaused) {
                 addPausedValue(
                     tile,
@@ -794,11 +811,29 @@ class CgmWatchActivity : ComponentActivity() {
                     },
                 )
             } else if (noActiveSensor) {
+                val credentialsPresent = snapshot.credentialsPresent
+                val hasEstablishedSession = hasCgmSessionValue(persisted, snapshot.lastValidReading ?: persisted.lastReading)
+                val unlinkCompleted = pairingModel.state.value.unlinkCompleted
+                val canRetrySetup =
+                    !unlinkCompleted &&
+                        persisted.sensor != null &&
+                        persisted.sensor?.state != CgmSensorState.ENDED &&
+                        (credentialsPresent || hasEstablishedSession)
+                val requiresExplicitUnlink = !unlinkCompleted && !canRetrySetup && (persisted.sensor != null || credentialsPresent)
                 tile.addView(
-                    pill("Sensor verbinden") {
-                        pairingModel.open(CgmPairingScreenStep.ENTER_CODE)
+                    pill(if (requiresExplicitUnlink) "Sensor verwalten" else "Sensor verbinden") {
+                        if (pairingModel.state.value.unlinkInFlight) return@pill
+                        when {
+                            pairingModel.state.value.unlinkCompleted -> pairingModel.open(CgmPairingScreenStep.ENTER_CODE)
+                            requiresExplicitUnlink -> startActivity(Intent(this, CgmSystemStatusActivity::class.java))
+                            canRetrySetup -> {
+                                pairingModel.open(CgmPairingScreenStep.CONNECTING, System.currentTimeMillis())
+                                sensorStatusModel.resumeCollector()
+                            }
+                            else -> pairingModel.open(CgmPairingScreenStep.ENTER_CODE)
+                        }
                         refreshScreen()
-                    },
+                    }.apply { isEnabled = !pairingModel.state.value.unlinkInFlight },
                 )
             }
 
@@ -839,7 +874,6 @@ class CgmWatchActivity : ComponentActivity() {
                 basePresentation.copy(
                     value = boundary.label,
                     trend = null,
-                    primaryMeta = "",
                 )
             }
 
@@ -867,7 +901,11 @@ class CgmWatchActivity : ComponentActivity() {
                         true,
                     ),
                 )
-                presentation.trend?.let { addView(trendIndicator(it)) }
+                if (boundary != null) {
+                    addView(label("!!", 28f, valueColor, true).apply { setPadding(6.dp, 0, 0, 0) })
+                } else {
+                    presentation.trend?.let { addView(trendIndicator(it)) }
+                }
             },
         )
 
@@ -1031,17 +1069,16 @@ class CgmWatchActivity : ComponentActivity() {
             return
         }
         preserveScrollPosition(preserveScroll) {
-            val snapshot = overviewState.snapshot ?: if (pairingStep != null) CgmOverviewSnapshot(CgmPersistedState(), false, emptyList(), null, bluetoothPermission = false, bluetoothEnabled = false) else return
+            val snapshot = overviewState.snapshot ?: fallbackOverviewSnapshot()
             val state = snapshot.persisted
             val lastReading = state.lastReading
-            val effectiveNow = maxOf(overviewState.now, lastReading?.timestampEpochMs ?: 0L)
-            val pillState = deriveCgmStatusPillState(state, snapshot.credentialsPresent, effectiveNow)
+            val pillState = deriveCgmStatusPillState(state, snapshot.credentialsPresent, overviewState.now, snapshot.lastValidReading)
 
             statusHost.removeAllViews()
             val warning =
                 if (overviewState.failed) {
                     "Anzeigedaten konnten nicht geladen werden"
-                } else if (state.sensor != null && state.lastReading?.status == CgmReadingStatus.VALID && pillState != CgmStatusPillState.PAUSED) {
+                } else if (state.sensor != null && state.lastReading?.status == CgmReadingStatus.VALID && pillState != CgmStatusPillState.PAUSED && pillState != CgmStatusPillState.SENSOR_ERROR) {
                     null
                 } else {
                     cgmSensorWarning(pillState, state.lastReading?.status == CgmReadingStatus.VALID)
@@ -1054,8 +1091,14 @@ class CgmWatchActivity : ComponentActivity() {
                     nowEpochMs = overviewState.now,
                 )
 
-            val mode = cgmGlucoseTileMode(snapshot.pendingAlarms.isNotEmpty(), pairingStep, stopRequested || pairingModel.state.value.offerStop, unlinkFailed)
-            val progress = cgmPairingProgress(state, pairingStartedAtEpochMs, pairingStartInFlight, pairingBondAccessInFlight, pairingBondAccessFailure)
+            CgmBottomNavigation.appendAtEnd(this, scrollView, palette, detailOpen = pairingStep != null)
+            val requestedEpisode = intent.getStringExtra(EXTRA_OPEN_ALARM_EPISODE)
+            val tileAlarm =
+                snapshot.pendingAlarms.firstOrNull { cgmAlarmEpisodeKey(it) == requestedEpisode }
+                    ?: snapshot.pendingAlarms.firstOrNull { !it.type.isSensorLifetime }
+                    ?: snapshot.pendingAlarms.firstOrNull()
+            val mode = cgmGlucoseTileMode(tileAlarm != null, pairingStep, stopRequested || pairingModel.state.value.offerStop, unlinkFailed)
+            val progress = cgmPairingProgress(state, pairingStartedAtEpochMs, pairingStartInFlight, pairingAccessPending || pairingBondAccessInFlight, pairingBondAccessFailure, overviewPairing = true)
             val pairingUnchanged =
                 mode == CgmGlucoseTileMode.PAIRING &&
                     renderedTileMode == mode &&
@@ -1071,7 +1114,12 @@ class CgmWatchActivity : ComponentActivity() {
                     },
                 )
                 when (mode) {
-                    CgmGlucoseTileMode.ALARM -> glucoseHost.addView(buildAlarmCard(snapshot.pendingAlarms.first(), palette))
+                    CgmGlucoseTileMode.ALARM -> {
+                        val alarm = checkNotNull(tileAlarm)
+                        glucoseHost.addView(
+                            if (alarm.type.isSensorLifetime) lifetimeAlarmCard(alarm, palette) else buildAlarmCard(alarm, palette),
+                        )
+                    }
                     CgmGlucoseTileMode.UNLINK_ERROR ->
                         glucoseHost.addView(
                             LinearLayout(this).apply {
@@ -1111,7 +1159,7 @@ class CgmWatchActivity : ComponentActivity() {
                         )
                     CgmGlucoseTileMode.SENSOR ->
                         if (warmup is CgmWarmupPresentation.NotWarmingUp) {
-                            glucoseHost.addView(glucoseTile(snapshot.transition, warning, palette))
+                            glucoseHost.addView(glucoseTile(snapshot, warning, palette))
                         } else {
                             glucoseHost.addView(warmupTile(warmup, palette))
                         }
@@ -1119,20 +1167,41 @@ class CgmWatchActivity : ComponentActivity() {
                 renderedTileMode = mode
             }
 
-            graphHost.removeAllViews()
-            graphHost.addView(
-                label("Glukoseverlauf", 11f, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY), true).apply {
-                    gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                    setPadding(WearGlucoseCardStyle.CARD_RADIUS_DP.toInt().dp, 4.dp, 0, 5.dp)
-                },
-            )
-            graphHost.addView(graphTile(snapshot.graphReadings, palette))
+            if (graphHost.isEmpty()) {
+                graphHost.addView(graphHeader(palette))
+                graphHost.addView(graphTile(snapshot.graphReadings, palette))
+            }
             updateGraphOnly(preserveScroll = false)
         }
     }
 
+    private fun fallbackOverviewSnapshot(): CgmOverviewSnapshot {
+        val persisted = CgmSensorStateStore(this).read()
+        val credentials = CgmCredentialStore(this).read()
+        val bluetoothPermission = CgmSystemAccess.missingBluetoothPermissions(this).isEmpty()
+        val bluetoothEnabled =
+            if (checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.isEnabled == true
+            } else {
+                false
+            }
+        return CgmOverviewSnapshot(
+            persisted = persisted,
+            credentialsPresent = credentials != null,
+            pairingCode = credentials?.pairingCode,
+            graphReadings = emptyList(),
+            lastValidReading = persisted.lastReading?.takeIf { it.status == CgmReadingStatus.VALID && cgmReadingBelongsToSession(persisted, it) },
+            transition = CgmCollectorUiTransitionStore.read(this),
+            activeHistoryIdentity = null,
+            pendingAlarms = CgmAlarmCoordinator.pendingNotices(this),
+            bluetoothPermission = bluetoothPermission,
+            bluetoothEnabled = bluetoothEnabled,
+        )
+    }
+
     internal fun performSensorUnlink(closePairing: Boolean = false) {
         pairingModel.unlink(closePairing)
+        buildScreen(activePalette ?: appearanceStore.load())
     }
 
     private fun consumePairingEffect(effect: CgmPairingEffect?) {
@@ -1189,12 +1258,7 @@ class CgmWatchActivity : ComponentActivity() {
         val palette = activePalette ?: return
         preserveScrollPosition(preserveScroll) {
             val hours = directSettings.graphHours()
-            val latestTimestamp =
-                overviewState.snapshot
-                    ?.persisted
-                    ?.lastReading
-                    ?.timestampEpochMs
-            graphPeriodPill.text = cgmGraphScaleAgeLabel(hours, latestTimestamp, overviewState.now)
+            graphPeriodPill.text = getString(R.string.cgm_graph_period_hours, hours)
             val readings = overviewState.snapshot?.graphReadings.orEmpty()
             graphView.bind(
                 readings = readings,
@@ -1214,18 +1278,28 @@ class CgmWatchActivity : ComponentActivity() {
         if (enabled && screenBuilt) scrollView.post { scrollView.scrollTo(0, previousScrollY) }
     }
 
+    private fun graphHeader(palette: CgmAppearancePalette): TextView =
+        label("Glukoseverlauf · ${directSettings.graphHours()}h", 11f, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY), true).apply {
+            graphPeriodPill = this
+            tag = "graph-scale-control"
+            contentDescription = "Graphskalierung"
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            setPadding(WearGlucoseCardStyle.CARD_RADIUS_DP.toInt().dp, 4.dp, 0, 5.dp)
+            setOnClickListener {
+                advanceGraphScale(directSettings.graphHours())
+                updateGraphOnly()
+            }
+        }
+
     private fun graphTile(
         readings: List<CgmReading>,
         palette: CgmAppearancePalette,
     ): FrameLayout {
         val hours = directSettings.graphHours()
         return FrameLayout(this).apply {
-            setOnClickListener {
-                advanceGraphScale(directSettings.graphHours())
-                updateGraphOnly()
-            }
             graphView =
                 CgmCollectorGraphView(this@CgmWatchActivity).apply {
+                    setFingersticks(fingersticks)
                     bind(
                         readings = readings,
                         palette = palette,
@@ -1234,30 +1308,30 @@ class CgmWatchActivity : ComponentActivity() {
                     )
                 }
             addView(graphView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 150.dp))
-
-            graphPeriodPill =
-                label("${hours}h", 11f, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY), true).apply {
-                    tag = "graph-scale-control"
-                    contentDescription = "Graphskalierung"
-                    gravity = Gravity.CENTER
-                    includeFontPadding = false
-                    setPadding(CgmGraphOverlayStyle.HORIZONTAL_PADDING_DP.dp, 0, CgmGraphOverlayStyle.HORIZONTAL_PADDING_DP.dp, 0)
-                    minWidth = 0
-                    minHeight = CgmGraphOverlayStyle.MIN_HEIGHT_DP.dp
-                    setOnClickListener {
-                        advanceGraphScale(directSettings.graphHours())
-                        updateGraphOnly()
-                    }
-                }
-            graphView.onHeaderColorChanged = { graphPeriodPill.setTextColor(it) }
             addView(
-                graphPeriodPill,
-                FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply {
-                    topMargin = CgmGraphOverlayStyle.INSET_DP.dp
-                    marginStart = CgmGraphOverlayStyle.INSET_DP.dp
-                },
+                cgmGraphMaximumSettingsButton(this@CgmWatchActivity) { showGraphSettings() },
+                FrameLayout.LayoutParams(48.dp, 48.dp, Gravity.TOP or Gravity.END),
             )
         }
+    }
+
+    private fun showGraphSettings() {
+        if (graphSettingsDialog != null) return
+        graphSettingsDialog =
+            showCgmGraphQuickSettings(
+                graphAlarmSettings,
+                appearanceStore.load(),
+                directSettings.glucoseUnit(),
+                directSettings.graphMaximumMgDl(),
+                onMaximumChanged = { maximum ->
+                    directSettings.saveGraphMaximumMgDl(maximum)
+                    updateGraphOnly()
+                },
+                onDismiss = {
+                    graphSettingsDialog = null
+                    updateGraphOnly()
+                },
+            )
     }
 
     private fun advanceGraphScale(current: Int) {
@@ -1273,6 +1347,14 @@ class CgmWatchActivity : ComponentActivity() {
                     gravity = Gravity.CENTER_HORIZONTAL
                     topMargin = 6.dp
                 }
+            setOnClickListener { action() }
+        }
+
+    private fun pairingPill(textValue: String, action: () -> Unit) =
+        CgmTileActionButton(this).apply {
+            text = textValue
+            usePairingStyle()
+            layoutParams = CgmPairingTileLayout.actionLayoutParams(this@CgmWatchActivity)
             setOnClickListener { action() }
         }
 
@@ -1330,6 +1412,7 @@ class CgmWatchActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        graphSettingsDialog?.dismiss()
         onBackInvokedDispatcher.unregisterOnBackInvokedCallback(systemBackCallback)
         pairingModel.platformDetached()
         companionAccessClosed = true
@@ -1402,8 +1485,12 @@ class CgmWatchActivity : ComponentActivity() {
     private val Int.dp: Int get() = (this * resources.displayMetrics.density).toInt()
 
     companion object {
+        private const val PAIRING_PROGRESS_GAP_DP = 10
+        private const val PAIRING_CODE_OUTER_GAP_DP = 12
+        private const val PAIRING_CODE_ICON_GAP_DP = 8
         internal const val EXTRA_SENSOR_UNLINKED = "g7.sensor_unlinked"
         internal const val EXTRA_OPEN_PAIRING = "g7.open_pairing"
+        internal const val EXTRA_OPEN_ALARM_EPISODE = "g7.open_alarm_episode"
         const val PERMISSION_REQUEST = 7
         const val KEY_PAIRING_STEP = "pairing_step"
         const val PAIRING_SUCCESS_DURATION_MS = CGM_PAIRING_SUCCESS_DURATION_MS

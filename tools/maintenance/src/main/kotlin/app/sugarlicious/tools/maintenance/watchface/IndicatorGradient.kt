@@ -4,6 +4,15 @@ import org.w3c.dom.Element
 import kotlin.math.*
 
 internal fun configureIndicatorGradient(root: Element, family: String) {
+    if (root.one("UserConfigurations/ListConfiguration[@id='outer_progress_upper_left']") != null) {
+        if (root.one("UserConfigurations/ListConfiguration[@id='$APEX_COLOR_STYLE']") != null) {
+            rebuildApexCustomProgress(root) { configureSugarWearProgressGradients(root) }
+        } else {
+            configureSugarWearProgressGradients(root)
+        }
+        return
+    }
+
     root.all("Scene//ComplicationSlot").forEach { slot ->
         slot.all("Complication").forEach contentLoop@{ content ->
             if (content.attr("type") !in listOf("RANGED_VALUE", "GOAL_PROGRESS")) return@contentLoop

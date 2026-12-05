@@ -10,7 +10,7 @@ val vigilHandResources = layout.buildDirectory.dir("generated/vigilHands/res")
 val syncVigilHandResources =
     tasks.register<Sync>("syncVigilHandResources") {
         into(vigilHandResources)
-        from(projectDir.parentFile.resolve("watchfaces/sugarlicious-analog/src/main/res/drawable-nodpi")) {
+        from(rootProject.file("watchfaces/apex/src/main/res/drawable-nodpi")) {
             include("hour_hand_transparent.png", "minute_hand_transparent.png", "second_hand_transparent.png")
             into("drawable-nodpi")
         }
@@ -25,6 +25,7 @@ tasks.configureEach {
 }
 dependencies {
     api(project(":wear-storage"))
+    implementation(project(":cgm-protocol"))
     implementation(project(":wear-protocol"))
     implementation(project(":ui-shared"))
     api("androidx.wear.watchface:watchface-complications-data-source-ktx:1.3.0")

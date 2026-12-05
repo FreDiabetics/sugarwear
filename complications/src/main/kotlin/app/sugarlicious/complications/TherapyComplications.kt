@@ -1,4 +1,5 @@
 package app.sugarlicious.complications
+
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
@@ -27,6 +28,7 @@ import androidx.wear.watchface.complications.data.WeightedElementsComplicationDa
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import app.sugarlicious.model.BasalState
 import app.sugarlicious.model.CarbState
+import app.sugarlicious.model.CgmRangeClass
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.ComplicationPresentationFormatter
 import app.sugarlicious.model.DataCapability
@@ -56,6 +58,9 @@ import app.sugarlicious.uishared.SharedWearCgmGraphInput
 import app.sugarlicious.uishared.SharedWearCgmGraphPalette
 import app.sugarlicious.uishared.SharedWearCgmGraphRenderer
 import app.sugarlicious.uishared.SharedWearCgmGraphStyle
+import app.sugarlicious.uishared.WatchfaceCgmGraphRenderer
+import app.sugarlicious.uishared.WatchfaceGraphLayer
+import app.sugarlicious.uishared.WatchfaceGraphRangeInk
 import kotlinx.coroutines.flow.first
 
 enum class ProviderKind {
@@ -125,6 +130,8 @@ abstract class TherapyComplicationService(
     private val declaredType: ComplicationType? = null,
     private val declaredCatalogId: Int? = null,
     private val graphProfile: WatchfaceGraphProfile = WatchfaceGraphProfile.APEX,
+    private val exposeApexGlucoseRange: Boolean = false,
+    private val packOrbitGraphInPrimaryImage: Boolean = false,
 ) : TrackedComplicationService() {
     private val catalogId: Int?
         get() =
@@ -200,15 +207,37 @@ abstract class TherapyComplicationService(
         val displayable = TherapyDisplayFormatter.isGlucoseKnown(state)
         val therapyState = state
 
+        val boundary = app.sugarlicious.model.cgmBoundaryDisplay(glucose?.valueMgDl.takeIf { displayable })
+        val boundaryTrendIcon =
+            if (boundary != null &&
+                kind in
+                setOf(
+                    ProviderKind.GLUCOSE_TREND,
+                    ProviderKind.GLUCOSE_RANGED,
+                    ProviderKind.GLUCOSE_TREND_AGE,
+                    ProviderKind.GLUCOSE_TREND_DELTA,
+                    ProviderKind.GLUCOSE_TREND_DELTA_AGE,
+                )
+            ) {
+                MonochromaticImage.Builder(Icon.createWithResource(this, R.drawable.ic_glucose_extreme_trend)).build()
+            } else {
+                null
+            }
         val glucoseText =
             if (displayable && glucose != null) {
-                val value = glucose(glucose)
+                val value = boundary?.label ?: glucose(glucose)
                 value
             } else {
                 DASH
             }
         val trendText =
-            if (fresh && glucose != null) arrow(glucose.trend) else ""
+            if (boundary != null) {
+                "!!"
+            } else if (fresh && glucose != null) {
+                arrow(glucose.trend)
+            } else {
+                ""
+            }
         val deltaText =
             if (fresh && glucose != null) {
                 signed(glucose.deltaMgDl, glucose.displayUnit)
@@ -307,12 +336,16 @@ abstract class TherapyComplicationService(
 
         val description = PlainComplicationText.Builder(presentation?.contentDescription ?: pair.second).build()
         val tap =
-            PendingIntent.getActivity(
-                this,
-                kind.ordinal,
-                packageManager.getLaunchIntentForPackage(packageName) ?: Intent(),
-                PendingIntent.FLAG_IMMUTABLE,
-            )
+            if (kind == ProviderKind.DATE) {
+                calendarComplicationAction(this, now)
+            } else {
+                PendingIntent.getActivity(
+                    this,
+                    kind.ordinal,
+                    packageManager.getLaunchIntentForPackage(packageName) ?: Intent(),
+                    PendingIntent.FLAG_IMMUTABLE,
+                )
+            }
 
         if (kind == ProviderKind.LOOP && type == ComplicationType.MONOCHROMATIC_IMAGE) {
             val image = loopComplicationIcon(therapyState)
@@ -370,25 +403,45 @@ abstract class TherapyComplicationService(
             kind == ProviderKind.GRAPH ||
             kind == ProviderKind.GRAPH_LARGE
         ) {
-            val bitmap = renderImage(state = therapyState, kind = kind, now = now)
-            val icon =
-                if (kind == ProviderKind.GRAPH && type == ComplicationType.LONG_TEXT) {
-                    // Keep normal and ambient graph payloads lossless and compact.
-                    val encoded =
-                        java.io.ByteArrayOutputStream().use { output ->
-                            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output))
-                            output.toByteArray()
-                        }
-                    Icon.createWithData(encoded, 0, encoded.size)
+            val nativeGraph = kind == ProviderKind.GRAPH && type == ComplicationType.LONG_TEXT
+            val apexBands = nativeGraph && graphProfile == WatchfaceGraphProfile.APEX
+            // Keep all dots in the primary image. Some WFF transitions restore this image
+            // without the small-image layer that provides the in-range tint.
+            val packedOrbit = nativeGraph && packOrbitGraphInPrimaryImage
+            val rangeBitmap =
+                if (nativeGraph && !apexBands && !packedOrbit) {
+                    createGraphBitmap(graphProfile.width, graphProfile.height * ORBIT_GRAPH_STYLES)
                 } else {
-                    Icon.createWithBitmap(bitmap)
+                    null
                 }
+            val bitmap = renderImage(state = therapyState, kind = kind, now = now, rangeBitmap = rangeBitmap, apexBands = apexBands, packedOrbit = packedOrbit)
+            // The WFF runtime persists bitmap icons across visibility changes; TYPE_DATA icons
+            // render initially but cannot be serialized by the watchface image cache.
+            val icon = Icon.createWithBitmap(bitmap)
             return when {
-                kind == ProviderKind.GRAPH && type == ComplicationType.LONG_TEXT ->
+                apexBands ->
                     LongTextComplicationData
                         .Builder(PlainComplicationText.Builder(if (previewMode) "full" else WatchfaceHandsOpacity.text(this, graphProfile)).build(), description)
+                        .setTitle(PlainComplicationText.Builder("ApexGraphBands").build())
                         .setMonochromaticImage(MonochromaticImage.Builder(icon).setAmbientImage(icon).build())
                         .build()
+                packedOrbit ->
+                    LongTextComplicationData
+                        .Builder(PlainComplicationText.Builder(if (previewMode) "full" else WatchfaceHandsOpacity.text(this, graphProfile)).build(), description)
+                        .setTitle(PlainComplicationText.Builder("OrbitGraphLayers").build())
+                        .setMonochromaticImage(MonochromaticImage.Builder(icon).setAmbientImage(icon).build())
+                        .build()
+                rangeBitmap != null ->
+                    LongTextComplicationData
+                        .Builder(PlainComplicationText.Builder(if (previewMode) "full" else WatchfaceHandsOpacity.text(this, graphProfile)).build(), description)
+                        .setTitle(PlainComplicationText.Builder("OrbitGraphAccent").build())
+                        .setMonochromaticImage(MonochromaticImage.Builder(icon).setAmbientImage(icon).build())
+                        .setSmallImage(
+                            rangeBitmap.let { range ->
+                                val rangeIcon = Icon.createWithBitmap(range)
+                                SmallImage.Builder(rangeIcon, SmallImageType.PHOTO).setAmbientImage(rangeIcon).build()
+                            },
+                        ).build()
                 type == ComplicationType.PHOTO_IMAGE ->
                     PhotoImageComplicationData
                         .Builder(icon, description)
@@ -408,13 +461,14 @@ abstract class TherapyComplicationService(
                 ProviderKind.GLUCOSE_TREND,
                 ProviderKind.GLUCOSE_RANGED,
                 -> {
+                    val gaugeMaximum = DirectToWatchPreferences.graphMaximumMgDl(this).toFloat()
                     val value =
                         if (displayable && glucose != null) {
                             glucose.valueMgDl
                                 .toFloat()
                                 .coerceIn(
                                     GLUCOSE_GAUGE_MIN,
-                                    GLUCOSE_GAUGE_MAX,
+                                    gaugeMaximum,
                                 )
                         } else {
                             GLUCOSE_GAUGE_MIN
@@ -438,16 +492,29 @@ abstract class TherapyComplicationService(
                             .Builder(
                                 value,
                                 GLUCOSE_GAUGE_MIN,
-                                GLUCOSE_GAUGE_MAX,
+                                gaugeMaximum,
                                 rangedDescription,
                             ).setText(
                                 PlainComplicationText
                                     .Builder(
-                                        clinicalText(glucoseText),
+                                        if (exposeApexGlucoseRange) glucoseText else clinicalText(glucoseText),
                                     ).build(),
                             ).setTapAction(tap)
 
-                    presentation?.title?.let { title ->
+                    val title =
+                        if (exposeApexGlucoseRange) {
+                            val currentReading = freshness == Freshness.CURRENT || freshness == Freshness.DELAYED
+                            val range = glucose?.valueMgDl?.takeIf { displayable && currentReading }?.let(thresholds::classify)
+                            when (range) {
+                                CgmRangeClass.VERY_LOW, CgmRangeClass.LOW -> "ApexGlucoseLow"
+                                CgmRangeClass.IN_RANGE -> "ApexGlucoseTarget"
+                                CgmRangeClass.HIGH, CgmRangeClass.VERY_HIGH -> "ApexGlucoseHigh"
+                                null -> "ApexGlucoseUnavailable"
+                            }
+                        } else {
+                            presentation?.title
+                        }
+                    title?.let { title ->
                         builder.setTitle(
                             PlainComplicationText.Builder(title).build(),
                         )
@@ -461,13 +528,16 @@ abstract class TherapyComplicationService(
                             )?.let(builder::setMonochromaticImage)
                     }
                     complicationIcon(kind, therapyState, glucoseRanged = true)?.let(builder::setMonochromaticImage)
+                    boundaryTrendIcon?.let(builder::setMonochromaticImage)
 
-                    if (freshness == Freshness.SIGNAL_LOSS) {
-                        builder.setColorRamp(ColorRamp(intArrayOf(0xFF9E9E9E.toInt()), false))
-                    } else if (displayable && glucose != null) {
-                        (applicationContext as? ComplicationGlucoseColorSource)
-                            ?.outOfRangeGlucoseColor(glucose.valueMgDl)
-                            ?.let { builder.setColorRamp(ColorRamp(intArrayOf(it), false)) }
+                    if (!exposeApexGlucoseRange) {
+                        if (freshness == Freshness.SIGNAL_LOSS) {
+                            builder.setColorRamp(ColorRamp(intArrayOf(0xFF9E9E9E.toInt()), false))
+                        } else if (displayable && glucose != null) {
+                            (applicationContext as? ComplicationGlucoseColorSource)
+                                ?.outOfRangeGlucoseColor(glucose.valueMgDl)
+                                ?.let { builder.setColorRamp(ColorRamp(intArrayOf(it), false)) }
+                        }
                     }
                     return builder.build()
                 }
@@ -605,6 +675,7 @@ abstract class TherapyComplicationService(
                 TrendComplicationIcon.monochromaticImage(this, trend, catalogId = appearanceCatalogId)?.let(builder::setMonochromaticImage)
             }
             complicationIcon(kind, therapyState)?.let(builder::setMonochromaticImage)
+            boundaryTrendIcon?.let(builder::setMonochromaticImage)
             return builder.build()
         }
 
@@ -628,20 +699,39 @@ abstract class TherapyComplicationService(
             TrendComplicationIcon.monochromaticImage(this, trend, catalogId = appearanceCatalogId)?.let(shortBuilder::setMonochromaticImage)
         }
         complicationIcon(kind, therapyState)?.let(shortBuilder::setMonochromaticImage)
+        boundaryTrendIcon?.let(shortBuilder::setMonochromaticImage)
         return shortBuilder.build()
     }
 
     @SuppressLint("UseKtx")
+    private fun createGraphBitmap(width: Int, height: Int): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+
     private fun renderImage(
         state: TherapyDisplayState?,
         kind: ProviderKind,
         now: Long,
+        rangeBitmap: Bitmap?,
+        apexBands: Boolean = false,
+        packedOrbit: Boolean = false,
     ): Bitmap {
         val valueOnly = kind == ProviderKind.GLUCOSE_IMAGE
         val (width, height) = complicationImageSize(kind, graphProfile)
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val rows =
+            when {
+                apexBands -> 3
+                packedOrbit -> 1 + ORBIT_GRAPH_STYLES
+                else -> 1
+            }
+        val bitmap = createGraphBitmap(width, height * rows)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(Color.TRANSPARENT)
+        // The WFF cache retains the monochrome image across wake and wallpaper recreation.
+        // Row zero is the Custom base, followed by Custom range, Normal dots and Normal guides.
+        val rangeCanvas =
+            if (packedOrbit) {
+                Canvas(bitmap).apply { translate(0f, height.toFloat()) }
+            } else {
+                rangeBitmap?.let(::Canvas)
+            }
 
         val glucose = state?.glucose
         if (valueOnly) {
@@ -663,6 +753,8 @@ abstract class TherapyComplicationService(
             now = now,
             windowMs = windowMs,
             watchface = kind == ProviderKind.GRAPH,
+            inRangeCanvas = rangeCanvas,
+            apexBands = apexBands,
         )
         return bitmap
     }
@@ -693,7 +785,10 @@ abstract class TherapyComplicationService(
 
         val glucoseValue = glucose?.let(::glucose) ?: DASH
         val arrowValue = glucose?.let { arrow(it.trend) }.orEmpty()
-        val value = glucoseValue + arrowValue
+        val boundary = app.sugarlicious.model.cgmBoundaryDisplay(glucose?.valueMgDl)
+        val value = boundary?.let { "${it.label} !!" } ?: (glucoseValue + arrowValue)
+        val widthPx = valuePaint.measureText(value)
+        if (widthPx > width * 0.9f) valuePaint.textSize *= width * 0.9f / widthPx
         canvas.drawText(value, width / 2f, height * 0.58f, valuePaint)
 
         val meta =
@@ -711,14 +806,11 @@ abstract class TherapyComplicationService(
         now: Long,
         windowMs: Long,
         watchface: Boolean,
+        inRangeCanvas: Canvas?,
+        apexBands: Boolean,
     ) {
         val width = canvas.width
-        val colors = readGraphColors()
-        val graphStyle = readGraphStyle()
-        val thresholds = readCgmThresholds()
-        // This is a fixed-pixel image, not a physical watch View. Device DPI otherwise
-        // inflates text/dots and consumes the short chart's entire plot area.
-        val density = width / 200f
+        val thresholds = if (apexBands) readCgmThresholds() else DirectToWatchPreferences.thresholds(this)
         val timeWindow = standardWearGraphWindow(now, windowMs)
         val samples =
             buildList {
@@ -739,18 +831,73 @@ abstract class TherapyComplicationService(
                 }
             }
         if (watchface) {
-            app.sugarlicious.uishared.WatchfaceCgmGraphRenderer.render(
-                canvas,
-                width,
-                height,
-                samples,
-                timeWindow,
-                thresholds,
-                semicircle = true,
-                showThresholdLabels = graphProfile == WatchfaceGraphProfile.ORBIT,
-            )
+            val displayUnit = DirectToWatchPreferences.glucoseUnit(this)
+            val identity =
+                app.sugarlicious.model.CgmGraphHistoryPresentation
+                    .identity(state?.glucose)
+                    ?: app.sugarlicious.model.CgmGraphHistoryPresentation
+                        .latestIdentity(samples)
+            val layers =
+                if (apexBands) {
+                    listOf(WatchfaceGraphLayer.BELOW_RANGE, WatchfaceGraphLayer.IN_RANGE, WatchfaceGraphLayer.ABOVE_RANGE)
+                } else {
+                    listOf(WatchfaceGraphLayer.ALL)
+                }
+
+            fun renderLayer(
+                target: Canvas,
+                index: Int,
+                layer: WatchfaceGraphLayer,
+                customRange: Canvas? = null,
+                rangeInk: WatchfaceGraphRangeInk? = null,
+                targetLines: Boolean = true,
+                drawSamples: Boolean = true,
+            ) {
+                val saved = target.save()
+                try {
+                    target.translate(0f, index * height.toFloat())
+                    target.clipRect(0, 0, width, height)
+                    WatchfaceCgmGraphRenderer.render(
+                        target,
+                        width,
+                        height,
+                        samples,
+                        timeWindow,
+                        thresholds,
+                        targetLines = targetLines,
+                        semicircle = true,
+                        dynamicScale = true,
+                        displayUnit = displayUnit,
+                        inRangeCanvas = customRange,
+                        activeIdentity = identity,
+                        layer = layer,
+                        showThresholdLabels = !apexBands && inRangeCanvas == null,
+                        rangeInk = rangeInk,
+                        drawSamples = drawSamples,
+                    )
+                } finally {
+                    target.restoreToCount(saved)
+                }
+            }
+
+            val savedRange = inRangeCanvas?.save()
+            try {
+                inRangeCanvas?.clipRect(0, 0, width, height)
+                layers.forEachIndexed { index, layer -> renderLayer(canvas, index, layer, customRange = inRangeCanvas) }
+            } finally {
+                if (savedRange != null) inRangeCanvas.restoreToCount(savedRange)
+            }
+            // After the custom tint row, keep Normal's white dots and tintable guides on separate rows.
+            inRangeCanvas?.let {
+                renderLayer(it, 1, WatchfaceGraphLayer.ALL, rangeInk = WatchfaceGraphRangeInk.ORBIT_NORMAL_MASK, targetLines = false)
+                renderLayer(it, 2, WatchfaceGraphLayer.ALL, rangeInk = WatchfaceGraphRangeInk.ORBIT_NORMAL_MASK, drawSamples = false)
+            }
             return
         }
+        val colors = readGraphColors()
+        val graphStyle = readGraphStyle()
+        // Fixed-pixel bitmaps use chart scale rather than the physical watch View density.
+        val density = width / 200f
         SharedWearCgmGraphRenderer.render(
             canvas = canvas,
             widthPx = width,
@@ -790,6 +937,7 @@ abstract class TherapyComplicationService(
                         ),
                     style =
                         SharedWearCgmGraphStyle(
+                            maximumScaleEnabled = false,
                             dotRadiusDp = graphStyle.cgmDotRadiusDp,
                             dotOutlineWidthDp = graphStyle.cgmDotOutlineWidthDp,
                             dotOutlineEnabled = graphStyle.cgmDotOutlineEnabled,
@@ -799,6 +947,8 @@ abstract class TherapyComplicationService(
                             currentDotOutlineWidthDp = graphStyle.cgmCurrentDotOutlineWidthDp,
                             scaleLaneOpacityPercent = graphStyle.scaleLaneOpacityPercent,
                         ),
+                    dynamicScale = true,
+                    displayUnit = DirectToWatchPreferences.glucoseUnit(this),
                     emptyLabel = "No history",
                 ),
         )
@@ -1078,13 +1228,13 @@ abstract class TherapyComplicationService(
     }
 
     companion object {
+        private const val ORBIT_GRAPH_STYLES = 3
         private const val DASH = "—"
 
         private const val DISPLAY_LOW_MGDL = 80.0
         private const val DISPLAY_HIGH_MGDL = 160.0
 
         private const val GLUCOSE_GAUGE_MIN = 40f
-        private const val GLUCOSE_GAUGE_MAX = 260f
         private const val IOB_GAUGE_MAX = 10f
         private const val COB_GAUGE_MAX = 150f
         private const val SENSOR_AGE_GAUGE_MAX_DAYS = 14f
@@ -1187,6 +1337,14 @@ class GlucoseTrendRangedValueComplication :
         SugarliciousComplicationIds.GLUCOSE_TREND_RANGED,
     )
 
+class ApexGlucoseRangeComplication :
+    TherapyComplicationService(
+        ProviderKind.GLUCOSE_TREND,
+        ComplicationType.RANGED_VALUE,
+        SugarliciousComplicationIds.GLUCOSE_TREND_RANGED,
+        exposeApexGlucoseRange = true,
+    )
+
 class GlucoseTrendTextComplication : TherapyComplicationService(ProviderKind.GLUCOSE_TREND, ComplicationType.SHORT_TEXT)
 
 class GlucoseDeltaComplication : TherapyComplicationService(ProviderKind.GLUCOSE_DELTA)
@@ -1220,6 +1378,15 @@ class NativeOrbitGraphComplication :
         ComplicationType.LONG_TEXT,
         SugarliciousComplicationIds.GRAPH_ORBIT,
         WatchfaceGraphProfile.ORBIT,
+    )
+
+class NativeOrbitLayeredGraphComplication :
+    TherapyComplicationService(
+        ProviderKind.GRAPH,
+        ComplicationType.LONG_TEXT,
+        SugarliciousComplicationIds.GRAPH_ORBIT,
+        WatchfaceGraphProfile.ORBIT,
+        packOrbitGraphInPrimaryImage = true,
     )
 
 class GlucoseGraphLargeComplication :
@@ -1329,6 +1496,7 @@ object AllProviders {
             OrbitGlucoseGraphComplication::class.java,
             NativeApexGraphComplication::class.java,
             NativeOrbitGraphComplication::class.java,
+            NativeOrbitLayeredGraphComplication::class.java,
             OrbitDailyTirComplication::class.java,
             GlucoseGraphLargeComplication::class.java,
             TrendOnlyComplication::class.java,

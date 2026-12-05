@@ -23,7 +23,7 @@ import app.sugarlicious.uishared.SharedNumberEditor
 import kotlin.math.roundToInt
 
 @dagger.hilt.android.AndroidEntryPoint
-class CgmDirectToWatchSettingsActivity : CgmSettingsComposeActivity() {
+class CgmDirectToWatchSettingsActivity : CgmSettingsHostActivity() {
     private val navigation by viewModels<CgmSettingsNavigationViewModel>()
     private val settings by viewModels<CgmVigilSettingsViewModel>()
     private val appearance by viewModels<CgmAppearanceSettingsViewModel>()
@@ -38,8 +38,8 @@ class CgmDirectToWatchSettingsActivity : CgmSettingsComposeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         bindSettingsState(navigation.state, render = ::render)
-        bindSettingsState(settings.state, render = ::render)
-        bindSettingsState(appearance.state, render = ::render)
+        bindSettingsState(settings.state, { old, new -> old.snapshot != new.snapshot || old.error != new.error }, render = ::render)
+        bindSettingsState(appearance.state, { old, new -> old.snapshot != new.snapshot || old.error != new.error }, render = ::render)
 
         onBackPressedDispatcher.addCallback(
             this,
@@ -142,12 +142,6 @@ class CgmDirectToWatchSettingsActivity : CgmSettingsComposeActivity() {
             )
         }
         val graphStyle = settings.graphStyle()
-        root.addView(
-            toggle("Obere Skala · 400", graphStyle.maximumScaleEnabled, palette) {
-                settings.saveGraphStyle(settings.graphStyle().copy(maximumScaleEnabled = it))
-            },
-            params(5),
-        )
         section(root, "GRAPH · PUNKTE", palette)
         root.addView(
             slider("Punktgröße", 15, 60, (graphStyle.dotRadiusDp * 10).roundToInt(), palette, { "Punktgröße · ${it / 10f} dp" }) {

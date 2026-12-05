@@ -28,6 +28,7 @@ import app.sugarlicious.sensor.protocol.CgmScanner
 import app.sugarlicious.sensor.protocol.CgmSensor
 import app.sugarlicious.sensor.protocol.DirectConnectResult
 import app.sugarlicious.sensor.protocol.SensorProtocolReading
+import app.sugarlicious.sensor.protocol.toCgm
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -52,6 +53,12 @@ internal const val CGM_DIRECT_CONNECT_CALLBACK_TIMEOUT_MS = 20_000L
 internal const val CGM_FALLBACK_SCAN_TIMEOUT_MS = 15_000L
 
 internal sealed interface CgmBleTelemetry
+
+internal enum class CgmGatt133ExtraOutcome { BUDGET_EXPIRED, NO_FRESH_ADVERTISEMENT, STARTED, LIVE_RECEIVED, FAILED }
+
+internal data class CgmGatt133ExtraTelemetry(
+    val outcome: CgmGatt133ExtraOutcome,
+) : CgmBleTelemetry
 
 internal data class CgmDiscoveryCandidateDeferred(
     val timestampEpochMs: Long,
@@ -217,10 +224,21 @@ internal class SensorScanner(
         pendingTelemetry.getAndSet(null)?.let(telemetryListener)
     }
 
-    @SuppressLint("MissingPermission")
     override suspend fun findKnownSensor(
         sensor: CgmSensor?,
         timeoutMs: Long,
+        candidateAddressHint: String?,
+    ): CgmSensor? = scan(sensor, timeoutMs, candidateAddressHint)
+
+    suspend fun findFreshKnownSensor(sensor: CgmSensor, timeoutMs: Long): CgmSensor? =
+        scan(sensor, timeoutMs, candidateAddressHint = null, earliestAdvertisementNanos = android.os.SystemClock.elapsedRealtimeNanos())
+
+    @SuppressLint("MissingPermission")
+    private suspend fun scan(
+        sensor: CgmSensor?,
+        timeoutMs: Long,
+        candidateAddressHint: String?,
+        earliestAdvertisementNanos: Long? = null,
     ): CgmSensor? {
         requirePermission(Manifest.permission.BLUETOOTH_SCAN, "G7-BLE-101")
         val adapter =
@@ -288,6 +306,7 @@ internal class SensorScanner(
                         callbackType: Int,
                         result: ScanResult,
                     ) {
+                        if (earliestAdvertisementNanos != null && result.timestampNanos < earliestAdvertisementNanos) return
                         totalResults.incrementAndGet()
                         synchronized(seenAddresses) {
                             if (!seenAddresses.add(result.device.address)) duplicateResults.incrementAndGet()
@@ -307,6 +326,11 @@ internal class SensorScanner(
                             return
                         }
                         connectableResults.incrementAndGet()
+                        val effectiveAddress = sensor?.deviceAddress ?: candidateAddressHint
+                        if (effectiveAddress != null && knownCgmAddressMatches(effectiveAddress, result.device.address) == false) {
+                            rejectedByIdentity.incrementAndGet()
+                            return
+                        }
                         if (!candidates.accepts(result.device.address) ||
                             retiredSensors.excludesDiscovery(result.device.address, freshSetup) ||
                             !matcher.matches(result.device, advertisedName, sensor)
@@ -335,7 +359,7 @@ internal class SensorScanner(
             runCatching {
                 replaceActiveScan(scanner, callback)
                 scanner.startScan(
-                    cgmScanFilters(sensor?.deviceAddress),
+                    cgmScanFilters(sensor?.deviceAddress ?: candidateAddressHint),
                     ScanSettings
                         .Builder()
                         .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
@@ -408,9 +432,89 @@ internal class SensorScanner(
 internal data class CgmCollectionResult(
     val sensor: CgmSensor,
     val reading: SensorProtocolReading,
-    val backfillReadings: List<SensorProtocolReading> = emptyList(),
+    val backfill: CgmBackfillTransfer,
     val sharedKey: ByteArray?,
 )
+
+internal data class CgmBackfillTransfer(
+    val readings: List<SensorProtocolReading> = emptyList(),
+    val responseAt: Long? = null,
+    val complete: Boolean = false,
+)
+
+internal suspend fun publishCgmLiveBeforeBackfill(
+    live: SensorProtocolReading,
+    publishLive: suspend (SensorProtocolReading) -> Unit,
+    requestHistory: suspend () -> CgmBackfillTransfer,
+): Pair<SensorProtocolReading, CgmBackfillTransfer> {
+    publishLive(live)
+    return live to requestHistory()
+}
+
+internal suspend fun receiveCgmBackfillTransfer(
+    sensor: CgmSensor,
+    live: SensorProtocolReading,
+    totalTimeoutMs: Long,
+    maxRecords: Int,
+    receiveEvent: suspend () -> Pair<UUID, ByteArray>?,
+    sendRequest: suspend () -> Unit,
+): CgmBackfillTransfer {
+    var responseAt: Long? = null
+    var complete = false
+    var invalidRecords = false
+    val historical = mutableListOf<SensorProtocolReading>()
+    // History is a stream on 3536 followed by the 0x59 completion response on
+    // the control characteristic. Waiting only 2.5 seconds after the first record
+    // truncated real Watch transfers to a single value, especially while Wear OS
+    // throttled the BLE callback stream. Consume until the protocol completion
+    // marker (with bounded total/idle guards), and tolerate an Android callback
+    // containing more than one complete 9-byte record.
+    try {
+        sendRequest()
+        withTimeoutOrNull(totalTimeoutMs) {
+            backfill@ while (historical.size < maxRecords) {
+                val event =
+                    receiveEvent()
+                        ?: break@backfill
+                when (event.first) {
+                    CgmGattProfile.backfillUuid -> {
+                        if (responseAt == null) responseAt = System.currentTimeMillis()
+                        if (event.second.isEmpty() || event.second.size % CgmCollectorBackfillProtocol.RECORD_BYTES != 0) {
+                            invalidRecords = true
+                        }
+                        event.second
+                            .asList()
+                            .chunked(CgmCollectorBackfillProtocol.RECORD_BYTES)
+                            .filter { it.size == CgmCollectorBackfillProtocol.RECORD_BYTES }
+                            .forEach { record ->
+                                val decoded =
+                                    runCatching {
+                                        CgmCollectorBackfillProtocol.parseRecord(
+                                            record.toByteArray(),
+                                            sensor,
+                                            live,
+                                            System.currentTimeMillis(),
+                                        )
+                                    }.getOrNull()
+                                if (decoded != null) historical.add(decoded) else invalidRecords = true
+                            }
+                    }
+
+                    CgmGattProfile.controlUuid ->
+                        if (event.second.firstOrNull() == CgmCollectorBackfillProtocol.REQUEST_OPCODE) {
+                            if (responseAt == null) responseAt = System.currentTimeMillis()
+                            complete = true
+                            break@backfill
+                        }
+                }
+            }
+        }
+    } catch (error: CgmBleException) {
+        if (error.errorCode != CGM_GATT_DISCONNECTED_ERROR_CODE) throw error
+        // The validated live sample and any received history survive a dropped history link.
+    }
+    return CgmBackfillTransfer(historical, responseAt, complete && !invalidRecords)
+}
 
 internal class CgmBleException(
     val errorCode: String,
@@ -430,14 +534,17 @@ internal class CgmHardwareCollector(
         credentials: StoredCgmCredentials,
         onState: (CgmProtocolState) -> Unit,
         onSharedKey: (String, ByteArray) -> Unit = { _, _ -> },
+        onSessionKeyReset: () -> Unit = {},
         scanTimeoutMsOverride: Long? = null,
         reconnectStrategy: CgmReconnectStrategy = CgmReconnectStrategy.KNOWN_ADDRESS_DIRECT,
+        unconfirmedCandidateAddress: String? = null,
         onTelemetry: (CgmBleTelemetry) -> Unit = {},
         attemptId: Long = 0L,
         lastStoredSensorClock: Long? = null,
         onLiveReading: suspend (SensorProtocolReading) -> Unit = {},
         historyAnchor: suspend (CgmSensor, SensorProtocolReading) -> Long? = { _, _ -> null },
         allowFallbackScan: Boolean = true,
+        sameWindowDeadlineElapsedMs: Long? = null,
     ): CgmCollectionResult {
         var sensor = initialSensor
         if (CgmRetiredSensors(context).contains(sensor.deviceAddress)) {
@@ -451,22 +558,27 @@ internal class CgmHardwareCollector(
             credentials.sharedKey?.takeIf {
                 credentials.sharedKeyAddress == null || credentials.sharedKeyAddress.equals(sensor.deviceAddress, true)
             }
-        val initialBondState =
-            sensor.deviceAddress?.let { address ->
+
+        fun currentBondState(address: String?): Int? =
+            address?.let {
                 runCatching {
-                    context
-                        .getSystemService(BluetoothManager::class.java)
-                        .adapter
-                        .getRemoteDevice(address)
-                        .bondState
+                    val adapter = context.getSystemService(BluetoothManager::class.java).adapter
+                    val device = adapter.getRemoteDevice(it)
+                    readableCgmBondState({ adapter.state }, { device.bondState })
                 }.getOrNull()
             }
+
+        val initialBondState = currentBondState(sensor.deviceAddress)
         val pairingRecoveryRequired = shouldResumeCgmPairing(sharedKey, initialBondState)
         sharedKey = usableCgmSharedKey(sharedKey, initialBondState)
         var bondReconnectAttempts = 0
+        var recoveryHintAttempted = false
+        var absentBondRecoveryAttempted = false
         var gatt133Retries = 0
         var noCallbackRetries = 0
-        var discoveryRequired = pairingRecoveryRequired || !shouldUseDirectReconnect(reconnectStrategy, sensor.deviceAddress)
+        var extraGatt133Attempt = false
+        var extraLiveReceived = false
+        var discoveryRequired = pairingRecoveryRequired || !shouldUseDirectReconnect(reconnectStrategy, sensor.deviceAddress) || (!unconfirmedCandidateAddress.isNullOrBlank() && sensor.deviceAddress.isNullOrBlank())
         var fallbackUsed = false
         var sensorFoundPending = false
         (scanner as? SensorScanner)?.telemetryListener = onTelemetry
@@ -481,12 +593,64 @@ internal class CgmHardwareCollector(
                 if (remainingDiscoveryMs <= 0L) {
                     throw CgmBleException("G7-BLE-107", "Kein authentifizierbarer G7 im Suchzeitfenster gefunden", true)
                 }
+                val searchSensor = sensor
+                val availableScanMs = minOf(scanTimeout, remainingDiscoveryMs)
+
+                val useRecoveryHint =
+                    !recoveryHintAttempted &&
+                        initialSensor.deviceAddress.isNullOrBlank() &&
+                        sensor.deviceAddress.isNullOrBlank() &&
+                        !unconfirmedCandidateAddress.isNullOrBlank() &&
+                        allowFallbackScan &&
+                        availableScanMs >=
+                        CGM_FALLBACK_SCAN_TIMEOUT_MS +
+                        SCAN_TIMEOUT_GUARD_MS +
+                        CGM_RECONNECT_SCAN_TIMEOUT_MS
+
+                recoveryHintAttempted = true
+
+                val remainingScan =
+                    if (useRecoveryHint) {
+                        CGM_FALLBACK_SCAN_TIMEOUT_MS
+                    } else {
+                        availableScanMs
+                    }
+
+                val addressHint =
+                    if (useRecoveryHint) unconfirmedCandidateAddress else null
+
+                val scanExecutionTimeoutMs =
+                    if (initialSensor.deviceAddress.isNullOrBlank()) {
+                        minOf(
+                            remainingScan + SCAN_TIMEOUT_GUARD_MS,
+                            remainingDiscoveryMs,
+                        )
+                    } else {
+                        remainingScan + SCAN_TIMEOUT_GUARD_MS
+                    }
+
                 val discovered =
                     try {
-                        val remainingScan = minOf(scanTimeout, remainingDiscoveryMs)
-                        withTimeout(remainingScan + SCAN_TIMEOUT_GUARD_MS) { scanner.findKnownSensor(sensor, remainingScan) }
+                        val result =
+                            withTimeoutOrNull(scanExecutionTimeoutMs) {
+                                scanner.findKnownSensor(searchSensor, remainingScan, addressHint)
+                            } ?: throw CgmBleException(
+                                "G7-BLE-111",
+                                "Sensorsuche hat ihr begrenztes Zeitfenster überschritten",
+                                true,
+                            )
+                        result
                     } catch (error: CgmBleException) {
                         (scanner as? SensorScanner)?.flushTelemetry()
+                        if (
+                            useRecoveryHint &&
+                            (
+                                error.errorCode == "G7-BLE-107" ||
+                                    error.errorCode == "G7-BLE-111"
+                            )
+                        ) {
+                            continue
+                        }
                         if (fallbackUsed && error.errorCode == "G7-BLE-107") {
                             throw CgmBleException(
                                 "G7-BLE-FALLBACK-107",
@@ -496,11 +660,8 @@ internal class CgmHardwareCollector(
                             )
                         }
                         throw error
-                    } catch (_: TimeoutCancellationException) {
-                        (scanner as? SensorScanner)?.flushTelemetry()
-                        throw CgmBleException("G7-BLE-111", "Sensorsuche hat ihr begrenztes Zeitfenster überschritten", true)
                     }
-                sensor = discovered ?: throw CgmBleException("G7-BLE-107", "Kein sendender Dexcom-G7-Sensor gefunden", true)
+                sensor = discovered
                 sensorFoundPending = true
                 discoveryRequired = false
             }
@@ -509,6 +670,17 @@ internal class CgmHardwareCollector(
                 !credentials.sharedKeyAddress.equals(sensor.deviceAddress, ignoreCase = true)
             ) {
                 sharedKey = null
+            }
+
+            val bondStateBeforeAttempt = currentBondState(sensor.deviceAddress)
+            sharedKey = usableCgmSharedKey(sharedKey, bondStateBeforeAttempt)
+            val startedWithoutSharedKey = sharedKey == null
+            var lastProtocolState = CgmProtocolState.IDLE
+            if (extraGatt133Attempt &&
+                requireNotNull(sameWindowDeadlineElapsedMs) - SystemClock.elapsedRealtime() < CGM_DIRECT_CONNECT_CALLBACK_TIMEOUT_MS
+            ) {
+                onTelemetry(CgmGatt133ExtraTelemetry(CgmGatt133ExtraOutcome.BUDGET_EXPIRED))
+                throw CgmBleException(CGM_GATT_133_ERROR_CODE, "Zeitfenster für zusätzlichen BLE-Versuch abgelaufen", true)
             }
 
             // An application key can already have been emitted immediately before Android starts
@@ -541,19 +713,35 @@ internal class CgmHardwareCollector(
                         connection.collect(
                             CgmAuthenticationSession(credentials.pairingCode, credentials.gKey, sharedKey),
                             packetParser,
-                            onState,
+                            onState = { protocolState ->
+                                lastProtocolState = protocolState
+                                onState(protocolState)
+                            },
                             onSharedKey = {
                                 sharedKey = it
                                 sensor.deviceAddress?.let { address -> onSharedKey(address, it) }
                             },
                             lastStoredSensorClock = lastStoredSensorClock,
-                            onLiveReading = onLiveReading,
+                            onLiveReading = { live ->
+                                onLiveReading(live)
+                                if (extraGatt133Attempt && isFreshCgmCycleReading(live.toCgm(), System.currentTimeMillis())) {
+                                    extraLiveReceived = true
+                                    onTelemetry(CgmGatt133ExtraTelemetry(CgmGatt133ExtraOutcome.LIVE_RECEIVED))
+                                }
+                            },
                             historyAnchor = { live -> historyAnchor(sensor, live) },
                         )
                     }
+                if (extraGatt133Attempt && !extraLiveReceived) {
+                    onTelemetry(CgmGatt133ExtraTelemetry(CgmGatt133ExtraOutcome.FAILED))
+                }
                 return CgmCollectionResult(sensor, outcome.first, outcome.second, sharedKey)
             } catch (rebond: CgmBondReconnectRequired) {
                 connection.close()
+                if (extraGatt133Attempt) {
+                    onTelemetry(CgmGatt133ExtraTelemetry(CgmGatt133ExtraOutcome.FAILED))
+                    throw CgmBleException("G7-AUTH-207", "Erneute Verbindung nach Kopplung erforderlich", true, rebond)
+                }
                 sharedKey = rebond.sharedKey
                 bondReconnectAttempts += 1
                 if (bondReconnectAttempts >= MAX_BOND_RECONNECT_ATTEMPTS) {
@@ -566,6 +754,48 @@ internal class CgmHardwareCollector(
                 // close-before-retry is deliberate: no delay or new connect may overlap the
                 // terminal lifecycle of the generation that just failed.
                 connection.close()
+                android.util.Log.w(
+                    "G7Pairing",
+                    "BLE attempt failed code=${error.errorCode} state=$lastProtocolState recoverable=${error.recoverable}",
+                )
+                if (extraGatt133Attempt) {
+                    if (!extraLiveReceived) onTelemetry(CgmGatt133ExtraTelemetry(CgmGatt133ExtraOutcome.FAILED))
+                    throw error
+                }
+                val observedBondState = currentBondState(sensor.deviceAddress)
+                if (
+                    shouldRetryAbsentCgmBond(
+                        initialAddress = initialSensor.deviceAddress,
+                        candidateAddress = sensor.deviceAddress,
+                        bondState = observedBondState,
+                        errorCode = error.errorCode,
+                        recoveryAlreadyAttempted = absentBondRecoveryAttempted,
+                    )
+                ) {
+                    absentBondRecoveryAttempted = true
+                    // A fresh setup (including reinstall) has no recorded address. Retry only
+                    // the peer that just rejected authentication; do not persist its identity
+                    // or remove any platform bond as part of this recovery.
+                    val hadSessionKey = sharedKey != null || !initialSensor.deviceAddress.isNullOrBlank()
+                    sharedKey = null
+                    if (hadSessionKey) onSessionKeyReset()
+                    discoveryRequired = !initialSensor.deviceAddress.isNullOrBlank()
+                    fallbackUsed = false
+                    bondReconnectAttempts = 0
+                    gatt133Retries = 0
+                    noCallbackRetries = 0
+                    onState(CgmProtocolState.RECOVERING)
+                    delay(BOND_RECONNECT_DELAY_MS)
+                    continue
+                }
+                if (error.errorCode == "G7-AUTH-211") {
+                    throw CgmBleException(
+                        error.errorCode,
+                        cgmAuthenticationRejectionMessage(currentBondState(sensor.deviceAddress)),
+                        false,
+                        error,
+                    )
+                }
                 if (error.errorCode == "G7-AUTH-MISMATCH" && initialSensor.deviceAddress.isNullOrBlank() && scanner is SensorScanner) {
                     sensor.deviceAddress?.let(scanner::rejectCandidate)
                     // This event was previously dropped: exports showed successful GATT and
@@ -604,6 +834,22 @@ internal class CgmHardwareCollector(
                     fallbackUsed = true
                     discoveryRequired = true
                     onState(CgmProtocolState.RECOVERING)
+                } else if (error.errorCode == CGM_GATT_133_ERROR_CODE &&
+                    sameWindowDeadlineElapsedMs != null &&
+                    initialSensor.deviceAddress?.equals(sensor.deviceAddress, ignoreCase = true) == true &&
+                    scanner is SensorScanner
+                ) {
+                    onState(CgmProtocolState.RECOVERING)
+                    val outcome =
+                        probeCgmGatt133SameWindow(sameWindowDeadlineElapsedMs, android.os.SystemClock::elapsedRealtime) { timeoutMs ->
+                            onState(CgmProtocolState.SCANNING)
+                            scanner.findFreshKnownSensor(sensor, timeoutMs) != null
+                        }
+                    scanner.flushTelemetry()
+                    onTelemetry(CgmGatt133ExtraTelemetry(outcome))
+                    if (outcome != CgmGatt133ExtraOutcome.STARTED) throw error
+                    extraGatt133Attempt = true
+                    sensorFoundPending = true
                 } else {
                     throw error
                 }
@@ -616,6 +862,10 @@ internal class CgmHardwareCollector(
                         true,
                         timeout,
                     )
+                if (extraGatt133Attempt) {
+                    if (!extraLiveReceived) onTelemetry(CgmGatt133ExtraTelemetry(CgmGatt133ExtraOutcome.FAILED))
+                    throw error
+                }
                 if (allowFallbackScan &&
                     shouldUseFallbackDiscovery(reconnectStrategy, sensor.deviceAddress, fallbackUsed, error.recoverable)
                 ) {
@@ -639,6 +889,31 @@ internal class CgmHardwareCollector(
         const val GATT_133_STACK_SETTLE_DELAY_MS = 1_500L
         const val NO_CALLBACK_STACK_SETTLE_DELAY_MS = 2_500L
     }
+}
+
+private const val GATT_133_EXTRA_SETTLE_MS = 1_500L
+private const val GATT_133_EXTRA_SCAN_MS = 6_000L
+
+internal suspend fun probeCgmGatt133SameWindow(
+    deadlineElapsedMs: Long,
+    elapsedRealtimeMs: () -> Long,
+    awaitFreshAdvertisement: suspend (Long) -> Boolean,
+): CgmGatt133ExtraOutcome {
+    val connectBudget = CGM_DIRECT_CONNECT_CALLBACK_TIMEOUT_MS
+    if (deadlineElapsedMs - elapsedRealtimeMs() <= GATT_133_EXTRA_SETTLE_MS + connectBudget) {
+        return CgmGatt133ExtraOutcome.BUDGET_EXPIRED
+    }
+    delay(GATT_133_EXTRA_SETTLE_MS)
+    val scanBudget = minOf(GATT_133_EXTRA_SCAN_MS, deadlineElapsedMs - elapsedRealtimeMs() - connectBudget)
+    if (scanBudget <= 0L) return CgmGatt133ExtraOutcome.BUDGET_EXPIRED
+    val hasFreshAdvertisement =
+        try {
+            withTimeoutOrNull(scanBudget) { awaitFreshAdvertisement(scanBudget) } == true
+        } catch (_: CgmBleException) {
+            false
+        }
+    if (deadlineElapsedMs - elapsedRealtimeMs() < connectBudget) return CgmGatt133ExtraOutcome.BUDGET_EXPIRED
+    return if (hasFreshAdvertisement) CgmGatt133ExtraOutcome.STARTED else CgmGatt133ExtraOutcome.NO_FRESH_ADVERTISEMENT
 }
 
 private class CgmBondReconnectRequired(
@@ -677,6 +952,8 @@ internal class CgmGattConnection(
     private val descriptorEvents = Channel<Pair<UUID, Int>>(CONTROL_EVENT_BUFFER_CAPACITY)
     private val writeEvents = Channel<Pair<UUID, Int>>(CONTROL_EVENT_BUFFER_CAPACITY)
     private val notifications = Channel<Pair<UUID, ByteArray>>(NOTIFICATION_BUFFER_CAPACITY)
+    private val disconnectSignal = CgmGattDisconnectSignal()
+    private val everConnected = AtomicBoolean(false)
 
     @Volatile private var connected = false
     private var gatt: BluetoothGatt? = null
@@ -692,8 +969,12 @@ internal class CgmGattConnection(
                 status: Int,
                 newState: Int,
             ) {
-                if (!acceptCallback(gatt, "CONNECTION_STATE")) return
+                if (!acceptCallback(gatt, "CONNECTION_STATE") || disconnectSignal.isDisconnected) return
                 connected = status == BluetoothGatt.GATT_SUCCESS && newState == BluetoothProfile.STATE_CONNECTED
+                if (connected) everConnected.set(true)
+                if (everConnected.get() && (newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS)) {
+                    disconnectSignal.disconnect(status, newState)
+                }
                 // Never serialize diagnostics on Android's BLE callback thread. Preserve the
                 // actual arrival time and let the collector consume/persist it off that thread.
                 connectionEvents.trySend(CgmConnectionCallback(status, newState, System.currentTimeMillis(), SystemClock.elapsedRealtime()))
@@ -753,7 +1034,7 @@ internal class CgmGattConnection(
         lastStoredSensorClock: Long?,
         onLiveReading: suspend (SensorProtocolReading) -> Unit,
         historyAnchor: suspend (SensorProtocolReading) -> Long? = { null },
-    ): Pair<SensorProtocolReading, List<SensorProtocolReading>> {
+    ): Pair<SensorProtocolReading, CgmBackfillTransfer> {
         requirePermission(Manifest.permission.BLUETOOTH_CONNECT, "G7-BLE-108")
         val address =
             sensor.deviceAddress
@@ -805,10 +1086,11 @@ internal class CgmGattConnection(
 
         onState(CgmProtocolState.DISCOVERING_SERVICES)
         val current = requireNotNull(gatt)
+        disconnectSignal.throwIfDisconnected()
         if (!current.discoverServices()) throw CgmBleException("G7-GATT-202", "Dienstsuche konnte nicht gestartet werden", true)
         val discoveryStatus =
             try {
-                withTimeout(OPERATION_TIMEOUT_MS) { serviceEvents.receive() }
+                withTimeout(OPERATION_TIMEOUT_MS) { disconnectSignal.receive(serviceEvents) }
             } catch (timeout: TimeoutCancellationException) {
                 throw CgmBleException(CGM_DISCOVERY_CALLBACK_TIMEOUT_ERROR_CODE, "G7-Dienstsuche ohne Callback", true, timeout)
             }
@@ -832,7 +1114,7 @@ internal class CgmGattConnection(
         sendNext(current, authenticationCharacteristic, extraCharacteristic, authentication, onState)
 
         while (true) {
-            val (uuid, payload) = notifications.receive()
+            val (uuid, payload) = disconnectSignal.receive(notifications)
             when (uuid) {
                 CgmGattProfile.extraDataUuid -> {
                     if (runAuthentication("G7-AUTH-202") { authentication.onExtraData(payload) }) {
@@ -878,67 +1160,35 @@ internal class CgmGattConnection(
                     // Publish the validated live packet before optional history transfer. Pairing
                     // success and the current dashboard must never wait for backfill completion.
                     val knownClock = historyAnchor(live) ?: lastStoredSensorClock
-                    onLiveReading(live)
-                    val start = CgmCollectorBackfillProtocol.requestedStart(knownClock, live.sensorClockSeconds ?: 0L)
-                    if (start == null || backfillCharacteristic == null) return live to emptyList()
+                    return publishCgmLiveBeforeBackfill(live, onLiveReading) {
+                        val start = CgmCollectorBackfillProtocol.requestedStart(knownClock, live.sensorClockSeconds ?: 0L)
+                        if (start == null || backfillCharacteristic == null) return@publishCgmLiveBeforeBackfill CgmBackfillTransfer()
 
-                    onState(CgmProtocolState.BACKFILL)
-                    // The live sample has already arrived on the control characteristic. G7's
-                    // history range ends strictly before LIVE; assuming an exact five-minute
-                    // cadence excludes preceding records when the sensor clock drifts. Including LIVE
-                    // clock makes affected firmware finish without returning the missing records.
-                    val end =
-                        CgmCollectorBackfillProtocol.requestedEnd(requireNotNull(live.sensorClockSeconds))
-                            ?: return live to emptyList()
-                    if (start > end) return live to emptyList()
-                    val request = CgmCollectorBackfillProtocol.request(start, end)
-                    onTelemetry(
-                        CgmBackfillRequestTelemetry(
-                            timestampEpochMs = System.currentTimeMillis(),
-                            attemptId = ownership.attemptId,
-                            gattGeneration = ownership.generation,
-                            startSensorClock = start,
-                            endSensorClock = end,
-                        ),
-                    )
-                    write(current, controlCharacteristic, request, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
-                    val historical = mutableListOf<SensorProtocolReading>()
-                    // History is a stream on 3536 followed by the 0x59 completion response on
-                    // the control characteristic. Waiting only 2.5 seconds after the first record
-                    // truncated real Watch transfers to a single value, especially while Wear OS
-                    // throttled the BLE callback stream. Consume until the protocol completion
-                    // marker (with bounded total/idle guards), and tolerate an Android callback
-                    // containing more than one complete 9-byte record.
-                    withTimeoutOrNull(BACKFILL_TOTAL_TIMEOUT_MS) {
-                        backfill@ while (historical.size < MAX_BACKFILL_RECORDS) {
-                            val event =
-                                withTimeoutOrNull(BACKFILL_IDLE_TIMEOUT_MS) { notifications.receive() }
-                                    ?: break@backfill
-                            when (event.first) {
-                                CgmGattProfile.backfillUuid ->
-                                    event.second
-                                        .asList()
-                                        .chunked(CgmCollectorBackfillProtocol.RECORD_BYTES)
-                                        .filter { it.size == CgmCollectorBackfillProtocol.RECORD_BYTES }
-                                        .forEach { record ->
-                                            runCatching {
-                                                CgmCollectorBackfillProtocol.parseRecord(
-                                                    record.toByteArray(),
-                                                    sensor,
-                                                    live,
-                                                    System.currentTimeMillis(),
-                                                )
-                                            }.getOrNull()?.let(historical::add)
-                                        }
-
-                                CgmGattProfile.controlUuid ->
-                                    if (event.second.firstOrNull() == CgmCollectorBackfillProtocol.REQUEST_OPCODE) {
-                                        break@backfill
-                                    }
-                            }
-                        }
+                        onState(CgmProtocolState.BACKFILL)
+                        // G7 history ends strictly before LIVE. The preceding cadence can drift.
+                        val end =
+                            CgmCollectorBackfillProtocol.requestedEnd(requireNotNull(live.sensorClockSeconds))
+                                ?: return@publishCgmLiveBeforeBackfill CgmBackfillTransfer()
+                        if (start > end) return@publishCgmLiveBeforeBackfill CgmBackfillTransfer()
+                        val request = CgmCollectorBackfillProtocol.request(start, end)
+                        onTelemetry(
+                            CgmBackfillRequestTelemetry(
+                                timestampEpochMs = System.currentTimeMillis(),
+                                attemptId = ownership.attemptId,
+                                gattGeneration = ownership.generation,
+                                startSensorClock = start,
+                                endSensorClock = end,
+                            ),
+                        )
+                        receiveCgmBackfillTransfer(
+                            sensor,
+                            live,
+                            BACKFILL_TOTAL_TIMEOUT_MS,
+                            MAX_BACKFILL_RECORDS,
+                            receiveEvent = { withTimeoutOrNull(BACKFILL_IDLE_TIMEOUT_MS) { disconnectSignal.receive(notifications) } },
+                            sendRequest = { write(current, controlCharacteristic, request, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) },
+                        )
                     }
-                    return live to historical
                 }
             }
         }
@@ -996,13 +1246,14 @@ internal class CgmGattConnection(
         packets: Array<ByteArray?>?,
         onState: (CgmProtocolState) -> Unit,
     ) {
-        if (packets == null) throw CgmBleException("G7-AUTH-210", "Authentifizierung lieferte keinen nächsten Schritt", true)
+        disconnectSignal.throwIfDisconnected()
+        if (packets == null) throw CgmBleException("G7-AUTH-NEXT-STEP", "Authentifizierung lieferte keinen nächsten Schritt", true)
         if (packets.size ==
             3
         ) {
             throw CgmBleException(
                 "G7-AUTH-211",
-                "Gespeicherte Verbindung ist ungültig; Sensor in Bluetooth entfernen und neu einrichten",
+                "Sensor hat die Authentifizierung abgelehnt",
                 false,
             )
         }
@@ -1033,6 +1284,7 @@ internal class CgmGattConnection(
         characteristic: BluetoothGattCharacteristic,
         indication: Boolean,
     ) {
+        disconnectSignal.throwIfDisconnected()
         if (!gatt.setCharacteristicNotification(characteristic, true)) {
             throw CgmBleException("G7-GATT-208", "G7-Benachrichtigung konnte nicht aktiviert werden", true)
         }
@@ -1045,7 +1297,7 @@ internal class CgmGattConnection(
         }
         val (uuid, status) =
             try {
-                withTimeout(OPERATION_TIMEOUT_MS) { descriptorEvents.receive() }
+                withTimeout(OPERATION_TIMEOUT_MS) { disconnectSignal.receive(descriptorEvents) }
             } catch (timeout: TimeoutCancellationException) {
                 throw CgmBleException(CGM_DESCRIPTOR_CALLBACK_TIMEOUT_ERROR_CODE, "G7-Descriptor ohne Callback", true, timeout)
             }
@@ -1062,6 +1314,7 @@ internal class CgmGattConnection(
         writeType: Int,
         awaitCallback: Boolean = true,
     ) {
+        disconnectSignal.throwIfDisconnected()
         val writeStatus = gatt.writeCharacteristic(characteristic, value, writeType)
         if (writeStatus != BluetoothStatusCodes.SUCCESS) {
             throw CgmBleException("G7-GATT-212", "G7-Daten konnten nicht gesendet werden · status=$writeStatus · characteristic=${characteristic.uuid} · type=$writeType", true)
@@ -1070,7 +1323,7 @@ internal class CgmGattConnection(
         try {
             withTimeout(OPERATION_TIMEOUT_MS) {
                 while (true) {
-                    val (uuid, status) = writeEvents.receive()
+                    val (uuid, status) = disconnectSignal.receive(writeEvents)
                     val disposition = classifyCgmWriteCallback(characteristic.uuid, uuid, status)
                     when (disposition) {
                         CgmWriteCallbackDisposition.EXPECTED_SUCCESS -> return@withTimeout

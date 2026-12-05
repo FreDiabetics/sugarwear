@@ -22,19 +22,44 @@ data class GraphBounds(
 
 enum class LogarithmicDomain { POSITIVE, SIGNED }
 
+/** Vertical position of a value as a fraction of the plot height measured from the bottom. */
+data class GraphScaleAnchor(
+    val value: Double,
+    val fraction: Double,
+)
+
 /**
  * One immutable vertical scale for one axis and one render. STATIC and LOGARITHMIC differ only
  * by their transform; DYNAMIC and LOGARITHMIC_DYNAMIC differ only by their transform as well.
+ * A linear axis can fix the positions of one or more internal boundaries.
  */
 data class GraphAxisScale(
     val mode: CgmGraphScaleMode,
     val bounds: GraphBounds,
     val logarithmicDomain: LogarithmicDomain = LogarithmicDomain.SIGNED,
+    val anchors: List<GraphScaleAnchor> = emptyList(),
 ) {
     private val linearThreshold = ((bounds.maximum - bounds.minimum) * 0.01).coerceAtLeast(0.000001)
 
+    private val segments =
+        if (anchors.isEmpty()) {
+            emptyList()
+        } else {
+            (listOf(GraphScaleAnchor(bounds.minimum, 0.0)) + anchors + GraphScaleAnchor(bounds.maximum, 1.0)).zipWithNext()
+        }
+
+    init {
+        require(anchors.isEmpty() || !mode.isLogarithmic)
+        require(segments.all { (start, end) -> start.value < end.value && start.fraction < end.fraction })
+    }
+
     fun ratio(value: Double): Double {
         val bounded = value.coerceIn(bounds.minimum, bounds.maximum)
+        if (segments.isNotEmpty()) {
+            val (start, end) = segments.firstOrNull { bounded <= it.second.value } ?: segments.last()
+            val progress = (bounded - start.value) / (end.value - start.value)
+            return start.fraction + progress * (end.fraction - start.fraction)
+        }
         val transformedMinimum = transform(bounds.minimum)
         val transformedMaximum = transform(bounds.maximum)
         return ((transform(bounded) - transformedMinimum) / (transformedMaximum - transformedMinimum))
@@ -42,9 +67,15 @@ data class GraphAxisScale(
     }
 
     fun inverseRatio(ratio: Double): Double {
+        val bounded = ratio.coerceIn(0.0, 1.0)
+        if (segments.isNotEmpty()) {
+            val (start, end) = segments.firstOrNull { bounded <= it.second.fraction } ?: segments.last()
+            val progress = (bounded - start.fraction) / (end.fraction - start.fraction)
+            return start.value + progress * (end.value - start.value)
+        }
         val transformedMinimum = transform(bounds.minimum)
         val transformedMaximum = transform(bounds.maximum)
-        val transformed = transformedMinimum + ratio.coerceIn(0.0, 1.0) * (transformedMaximum - transformedMinimum)
+        val transformed = transformedMinimum + bounded * (transformedMaximum - transformedMinimum)
         return inverseTransform(transformed).coerceIn(bounds.minimum, bounds.maximum)
     }
 

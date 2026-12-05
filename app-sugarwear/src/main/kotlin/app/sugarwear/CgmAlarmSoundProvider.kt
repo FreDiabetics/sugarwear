@@ -20,19 +20,27 @@ internal fun cgmAlarmSoundUri(
         .build()
 
 /**
- * New user-supplied sounds are preferred when installed. Older installations retain
- * their existing, validated bundled audio instead of silently losing alarm sound.
+ * If an optional variant is missing, keep the normal or legacy alarm audible.
  */
 internal fun openCgmAlarmSoundAsset(
     context: Context,
     type: SugarWearAlarmType,
-): AssetFileDescriptor =
-    try {
+    level: SugarWearAlarmSoundLevel = SugarWearAlarmSoundLevel.NORMAL,
+): AssetFileDescriptor {
+    if (level != SugarWearAlarmSoundLevel.NORMAL) {
+        try {
+            return context.assets.openFd(SugarWearAlarmDefaults.preferredAudioAssetPath(type, level))
+        } catch (missing: FileNotFoundException) {
+            android.util.Log.w("SugarWearAlarmAudio", "Missing ${level.name} sound for ${type.name}; using normal sound", missing)
+        }
+    }
+    return try {
         context.assets.openFd(SugarWearAlarmDefaults.preferredAudioAssetPath(type))
     } catch (missing: FileNotFoundException) {
         android.util.Log.i("SugarWearAlarmAudio", "Optional sound unavailable for ${type.name}; using bundled fallback", missing)
         context.assets.openFd(cgmAlarmSoundAsset(type))
     }
+}
 
 class CgmAlarmSoundProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
@@ -46,7 +54,8 @@ class CgmAlarmSoundProvider : ContentProvider() {
             SugarWearAlarmType.fromId(pathSegment)
                 ?: runCatching { SugarWearAlarmType.valueOf(pathSegment.uppercase()) }.getOrNull()
                 ?: throw FileNotFoundException("Unknown alarm sound: $pathSegment")
-        return openCgmAlarmSoundAsset(requireNotNull(context), type)
+        val app = requireNotNull(context)
+        return openCgmAlarmSoundAsset(app, type, CgmAlarmSettingsStore.readActive(app).soundLevelFor(type))
     }
 
     override fun query(

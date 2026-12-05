@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import app.sugarlicious.model.CgmThresholds
-import app.sugarlicious.model.GlucoseGraphScale
 import app.sugarlicious.model.GraphAxisLayoutSpec
 import app.sugarlicious.model.GraphTimeWindow
 import app.sugarlicious.model.RelativeGraphTimeAxis
@@ -57,18 +56,21 @@ class SharedWearCgmGraphRendererTest {
     }
 
     @Test
-    fun `Wear and Mobile use the identical canonical glucose scale`() {
-        listOf(0.0, 40.0, 70.0, 80.0, 120.0, 160.0, 250.0, 400.0).forEach { value ->
-            assertEquals(GlucoseGraphScale.ratio(value), WearCgmGraphScale.ratio(value), 0.000001)
+    fun `all supported fixed scales have exact endpoints and linear glucose geometry`() {
+        assertEquals(listOf(200, 250, 300, 350, 400), WearCgmGraphScale.maximumOptionsMgDl)
+        WearCgmGraphScale.maximumOptionsMgDl.forEach { maximum ->
+            assertEquals(0.0, WearCgmGraphScale.ratio(40.0, maximum), 0.0)
+            assertEquals(1.0, WearCgmGraphScale.ratio(maximum.toDouble(), maximum), 0.0)
+            assertEquals(0.5, WearCgmGraphScale.ratio((40.0 + maximum) / 2.0, maximum), 0.000001)
+            assertEquals(0.0, WearCgmGraphScale.ratio(20.0, maximum), 0.0)
+            assertEquals(1.0, WearCgmGraphScale.ratio(1000.0, maximum), 0.0)
+            val metrics = SharedWearCgmGraphRenderer.metrics(320, 180, 2f, CgmThresholds.DEFAULT, maximumMgDl = maximum)
+            assertEquals(metrics.plot.top, metrics.yFor(maximum.toDouble()), 0.001f)
+            assertEquals(metrics.plot.bottom, metrics.yFor(40.0), 0.001f)
+            assertEquals(metrics.yFor(CgmThresholds.DEFAULT.highMgDl), metrics.highY, 0.001f)
+            assertEquals(metrics.yFor(CgmThresholds.DEFAULT.lowMgDl), metrics.lowY, 0.001f)
         }
-    }
-
-    @Test
-    fun `shared scale preserves canonical lower padding and four hundred ceiling`() {
-        assertEquals(GlucoseGraphScale.ratio(0.0), WearCgmGraphScale.ratio(0.0), 0.0)
-        assertEquals(GlucoseGraphScale.ratio(40.0), WearCgmGraphScale.ratio(40.0), 0.0)
-        assertEquals(1.0, WearCgmGraphScale.ratio(400.0), 0.0)
-        assertEquals(1.0, WearCgmGraphScale.ratio(401.0), 0.0)
+        assertEquals(400, WearCgmGraphScale.normalizeMaximumMgDl(275))
     }
 
     @Test
@@ -88,6 +90,16 @@ class SharedWearCgmGraphRendererTest {
             assertTrue(wear.plot.height() > 0f)
             assertTrue(wear.highY < wear.lowY)
         }
+    }
+
+    @Test
+    fun `endpoint guides leave space for high and low text on a compact display`() {
+        val style = DirectToWatchGraphDefaults.style()
+        val thresholds = CgmThresholds(veryLowMgDl = 30.0, lowMgDl = 40.0, highMgDl = 200.0, veryHighMgDl = 250.0)
+        val metrics = SharedWearCgmGraphRenderer.metrics(240, 150, 1f, thresholds, style, 200)
+        assertTrue(metrics.highY >= style.axisTextSizeSp)
+        assertTrue(metrics.visualBounds.bottom - metrics.lowY >= style.axisTextSizeSp)
+        assertTrue(metrics.lowY > metrics.highY)
     }
 
     @Test
@@ -141,27 +153,6 @@ class SharedWearCgmGraphRendererTest {
     fun `renderer draws maximum scale and time labels`() {
         val now = 2_000_000_000_000L
         val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
-        val palette =
-            SharedWearCgmGraphPalette(
-                background = Color.BLACK,
-                targetArea = Color.DKGRAY,
-                highArea = Color.DKGRAY,
-                lowArea = Color.DKGRAY,
-                highLine = Color.GRAY,
-                lowLine = Color.GRAY,
-                dotHigh = Color.WHITE,
-                dotInRange = Color.WHITE,
-                dotLow = Color.WHITE,
-                dotOutline = Color.WHITE,
-                axisText = Color.MAGENTA,
-                axisTick = Color.CYAN,
-                nowLine = Color.CYAN,
-                border = Color.TRANSPARENT,
-                predictionIob = Color.WHITE,
-                predictionCob = Color.WHITE,
-                predictionUam = Color.WHITE,
-                predictionZeroTemp = Color.WHITE,
-            )
         SharedWearCgmGraphRenderer.render(
             Canvas(bitmap),
             bitmap.width,
@@ -173,7 +164,7 @@ class SharedWearCgmGraphRendererTest {
                 timeWindow = GraphTimeWindow.live(now, 3L * 60L * 60_000L),
                 nowEpochMs = now,
                 thresholds = CgmThresholds.DEFAULT,
-                palette = palette,
+                palette = testPalette(),
                 style = SharedWearCgmGraphStyle(timeAxisEnabled = true, borderEnabled = false),
             ),
         )
@@ -186,6 +177,94 @@ class SharedWearCgmGraphRendererTest {
                 .any { it.isNotBlank() },
         )
     }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun `blood glucose marker uses exact axes and draws over a coincident sensor dot`() {
+        val window = GraphTimeWindow.live(2_000_000_000_000L, 3_600_000L)
+        val time = window.startEpochMs + 900_000L
+        val value = 465.0
+        val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+        val metrics =
+            checkNotNull(
+                SharedWearCgmGraphRenderer.render(
+                    Canvas(bitmap),
+                    bitmap.width,
+                    bitmap.height,
+                    1f,
+                    1f,
+                    SharedWearCgmGraphInput(
+                        history = listOf(app.sugarlicious.model.GlucoseSample(valueMgDl = value, measuredAtEpochMs = time)),
+                        timeWindow = window,
+                        nowEpochMs = window.liveEdgeEpochMs,
+                        thresholds = CgmThresholds.DEFAULT,
+                        palette = testPalette(),
+                        style = SharedWearCgmGraphStyle(borderEnabled = false, currentDotContourAtLiveEdge = false),
+                        maximumMgDl = 200,
+                        bloodGlucoseMarkers = listOf(GraphBloodGlucoseMarker(time, value)),
+                    ),
+                ),
+            )
+        val x = metrics.xFor(window, time).toInt()
+        assertEquals(value, metrics.yScale.bounds.maximum, 0.001)
+        assertEquals(metrics.plot.left + metrics.plot.width() / 4f, metrics.xFor(window, time), 0.001f)
+        assertEquals(Color.rgb(239, 68, 68), bitmap.getPixel(x, metrics.yFor(value).toInt()))
+        assertEquals(Color.rgb(239, 68, 68), bitmap.getPixel(x, 8))
+        assertTrue(metrics.plot.top > 14f)
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun `blood drop at the first timestamp stays inside rounded graph corners`() {
+        val window = GraphTimeWindow.live(2_000_000_000_000L, 3_600_000L)
+        val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+        val style = SharedWearCgmGraphStyle(cornerRadiusDp = 40f, borderEnabled = false)
+        val metrics =
+            checkNotNull(
+                SharedWearCgmGraphRenderer.render(
+                    Canvas(bitmap),
+                    bitmap.width,
+                    bitmap.height,
+                    1f,
+                    1f,
+                    SharedWearCgmGraphInput(
+                        history = emptyList(),
+                        timeWindow = window,
+                        nowEpochMs = window.liveEdgeEpochMs,
+                        thresholds = CgmThresholds.DEFAULT,
+                        palette = testPalette(),
+                        style = style,
+                        bloodGlucoseMarkers = listOf(GraphBloodGlucoseMarker(window.startEpochMs, 120.0)),
+                    ),
+                ),
+            )
+        val x = metrics.plot.left.toInt()
+        val laneEnd = (metrics.plot.top - style.dotRadiusDp).toInt()
+        val redPixels = (0 until laneEnd).count { y -> bitmap.getPixel(x, y) == Color.rgb(239, 68, 68) }
+        assertTrue("The drop should be visible at x=$x. Red pixels in its lane: $redPixels", redPixels >= 7)
+    }
+
+    private fun testPalette() =
+        SharedWearCgmGraphPalette(
+            background = Color.BLACK,
+            targetArea = Color.DKGRAY,
+            highArea = Color.DKGRAY,
+            lowArea = Color.DKGRAY,
+            highLine = Color.GRAY,
+            lowLine = Color.GRAY,
+            dotHigh = Color.WHITE,
+            dotInRange = Color.WHITE,
+            dotLow = Color.WHITE,
+            dotOutline = Color.WHITE,
+            axisText = Color.MAGENTA,
+            axisTick = Color.CYAN,
+            nowLine = Color.CYAN,
+            border = Color.TRANSPARENT,
+            predictionIob = Color.WHITE,
+            predictionCob = Color.WHITE,
+            predictionUam = Color.WHITE,
+            predictionZeroTemp = Color.WHITE,
+        )
 
     @Test
     fun `all supplied trend vectors preserve their source canvas`() {

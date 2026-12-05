@@ -1,0 +1,303 @@
+package app.sugarlicious.tools.maintenance.watchface
+
+import org.w3c.dom.Element
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+internal const val APEX_COLOR_STYLE = "complicationColorStyle"
+internal const val APEX_NORMAL_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"normal\""
+internal const val APEX_PALETTE_EXPRESSION = "apex_normal_palette"
+internal const val APEX_CUSTOM_ARTWORK = "apex-user-palette"
+private const val NORMAL_ARTWORK = "apex-normal-palette"
+private const val APEX_GLUCOSE_PROVIDER = "app.sugarwear/app.sugarlicious.complications.ApexGlucoseRangeComplication"
+private const val EXISTING_GLUCOSE_PROVIDER = "app.sugarwear/app.sugarlicious.complications.GlucoseTrendRangedValueComplication"
+private const val TITLE = "[COMPLICATION.TITLE]"
+private const val TEXT = "[COMPLICATION.TEXT]"
+private const val MIN = "[COMPLICATION.RANGED_VALUE_MIN]"
+private const val MAX = "[COMPLICATION.RANGED_VALUE_MAX]"
+private const val GLUCOSE_STATUS = "subText($TITLE, 0, 11) == \"ApexGlucose\""
+internal const val GREEN = "#FF14DC6F"
+private const val BLUE = "#FF42B9E1"
+internal const val ORANGE = "#FFFD861D"
+internal const val YELLOW = "#FFFEBA18"
+internal const val RED = "#FFFF4137"
+internal const val PINK = "#FFFF3174"
+private const val WHITE = "#FFFAFAFA"
+private const val UNAVAILABLE_COLOR = "#FF9E9E9E"
+
+internal fun configureApexNormalStyle(face: Element) {
+    val settings = face.need("UserConfigurations")
+    val scene = face.need("Scene")
+    val policies =
+        listOf(scene.need("ComplicationSlot[@slotId='6']/DefaultProviderPolicy")) +
+            settings.all("Flavors/Flavor/ComplicationSlot[@slotId='6']/DefaultProviderPolicy[@primaryProvider='$EXISTING_GLUCOSE_PROVIDER']")
+    for (policy in policies) {
+        policy.set(
+            "primaryProvider" to APEX_GLUCOSE_PROVIDER,
+            "secondaryProvider" to EXISTING_GLUCOSE_PROVIDER,
+            "secondaryProviderType" to "RANGED_VALUE",
+        )
+    }
+    configureInactiveApexScales(scene)
+    val previousChoice = settings.one("ListConfiguration[@id='$APEX_COLOR_STYLE']")
+    val choice = previousChoice ?: settings.add("ListConfiguration", "id" to APEX_COLOR_STYLE, "displayName" to "apex_complication_color_style", "defaultValue" to "custom")
+    if (previousChoice == null) {
+        choice.add("ListOption", "id" to "custom", "displayName" to "apex_complication_color_custom")
+        choice.add("ListOption", "id" to "normal", "displayName" to "apex_complication_color_normal")
+    }
+    settings.insertBefore(choice, settings.one("ColorConfiguration"))
+    if (scene.one(".//Expression[@name='$APEX_PALETTE_EXPRESSION']") == null) {
+        applyApexPalettes(face, hideStatusTitles = true)
+        configureApexDialColors(scene)
+        expandApexInnerArtworkBounds(scene)
+    }
+    allowApexSideOutlinesToFit(scene)
+    configureApexWeatherIcons(scene)
+    configureApexSlotText(scene)
+}
+
+private fun allowApexSideOutlinesToFit(scene: Element) {
+    val clearance = 6
+    for (slot in scene.all("ComplicationSlot[@slotId='4' or @slotId='5']")) {
+        val artwork = slot.need("Complication[@type='SHORT_TEXT']//Group[@name='complication-origin']")
+        // The inset layouts scale the artwork around the center of the dial.
+        // The system clips it to the unscaled complication bounds.
+        slot
+            .need("BoundingOval")
+            .set(
+                "x" to artwork.attr("x").toInt() - slot.attr("x").toInt() - clearance,
+                "y" to artwork.attr("y").toInt() - slot.attr("y").toInt() - clearance,
+                "width" to artwork.attr("width").toInt() + 2 * clearance,
+                "height" to artwork.attr("height").toInt() + 2 * clearance,
+            )
+    }
+}
+
+private fun expandApexInnerArtworkBounds(scene: Element) {
+    val margin = 12
+    for (slot in scene.all("ComplicationSlot[@slotId='4' or @slotId='5' or @slotId='6']")) {
+        val oval = slot.need("BoundingOval")
+        val x = slot.attr("x").toInt() - margin
+        val y = slot.attr("y").toInt() - margin
+        oval.set("x" to margin, "y" to margin)
+        slot.set("x" to x, "y" to y, "width" to oval.attr("width").toInt() + 2 * margin, "height" to oval.attr("height").toInt() + 2 * margin)
+        slot.all("Complication/Group[@name='inset-complication']").forEach { it.set("x" to -x, "y" to -y) }
+    }
+}
+
+private fun configureInactiveApexScales(scene: Element) {
+    val scales =
+        mapOf(
+            "outer-upper_left-available-track" to YELLOW,
+            "outer-upper_left-delta-scale" to YELLOW,
+            "outer-lower_right-available-track" to RED,
+            "outer-lower_right-age-scale" to RED,
+        )
+    for ((name, color) in scales) {
+        for (stroke in scene.all("Group/Group[@name='$name']//Stroke")) {
+            if (stroke.one("Transform[@target='color']") == null) {
+                stroke.add("Transform", "target" to "color", "value" to "$APEX_NORMAL_STYLE ? $color : ${stroke.attr("color")}")
+            }
+        }
+    }
+}
+
+internal fun rebuildApexCustomProgress(face: Element, rebuild: () -> Unit) {
+    for (mode in face.all("Scene/ComplicationSlot//Condition[Expressions/Expression[@name='$APEX_PALETTE_EXPRESSION']]")) {
+        val artwork = mode.parentNode as Element
+        for (child in mode.need("Default/Group[@name='$APEX_CUSTOM_ARTWORK']").children()) artwork.insertBefore(child, mode)
+        mode.remove()
+    }
+    rebuild()
+    applyApexPalettes(face, hideStatusTitles = false)
+    val scene = face.need("Scene")
+    configureApexWeatherIcons(scene)
+    configureApexSlotText(scene)
+}
+
+private fun applyApexPalettes(face: Element, hideStatusTitles: Boolean) {
+    for (slot in face.all("Scene/ComplicationSlot[@isCustomizable='TRUE']")) {
+        for (content in slot.all("Complication")) {
+            val type = content.attr("type")
+            if (type !in setOf("RANGED_VALUE", "SHORT_TEXT", "GOAL_PROGRESS")) continue
+            if (hideStatusTitles && type == "RANGED_VALUE") hideGlucoseStatusTitle(content)
+            val artwork = content.complicationArtwork()
+            artwork.one("PartDraw[@name='apex-inner-outline']")?.remove()
+            val children = artwork.children().filterNot { it.tagName == "Variant" || it.tagName == "Transform" }
+            val choice = artwork.add("Condition")
+            choice.add("Expressions").add("Expression", "name" to APEX_PALETTE_EXPRESSION).textContent = APEX_NORMAL_STYLE
+            val normal = paletteGroup(choice.add("Compare", "expression" to APEX_PALETTE_EXPRESSION), artwork, NORMAL_ARTWORK)
+            val custom = paletteGroup(choice.add("Default"), artwork, APEX_CUSTOM_ARTWORK)
+            for (child in children) {
+                normal.appendChild(child.copy())
+                custom.appendChild(child)
+            }
+            applyNormalColors(normal, slot.attr("slotId"), type)
+            applyOutlineColor(custom, slot.attr("slotId"), "[CONFIGURATION.materialSubTheme.1]")
+            for (transform in custom.all(".//Group[@name='apex-uv-ticks']//Stroke/Transform[@target='color']")) {
+                transform.set("value" to "[CONFIGURATION.materialAccent.0]")
+            }
+        }
+    }
+}
+
+private fun paletteGroup(parent: Element, artwork: Element, name: String) =
+    parent.add("Group", "name" to name, "x" to 0, "y" to 0, "width" to artwork.attr("width"), "height" to artwork.attr("height"))
+
+private fun applyNormalColors(content: Element, slotId: String, type: String) {
+    content.all(".//PartDraw[contains(@name,'-local-gradient')] | .//Group[contains(@name,'progress-gradient')]").forEach { it.remove() }
+    for (node in content.all(".//*[(@color or @tintColor) and not(ancestor::Group[@name='apex-uv-ticks'])]")) {
+        val attribute = if (node.hasAttribute("color")) "color" else "tintColor"
+        val existing = node.one("Transform[@target='$attribute']")
+        val prior = existing?.attr("value") ?: node.attr(attribute)
+        if ("[CONFIGURATION.materialAccent." !in prior && "[CONFIGURATION.materialSubTheme." !in prior && "[COMPLICATION.RANGED_VALUE_COLORS]" !in prior) continue
+        val transform = existing ?: node.add("Transform", "target" to attribute).also { node.insertBefore(it, node.firstChild) }
+        val normal = normalColor(slotId, type, WHITE)
+        transform.set("value" to normal)
+        if (node.attr(attribute).contains("[CONFIGURATION.")) node.set(attribute to WHITE)
+    }
+    for (tick in content.all(".//Group[@name='apex-uv-ticks']/PartDraw[Line]")) {
+        val index = 9 - tick.attr("name").substringAfterLast('-').toInt()
+        val stroke = tick.need("Line/Stroke")
+        stroke.set("color" to apexUvColor(index))
+        stroke.one("Transform[@target='color']")?.remove()
+    }
+    applyOutlineColor(content, slotId, normalColor(slotId, type, WHITE))
+    if (type != "RANGED_VALUE") return
+    for (group in content.all(".//Group[contains(@name,'progress-solid')]")) {
+        group.need("Transform[@target='alpha']").remove()
+    }
+}
+
+private fun configureApexDialColors(scene: Element) {
+    scene.one("Group[@name='inset-center-contours']")?.remove()
+    for (name in listOf("background-web", "background-target")) {
+        val pattern = scene.need(".//Group[@name='$name']")
+        if (name == "background-web") {
+            val drawing = pattern.need("PartDraw")
+            drawing.children().forEach { it.remove() }
+            for (radius in 34..170 step 34) {
+                drawing.add("Ellipse", "x" to 256 - radius, "y" to 256 - radius, "width" to 2 * radius, "height" to 2 * radius).add("Stroke")
+            }
+            for (angle in 0 until 360 step 15) {
+                val radians = angle * PI / 180
+                drawing
+                    .add("Line", "startX" to 256, "startY" to 256, "endX" to fixed(256 + 170 * cos(radians), 3), "endY" to fixed(256 + 170 * sin(radians), 3))
+                    .add("Stroke")
+            }
+        }
+        for (stroke in pattern.all(".//Stroke")) stroke.set("color" to "#FFFFFFFF", "thickness" to 1)
+        pattern.need("Transform[@target='alpha']").set("value" to "[CONFIGURATION.backgroundPattern] == \"${if (name == "background-web") 1 else 2}\" ? 55 : 0")
+    }
+    for (node in scene.all("Group//SecondHand[@tintColor]")) {
+        val group = node.parentNode.parentNode as Element
+        val transform = group.add("Transform", "target" to "tintColor", "value" to "$APEX_NORMAL_STYLE ? $RED : ${node.attr("tintColor")}")
+        group.insertBefore(transform, group.firstChild)
+        node.set("tintColor" to "#FFFFFFFF")
+    }
+}
+
+private fun applyOutlineColor(artwork: Element, slotId: String, color: String) {
+    val sizes = mapOf("4" to 123, "5" to 123, "6" to 149)
+    val size = sizes[slotId] ?: return
+    val center = size / 2.0
+    val outline = artwork.add("PartDraw", "name" to "apex-inner-outline", "x" to 0, "y" to 0, "width" to artwork.attr("width"), "height" to artwork.attr("height"), "alpha" to 90)
+    outline.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
+    val arc = outline.add("Arc", "centerX" to center, "centerY" to center, "width" to size - 2, "height" to size - 2, "startAngle" to 0, "endAngle" to 360)
+    val stroke = arc.add("Stroke", "color" to WHITE, "thickness" to 2)
+    stroke.add("Transform", "target" to "color", "value" to color)
+}
+
+private fun normalColor(slotId: String, type: String, prior: String, glucoseTargetColor: String = GREEN): String {
+    val conditions = mutableListOf<Pair<String, String>>()
+    if (type == "RANGED_VALUE") {
+        conditions += "$TITLE == \"ApexGlucoseLow\"" to RED
+        conditions += "$TITLE == \"ApexGlucoseTarget\"" to glucoseTargetColor
+        conditions += "$TITLE == \"ApexGlucoseHigh\"" to YELLOW
+        conditions += "$TITLE == \"ApexGlucoseUnavailable\"" to UNAVAILABLE_COLOR
+        if (slotId == "6") conditions += "$MIN == 40 && $MAX >= 200" to UNAVAILABLE_COLOR
+    }
+    conditions += titleIs("Delta", "Δ") to YELLOW
+    conditions += titleIs("Alter", "Age", "Sensor age", "Sensoralter") to RED
+    val lastCharacter = shortTextSuffix(1)
+    conditions += "${titleIs("IOB", "Insulin")} || (textLength($TEXT) > 1 && $lastCharacter == \"U\")" to BLUE
+    conditions += "${titleIs("COB", "Kohlenhydrate", "Carbs")} || (textLength($TEXT) > 1 && $lastCharacter == \"g\")" to ORANGE
+    conditions += titleIs("Schritte", "Steps") to GREEN
+    conditions += titleIs("Akku", "Battery") to BLUE
+    conditions += titleIs("UV", "UV-Index", "UV index") to YELLOW
+    if (slotId == "1" && type == "RANGED_VALUE") conditions += APEX_UV_SOURCE to YELLOW
+    if (type == "RANGED_VALUE") {
+        conditions += "$MIN == 0 && $MAX == 10 && $TITLE == \"\"" to BLUE
+        conditions += "$MIN == 0 && $MAX == 150 && $TITLE == \"\"" to ORANGE
+    }
+    if (slotId == "1" && type == "RANGED_VALUE") {
+        conditions += "$MIN == 0 && $MAX > 100 && $TITLE == \"\"" to GREEN
+        conditions += "$MIN == 0 && $MAX == 100 && $TITLE == \"\"" to BLUE
+    }
+    if (slotId == "1" && type == "GOAL_PROGRESS") conditions += "true" to GREEN
+    if (type == "SHORT_TEXT") {
+        val degree = "$lastCharacter == \"°\""
+        conditions += "(${titleIs("Wetter", "Weather")}) || (textLength($TEXT) > 1 && $degree)" to WHITE
+    }
+    return conditions.asReversed().fold(prior) { otherwise, (test, color) -> "($test) ? $color : ($otherwise)" }
+}
+
+private fun titleIs(vararg names: String): String = names.joinToString(" || ") { "$TITLE == \"$it\"" }
+
+private fun shortTextSuffix(length: Int) = "subText($TEXT, clamp(textLength($TEXT) - $length, 0, textLength($TEXT)), textLength($TEXT))"
+
+private fun configureApexWeatherIcons(scene: Element) {
+    val weather = "apex_weather_provider_icon"
+    val degree = shortTextSuffix(1)
+    val degreeUnit = shortTextSuffix(2)
+    val isWeather = "(${titleIs("Wetter", "Weather")}) || (textLength($TEXT) > 1 && ($degree == \"°\" || $degreeUnit == \"°C\" || $degreeUnit == \"°F\"))"
+    for (slot in scene.all("ComplicationSlot[@isCustomizable='TRUE']")) {
+        val normal = slot.one("Complication[@type='SHORT_TEXT']//Group[@name='$NORMAL_ARTWORK']") ?: continue
+        for (icon in normal.all("PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
+            icon.one("Transform[@target='tintColor']")?.set("value" to normalColor(slot.attr("slotId"), "SHORT_TEXT", WHITE))
+            val original = icon.copy()
+            original.removeAttribute("tintColor")
+            original.one("Transform[@target='tintColor']")?.remove()
+            val selection = normal.add("Condition")
+            normal.insertBefore(selection, icon)
+            selection.add("Expressions").add("Expression", "name" to weather).textContent = isWeather
+            selection.add("Compare", "expression" to weather).appendChild(original)
+            selection.add("Default").appendChild(icon)
+        }
+    }
+}
+
+private fun configureApexSlotText(scene: Element) {
+    val date = scene.need("ComplicationSlot[@slotId='4']/Complication[@type='SHORT_TEXT']//Compare/Group[@name='$NORMAL_ARTWORK']")
+    val weekday = titleIs("MON", "DIE", "MIT", "DON", "FRE", "SAM", "SON")
+    val prefix = "($weekday) ? $RED : ("
+    val titleFont = ".//PartText//Font[.//Parameter[contains(@expression,'$TITLE')]]"
+    for (font in date.all(titleFont)) {
+        val color = font.need("Transform[@target='color']")
+        val prior = color.attr("value")
+        if (!prior.startsWith(prefix)) color.set("value" to "$prefix$prior)")
+    }
+
+    val glucose = scene.need("ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']")
+    glucose.all(".//PartText[.//Parameter[contains(@expression,'$TITLE')]]").forEach { it.remove() }
+    glucose.all(".//Condition[not(Compare/* or Default/*)]").forEach { it.remove() }
+    val normalGlucose = glucose.need(".//Group[@name='$NORMAL_ARTWORK']")
+    val valueColor = normalColor(slotId = "6", type = "RANGED_VALUE", prior = WHITE, glucoseTargetColor = "#FFFFFFFF")
+    for (font in normalGlucose.all(".//PartText//Font[.//Parameter[contains(@expression,'$TEXT')]]")) {
+        font.need("Transform[@target='color']").set("value" to valueColor)
+    }
+}
+
+private fun hideGlucoseStatusTitle(content: Element) {
+    for (part in content.all(".//PartText")) {
+        if (part.all(".//Parameter[contains(@expression,'$TITLE')]").isNotEmpty()) {
+            val alpha = part.one("Transform[@target='alpha']") ?: part.add("Transform", "target" to "alpha").also { part.insertBefore(it, part.firstChild) }
+            val prior = alpha.attr("value").ifBlank { "255" }
+            alpha.set("value" to "($GLUCOSE_STATUS) ? 0 : ($prior)")
+        } else {
+            val y = part.one("Transform[@target='y']") ?: continue
+            y.set("value" to y.attr("value").replace("$TITLE == \"\"", "($TITLE == \"\" || ($GLUCOSE_STATUS))"))
+        }
+    }
+}

@@ -23,17 +23,23 @@ class CgmDeviceScenarioInstrumentation : Instrumentation() {
     private val results = mutableListOf<String>()
     private lateinit var output: File
     private lateinit var activity: CgmWatchActivity
+    private var nowBarOnly = false
     private var runAudioTests = false
     private var pairingHeight: Int? = null
     private val now get() = System.currentTimeMillis()
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
+        nowBarOnly = arguments?.getString("nowBarOnly") == "true"
         runAudioTests = arguments?.getString("audio") == "true"
         start()
     }
 
     override fun onStart() {
+        if (nowBarOnly) {
+            captureNowBar()
+            return
+        }
         output = File(targetContext.filesDir, if (runAudioTests) "device-scenarios" else "device-scenarios-visual").apply { mkdirs() }
         val before = CgmSensorStateStore(targetContext).read()
         val manager = targetContext.getSystemService(NotificationManager::class.java)
@@ -184,7 +190,7 @@ class CgmDeviceScenarioInstrumentation : Instrumentation() {
                             if (type == SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM) it.copy(status = CgmReadingStatus.SENSOR_ERROR) else it
                         }
                     val preview = SugarWearAlarmInstance(type, SugarWearAlarmState.ACTIVE, sensor.sensorId, sensor.sessionId, triggeredAtEpochMs = now, conditionFirstMetAtEpochMs = now)
-                    onUi { CgmAlarmNotifier.show(targetContext, preview, settings, onlyAlertOnce = true, reading = sample) }
+                    onUi { CgmAlarmNotifier.show(targetContext, preview.copy(triggerGlucoseMgDl = sample.glucoseMgDl.takeIf { sample.status == CgmReadingStatus.VALID }, triggerTrend = sample.trend.name), settings, onlyAlertOnce = true) }
                     val deadline = System.currentTimeMillis() + 5_000L
                     var posted = manager.activeNotifications.firstOrNull { it.id == id }?.notification
                     while (posted == null && System.currentTimeMillis() < deadline) {
@@ -227,6 +233,53 @@ class CgmDeviceScenarioInstrumentation : Instrumentation() {
             File(output, "results.txt").writeText(results.joinToString("\n") + "\nFAIL " + error.stackTraceToString())
             finish(Activity.RESULT_CANCELED, Bundle().apply { putString("failure", error.toString()) })
         }
+    }
+
+    private fun captureNowBar() {
+        val context = targetContext
+        val type = SugarWearAlarmType.HIGH
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val id =
+            CgmAlarmNotifier::class.java
+                .getDeclaredMethod("notificationId", SugarWearAlarmType::class.java)
+                .apply { isAccessible = true }
+                .invoke(CgmAlarmNotifier, type) as Int
+        val before = CgmSensorStateStore(context).read()
+        var published = false
+        val result =
+            try {
+                uiAutomation.executeShellCommand("input keyevent KEYCODE_WAKEUP").close()
+                uiAutomation.executeShellCommand("input keyevent KEYCODE_HOME").close()
+                val settings = CgmAlarmSettingsStore.readActive(context)
+                CgmAlarmNotifier.ensureAllChannels(context, settings)
+                val channel = requireNotNull(manager.getNotificationChannel(CgmAlarmNotifier.channelId(context, type, settings)))
+                check(channel.sound == null && !channel.shouldVibrate()) { "Alarm channel is not silent" }
+                synchronized(CgmSensorStateStore.lifecycleLock) {
+                    check(!CgmAlarmCoordinator.isVisible(context, type)) { "Real high notice exists" }
+                    check(manager.activeNotifications.none { it.id == id }) { "High notification already posted" }
+                    val preview = SugarWearAlarmInstance(type, SugarWearAlarmState.ACTIVE, sensorId = null, sessionId = null, triggeredAtEpochMs = now, conditionFirstMetAtEpochMs = now)
+                    CgmAlarmNotifier.show(context, preview, settings, onlyAlertOnce = true)
+                    published = true
+                }
+                Thread.sleep(7_000)
+                check(manager.activeNotifications.any { it.id == id }) { "Preview notification missing" }
+                uiAutomation.executeShellCommand("input keyevent KEYCODE_WAKEUP").close()
+                uiAutomation.executeShellCommand("input keyevent KEYCODE_HOME").close()
+                Thread.sleep(800)
+                val screenshot = requireNotNull(uiAutomation.takeScreenshot())
+                File(context.filesDir, "now-bar-high.png").outputStream().use { screenshot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                screenshot.recycle()
+                val after = CgmSensorStateStore(context).read()
+                check(before.sensor?.sensorId == after.sensor?.sensorId && before.sensor?.sessionId == after.sensor?.sessionId && before.collectorEnabled == after.collectorEnabled)
+                Activity.RESULT_OK to Bundle().apply { putString("result", "PASS high preview captured; sensor association preserved") }
+            } catch (error: Exception) {
+                Activity.RESULT_CANCELED to Bundle().apply { putString("failure", error.toString()) }
+            } finally {
+                synchronized(CgmSensorStateStore.lifecycleLock) {
+                    if (published && !CgmAlarmCoordinator.isVisible(context, type)) manager.cancel(id)
+                }
+            }
+        finish(result.first, result.second)
     }
 
     private fun onUi(action: () -> Unit) {

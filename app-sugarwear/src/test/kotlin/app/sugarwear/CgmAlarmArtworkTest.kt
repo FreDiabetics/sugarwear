@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.view.View
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import androidx.wear.ongoing.OngoingActivity
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -13,6 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
@@ -258,6 +260,64 @@ class CgmAlarmArtworkTest {
         }
     }
 
+    @Config(sdk = [36])
+    @Test
+    fun `Samsung Now Bar uses the saved alarm color and opens the alarm`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val manager = context.getSystemService(android.app.NotificationManager::class.java)
+        val palette = CgmAppearanceStore(context).load()
+        val manufacturer = android.os.Build.MANUFACTURER
+        ReflectionHelpers.setStaticField(android.os.Build::class.java, "MANUFACTURER", "samsung")
+        try {
+            val cases =
+                listOf(
+                    Triple(SugarWearAlarmType.URGENT_LOW, CgmAppearanceRole.GLUCOSE_LOW, 7101),
+                    Triple(SugarWearAlarmType.URGENT_LOW_SOON, CgmAppearanceRole.GLUCOSE_LOW, 7102),
+                    Triple(SugarWearAlarmType.LOW, CgmAppearanceRole.GLUCOSE_LOW, 7103),
+                    Triple(SugarWearAlarmType.HIGH, CgmAppearanceRole.GLUCOSE_HIGH, 7104),
+                    Triple(SugarWearAlarmType.RAPID_RISE, CgmAppearanceRole.GLUCOSE_HIGH, 7105),
+                    Triple(SugarWearAlarmType.RAPID_FALL, CgmAppearanceRole.GLUCOSE_LOW, 7106),
+                    Triple(SugarWearAlarmType.SIGNAL_LOSS, CgmAppearanceRole.GLUCOSE_ERROR, 7107),
+                    Triple(SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM, CgmAppearanceRole.GLUCOSE_ERROR, 7108),
+                    Triple(SugarWearAlarmType.TECHNICAL_WARNING, CgmAppearanceRole.GLUCOSE_ERROR, 7109),
+                    Triple(SugarWearAlarmType.SENSOR_END_24H, CgmAppearanceRole.GLUCOSE_HIGH, 7110),
+                    Triple(SugarWearAlarmType.SENSOR_GRACE_START, CgmAppearanceRole.GLUCOSE_ERROR, 7111),
+                )
+            assertEquals(SugarWearAlarmType.entries.toSet(), cases.map { it.first }.toSet())
+            for ((type, role, id) in cases) {
+                CgmAlarmNotifier.show(context, SugarWearAlarmInstance(type, SugarWearAlarmState.ACTIVE), SugarWearAlarmDefaults.defaultSettings(), onlyAlertOnce = true)
+                val notification = requireNotNull(shadowOf(manager).getNotification(id))
+                val display = requireNotNull(notification.extras.getBundle("customDisplayBundle"))
+                val card = requireNotNull(display.getBundle("nowBarData"))
+                assertTrue(display.getBoolean("enableNowBar"))
+                assertEquals(palette.argb(role), card.getInt("cardColorStart"))
+                assertEquals(palette.argb(role), card.getInt("cardColorEnd"))
+                assertFalse(card.getString("cardContents").isNullOrBlank())
+                assertNotNull(notification.contentIntent)
+                assertNull(OngoingActivity.recoverOngoingActivity(context))
+            }
+        } finally {
+            ReflectionHelpers.setStaticField(android.os.Build::class.java, "MANUFACTURER", manufacturer)
+        }
+    }
+
+    @Test fun `Older Samsung watches use the Wear OS ongoing alarm`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val manager = context.getSystemService(android.app.NotificationManager::class.java)
+        val manufacturer = android.os.Build.MANUFACTURER
+        ReflectionHelpers.setStaticField(android.os.Build::class.java, "MANUFACTURER", "samsung")
+        try {
+            val alarm = SugarWearAlarmInstance(SugarWearAlarmType.HIGH, SugarWearAlarmState.ACTIVE)
+            CgmAlarmNotifier.show(context, alarm, SugarWearAlarmDefaults.defaultSettings(), onlyAlertOnce = true)
+            val notification = requireNotNull(shadowOf(manager).getNotification(7104))
+            val ongoing = requireNotNull(OngoingActivity.recoverOngoingActivity(context))
+            assertEquals(notification.contentIntent, ongoing.touchIntent)
+            assertNull(notification.extras.getBundle("customDisplayBundle"))
+        } finally {
+            ReflectionHelpers.setStaticField(android.os.Build::class.java, "MANUFACTURER", manufacturer)
+        }
+    }
+
     @Test fun `high and low notification accents follow the saved appearance roles`() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val manager = context.getSystemService(android.app.NotificationManager::class.java)
@@ -305,7 +365,7 @@ class CgmAlarmArtworkTest {
             assertFalse(texts.any { it.contains("mg/dL") || it.contains("202") })
             assertFalse(children.any { it.tag?.toString()?.startsWith("alarm-trend-") == true })
         }
-        CgmAlarmNotifier.show(context, SugarWearAlarmInstance(SugarWearAlarmType.TECHNICAL_WARNING, SugarWearAlarmState.ACTIVE), SugarWearAlarmDefaults.defaultSettings(), onlyAlertOnce = true, reading = reading)
+        CgmAlarmNotifier.show(context, SugarWearAlarmInstance(SugarWearAlarmType.TECHNICAL_WARNING, SugarWearAlarmState.ACTIVE), SugarWearAlarmDefaults.defaultSettings(), onlyAlertOnce = true)
         val notification =
             org.robolectric.Shadows
                 .shadowOf(context.getSystemService(android.app.NotificationManager::class.java))

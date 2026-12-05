@@ -45,7 +45,7 @@ class CgmSensorIconGeometryTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
-    @Test fun `technical icons keep exactly 175 percent visible scale without SVG outer padding`() {
+    @Test fun `technical icons share the same visible size while keeping their proportions`() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
 
         fun bounds(bitmap: android.graphics.Bitmap): RectF {
@@ -62,15 +62,9 @@ class CgmSensorIconGeometryTest {
             val baseline = android.graphics.Bitmap.createBitmap(660, 660, android.graphics.Bitmap.Config.ARGB_8888)
             original.setBounds(0, 0, 660, 660)
             original.draw(android.graphics.Canvas(baseline))
-            val layout = cgmStatusIconLayout(id)!!
-            val view =
-                android.widget.ImageView(context).apply {
-                    setImageResource(id)
-                    scaleType = android.widget.ImageView.ScaleType.MATRIX
-                    imageMatrix = layout.matrix(10f, drawable.intrinsicWidth)
-                }
-            val width = layout.width(10f)
-            val height = layout.height(10f)
+            val view = cgmNoticeIcon(context, id)
+            val width = CGM_NOTICE_ICON_SIZE_DP * 10
+            val height = width
             view.measure(
                 android.view.View.MeasureSpec
                     .makeMeasureSpec(width, android.view.View.MeasureSpec.EXACTLY),
@@ -82,8 +76,8 @@ class CgmSensorIconGeometryTest {
             view.draw(android.graphics.Canvas(enlarged))
             val before = bounds(baseline)
             val after = bounds(enlarged)
-            org.junit.Assert.assertEquals(before.width() * 1.75f, after.width(), 3f)
-            org.junit.Assert.assertEquals(before.height() * 1.75f, after.height(), 3f)
+            org.junit.Assert.assertEquals(width - 2f, maxOf(after.width(), after.height()), 3f)
+            org.junit.Assert.assertEquals(before.width() / before.height(), after.width() / after.height(), 0.02f)
             assertTrue(after.left >= 0 && after.top >= 0 && after.right <= width && after.bottom <= height)
             baseline.recycle()
             enlarged.recycle()

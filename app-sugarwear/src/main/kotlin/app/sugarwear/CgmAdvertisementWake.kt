@@ -255,7 +255,8 @@ class CgmAdvertisementWakeReceiver : BroadcastReceiver() {
                     runCatching { result.device.address.equals(knownAddress, ignoreCase = true) }.getOrDefault(false)
                 }
         val diagnostics = CgmCollectorDiagnosticStore(app)
-        val expectedSlot = diagnostics.pendingScheduledCycle()?.expectedReadingEpoch
+        val pending = diagnostics.pendingScheduledCycle()
+        val expectedSlot = pending?.expectedReadingEpoch
         if (!shouldForwardCgmAdvertisementForSlot(
                 collectorEnabled = state.collectorEnabled,
                 hasActiveCycle = diagnostics.hasActiveAttempt() || state.activeAttemptId != null,
@@ -269,9 +270,12 @@ class CgmAdvertisementWakeReceiver : BroadcastReceiver() {
             return
         }
 
+        val wakeToken = pending?.wakeToken ?: return
+        if (diagnostics.markScheduledAlarmReceived(wakeToken, now, primary = false) == null) return
         CgmAdvertisementWakeScheduler.markForwardedSlot(app, requireNotNull(expectedSlot), now)
         CgmWakeHandoff.acquire(app)
-        runCatching { CgmCollectorService.startScheduledReconnect(app) }
+        runCatching { CgmCollectorService.startScheduledReconnect(app, wakeToken) }
+            .onSuccess { if (!it) CgmWakeHandoff.release() }
             .onFailure { error ->
                 CgmWakeHandoff.release()
                 CgmReconnectAlarmScheduler.scheduleRecovery(app, state, now)

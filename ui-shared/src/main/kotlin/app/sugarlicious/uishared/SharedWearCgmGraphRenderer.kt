@@ -1,23 +1,34 @@
 package app.sugarlicious.uishared
 
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import app.sugarlicious.model.CgmGraphHistoryPresentation
 import app.sugarlicious.model.CgmGraphPolicy
+import app.sugarlicious.model.CgmGraphScaleMode
 import app.sugarlicious.model.CgmGraphSensorIdentity
+import app.sugarlicious.model.CgmGraphYScale
 import app.sugarlicious.model.CgmQuality
 import app.sugarlicious.model.CgmRangeClass
 import app.sugarlicious.model.CgmThresholds
-import app.sugarlicious.model.GlucoseGraphScale
 import app.sugarlicious.model.GlucosePrediction
 import app.sugarlicious.model.GlucoseSample
+import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.GraphAxisLayoutSpec
+import app.sugarlicious.model.GraphAxisScale
+import app.sugarlicious.model.GraphBounds
+import app.sugarlicious.model.GraphScaleAnchor
 import app.sugarlicious.model.GraphTimeWindow
 import app.sugarlicious.model.PredictionKind
 import app.sugarlicious.model.RangeExcursion
 import app.sugarlicious.model.RelativeGraphTimeAxis
+import app.sugarlicious.model.TherapyDisplayFormatter
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.sqrt
 
 /** Semantic colors shared by the Sugarlicious Wear and G7 Collector graph adapters. */
 data class SharedWearCgmGraphPalette(
@@ -66,8 +77,8 @@ data class SharedWearCgmGraphStyle(
     val plotToScaleGapDp: Float = 4f,
     val scaleLaneWidthDp: Float = 25f,
     val maximumScaleEnabled: Boolean = true,
+    val scaleEndpointsEnabled: Boolean = false,
     val currentDotContourAtLiveEdge: Boolean = false,
-    val timeAxisOuterLabelInsetDp: Float = 3f,
     val timeHoursBold: Boolean = true,
     val timeAxisBottomInsetDp: Float? = null,
     val regularTypeface: android.graphics.Typeface? = null,
@@ -92,16 +103,68 @@ object DirectToWatchGraphDefaults {
             scaleLaneWidthDp = 31f,
             maximumScaleEnabled = false,
             currentDotContourAtLiveEdge = true,
-            timeAxisOuterLabelInsetDp = 16f,
         )
 }
 
-/** One canonical glucose Y scale for Mobile, SugarWear, Wear, complications and previews. */
+/** SugarWear graph axis bounds are stored in mg/dL. */
 object WearCgmGraphScale {
-    const val MAXIMUM_MG_DL = 400.0
+    const val MINIMUM_MG_DL = CgmGraphYScale.DEFAULT_MINIMUM_MG_DL
+    const val MAXIMUM_MG_DL = CgmGraphYScale.DEFAULT_MAXIMUM_MG_DL
+    val maximumOptionsMgDl = listOf(200, 250, 300, 350, 400)
+    private const val REFERENCE_LOW_GUIDE_MG_DL = 75.0
+    private const val REFERENCE_HIGH_GUIDE_MG_DL = 150.0
+    private const val REFERENCE_CEILING_MG_DL = 300.0
+    private const val REFERENCE_RANGE_MG_DL = REFERENCE_CEILING_MG_DL - MINIMUM_MG_DL
+    private const val IN_APP_LOW_GUIDE_FRACTION = (REFERENCE_LOW_GUIDE_MG_DL - MINIMUM_MG_DL) / REFERENCE_RANGE_MG_DL
+    private const val IN_APP_HIGH_GUIDE_FRACTION = (REFERENCE_HIGH_GUIDE_MG_DL - MINIMUM_MG_DL) / REFERENCE_RANGE_MG_DL
+    private val popupAnchors = listOf(GraphScaleAnchor(value = 80.0, fraction = 0.03))
+    private const val COMPLICATION_RANGE_STEP_MG_DL = 20.0
+    private const val COMPLICATION_RANGE_PADDING_FRACTION = 0.15
 
-    fun ratio(valueMgDl: Double): Double = GlucoseGraphScale.ratio(valueMgDl)
+    fun normalizeMaximumMgDl(value: Int): Int = value.takeIf { it in maximumOptionsMgDl } ?: MAXIMUM_MG_DL.toInt()
+
+    fun contains(valueMgDl: Double, maximumMgDl: Int): Boolean = valueMgDl in MINIMUM_MG_DL..normalizeMaximumMgDl(maximumMgDl).toDouble()
+
+    fun ratio(valueMgDl: Double, maximumMgDl: Int = MAXIMUM_MG_DL.toInt()): Double =
+        ((valueMgDl - MINIMUM_MG_DL) / (normalizeMaximumMgDl(maximumMgDl) - MINIMUM_MG_DL)).coerceIn(0.0, 1.0)
+
+    internal fun fixedAxis(
+        maximumMgDl: Int = MAXIMUM_MG_DL.toInt(),
+        anchors: List<GraphScaleAnchor> = emptyList(),
+    ): GraphAxisScale =
+        GraphAxisScale(
+            CgmGraphScaleMode.STATIC,
+            GraphBounds(MINIMUM_MG_DL, normalizeMaximumMgDl(maximumMgDl).toDouble()),
+            anchors = anchors,
+        )
+
+    internal fun inAppAxis(maximumMgDl: Int, thresholds: CgmThresholds): GraphAxisScale {
+        val maximum = normalizeMaximumMgDl(maximumMgDl)
+        if (!thresholds.isValid) return fixedAxis(maximum)
+        val anchors =
+            listOf(
+                GraphScaleAnchor(thresholds.lowMgDl, IN_APP_LOW_GUIDE_FRACTION),
+                GraphScaleAnchor(thresholds.highMgDl, IN_APP_HIGH_GUIDE_FRACTION),
+            ).filter { it.value > MINIMUM_MG_DL && it.value < maximum }
+        return fixedAxis(maximum, anchors)
+    }
+
+    internal fun popupAxis(maximumMgDl: Int): GraphAxisScale = fixedAxis(maximumMgDl, popupAnchors)
+
+    /** Pad the visible readings and configured guides, then round outward to a 20 mg/dL interval. */
+    fun complicationAxis(visibleSamples: List<GlucoseSample>, thresholds: CgmThresholds): GraphAxisScale {
+        val lowest = minOf(thresholds.lowMgDl, visibleSamples.minOfOrNull(GlucoseSample::valueMgDl) ?: thresholds.lowMgDl)
+        val highest = maxOf(thresholds.highMgDl, visibleSamples.maxOfOrNull(GlucoseSample::valueMgDl) ?: thresholds.highMgDl)
+        val step = COMPLICATION_RANGE_STEP_MG_DL
+        val padding = maxOf(step, (highest - lowest) * COMPLICATION_RANGE_PADDING_FRACTION)
+        return GraphAxisScale(
+            CgmGraphScaleMode.DYNAMIC,
+            GraphBounds(floor((lowest - padding) / step) * step, ceil((highest + padding) / step) * step),
+        )
+    }
 }
+
+internal fun GraphAxisScale.includes(valueMgDl: Double): Boolean = valueMgDl in bounds.minimum..bounds.maximum
 
 internal fun effectiveDotOutlineWidthDp(
     style: SharedWearCgmGraphStyle,
@@ -115,6 +178,11 @@ internal fun effectiveDotOutlineWidthDp(
         null
     }
 
+data class GraphBloodGlucoseMarker(
+    val measuredAtEpochMs: Long,
+    val valueMgDl: Double,
+)
+
 data class SharedWearCgmGraphInput(
     val history: List<GlucoseSample>,
     val predictions: List<GlucosePrediction> = emptyList(),
@@ -127,6 +195,14 @@ data class SharedWearCgmGraphInput(
     val topLeftLabel: String = "",
     val outsideClipColor: Int = palette.background,
     val activeIdentity: CgmGraphSensorIdentity? = CgmGraphHistoryPresentation.latestIdentity(history),
+    val maximumMgDl: Int = WearCgmGraphScale.MAXIMUM_MG_DL.toInt(),
+    val displayUnit: GlucoseUnit = GlucoseUnit.MG_DL,
+    val dynamicScale: Boolean = false,
+    val compactLowRange: Boolean = false,
+    val guideThresholds: CgmThresholds = thresholds,
+    val bloodGlucoseMarkers: List<GraphBloodGlucoseMarker> = emptyList(),
+    val absoluteTimeAxis: Boolean = false,
+    val bloodGlucoseMarkerCornerRadiusDp: Float = 0f,
 )
 
 data class SharedWearCgmGraphMetrics(
@@ -137,6 +213,7 @@ data class SharedWearCgmGraphMetrics(
     val lowY: Float,
     val liveX: Float,
     val sampleContourOffsetPx: Float = 0f,
+    val yScale: GraphAxisScale = WearCgmGraphScale.fixedAxis(),
 ) {
     fun xFor(
         window: GraphTimeWindow,
@@ -145,8 +222,17 @@ data class SharedWearCgmGraphMetrics(
 
     fun sampleXFor(window: GraphTimeWindow, timestampEpochMs: Long): Float = xFor(window, timestampEpochMs) - sampleContourOffsetPx
 
-    fun yFor(valueMgDl: Double): Float = plot.bottom - WearCgmGraphScale.ratio(valueMgDl).toFloat() * plot.height()
+    fun yFor(valueMgDl: Double): Float = plot.bottom - yScale.ratio(valueMgDl).toFloat() * plot.height()
 }
+
+internal fun Paint.graphLabelInk(text: String): Rect = Rect().apply { getTextBounds(text, 0, text.length, this) }
+
+private fun scaleLabelHeight(style: SharedWearCgmGraphStyle, density: Float, scaledDensity: Float): Float =
+    style.axisTextSizeSp * scaledDensity * 1.25f + 3f * density
+
+internal fun graphScaleEndpointColor(rangeColor: Int): Int =
+    androidx.core.graphics.ColorUtils
+        .setAlphaComponent(rangeColor, 179)
 
 internal data class WearMaximumScaleLayout(
     val labelX: Float,
@@ -185,6 +271,10 @@ object SharedWearCgmGraphRenderer {
         density: Float,
         thresholds: CgmThresholds,
         style: SharedWearCgmGraphStyle = SharedWearCgmGraphStyle(),
+        maximumMgDl: Int = WearCgmGraphScale.MAXIMUM_MG_DL.toInt(),
+        scaledDensity: Float = density,
+        yScale: GraphAxisScale = WearCgmGraphScale.fixedAxis(maximumMgDl),
+        eventLaneHeightDp: Float = 0f,
     ): SharedWearCgmGraphMetrics {
         fun dp(value: Float) = value * density
         val dotInset =
@@ -200,15 +290,53 @@ object SharedWearCgmGraphRenderer {
         // Keep the target-value lane only as wide as a three-digit value needs. The live edge
         // remains visibly separate from that (invisible) lane boundary.
         val axisLeft = widthPx - dp(style.scaleLaneWidthDp)
-        val top = dotInset
         val visualBottom = heightPx - dp(if (style.timeAxisEnabled) 20f else 6f)
-        val bottom = visualBottom - dotInset
+        val labelHeight = scaleLabelHeight(style, density, scaledDensity)
+        // Keep the label above/below its guide even for a threshold at a scale endpoint.
+        val ordinaryHeight = (visualBottom - 2f * dotInset).coerceAtLeast(0f)
+        val compact = yScale.anchors.isNotEmpty() && style.scaleEndpointsEnabled
+        // Reserve room for the highest guide position across ceilings so the plot does not move.
+        val highLayoutScale =
+            if (compact) {
+                val ceiling = WearCgmGraphScale.maximumOptionsMgDl.firstOrNull { it > thresholds.highMgDl }
+                ceiling?.let { WearCgmGraphScale.inAppAxis(it, CgmThresholds.DEFAULT) }
+            } else {
+                yScale
+            }
+        val highRatio = highLayoutScale?.ratio(thresholds.highMgDl)?.toFloat() ?: 0f
+        val lowRatio = yScale.ratio(thresholds.lowMgDl).toFloat()
+        val endpointSpacing = if (style.scaleEndpointsEnabled) 2.5f * labelHeight else labelHeight
+        val highReserve = minOf(endpointSpacing, visualBottom / 3f)
+        val minimumTop = dotInset + dp(eventLaneHeightDp)
+        val top =
+            if (highLayoutScale?.includes(thresholds.highMgDl) == true && dotInset + (1f - highRatio) * ordinaryHeight < highReserve) {
+                maxOf(minimumTop, highReserve)
+            } else {
+                minimumTop
+            }
+        val bottomReserve =
+            when {
+                compact && style.timeAxisEnabled && style.timeAxisVisible -> {
+                    if (lowRatio > 0f && lowRatio < 1f) {
+                        val labelSpace = 1.3f * labelHeight
+                        val spaceInsidePlot = lowRatio * (visualBottom - top)
+                        val spaceBelowPlot = (labelSpace - spaceInsidePlot) / (1f - lowRatio)
+                        minOf(maxOf(dotInset, spaceBelowPlot), visualBottom / 3f)
+                    } else {
+                        dotInset
+                    }
+                }
+                compact -> minOf(1.5f * labelHeight, visualBottom / 3f)
+                yScale.includes(thresholds.lowMgDl) && dotInset + lowRatio * (visualBottom - dotInset - top) < endpointSpacing -> minOf(endpointSpacing, visualBottom / 3f)
+                else -> dotInset
+            }
+        val bottom = visualBottom - bottomReserve
         // Contour anchoring already subtracts the current radius when drawing the samples.
         // Reserving it here as well left a second gap between the live edge and the scale.
         val rightInset = if (style.currentDotContourAtLiveEdge) 0f else dotInset
         val plot = RectF(left, top, axisLeft - dp(style.plotToScaleGapDp.coerceAtLeast(0f)) - rightInset, bottom)
 
-        fun y(value: Double): Float = plot.bottom - WearCgmGraphScale.ratio(value).toFloat() * plot.height()
+        fun y(value: Double): Float = plot.bottom - yScale.ratio(value).toFloat() * plot.height()
         return SharedWearCgmGraphMetrics(
             visualBounds = RectF(0f, 0f, widthPx.toFloat(), visualBottom),
             plot = plot,
@@ -216,6 +344,7 @@ object SharedWearCgmGraphRenderer {
             highY = y(thresholds.highMgDl),
             lowY = y(thresholds.lowMgDl),
             liveX = plot.right,
+            yScale = yScale,
             sampleContourOffsetPx = if (style.currentDotContourAtLiveEdge) dp(style.dotRadiusDp.coerceIn(1.5f, 6f) + (effectiveDotOutlineWidthDp(style, true) ?: 0f)) else 0f,
         )
     }
@@ -252,7 +381,65 @@ object SharedWearCgmGraphRenderer {
                 textAlign = Paint.Align.CENTER
                 textSize = 10f * scaledDensity
             }
-        val metrics = metrics(widthPx, heightPx, density, input.thresholds, input.style)
+        val history =
+            input.history
+                .asSequence()
+                .filter {
+                    it.quality == CgmQuality.VALID &&
+                        it.valueMgDl.isFinite() &&
+                        it.valueMgDl in 20.0..1_000.0 &&
+                        it.measuredAtEpochMs in input.timeWindow.startEpochMs..input.timeWindow.endEpochMs
+                }.sortedBy(GlucoseSample::measuredAtEpochMs)
+                .distinctBy { listOf(it.sensorId, it.sessionId, it.sequenceNumber, it.measuredAtEpochMs, it.source) }
+                .toList()
+        val baseScale =
+            when {
+                input.dynamicScale -> WearCgmGraphScale.complicationAxis(history, input.thresholds)
+                input.compactLowRange -> WearCgmGraphScale.inAppAxis(input.maximumMgDl, CgmThresholds.DEFAULT)
+                else -> WearCgmGraphScale.fixedAxis(input.maximumMgDl)
+            }
+        val bloodGlucoseMarkers =
+            input.bloodGlucoseMarkers.filter {
+                it.measuredAtEpochMs in input.timeWindow.startEpochMs..input.timeWindow.endEpochMs &&
+                    it.valueMgDl.isFinite() &&
+                    it.valueMgDl > 0.0
+            }
+        val minimum = minOf(baseScale.bounds.minimum, bloodGlucoseMarkers.minOfOrNull { it.valueMgDl } ?: baseScale.bounds.minimum)
+        val maximum = maxOf(baseScale.bounds.maximum, bloodGlucoseMarkers.maxOfOrNull { it.valueMgDl } ?: baseScale.bounds.maximum)
+        val yScale =
+            if (minimum == baseScale.bounds.minimum && maximum == baseScale.bounds.maximum) {
+                baseScale
+            } else {
+                baseScale.copy(bounds = GraphBounds(kotlin.math.floor(minimum), kotlin.math.ceil(maximum)))
+            }
+        val cornerRadius = dp(input.style.cornerRadiusDp).coerceAtLeast(0f)
+        val markerCornerRadius = maxOf(cornerRadius, dp(input.bloodGlucoseMarkerCornerRadiusDp)).coerceAtMost(minOf(widthPx, heightPx) / 2f)
+        val dropTopDp = 3f
+        val dropHalfWidthDp = 3.2f
+
+        fun dropVerticalShift(x: Float): Float {
+            val distanceFromEdge = minOf(x, widthPx - x) - dp(dropHalfWidthDp)
+            val distanceFromCornerCenter = (markerCornerRadius - distanceFromEdge).coerceIn(0f, markerCornerRadius)
+            val topOfClip = markerCornerRadius - sqrt(markerCornerRadius * markerCornerRadius - distanceFromCornerCenter * distanceFromCornerCenter)
+            return (topOfClip - dp(dropTopDp)).coerceAtLeast(0f)
+        }
+
+        fun graphMetrics(eventLaneHeightDp: Float) =
+            metrics(
+                widthPx,
+                heightPx,
+                density,
+                input.guideThresholds,
+                input.style,
+                scaledDensity = scaledDensity,
+                yScale = yScale,
+                eventLaneHeightDp = eventLaneHeightDp,
+            )
+
+        val eventLaneHeightDp = if (bloodGlucoseMarkers.isEmpty()) 0f else 14f
+        val baseMetrics = graphMetrics(eventLaneHeightDp)
+        val extraLaneHeight = bloodGlucoseMarkers.maxOfOrNull { dropVerticalShift(baseMetrics.xFor(input.timeWindow, it.measuredAtEpochMs)) } ?: 0f
+        val metrics = if (extraLaneHeight > 0f) graphMetrics(eventLaneHeightDp + extraLaneHeight / density) else baseMetrics
         val plot = metrics.plot
         val visual = metrics.visualBounds
         if (plot.width() <= 0f || plot.height() <= 0f) return null
@@ -260,7 +447,6 @@ object SharedWearCgmGraphRenderer {
         // RGB_565 tile resources have no alpha channel. Matte only the pixels outside the graph
         // contour with the surrounding surface; all pixels inside the contour belong to the graph.
         canvas.drawColor(input.outsideClipColor)
-        val cornerRadius = dp(input.style.cornerRadiusDp).coerceAtLeast(0f)
         val canvasState = canvas.save()
         canvas.clipPath(
             Path().apply {
@@ -273,17 +459,6 @@ object SharedWearCgmGraphRenderer {
         fill.color = palette.background
         canvas.drawRect(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), fill)
 
-        val history =
-            input.history
-                .asSequence()
-                .filter {
-                    it.quality == CgmQuality.VALID &&
-                        it.valueMgDl.isFinite() &&
-                        it.valueMgDl in 20.0..1_000.0 &&
-                        it.measuredAtEpochMs in input.timeWindow.startEpochMs..input.timeWindow.endEpochMs
-                }.sortedBy(GlucoseSample::measuredAtEpochMs)
-                .distinctBy { listOf(it.sensorId, it.sessionId, it.sequenceNumber, it.measuredAtEpochMs, it.source) }
-                .toList()
         val predictions =
             input.predictions
                 .map { series ->
@@ -313,9 +488,11 @@ object SharedWearCgmGraphRenderer {
         fill.color = palette.background
         canvas.drawRect(visual.left, visual.top, metrics.axisLeftPx, visual.bottom, fill)
         fill.color = laneColor(palette.background)
-        canvas.drawRect(metrics.axisLeftPx, visual.top, visual.right, metrics.highY, fill)
-        canvas.drawRect(metrics.axisLeftPx, metrics.lowY, visual.right, visual.bottom, fill)
-        drawSplitArea(metrics.highY, metrics.lowY, palette.targetArea)
+        val targetTop = if (input.compactLowRange) metrics.yFor(CgmThresholds.DEFAULT_HIGH_MG_DL) else metrics.highY
+        val targetBottom = if (input.compactLowRange) metrics.yFor(CgmThresholds.DEFAULT_LOW_MG_DL) else metrics.lowY
+        canvas.drawRect(metrics.axisLeftPx, visual.top, visual.right, targetTop, fill)
+        canvas.drawRect(metrics.axisLeftPx, targetBottom, visual.right, visual.bottom, fill)
+        drawSplitArea(targetTop, targetBottom, palette.targetArea)
         val activeHistory = history.filter { !CgmGraphHistoryPresentation.isRetired(it, input.activeIdentity) }
         when (CgmGraphPolicy.rangeExcursion(activeHistory, input.thresholds).takeIf { input.style.rangeBackgroundEnabled }) {
             RangeExcursion.HIGH -> {
@@ -330,46 +507,93 @@ object SharedWearCgmGraphRenderer {
         line.pathEffect = null
         line.strokeWidth = dp(0.8f)
         line.strokeCap = Paint.Cap.BUTT
-        line.color = palette.highLine
-        canvas.drawLine(visual.left, metrics.highY, metrics.axisLeftPx, metrics.highY, line)
-        line.color = laneColor(palette.highLine)
-        canvas.drawLine(metrics.axisLeftPx, metrics.highY, visual.right, metrics.highY, line)
-        line.color = palette.lowLine
-        canvas.drawLine(visual.left, metrics.lowY, metrics.axisLeftPx, metrics.lowY, line)
-        line.color = laneColor(palette.lowLine)
-        canvas.drawLine(metrics.axisLeftPx, metrics.lowY, visual.right, metrics.lowY, line)
-        line.strokeCap = Paint.Cap.ROUND
-
         val targetText = Paint(axisText).apply { color = palette.targetText }
-        drawTargetLabel(
-            canvas,
-            input.thresholds.highMgDl,
-            metrics.highY,
-            true,
-            metrics.axisLeftPx,
-            widthPx,
-            density,
-            targetText,
-            line,
-            palette.axisTick,
-            input.style,
-        )
-        drawTargetLabel(
-            canvas,
-            input.thresholds.lowMgDl,
-            metrics.lowY,
-            false,
-            metrics.axisLeftPx,
-            widthPx,
-            density,
-            targetText,
-            line,
-            palette.axisTick,
-            input.style,
-        )
+        val highLabel = TherapyDisplayFormatter.glucose(input.guideThresholds.highMgDl, input.displayUnit)
+        val lowLabel = TherapyDisplayFormatter.glucose(input.guideThresholds.lowMgDl, input.displayUnit)
+        val scaleMinimum = metrics.yScale.bounds.minimum
+        val scaleMaximum = metrics.yScale.bounds.maximum
+        val minimumLabel = TherapyDisplayFormatter.glucose(scaleMinimum, input.displayUnit)
+        val maximumLabel = TherapyDisplayFormatter.glucose(scaleMaximum, input.displayUnit)
+        val endpointText =
+            Paint(axisText).apply {
+                SystemTypography.apply(this, emphasized = false)
+                input.style.regularTypeface?.let { typeface = it }
+                color =
+                    if (androidx.core.graphics.ColorUtils
+                            .calculateLuminance(palette.background) > 0.45
+                    ) {
+                        0xFF606060.toInt()
+                    } else {
+                        0xFFA0A0A0.toInt()
+                    }
+                textAlign = Paint.Align.LEFT
+            }
+        val columnX =
+            if (input.style.scaleEndpointsEnabled) {
+                val widest = maxOf(targetText.measureText(highLabel), targetText.measureText(lowLabel), endpointText.measureText(maximumLabel), endpointText.measureText(minimumLabel))
+                minOf(metrics.axisLeftPx + dp(2f), widthPx - dp(7f) - widest)
+            } else {
+                null
+            }
+        if (metrics.yScale.includes(input.guideThresholds.highMgDl)) {
+            line.color = palette.highLine
+            canvas.drawLine(visual.left, metrics.highY, metrics.axisLeftPx, metrics.highY, line)
+            line.color = laneColor(palette.highLine)
+            canvas.drawLine(metrics.axisLeftPx, metrics.highY, visual.right, metrics.highY, line)
+            drawTargetLabel(
+                canvas,
+                highLabel.takeUnless { columnX != null && input.guideThresholds.highMgDl == scaleMaximum },
+                metrics.highY,
+                true,
+                metrics.axisLeftPx,
+                widthPx,
+                density,
+                targetText,
+                line,
+                palette.axisTick,
+                input.style,
+                columnX,
+            )
+        }
+        if (metrics.yScale.includes(input.guideThresholds.lowMgDl)) {
+            line.color = palette.lowLine
+            canvas.drawLine(visual.left, metrics.lowY, metrics.axisLeftPx, metrics.lowY, line)
+            line.color = laneColor(palette.lowLine)
+            canvas.drawLine(metrics.axisLeftPx, metrics.lowY, visual.right, metrics.lowY, line)
+            drawTargetLabel(
+                canvas,
+                lowLabel.takeUnless { columnX != null && input.guideThresholds.lowMgDl == scaleMinimum },
+                metrics.lowY,
+                false,
+                metrics.axisLeftPx,
+                widthPx,
+                density,
+                targetText,
+                line,
+                palette.axisTick,
+                input.style,
+                columnX,
+            )
+        }
+        line.strokeCap = Paint.Cap.ROUND
 
         val liveX = metrics.xFor(input.timeWindow, input.timeWindow.liveEdgeEpochMs)
         val radius = input.style.dotRadiusDp.coerceIn(1.5f, 6f) * density
+        val bloodGlucoseColor = Color.rgb(239, 68, 68)
+        bloodGlucoseMarkers.forEach { marker ->
+            val x = metrics.xFor(input.timeWindow, marker.measuredAtEpochMs)
+            val drop =
+                Path().apply {
+                    moveTo(x, dp(dropTopDp))
+                    cubicTo(x - dp(1f), dp(5f), x - dp(dropHalfWidthDp), dp(7f), x - dp(dropHalfWidthDp), dp(9f))
+                    cubicTo(x - dp(dropHalfWidthDp), dp(13f), x + dp(dropHalfWidthDp), dp(13f), x + dp(dropHalfWidthDp), dp(9f))
+                    cubicTo(x + dp(dropHalfWidthDp), dp(7f), x + dp(1f), dp(5f), x, dp(dropTopDp))
+                    close()
+                    offset(0f, dropVerticalShift(x))
+                }
+            fill.color = bloodGlucoseColor
+            canvas.drawPath(drop, fill)
+        }
         val currentSample = history.lastOrNull { !CgmGraphHistoryPresentation.isRetired(it, input.activeIdentity) }
         history.sortedBy { if (CgmGraphHistoryPresentation.isRetired(it, input.activeIdentity)) 0 else 1 }.forEach { sample ->
             val isCurrent = sample == currentSample
@@ -421,7 +645,41 @@ object SharedWearCgmGraphRenderer {
             }
         }
 
-        if (input.style.maximumScaleEnabled) drawMaximumScale(canvas, input, metrics, widthPx, dp(1f), axisText)
+        fill.color = bloodGlucoseColor
+        bloodGlucoseMarkers.forEach { marker ->
+            canvas.drawCircle(
+                metrics.xFor(input.timeWindow, marker.measuredAtEpochMs),
+                metrics.yFor(marker.valueMgDl),
+                radius,
+                fill,
+            )
+        }
+
+        if (columnX != null) {
+            val labelHeight = scaleLabelHeight(input.style, density, scaledDensity)
+            val baselineOffset = -(endpointText.ascent() + endpointText.descent()) / 2f
+            canvas.drawText(maximumLabel, columnX, 1.15f * labelHeight + baselineOffset, endpointText)
+            val preferredBaseline = visual.bottom - 0.75f * labelHeight + baselineOffset
+            val minimumInk = endpointText.graphLabelInk(minimumLabel)
+            val baselineAboveTimeAxis = visual.bottom - dp(1f) - minimumInk.bottom
+            val minimumBaseline =
+                when {
+                    !input.compactLowRange -> preferredBaseline
+                    input.style.timeAxisEnabled && input.style.timeAxisVisible -> baselineAboveTimeAxis
+                    else -> {
+                        val lowLabelBottom =
+                            if (metrics.yScale.includes(input.guideThresholds.lowMgDl) && input.guideThresholds.lowMgDl != scaleMinimum) {
+                                targetLabelBaseline(metrics.lowY, false, density, targetText, input.style) + targetText.graphLabelInk(lowLabel).bottom
+                            } else {
+                                plot.bottom
+                            }
+                        minOf(baselineAboveTimeAxis, maxOf(plot.bottom, lowLabelBottom) + dp(1f) - minimumInk.top)
+                    }
+                }
+            canvas.drawText(minimumLabel, columnX, minimumBaseline, endpointText)
+        } else if (input.style.maximumScaleEnabled) {
+            drawMaximumScale(canvas, input, metrics, widthPx, dp(1f), axisText)
+        }
         if (input.topLeftLabel.isNotBlank()) {
             val area =
                 if (7f * density in metrics.highY..metrics.lowY) {
@@ -460,9 +718,21 @@ object SharedWearCgmGraphRenderer {
         return metrics.copy(liveX = liveX)
     }
 
+    private fun targetLabelBaseline(y: Float, isHigh: Boolean, density: Float, text: Paint, style: SharedWearCgmGraphStyle): Float =
+        if (style.targetLabelsOutsideRange) {
+            if (style.scaleEndpointsEnabled) {
+                val ink = text.graphLabelInk("0")
+                if (isHigh) y - density - ink.bottom else y + density - ink.top
+            } else {
+                if (isHigh) y - 2f * density - text.descent() else y + 2f * density - text.ascent()
+            }
+        } else {
+            y - (text.ascent() + text.descent()) / 2f
+        }
+
     private fun drawTargetLabel(
         canvas: Canvas,
-        value: Double,
+        label: String?,
         y: Float,
         isHigh: Boolean,
         plotRight: Float,
@@ -472,6 +742,7 @@ object SharedWearCgmGraphRenderer {
         line: Paint,
         tickColor: Int,
         style: SharedWearCgmGraphStyle,
+        columnX: Float?,
     ) {
         val spec = GraphAxisLayoutSpec.COMPACT
         val gap = spec.plotToTickGapDp * density
@@ -483,23 +754,19 @@ object SharedWearCgmGraphRenderer {
         val tickStart = plotRight + gap
         val tickEnd = if (style.targetTicksEnabled) tickStart + tickLength else tickStart
         if (style.targetTicksEnabled) canvas.drawLine(tickStart, y, tickEnd, y, line)
+        if (label == null) return
         text.textAlign = Paint.Align.LEFT
-        val baseline =
-            if (style.targetLabelsOutsideRange) {
-                if (isHigh) y - 2f * density - text.descent() else y + 2f * density - text.ascent()
-            } else {
-                y - (text.ascent() + text.descent()) / 2f
-            }
+        val baseline = targetLabelBaseline(y, isHigh, density, text, style)
         val labelX =
             if (style.targetLabelsInsidePlot) {
                 plotRight + 2f * density
             } else {
                 minOf(
                     tickEnd + if (style.targetTicksEnabled) labelGap else 1.5f * density,
-                    widthPx - spec.outerEdgePaddingDp * density - text.measureText(value.toInt().toString()),
+                    widthPx - spec.outerEdgePaddingDp * density - text.measureText(label),
                 )
             }
-        canvas.drawText(value.toInt().toString(), labelX, baseline, text)
+        canvas.drawText(label, columnX ?: labelX, baseline, text)
     }
 
     private fun drawTimeAxis(
@@ -516,26 +783,18 @@ object SharedWearCgmGraphRenderer {
         line.color = input.palette.axisTick
         line.strokeWidth = 0.8f * oneDp
         line.pathEffect = null
+        val clock = if (input.absoluteTimeAxis) java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()) else null
         RelativeGraphTimeAxis
             .ticks(
                 input.timeWindow.startEpochMs,
                 input.timeWindow.endEpochMs,
                 input.nowEpochMs,
             ).forEach { tick ->
+                if (tick.hoursBack > 0 && tick.timestampEpochMs <= input.timeWindow.startEpochMs + 30_000L) return@forEach
                 val x = metrics.xFor(input.timeWindow, tick.timestampEpochMs)
                 line.color = if (tick.hoursBack == 0) input.palette.nowLine else input.palette.axisTick
-                text.textAlign =
-                    when {
-                        tick.timestampEpochMs <= input.timeWindow.startEpochMs + 30_000L -> Paint.Align.LEFT
-                        tick.hoursBack == 0 -> Paint.Align.RIGHT
-                        else -> Paint.Align.CENTER
-                    }
-                val labelX =
-                    when (text.textAlign) {
-                        Paint.Align.LEFT -> maxOf(input.style.timeAxisOuterLabelInsetDp * oneDp, x)
-                        Paint.Align.RIGHT -> minOf(widthPx - 3f * oneDp, x)
-                        else -> x
-                    }
+                text.textAlign = if (tick.hoursBack == 0) Paint.Align.RIGHT else Paint.Align.CENTER
+                val labelX = if (tick.hoursBack == 0) minOf(widthPx - 3f * oneDp, x) else x
                 val spec = GraphAxisLayoutSpec.COMPACT
                 val tickStart = metrics.plot.bottom + spec.plotToTickGapDp * oneDp
                 val tickEnd = tickStart + spec.tickLengthDp * oneDp
@@ -554,7 +813,7 @@ object SharedWearCgmGraphRenderer {
                     }
                 val shift = if (bottomInset == null) 0f else labelBaseline - baseline
                 canvas.drawLine(x, tickStart + shift, x, tickEnd + shift, line)
-                canvas.drawText(tick.label, labelX, labelBaseline, text)
+                canvas.drawText(clock?.format(java.util.Date(tick.timestampEpochMs)) ?: tick.label, labelX, labelBaseline, text)
             }
     }
 
@@ -566,11 +825,15 @@ object SharedWearCgmGraphRenderer {
         oneDp: Float,
         text: Paint,
     ) {
-        val label = WearCgmGraphScale.MAXIMUM_MG_DL.toInt().toString()
+        val label = TherapyDisplayFormatter.glucose(metrics.yScale.bounds.maximum, input.displayUnit)
         val layout = wearMaximumScaleLayout(metrics, widthPx, oneDp, text.measureText(label), input.style)
         val baseline = layout.centerY - (text.ascent() + text.descent()) / 2f
         text.color = input.palette.axisText
         text.textAlign = Paint.Align.LEFT
-        canvas.drawText(label, layout.labelX, baseline, text)
+        val collidesWithHigh =
+            metrics.yScale.includes(input.guideThresholds.highMgDl) &&
+                metrics.highY - 2f * oneDp - (text.descent() - text.ascent()) < baseline + text.descent()
+        val x = if (collidesWithHigh) layout.labelX - text.measureText(label) - 3f * oneDp else layout.labelX
+        canvas.drawText(label, x, baseline, text)
     }
 }
