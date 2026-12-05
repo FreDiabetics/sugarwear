@@ -235,6 +235,9 @@ internal fun effectiveCgmReconnectStrategy(
         }
     }
 
+internal fun shouldReserveCgmFallbackLead(health: CgmCollectorHealth): Boolean =
+    health.consecutiveFailures >= RADIO_DEGRADED_CLUSTER_THRESHOLD && health.lastFailureClass in RADIO_FAILURE_CLASSES
+
 internal fun shouldRecycleCgmRuntime(
     cycle: app.sugarlicious.sensor.protocol.CollectorCycleTiming?,
     radioFailureStreak: Int,

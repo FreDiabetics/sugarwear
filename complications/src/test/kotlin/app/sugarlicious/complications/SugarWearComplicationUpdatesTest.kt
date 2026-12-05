@@ -10,6 +10,12 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class SugarWearComplicationUpdatesTest {
+    @Test fun `ordinary minute ticks refresh only the age provider`() {
+        assertEquals(listOf(CgmValueAgeRangedComplication::class.java), SugarWearComplicationUpdates.timedProviders(false, false))
+        assertEquals(setOf(CgmValueAgeRangedComplication::class.java, DateComplication::class.java), SugarWearComplicationUpdates.timedProviders(false, true).toSet())
+        assertEquals(SugarWearComplicationUpdates.providers, SugarWearComplicationUpdates.timedProviders(true, false))
+    }
+
     @Test fun `collector updates every SugarWear provider only in standalone SugarWear`() {
         val base = ApplicationProvider.getApplicationContext<Context>()
 

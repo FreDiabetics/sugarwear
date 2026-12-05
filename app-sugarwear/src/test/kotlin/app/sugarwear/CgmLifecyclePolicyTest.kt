@@ -287,6 +287,15 @@ class CgmLifecyclePolicyTest {
         )
     }
 
+    @Test fun `degraded direct probe reserves time for fallback before the measurement`() {
+        val expected = 1_000_000L
+        val requested = expected - 30_000L
+        val wake = alignReconnectRequestToStrategy(requested, expected, directReconnect = true, reserveFallbackLead = true)
+        assertEquals(requested, wake)
+        assertTrue(wake + CGM_DIRECT_CONNECT_CALLBACK_TIMEOUT_MS < expected)
+        assertEquals(expected + 500L, alignReconnectRequestToStrategy(expected + 500L, expected, true, true))
+    }
+
     @Test fun `failed scheduled cycle retains only the staged next real sensor slot`() {
         val current = CollectorCycleTiming(expectedReadingEpoch = 1_000_000L)
         val safety =

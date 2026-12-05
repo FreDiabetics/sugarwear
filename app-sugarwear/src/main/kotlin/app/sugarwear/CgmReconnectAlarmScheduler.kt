@@ -67,10 +67,10 @@ internal object CgmReconnectAlarmScheduler {
         val direct = directReconnectAvailable(context, state)
         val requestedAt = expectedAt + (oldRequestedAt - oldExpectedAt)
         if (expectedAt + CgmSensorWindowWatchdog.WINDOW_TOLERANCE_MS > now) {
-            return scheduleRequested(context, requestedAt, expectedAt, directReconnect = direct)
+            return scheduleRequested(context, requestedAt, expectedAt, directReconnect = direct, reserveFallbackLead = shouldReserveCgmFallbackLead(state.health))
         }
         val planned = CgmReconnectScheduler.afterExpectedWindowMiss(now, expectedAt)
-        return scheduleRequested(context, planned.nextReconnectEpochMs, directReconnect = direct)
+        return scheduleRequested(context, planned.nextReconnectEpochMs, directReconnect = direct, reserveFallbackLead = shouldReserveCgmFallbackLead(state.health))
     }
 
     fun scheduleForState(
@@ -83,6 +83,7 @@ internal object CgmReconnectAlarmScheduler {
             context,
             requestedAt,
             directReconnect = directReconnectAvailable(context, state),
+            reserveFallbackLead = shouldReserveCgmFallbackLead(state.health),
         )
     }
 
@@ -102,6 +103,7 @@ internal object CgmReconnectAlarmScheduler {
             requestedAt,
             expectedAt,
             directReconnect = directReconnectAvailable(context, state),
+            reserveFallbackLead = shouldReserveCgmFallbackLead(state.health),
         )
     }
 
@@ -116,6 +118,7 @@ internal object CgmReconnectAlarmScheduler {
             context,
             plan.nextReconnectEpochMs,
             directReconnect = directReconnectAvailable(context, state),
+            reserveFallbackLead = shouldReserveCgmFallbackLead(state.health),
         )
     }
 
@@ -135,6 +138,7 @@ internal object CgmReconnectAlarmScheduler {
                 cycle.expectedReadingEpoch
                     ?: (requested + CgmReconnectScheduler.PRECONNECT_LEAD_MS),
             directReconnect = directReconnectAvailable(context, state),
+            reserveFallbackLead = shouldReserveCgmFallbackLead(state.health),
         )
     }
 
@@ -143,6 +147,7 @@ internal object CgmReconnectAlarmScheduler {
         requestedReconnectEpochMs: Long,
         expectedReadingEpochMs: Long = requestedReconnectEpochMs + CgmReconnectScheduler.PRECONNECT_LEAD_MS,
         directReconnect: Boolean = false,
+        reserveFallbackLead: Boolean = false,
     ): CollectorCycleTiming =
         synchronized(CgmSensorStateStore.lifecycleLock) {
             if (!CgmSensorStateStore(context).read().collectorEnabled) throw kotlinx.coroutines.CancellationException("Collector paused")
@@ -159,6 +164,7 @@ internal object CgmReconnectAlarmScheduler {
                     requestedReconnectEpochMs,
                     expectedReadingEpochMs,
                     directReconnect,
+                    reserveFallbackLead,
                 )
             val wallNow = System.currentTimeMillis()
             val elapsedNow = SystemClock.elapsedRealtime()
@@ -300,16 +306,17 @@ internal fun CollectorCycleTiming.matchesCgmSession(sensorId: String, sessionId:
     return expectedWindowId == canonicalId || expectedWindowId?.startsWith("$canonicalId@") == true
 }
 
-// Healthy direct connections retain the short lead. A NO_CALLBACK failure switches the next
-// cycle to presence-first recovery, which preserves the canonical 30 s scan lead instead.
+// Healthy direct connections retain the short lead. Periodic direct probes during radio
+// recovery preserve the earlier scan wake so a 20 s GATT timeout leaves time to hear advertising.
 internal const val CGM_DIRECT_PRECONNECT_LEAD_MS = 10_000L
 
 internal fun alignReconnectRequestToStrategy(
     requestedReconnectEpochMs: Long,
     expectedReadingEpochMs: Long,
     directReconnect: Boolean,
+    reserveFallbackLead: Boolean = false,
 ): Long =
-    if (directReconnect) {
+    if (directReconnect && !reserveFallbackLead) {
         maxOf(requestedReconnectEpochMs, expectedReadingEpochMs - CGM_DIRECT_PRECONNECT_LEAD_MS)
     } else {
         requestedReconnectEpochMs

@@ -45,4 +45,27 @@ internal fun restoreNativeHands(root: Element, family: String) {
             add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to "0")
         }
     scene.appendChild(hotspot)
+    installAmbientNativeClock(root, family)
+}
+
+// Keep the hardware clock outside the configuration and complication transforms used while awake.
+internal fun installAmbientNativeClock(root: Element, family: String) {
+    val scene = root.need("Scene")
+    val interactiveName = if (family == "apex") "inset-hands-and-indicators" else "hands"
+    val interactive = (scene.one("Group[@name='$interactiveName']")
+        ?: if (family == "apex") scene.one("Group[@name='hands-and-indicators']") else null) ?: return
+    if (interactive.one("Variant[@mode='AMBIENT'][@target='alpha']") == null) {
+        val variant = interactive.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to "0")
+        interactive.insertBefore(variant, interactive.firstChild)
+    }
+    if (scene.one("Group[@name='ambient-native-clock']") != null) return
+    val width = root.attr("width")
+    val height = root.attr("height")
+    val ambient = scene.add("Group", "name" to "ambient-native-clock", "x" to "0", "y" to "0", "width" to width, "height" to height, "alpha" to "0")
+    ambient.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to "255")
+    val clock = ambient.add("AnalogClock", "x" to "0", "y" to "0", "width" to width, "height" to height)
+    for ((tag, resource) in listOf("HourHand" to "hour_hand", "MinuteHand" to "minute_hand")) {
+        clock.add(tag, "x" to "0", "y" to "0", "width" to width, "height" to height, "pivotX" to "0.5", "pivotY" to "0.5", "resource" to resource, "tintColor" to "#FFFFFFFF")
+    }
+    scene.insertBefore(ambient, interactive.nextSibling)
 }

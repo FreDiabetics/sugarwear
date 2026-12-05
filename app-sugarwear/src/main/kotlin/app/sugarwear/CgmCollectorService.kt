@@ -1,5 +1,6 @@
 package app.sugarwear
 
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -12,6 +13,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
+import app.sugarlicious.complications.SugarWearComplicationUpdates
 import app.sugarlicious.model.DiagnosticSeverity
 import app.sugarlicious.sensor.protocol.CgmCollectorError
 import app.sugarlicious.sensor.protocol.CgmConnectionState
@@ -62,7 +64,10 @@ class CgmCollectorService : Service() {
     @Volatile
     private var cycleToken: Long = 0L
     private var runtimeRecycleRequested = false
-    private val vigilClockUpdates by lazy { CgmVigilClockUpdates(this) }
+    private val vigilClockUpdates by lazy {
+        val timedRefresh = SugarWearComplicationUpdates.TimedRefresh(this)
+        CgmVigilClockUpdates(this, refreshComplications = { scope.launch { timedRefresh.refresh() } })
+    }
 
     private var startupReadingRecoveryPending = true
 
@@ -76,7 +81,6 @@ class CgmCollectorService : Service() {
             stopSelf()
             return
         }
-        serviceRunning = true
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, "SugarWear", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Permanenter direkter Sensor-Collector"
@@ -85,8 +89,9 @@ class CgmCollectorService : Service() {
                 setShowBadge(false)
             },
         )
-        // Promote before opening retained stores or restoring alarms on a cold boot.
-        startForegroundCollector()
+    }
+
+    private fun initializeForegroundRuntime() {
         store = sensorStore.get()
         credentials = credentialStore.get()
         attemptStore = diagnosticStore.get()
@@ -103,6 +108,7 @@ class CgmCollectorService : Service() {
         )
         CgmErrorNotifier.ensureChannel(this)
         vigilClockUpdates.start()
+        serviceRunning = true
     }
 
     override fun onStartCommand(
@@ -125,6 +131,16 @@ class CgmCollectorService : Service() {
             return START_NOT_STICKY
         }
 
+        val wakeToken = intent?.getStringExtra(CgmReconnectAlarmScheduler.EXTRA_WAKE_TOKEN)
+        if (!::store.isInitialized) {
+            // Sticky recreations can reach onStartCommand with a null intent and no FGS allowance.
+            // Promote once, before opening stores or starting BLE work.
+            if (!promoteCgmForeground(::startForegroundCollector) { recoverDeniedForegroundStart(wakeToken, serviceStartAt, it) }) {
+                return START_NOT_STICKY
+            }
+            initializeForegroundRuntime()
+        }
+
         val persisted =
             synchronized(CgmSensorStateStore.lifecycleLock) {
                 enforceCgmCollectorEligibility(this, serviceStartAt, credentials.read() != null)
@@ -137,11 +153,7 @@ class CgmCollectorService : Service() {
             return START_NOT_STICKY
         }
 
-        // Android requires the foreground notification promptly. All persisted-ledger and runtime
-        // recovery work is serialized on Dispatchers.IO after this call.
-        startForegroundCollector()
         val action = intent?.action
-        val wakeToken = intent?.getStringExtra(CgmReconnectAlarmScheduler.EXTRA_WAKE_TOKEN)
         scope.launch {
             startMutex.withLock {
                 if (startupReadingRecoveryPending) {
@@ -153,6 +165,32 @@ class CgmCollectorService : Service() {
             }
         }
         return START_STICKY
+    }
+
+    private fun recoverDeniedForegroundStart(
+        wakeToken: String?,
+        now: Long,
+        error: ForegroundServiceStartNotAllowedException,
+    ) {
+        android.util.Log.w("CgmCollectorService", "Foreground start denied; restoring scheduled collector wake", error)
+        try {
+            synchronized(CgmSensorStateStore.lifecycleLock) {
+                val state = sensorStore.get().read()
+                val cycle = wakeToken?.let { diagnosticStore.get().consumeScheduledCycle(it, now) }
+                CgmReconnectAlarmScheduler.ensureCollectorSchedule(this, state, now)
+                cycle?.expectedWindowId?.let { windowId ->
+                    CgmExpectedWindowLedger(this).markFinal(
+                        windowId,
+                        CollectorCycleClassification.SERVICE_START_FAILED,
+                        recoveryRequired = true,
+                        reason = error.javaClass.simpleName,
+                    )
+                }
+            }
+        } finally {
+            CgmWakeHandoff.release()
+            stopSelf()
+        }
     }
 
     private suspend fun restoreStoredLiveReading() {
@@ -1941,3 +1979,16 @@ private fun CgmCollectorService.recordAttemptProtocolState(
         else -> Unit
     }
 }
+
+
+internal fun promoteCgmForeground(
+    promote: () -> Unit,
+    onDenied: (ForegroundServiceStartNotAllowedException) -> Unit,
+): Boolean =
+    try {
+        promote()
+        true
+    } catch (error: ForegroundServiceStartNotAllowedException) {
+        onDenied(error)
+        false
+    }

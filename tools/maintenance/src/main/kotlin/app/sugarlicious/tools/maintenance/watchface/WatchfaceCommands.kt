@@ -9,7 +9,7 @@ fun runWatchfaceTool(command: String, args: List<String>): Int? {
         generateSugarWearEditor(watchfaceRepositoryRoot())
         return 0
     }
-    if (command !in setOf("configure-apex-progress", "configure-indicator-gradient", "configure-trend-icon-geometry", "curated-palettes", "prepare-slot-capture", "restore-native-hands", "segmented-progress", "unify-apex-progress-settings", "user-flavors")) return null
+    if (command !in setOf("configure-ambient-clock", "configure-apex-progress", "configure-indicator-gradient", "configure-trend-icon-geometry", "curated-palettes", "prepare-slot-capture", "restore-native-hands", "segmented-progress", "unify-apex-progress-settings", "user-flavors")) return null
     val options = linkedMapOf<String, String>()
     var index = 0
     while (index < args.size) {
@@ -30,7 +30,7 @@ fun runWatchfaceTool(command: String, args: List<String>): Int? {
         }
     require(options.keys.all { it in allowed }) { "Unknown options: ${options.keys - allowed}" }
     // Validate all choices before opening or changing resources, as argparse does.
-    val selectedFamily = if (command in setOf("user-flavors", "configure-indicator-gradient", "segmented-progress", "restore-native-hands")) family() else null
+    val selectedFamily = if (command in setOf("configure-ambient-clock", "user-flavors", "configure-indicator-gradient", "segmented-progress", "restore-native-hands")) family() else null
     if (command == "prepare-slot-capture") {
         val name = required("--name")
         require(name in listOf("apex", "orbit")) { "--name must be apex or orbit" }
@@ -47,6 +47,7 @@ fun runWatchfaceTool(command: String, args: List<String>): Int? {
         val root = parseXml(path)
         val strings = if (command in listOf("configure-apex-progress", "curated-palettes", "unify-apex-progress-settings", "user-flavors")) parseXml(stringsPath) else null
         when (command) {
+            "configure-ambient-clock" -> installAmbientNativeClock(root, selectedFamily!!)
             "configure-apex-progress" -> {
                 configureApexProgress(root, strings!!)
                 if (root.one("Scene/ComplicationSlot[@slotId='7']/Complication[@type='LONG_TEXT']") == null) simplifyApexEditor(root, strings)
