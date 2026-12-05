@@ -76,13 +76,28 @@ class ApexProgressPresentationTest {
         assertEquals(listOf("custom", "normal"), style.all("ListOption").map { it.attr("id") })
         val slot = face.need("Scene/ComplicationSlot[@slotId='6']")
         assertTrue(slot.need("DefaultProviderPolicy").attr("primaryProvider").endsWith(".ApexGlucoseRangeComplication"))
-        val curve = slot.need("Complication[@type='RANGED_VALUE']//Group[@name='progress-solid-6']//Stroke/Transform[@target='color']").attr("value")
+        val ranged = slot.need("Complication[@type='RANGED_VALUE']")
+        val curve = ranged.need(".//Group[@name='progress-solid-6']//Stroke/Transform[@target='color']").attr("value")
         assertTrue("ApexGlucoseLow\") ? #FFFF4137" in curve)
         assertTrue("ApexGlucoseTarget\") ? #FF14DC6F" in curve)
         assertTrue("ApexGlucoseHigh\") ? #FFFEBA18" in curve)
         assertTrue("ApexGlucoseUnavailable\") ? #FF9E9E9E" in curve)
-        val normalOutline = slot.need("Complication[@type='RANGED_VALUE']//Compare/Group[@name='apex-normal-palette']/PartDraw[@name='apex-inner-outline']/Arc/Stroke/Transform")
+        val normal = ranged.need(".//Compare/Group[@name='apex-normal-palette']")
+        val normalOutline = normal.need("PartDraw[@name='apex-inner-outline']/Arc/Stroke/Transform")
         assertEquals(curve, normalOutline.attr("value"))
+        val valueFonts = ".//PartText//Font[.//Parameter[contains(@expression,'[COMPLICATION.TEXT]')]]"
+        val normalValueFonts = normal.all(valueFonts)
+        assertTrue(normalValueFonts.isNotEmpty())
+        for (font in normalValueFonts) {
+            val color = font.need("Transform[@target='color']").attr("value")
+            assertEquals(curve.replace("ApexGlucoseTarget\") ? #FF14DC6F", "ApexGlucoseTarget\") ? #FFFFFFFF"), color)
+        }
+        val customValueFonts = ranged.need(".//Group[@name='apex-user-palette']").all(valueFonts)
+        assertEquals(
+            listOf("[CONFIGURATION.materialSubTheme.0]", "[COMPLICATION.RANGED_VALUE_COLORS]", "[CONFIGURATION.materialSubTheme.0]"),
+            customValueFonts.map { it.attr("color") },
+        )
+        assertTrue(customValueFonts.all { it.all("Transform[@target='color']").isEmpty() })
     }
 
     @Test fun `the German weekday is red only in the normal date title`() {

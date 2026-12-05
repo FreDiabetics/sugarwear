@@ -188,11 +188,11 @@ private fun applyOutlineColor(artwork: Element, slotId: String, color: String) {
     stroke.add("Transform", "target" to "color", "value" to color)
 }
 
-private fun normalColor(slotId: String, type: String, icon: Boolean, prior: String): String {
+private fun normalColor(slotId: String, type: String, icon: Boolean, prior: String, glucoseTargetColor: String = GREEN): String {
     val conditions = mutableListOf<Pair<String, String>>()
     if (type == "RANGED_VALUE") {
         conditions += "$TITLE == \"ApexGlucoseLow\"" to RED
-        conditions += "$TITLE == \"ApexGlucoseTarget\"" to GREEN
+        conditions += "$TITLE == \"ApexGlucoseTarget\"" to glucoseTargetColor
         conditions += "$TITLE == \"ApexGlucoseHigh\"" to YELLOW
         conditions += "$TITLE == \"ApexGlucoseUnavailable\"" to UNAVAILABLE_COLOR
         if (slotId == "6") conditions += "$MIN == 40 && $MAX >= 200" to UNAVAILABLE_COLOR
@@ -239,6 +239,11 @@ private fun configureApexSlotText(scene: Element) {
     val glucose = scene.need("ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']")
     glucose.all(".//PartText[.//Parameter[contains(@expression,'$TITLE')]]").forEach { it.remove() }
     glucose.all(".//Condition[not(Compare/* or Default/*)]").forEach { it.remove() }
+    val normalGlucose = glucose.need(".//Group[@name='$NORMAL_ARTWORK']")
+    val valueColor = normalColor(slotId = "6", type = "RANGED_VALUE", icon = false, prior = WHITE, glucoseTargetColor = "#FFFFFFFF")
+    for (font in normalGlucose.all(".//PartText//Font[.//Parameter[contains(@expression,'$TEXT')]]")) {
+        font.need("Transform[@target='color']").set("value" to valueColor)
+    }
 }
 
 private fun hideGlucoseStatusTitle(content: Element) {

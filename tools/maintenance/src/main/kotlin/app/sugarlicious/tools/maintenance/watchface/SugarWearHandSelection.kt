@@ -10,6 +10,11 @@ internal fun configureSugarWearHandSelection(face: Element, module: String) {
             styles.all(".//Group[@name='hand-style-3']").single().selectHands("orbit-custom-seconds-")
             styles.selectHands("hand-style-")
             styles.addNativeHandShadows()
+            for (shadow in styles.all(".//Group[@name='native-hand-shadow']")) {
+                if (shadow.one("Transform[@target='alpha']") != null) continue
+                val visibility = shadow.add("Transform", "target" to "alpha", "value" to "$APEX_NORMAL_STYLE ? 0 : 255")
+                shadow.insertBefore(visibility, shadow.firstChild)
+            }
         }
         "orbit" -> {
             face.need("Scene/Group[@name='original-metal-background']").selectParts("PartImage", "orbit_metal_")

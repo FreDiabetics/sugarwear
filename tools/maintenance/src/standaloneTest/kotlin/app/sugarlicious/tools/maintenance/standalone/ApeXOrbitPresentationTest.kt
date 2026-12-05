@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 class ApeXOrbitPresentationTest {
     private val watchfaces = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces")
 
-    @Test fun `each native handset casts one small shadow behind the primary hands`() {
+    @Test fun `native hands have a small shadow except in the ApeX normal palette`() {
         for (face in listOf("apex", "orbit")) {
             val document = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
             val styles = document.all("Scene//Group[AnalogClock[HourHand and MinuteHand] and not(@name='native-hand-shadow')]")
@@ -30,6 +30,9 @@ class ApeXOrbitPresentationTest {
                 val siblings = style.children()
                 assertEquals(siblings.indexOf(primary) - 1, siblings.indexOf(shadow), style.attr("name"))
                 assertEquals("0", shadow.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
+                val shadowVisibility = shadow.one("Transform[@target='alpha']")?.attr("value")
+                val expectedVisibility = if (face == "apex") "[CONFIGURATION.complicationColorStyle] == \"normal\" ? 0 : 255" else null
+                assertEquals(expectedVisibility, shadowVisibility, style.attr("name"))
                 val shadowClock = shadow.need("AnalogClock")
                 assertEquals(listOf("HourHand", "MinuteHand"), shadowClock.children().map { it.tagName })
                 assertEquals(primary.children().map { it.attr("resource") }, shadowClock.children().map { it.attr("resource") })
