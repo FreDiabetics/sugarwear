@@ -28,6 +28,11 @@ android {
     testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
+tasks.withType<Test>().configureEach {
+    // Robolectric loads Android resources and Compose classes for multiple SDKs in the same worker.
+    maxHeapSize = "1536m"
+}
+
 val vigilPreviewDebugAssets = layout.buildDirectory.dir("generated/vigilPreviewDebug/assets")
 val syncVigilPreviewDebugAssets =
     tasks.register<Sync>("syncVigilPreviewDebugAssets") {

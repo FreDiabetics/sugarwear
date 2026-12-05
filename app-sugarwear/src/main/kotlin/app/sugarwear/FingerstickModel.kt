@@ -60,7 +60,6 @@ internal class FingerstickModel(
     application: Application,
     private val savedState: SavedStateHandle,
 ) : AndroidViewModel(application) {
-    private val context = application.applicationContext
     private val id =
         savedState.get<String>("id") ?: java.util.UUID
             .randomUUID()
@@ -147,7 +146,7 @@ internal class FingerstickModel(
         viewModelScope.launch {
             val saved =
                 storage {
-                    FingerstickJournal(context).use { journal ->
+                    FingerstickJournal(getApplication<Application>()).use { journal ->
                         if (existingId == null) {
                             journal.record(id, value, draft.unit, time)
                             true
@@ -170,7 +169,7 @@ internal class FingerstickModel(
         mutableUiState.update { it.copy(loadingHistory = true, historyError = false) }
         historyJob =
             viewModelScope.launch {
-                val rows = storage { FingerstickJournal(context).use { it.entries() } }
+                val rows = storage { FingerstickJournal(getApplication<Application>()).use { it.entries() } }
                 mutableUiState.update {
                     it.copy(history = rows ?: it.history, loadingHistory = false, historyError = rows == null)
                 }
@@ -182,7 +181,7 @@ internal class FingerstickModel(
         historyJob?.cancel()
         mutableUiState.update { it.copy(prompt = null, busy = true, loadingHistory = false, historyError = false) }
         viewModelScope.launch {
-            val removed = storage { FingerstickJournal(context).use { it.delete(entry.id) } }
+            val removed = storage { FingerstickJournal(getApplication<Application>()).use { it.delete(entry.id) } }
             mutableUiState.update { it.copy(busy = false, historyError = removed != true) }
             if (removed == true) refreshHistory()
         }
@@ -194,7 +193,7 @@ internal class FingerstickModel(
         viewModelScope.launch {
             val end = minOf(System.currentTimeMillis(), entry.measuredAt + RelativeGraphTimeAxis.HOUR_MS)
             val start = cgmCollectorGraphWindow(end, HISTORICAL_GRAPH_HOURS).startEpochMs
-            val readings = storage { CgmReadingDatabase(context).use { it.getRange(start, end) } }
+            val readings = storage { CgmReadingDatabase(getApplication<Application>()).use { it.getRange(start, end) } }
             mutableUiState.update {
                 it.copy(
                     busy = false,
