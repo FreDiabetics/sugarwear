@@ -3,6 +3,7 @@ package app.sugarlicious.uishared
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
@@ -22,6 +23,10 @@ object WearSettingsUi {
     const val MENU_SURFACE: Int = 0xFF202020.toInt()
     const val MENU_TEXT: Int = 0xFFFFFFFF.toInt()
     const val MENU_SECONDARY: Int = 0xFFB6B6BB.toInt()
+    private const val SWITCH_TRACK_WIDTH_DP = 40
+    private const val SWITCH_TRACK_HEIGHT_DP = 23
+    private const val SWITCH_OUTLINE_DP = 2.25f
+    private const val SWITCH_OFF_COLOR = 0xFF636368.toInt()
 
     fun pageHeader(context: Context, title: String, textColor: Int, back: (() -> Unit)? = null): LinearLayout =
         header(context, title, textColor, back).apply {
@@ -87,7 +92,7 @@ object WearSettingsUi {
             setStroke(dp(context, 1), Color.GRAY)
         }
 
-    fun slider(view: SeekBar, accent: Int, muted: Int, label: String? = null) {
+    fun slider(view: SeekBar, accent: Int, muted: Int, label: String? = null, fillAfterThumb: Boolean = false) {
         val context = view.context
         val inactive = if (Color.alpha(muted) < 128 || Color.luminance(muted) < .025f) Color.rgb(70, 70, 73) else muted
 
@@ -97,7 +102,12 @@ object WearSettingsUi {
 
         fun track(color: Int) = background(context, color, 5f).apply { setSize(dp(context, 120), dp(context, 10)) }
         view.progressDrawable =
-            LayerDrawable(arrayOf(track(inactive), ClipDrawable(track(accent), Gravity.START, ClipDrawable.HORIZONTAL))).apply {
+            LayerDrawable(
+                arrayOf(
+                    track(if (fillAfterThumb) accent else inactive),
+                    ClipDrawable(track(if (fillAfterThumb) inactive else accent), Gravity.START, ClipDrawable.HORIZONTAL),
+                ),
+            ).apply {
                 setId(0, android.R.id.background)
                 setId(1, android.R.id.progress)
                 for (index in 0..1) {
@@ -122,26 +132,50 @@ object WearSettingsUi {
     @Suppress("DEPRECATION")
     fun toggle(view: Switch, accent: Int, textColor: Int) {
         val context = view.context
+        val trackWidth = dp(context, SWITCH_TRACK_WIDTH_DP)
+        val trackHeight = dp(context, SWITCH_TRACK_HEIGHT_DP)
+        val thumbLayoutWidth = trackWidth - trackHeight
+        val trackInset = (trackHeight - thumbLayoutWidth) / 2
+        val trackColors = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(accent, SWITCH_OFF_COLOR))
+
         view.showText = false
         view.splitTrack = false
         view.switchPadding = dp(context, 12)
-        view.switchMinWidth = dp(context, 40)
+        view.switchMinWidth = trackWidth
         view.minimumHeight = dp(context, 48)
         view.textSize = 15f
         view.includeFontPadding = false
         view.setTextColor(textColor)
-        // Switch lays its thumb out at track height. Keep the actual disc at 20dp
-        // inside that 24dp allocation instead of stretching an oval to fill it.
+        val thumbDisc =
+            GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.WHITE)
+                setStroke((context.resources.displayMetrics.density * SWITCH_OUTLINE_DP).roundToInt(), trackColors)
+            }
+        view.thumbTintList = null
+        // Android reserves two intrinsic thumb widths. The draw size follows the track height,
+        // while the smaller layout width and track inset preserve the compact switch and travel.
         view.thumbDrawable =
-            LayerDrawable(arrayOf(swatch(context, Color.WHITE).apply { setStroke(0, Color.TRANSPARENT) })).apply {
-                setLayerSize(0, dp(context, 20), dp(context, 20))
+            object : LayerDrawable(arrayOf(thumbDisc)) {
+                override fun getIntrinsicWidth(): Int = thumbLayoutWidth
+            }.apply {
+                setLayerSize(0, trackHeight, trackHeight)
                 setLayerGravity(0, Gravity.CENTER)
             }
         view.minimumWidth = dp(context, 54)
         view.background = null
-        view.trackDrawable = background(context, Color.DKGRAY, 14f).apply { setSize(dp(context, 40), dp(context, 24)) }
-        view.trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(accent, Color.DKGRAY))
-        view.thumbTintList = ColorStateList.valueOf(Color.WHITE)
+        view.trackDrawable =
+            object : GradientDrawable() {
+                override fun getPadding(padding: Rect): Boolean {
+                    padding.set(trackInset, 0, trackInset, 0)
+                    return trackInset > 0
+                }
+            }.apply {
+                setColor(SWITCH_OFF_COLOR)
+                cornerRadius = SWITCH_TRACK_HEIGHT_DP / 2f * context.resources.displayMetrics.density
+                setSize(trackWidth, trackHeight)
+            }
+        view.trackTintList = trackColors
         SystemTypography.apply(view, false)
     }
 

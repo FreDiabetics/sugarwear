@@ -89,11 +89,11 @@ class CgmGraphTileTest {
         }
     }
 
-    @Test fun `in app graph settings target is visually empty and accessible`() {
+    @Test fun `in app graph alarm button shows a tinted icon and remains accessible`() {
         var opened = false
-        val target = cgmGraphMaximumSettingsButton(context) { opened = true }
-        assertEquals(null, target.background)
-        assertEquals("", target.text.toString())
+        val target = cgmGraphAlarmMenuButton(context, Color.WHITE) { opened = true }
+        assertTrue(target.drawable != null)
+        assertEquals(Color.WHITE, target.imageTintList?.defaultColor)
         assertEquals(context.getString(R.string.cgm_graph_quick_settings_title), target.contentDescription)
         assertTrue(target.isClickable)
         assertTrue(target.performClick())

@@ -44,7 +44,9 @@ object SugarWearComplicationUpdates {
             else -> listOf(CgmValueAgeRangedComplication::class.java)
         }
 
-    class TimedRefresh(private val context: Context) {
+    class TimedRefresh(
+        private val context: Context,
+    ) {
         private var previousFreshness: Freshness? = null
         private var previousDate: LocalDate? = null
 

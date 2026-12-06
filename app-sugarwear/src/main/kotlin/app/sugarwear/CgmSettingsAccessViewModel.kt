@@ -5,8 +5,11 @@ import android.content.Context
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 internal data class CgmSettingsAccessState(
     val palette: CgmAppearancePalette,
@@ -19,8 +22,6 @@ internal data class CgmSettingsAccessState(
     val requestedPermissions: Set<String>,
     val silentOverride: Boolean = false,
     val localAlarmsEnabled: Boolean = false,
-    val pauseUntilEpochMs: Long? = null,
-    val lastPauseDurationMinutes: Int = 60,
 )
 
 /** Adapts canonical preference and system-access stores; never launches permission UI. */
@@ -39,15 +40,18 @@ internal class CgmSettingsAccessRepository(
             requested(),
             CgmAlarmVolume.silentOverrideEnabled(app),
             CgmAlertPolicyStore.configuredEnabled(app),
-            CgmAlarmPauseStore.pausedUntil(app),
-            CgmAlarmPauseStore.lastPauseDurationMinutes(app),
         )
 
     fun prepareChannels() = CgmAlarmNotifier.prepareCurrentChannels(app)
 
     fun edit(edit: CgmAlarmSettingsEdit, profile: SugarWearAlarmProfile) {
-        val settings = applyCgmAlarmSettingsEdit(CgmAlarmSettingsStore.read(app), edit, profile)
-        CgmAlarmSettingsStore.write(app, settings)
+        synchronized(CgmSensorStateStore.lifecycleLock) {
+            val now = System.currentTimeMillis()
+            val before = CgmAlarmSettingsStore.read(app, now)
+            val settings = applyCgmAlarmSettingsEdit(before, edit, profile, now)
+            if (edit is CgmAlarmSettingsEdit.SetQuietMode && edit.enabled) CgmAlarmPauseStore.clearPause(app)
+            CgmAlarmSettingsStore.write(app, settings)
+        }
         CgmAlarmNotifier.prepareCurrentChannels(app)
     }
 
@@ -67,20 +71,6 @@ internal class CgmSettingsAccessRepository(
             CgmAlarmCoordinator.restore(app)
         } else {
             CgmAlarmCoordinator.clearSuppressed(app)
-        }
-    }
-
-    fun pauseAlarms(durationMinutes: Int) {
-        CgmAlarmPauseStore.setPause(app, durationMinutes)
-        CgmSensorStateStore(app).read().lastReading?.let {
-            CgmAlarmCoordinator.onReading(app, it)
-        }
-    }
-
-    fun clearAlarmPause() {
-        CgmAlarmPauseStore.clearPause(app)
-        CgmSensorStateStore(app).read().lastReading?.let {
-            CgmAlarmCoordinator.onReading(app, it)
         }
     }
 
@@ -118,6 +108,17 @@ internal class CgmSettingsAccessViewModel(
     private val completedState = MutableStateFlow(false)
     val setupCompleted = completedState.asStateFlow()
     private var setupCompletionPending = false
+
+    init {
+        viewModelScope.launch {
+            state.collectLatest { current ->
+                val expiry = current.snapshot?.alarms?.quietModeUntilEpochMs ?: return@collectLatest
+                if (current.loading || current.error != null) return@collectLatest
+                delay((expiry - System.currentTimeMillis()).coerceAtLeast(1L))
+                worker.refresh()
+            }
+        }
+    }
 
     fun refresh(prepare: Boolean = false) {
         worker.submit({ if (prepare) repository.prepareChannels() })
@@ -157,14 +158,6 @@ internal class CgmSettingsAccessViewModel(
 
     fun localAlarms(enabled: Boolean) {
         worker.submit({ repository.localAlarms(enabled) })
-    }
-
-    fun pauseAlarms(durationMinutes: Int) {
-        worker.submit({ repository.pauseAlarms(durationMinutes) })
-    }
-
-    fun clearAlarmPause() {
-        worker.submit({ repository.clearAlarmPause() })
     }
 
     fun completeSetup() {

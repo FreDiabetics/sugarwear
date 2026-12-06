@@ -22,7 +22,10 @@ class ApeXOrbitPresentationTest {
     @Test fun `native hands have a small shadow except in the ApeX normal palette`() {
         for (face in listOf("apex", "orbit")) {
             val document = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
-            val styles = document.all("Scene//Group[AnalogClock[HourHand and MinuteHand] and not(@name='native-hand-shadow')]")
+            val styles =
+                document.all(
+                    "Scene//Group[AnalogClock[HourHand and MinuteHand] and not(@name='native-hand-shadow' or @name='ambient-native-clock')]",
+                )
             assertEquals(4, styles.size, face)
             for (style in styles) {
                 val primary = style.need("AnalogClock[HourHand and MinuteHand]")

@@ -85,6 +85,9 @@ class WatchfacePythonParityTest {
                     simplifyApexEditor(face, strings)
                 }
             }
+            if (command == "restore_native_hands" || command == "curated_palettes") {
+                assertAndRemoveAmbientClockOverlay(face, family)
+            }
             val data = JsonArray(listOf(tree(face), tree(strings))).toString()
             val actual = MessageDigest.getInstance("SHA-256").digest(data.toByteArray()).joinToString("") { "%02x".format(it) }
             if (expected != actual) {
@@ -94,4 +97,27 @@ class WatchfacePythonParityTest {
         }
         assertTrue(failures.isEmpty(), failures.joinToString("\n"))
     }
+}
+
+/** Check the ambient layer added after the Python migration, then compare the original DOM. */
+internal fun assertAndRemoveAmbientClockOverlay(root: Element, family: String) {
+    val scene = root.need("Scene")
+    val interactive =
+        if (family == "orbit") {
+            scene.need("Group[@name='hands']")
+        } else {
+            scene.one("Group[@name='inset-hands-and-indicators']") ?: scene.need("Group[@name='hands-and-indicators']")
+        }
+    val ambient = scene.need("Group[@name='ambient-native-clock']")
+    assertEquals(scene.children().indexOf(interactive) + 1, scene.children().indexOf(ambient))
+    assertEquals("0", ambient.attr("alpha"))
+    assertEquals("255", ambient.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
+    val clock = ambient.need("AnalogClock")
+    assertEquals(listOf("HourHand", "MinuteHand"), clock.children().map { it.tagName })
+    assertEquals(listOf("hour_hand", "minute_hand"), clock.children().map { it.attr("resource") })
+    assertTrue(clock.children().all { it.attr("tintColor") == "#FFFFFFFF" })
+    val interactiveVisibility = interactive.need("Variant[@mode='AMBIENT'][@target='alpha']")
+    assertEquals("0", interactiveVisibility.attr("value"))
+    interactiveVisibility.remove()
+    ambient.remove()
 }

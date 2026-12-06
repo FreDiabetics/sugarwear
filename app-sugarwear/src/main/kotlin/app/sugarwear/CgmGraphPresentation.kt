@@ -1,8 +1,11 @@
 package app.sugarwear
 
+import android.content.Context
 import app.sugarlicious.model.CanonicalCgmHistory
 import app.sugarlicious.model.CgmQuality
 import app.sugarlicious.model.GlucoseSample
+import app.sugarlicious.model.GlucoseUnit
+import app.sugarlicious.model.TherapyDisplayFormatter
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingOrigin
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
@@ -18,6 +21,13 @@ internal object CgmGraphOverlayStyle {
     const val HORIZONTAL_PADDING_DP = 10
     const val MIN_HEIGHT_DP = 36
 }
+
+internal fun cgmGraphGlucoseLabel(context: Context, valueMgDl: Int, unit: GlucoseUnit): String =
+    context.getString(
+        R.string.cgm_graph_maximum_option,
+        TherapyDisplayFormatter.glucose(valueMgDl.toDouble(), unit),
+        if (unit == GlucoseUnit.MMOL_L) "mmol/L" else "mg/dL",
+    )
 
 /** Shared SugarWear adapter. Both the in-app Canvas and Graph Tile use this exact input. */
 internal fun cgmSharedGraphInput(

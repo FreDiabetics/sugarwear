@@ -157,7 +157,12 @@ class ApexProgressPresentationTest {
         assertTrue("ApexGlucoseUnavailable\") ? #FF9E9E9E" in curve)
         val normal = ranged.need(".//Compare/Group[@name='apex-normal-palette']")
         val normalOutline = normal.need("PartDraw[@name='apex-inner-outline']/Arc/Stroke/Transform")
-        assertEquals(curve, normalOutline.attr("value"))
+        val glucoseOutline =
+            "(subText([COMPLICATION.TITLE], 0, 11) == \"ApexGlucose\" || " +
+                "([COMPLICATION.RANGED_VALUE_MIN] == 40 && [COMPLICATION.RANGED_VALUE_MAX] >= 200)) ? #FFFFFFFF : ($curve)"
+        assertEquals(glucoseOutline, normalOutline.attr("value"))
+        val customOutline = ranged.need(".//Group[@name='apex-user-palette']/PartDraw[@name='apex-inner-outline']/Arc/Stroke/Transform")
+        assertEquals("[CONFIGURATION.materialSubTheme.1]", customOutline.attr("value"))
         val valueFonts = ".//PartText//Font[.//Parameter[contains(@expression,'[COMPLICATION.TEXT]')]]"
         val normalValueFonts = normal.all(valueFonts)
         assertTrue(normalValueFonts.isNotEmpty())

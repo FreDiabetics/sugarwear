@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.PorterDuff
 import android.graphics.drawable.GradientDrawable
@@ -13,9 +14,9 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -47,22 +48,29 @@ import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import app.sugarlicious.sensor.protocol.CgmSensorState
 import app.sugarlicious.uishared.TrendDrawableResources
+import app.sugarlicious.uishared.WearSettingsUi
 import app.sugarlicious.uishared.centerOnGlucoseMetadata
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-internal fun cgmGraphMaximumSettingsButton(context: Context, action: () -> Unit): Button =
-    Button(context).apply {
+private const val GRAPH_HEADER_HEIGHT_DP = 40
+private const val GRAPH_HEADER_CONTROL_WIDTH_DP = 48
+private const val GRAPH_HEADER_CONTENT_TOP_PADDING_DP = 16
+
+internal fun cgmGraphAlarmMenuButton(context: Context, iconColor: Int, action: () -> Unit): ImageButton =
+    ImageButton(context).apply {
         background = null
         stateListAnimator = null
-        text = ""
+        setImageResource(R.drawable.ic_graph_more)
+        imageTintList = ColorStateList.valueOf(iconColor)
+        scaleType = ImageView.ScaleType.CENTER
         contentDescription = context.getString(R.string.cgm_graph_quick_settings_title)
         tag = "graph-maximum-settings"
         isFocusable = true
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-        setPadding(0, 0, 0, 0)
+        setPadding(0, WearSettingsUi.dp(context, GRAPH_HEADER_CONTENT_TOP_PADDING_DP), 0, 0)
         setOnClickListener { action() }
     }
 
@@ -528,7 +536,7 @@ class CgmWatchActivity : ComponentActivity() {
             }
         content.addView(glucoseHost, cardParams(top = 4))
         graphHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        content.addView(graphHost, cardParams(top = 8))
+        content.addView(graphHost, cardParams(top = 0))
         content.addView(header())
         scrollView =
             CgmEdgeFadeScrollView(this)
@@ -1108,9 +1116,16 @@ class CgmWatchActivity : ComponentActivity() {
             if (!pairingUnchanged) {
                 glucoseHost.removeAllViews()
                 glucoseHost.addView(
-                    label("Glukose", 11f, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY), true).apply {
-                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                        setPadding(WearGlucoseCardStyle.CARD_RADIUS_DP.toInt().dp, 4.dp, 0, 5.dp)
+                    ImageView(this).apply {
+                        tag = "glucose-wordmark"
+                        setImageResource(R.drawable.sugarwear_wordmark)
+                        imageTintList = ColorStateList.valueOf(palette.argb(CgmAppearanceRole.MENU_SURFACE))
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    },
+                    LinearLayout.LayoutParams(96.dp, 11.dp).apply {
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        bottomMargin = 6.dp
                     },
                 )
                 when (mode) {
@@ -1164,15 +1179,49 @@ class CgmWatchActivity : ComponentActivity() {
                             glucoseHost.addView(warmupTile(warmup, palette))
                         }
                 }
+                if (mode != CgmGlucoseTileMode.PAIRING) {
+                    snapshot.alarmSettings?.quietModeAt(overviewState.now)?.let(::showQuietModeBadge)
+                }
                 renderedTileMode = mode
             }
 
             if (graphHost.isEmpty()) {
                 graphHost.addView(graphHeader(palette))
-                graphHost.addView(graphTile(snapshot.graphReadings, palette))
+                graphHost.addView(graphTile(snapshot.graphReadings, palette), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 150.dp))
             }
             updateGraphOnly(preserveScroll = false)
         }
+    }
+
+    private fun showQuietModeBadge(mode: SugarWearQuietMode) {
+        val tile = glucoseHost.getChildAt(1) ?: return
+        val muted = mode == SugarWearQuietMode.MUTE
+        val description = getString(if (muted) R.string.cgm_quiet_mute_status else R.string.cgm_quiet_vibration_status)
+        val badgeTint = if (muted) CgmAppearanceRole.GLUCOSE_LOW.defaultArgb else CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb
+        glucoseHost.removeView(tile)
+        glucoseHost.addView(
+            FrameLayout(this).apply {
+                addView(tile, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                addView(
+                    ImageButton(context).apply {
+                        tag = "glucose-quiet-mode"
+                        contentDescription = description
+                        setImageResource(R.drawable.ic_alarm_quiet_status)
+                        imageTintList = ColorStateList.valueOf(badgeTint)
+                        background = null
+                        scaleType = ImageView.ScaleType.CENTER
+                        setPadding(0, 0, 0, 0)
+                        setOnClickListener {
+                            showCgmSettingsDialog(getString(R.string.cgm_graph_quick_settings_title), message = description, cancel = getString(android.R.string.ok))
+                        }
+                    },
+                    FrameLayout.LayoutParams(40.dp, 40.dp, Gravity.TOP or Gravity.END).apply {
+                        topMargin = 4.dp
+                        marginEnd = 8.dp
+                    },
+                )
+            },
+        )
     }
 
     private fun fallbackOverviewSnapshot(): CgmOverviewSnapshot {
@@ -1259,6 +1308,7 @@ class CgmWatchActivity : ComponentActivity() {
         preserveScrollPosition(preserveScroll) {
             val hours = directSettings.graphHours()
             graphPeriodPill.text = getString(R.string.cgm_graph_period_hours, hours)
+            graphPeriodPill.contentDescription = resources.getQuantityString(R.plurals.cgm_graph_period_action, hours, hours)
             val readings = overviewState.snapshot?.graphReadings.orEmpty()
             graphView.bind(
                 readings = readings,
@@ -1278,42 +1328,44 @@ class CgmWatchActivity : ComponentActivity() {
         if (enabled && screenBuilt) scrollView.post { scrollView.scrollTo(0, previousScrollY) }
     }
 
-    private fun graphHeader(palette: CgmAppearancePalette): TextView =
-        label("Glukoseverlauf · ${directSettings.graphHours()}h", 11f, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY), true).apply {
-            graphPeriodPill = this
-            tag = "graph-scale-control"
-            contentDescription = "Graphskalierung"
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            setPadding(WearGlucoseCardStyle.CARD_RADIUS_DP.toInt().dp, 4.dp, 0, 5.dp)
-            setOnClickListener {
-                advanceGraphScale(directSettings.graphHours())
-                updateGraphOnly()
-            }
+    private fun graphHeader(palette: CgmAppearancePalette): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            val color = palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY)
+            graphPeriodPill =
+                label("", 11f, color, true).apply {
+                    tag = "graph-scale-control"
+                    gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                    includeFontPadding = false
+                    setPadding(WearGlucoseCardStyle.CARD_RADIUS_DP.toInt().dp, GRAPH_HEADER_CONTENT_TOP_PADDING_DP.dp, 0, 0)
+                    minimumHeight = GRAPH_HEADER_HEIGHT_DP.dp
+                    setOnClickListener {
+                        advanceGraphScale(directSettings.graphHours())
+                        updateGraphOnly()
+                    }
+                }
+            addView(graphPeriodPill, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(
+                cgmGraphAlarmMenuButton(context, color, ::showGraphSettings),
+                LinearLayout.LayoutParams(GRAPH_HEADER_CONTROL_WIDTH_DP.dp, ViewGroup.LayoutParams.MATCH_PARENT),
+            )
         }
 
     private fun graphTile(
         readings: List<CgmReading>,
         palette: CgmAppearancePalette,
-    ): FrameLayout {
-        val hours = directSettings.graphHours()
-        return FrameLayout(this).apply {
-            graphView =
-                CgmCollectorGraphView(this@CgmWatchActivity).apply {
-                    setFingersticks(fingersticks)
-                    bind(
-                        readings = readings,
-                        palette = palette,
-                        graphHours = hours,
-                        activeHistoryIdentity = overviewState.snapshot?.activeHistoryIdentity,
-                    )
-                }
-            addView(graphView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 150.dp))
-            addView(
-                cgmGraphMaximumSettingsButton(this@CgmWatchActivity) { showGraphSettings() },
-                FrameLayout.LayoutParams(48.dp, 48.dp, Gravity.TOP or Gravity.END),
+    ): CgmCollectorGraphView =
+        CgmCollectorGraphView(this).apply {
+            graphView = this
+            setFingersticks(fingersticks)
+            bind(
+                readings = readings,
+                palette = palette,
+                graphHours = directSettings.graphHours(),
+                activeHistoryIdentity = overviewState.snapshot?.activeHistoryIdentity,
             )
         }
-    }
 
     private fun showGraphSettings() {
         if (graphSettingsDialog != null) return
@@ -1322,11 +1374,6 @@ class CgmWatchActivity : ComponentActivity() {
                 graphAlarmSettings,
                 appearanceStore.load(),
                 directSettings.glucoseUnit(),
-                directSettings.graphMaximumMgDl(),
-                onMaximumChanged = { maximum ->
-                    directSettings.saveGraphMaximumMgDl(maximum)
-                    updateGraphOnly()
-                },
                 onDismiss = {
                     graphSettingsDialog = null
                     updateGraphOnly()

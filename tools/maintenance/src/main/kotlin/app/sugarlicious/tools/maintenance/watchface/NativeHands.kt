@@ -52,8 +52,11 @@ internal fun restoreNativeHands(root: Element, family: String) {
 internal fun installAmbientNativeClock(root: Element, family: String) {
     val scene = root.need("Scene")
     val interactiveName = if (family == "apex") "inset-hands-and-indicators" else "hands"
-    val interactive = (scene.one("Group[@name='$interactiveName']")
-        ?: if (family == "apex") scene.one("Group[@name='hands-and-indicators']") else null) ?: return
+    val interactive =
+        (
+            scene.one("Group[@name='$interactiveName']")
+                ?: if (family == "apex") scene.one("Group[@name='hands-and-indicators']") else null
+        ) ?: return
     if (interactive.one("Variant[@mode='AMBIENT'][@target='alpha']") == null) {
         val variant = interactive.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to "0")
         interactive.insertBefore(variant, interactive.firstChild)

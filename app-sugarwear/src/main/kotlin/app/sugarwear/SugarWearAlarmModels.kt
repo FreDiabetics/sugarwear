@@ -87,6 +87,8 @@ data class SugarWearAlarmSettings(
     val schedule: SugarWearAlarmSchedule = SugarWearAlarmSchedule(),
     val scheduleEnabled: Boolean = false,
     val globalSoundLevel: SugarWearAlarmSoundLevel? = null,
+    val quietModeUntilEpochMs: Long? = null,
+    val quietModeDurationMinutes: Int? = null,
 ) {
     fun forProfile(profile: SugarWearAlarmProfile): SugarWearAlarmSettings =
         if (profile == SugarWearAlarmProfile.NIGHT && nightRules != null) copy(rules = nightRules) else this

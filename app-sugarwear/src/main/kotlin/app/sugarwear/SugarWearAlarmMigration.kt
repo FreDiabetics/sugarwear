@@ -7,7 +7,7 @@ import androidx.core.content.edit
 internal object SugarWearAlarmMigration {
     private const val OLD_PREFERENCES = "g7_cgm_alarm_settings"
     private const val OLD_STATE_PREFERENCES = "g7_cgm_alarm_state"
-    private const val NEW_PREFERENCES = "sugarwear_alarm_settings_v2"
+    const val NEW_PREFERENCES = "sugarwear_alarm_settings_v2"
     private const val KEY_MIGRATED = "migrated_v2"
     private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 

@@ -2,8 +2,11 @@ package app.sugarwear
 
 import android.content.Context
 import android.graphics.Color
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import app.sugarlicious.model.AppearanceMode
@@ -16,11 +19,69 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class CgmSettingsPresentationTest {
     @get:org.junit.Rule val mainDispatcher = CgmMainDispatcherRule()
+
+    @Test
+    fun `about places the untinted wordmark above a centered installed version`() {
+        val controller = Robolectric.buildActivity(CgmSettingsActivity::class.java).setup().visible()
+        val activity = controller.get()
+        val decor = activity.window.decorView
+        try {
+            awaitReady(activity)
+            decor.findViewWithTag<View>("settings-category-about").performClick()
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            val wordmark = checkNotNull(decor.findViewWithTag<ImageView>("about-wordmark"))
+            val version = checkNotNull(decor.findViewWithTag<TextView>("about-version"))
+            val card = wordmark.parent as LinearLayout
+            assertEquals(version, card.getChildAt(card.indexOfChild(wordmark) + 1))
+            assertEquals(null, wordmark.imageTintList)
+            assertEquals(ViewGroup.LayoutParams.MATCH_PARENT, wordmark.layoutParams.width)
+            assertTrue(card.paddingLeft > 0 && card.paddingLeft == card.paddingRight)
+            assertTrue((version.layoutParams as LinearLayout.LayoutParams).topMargin > 0)
+            assertEquals(Gravity.CENTER, version.gravity)
+            assertEquals("Version ${app.sugarlicious.uishared.AppReleaseInfo.version(activity)}", version.text.toString())
+            assertTrue(descendants(card).filterIsInstance<TextView>().none { it.text == "SugarWear" })
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    fun `profile owns diagram height and retains the selected scale in the configured unit`() {
+        val controller = Robolectric.buildActivity(CgmSettingsActivity::class.java).setup().visible()
+        val activity = controller.get()
+        val settings = CgmDirectToWatchSettingsStore(activity)
+        settings.saveGlucoseUnit(app.sugarlicious.model.GlucoseUnit.MMOL_L)
+        try {
+            awaitReady(activity)
+            var row: View = descendants(activity.window.decorView).filterIsInstance<TextView>().single { it.text == "Diagramm-Höhe" }
+            while (!row.isClickable) row = row.parent as View
+            row.performClick()
+            val dialog = ShadowDialog.getLatestDialog()
+            val decor = checkNotNull(dialog.window).decorView
+            descendants(decor)
+                .filterIsInstance<TextView>()
+                .single { it.text == "13.9 mmol/L" }
+                .performClick()
+            assertEquals(250, settings.graphMaximumMgDl())
+            row.performClick()
+            val reopened = ShadowDialog.getLatestDialog()
+            val reopenedDecor = checkNotNull(reopened.window).decorView
+            val selected =
+                descendants(reopenedDecor)
+                    .filterIsInstance<TextView>()
+                    .single { it.text == "13.9 mmol/L" }
+            assertTrue(selected.isSelected)
+            reopened.dismiss()
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
 
     @Test
     fun `saving a slider keeps its current control until the latest write completes`() {
@@ -269,7 +330,7 @@ class CgmSettingsPresentationTest {
             val decor = activity.window.decorView
             decor.measure(View.MeasureSpec.makeMeasureSpec(454, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(454, View.MeasureSpec.EXACTLY))
             decor.layout(0, 0, 454, 454)
-            if (descendants(decor).any { it.tag?.toString()?.startsWith("settings-element-") == true } ||
+            if (descendants(decor).any { it.tag?.toString()?.startsWith("settings-element-") == true || it.tag == "settings-category-alarms" } ||
                 descendants(decor).filterIsInstance<TextView>().any { it.text.toString() == "Ruhemodi" }
             ) {
                 return

@@ -117,7 +117,6 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                         cardParams(7),
                     )
                 }
-                addView(pauseAlarmsCard(palette), cardParams(7))
                 addView(alarmProfilesCard(configured, activeProfile, editedProfile, palette), cardParams(7))
 
                 // Section 1: General/Quiet Modes
@@ -226,74 +225,11 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
     ): LinearLayout =
         card(palette).apply {
             addView(label("RUHEMODI", 8f, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), true))
-            addView(toggle("Vibrieren", settings.globalVibrateOnly, palette) { edit(CgmAlarmSettingsEdit.GlobalVibrateOnly(it)) })
-            addView(toggle("Alle stumm", settings.globalMuteAll, palette) { edit(CgmAlarmSettingsEdit.GlobalMuteAll(it)) })
+            val controls = CgmQuietModeControls(context, palette, ::edit)
+            controls.bind(settings)
+            addView(controls.view)
             addView(label("Im Modus 'Vibrieren' werden alle Alarme nur als Vibration ausgegeben. Bei 'Alle stumm' werden Ton und Vibration unterdrückt. Fachliche Alarmzustände bleiben aktiv.", 8.5f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
         }
-
-    private var pauseDurationMinutes = 60
-
-    private fun pauseAlarmsCard(palette: CgmAppearancePalette): LinearLayout {
-        val snapshot = checkNotNull(access.state.value.snapshot)
-        val pauseUntil = snapshot.pauseUntilEpochMs
-        val now = System.currentTimeMillis()
-        val isPaused = pauseUntil != null && pauseUntil > now
-
-        return card(palette).apply {
-            addView(label("ALARME PAUSIEREN (AUSSER DRINGEND NIEDRIG)", 8f, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), true))
-            if (isPaused) {
-                val pauseUntilTime = checkNotNull(pauseUntil)
-                val remainingMs = maxOf(0L, pauseUntilTime - now)
-                val remainingMinutes = (remainingMs + 59_999L) / 60_000L
-                val timeFormat = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(pauseUntilTime))
-                addView(label("Alarme pausiert bis $timeFormat Uhr", 13f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
-                addView(label("Verbleibend: $remainingMinutes Min.", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
-                addView(label("Dringend niedriger Alarm (55 mg/dL) bleibt aktiv!", 11f, 0xFFFF5C69.toInt(), true))
-                addView(
-                    actionButton("Pausierung aufheben", palette) {
-                        access.clearAlarmPause()
-                        render()
-                    },
-                )
-            } else {
-                if (pauseDurationMinutes !in 15..720) pauseDurationMinutes = snapshot.lastPauseDurationMinutes
-                addView(label("Schlummert alle Alarme außer Niedriger Wert (dringend) für die gewählte Dauer.", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
-                val durationText =
-                    if (pauseDurationMinutes >= 60 && pauseDurationMinutes % 60 == 0) {
-                        "${pauseDurationMinutes / 60} Std."
-                    } else {
-                        "$pauseDurationMinutes Min."
-                    }
-                addView(
-                    stepper("Pausendauer", durationText, palette, {
-                        pauseDurationMinutes =
-                            when {
-                                pauseDurationMinutes > 240 -> pauseDurationMinutes - 120
-                                pauseDurationMinutes > 60 -> pauseDurationMinutes - 60
-                                pauseDurationMinutes > 30 -> pauseDurationMinutes - 15
-                                else -> maxOf(15, pauseDurationMinutes - 5)
-                            }
-                        render()
-                    }, {
-                        pauseDurationMinutes =
-                            when {
-                                pauseDurationMinutes >= 240 -> minOf(720, pauseDurationMinutes + 120)
-                                pauseDurationMinutes >= 60 -> pauseDurationMinutes + 60
-                                pauseDurationMinutes >= 30 -> pauseDurationMinutes + 15
-                                else -> pauseDurationMinutes + 5
-                            }
-                        render()
-                    }),
-                )
-                addView(
-                    actionButton("Alarme pausieren ($durationText)", palette) {
-                        access.pauseAlarms(pauseDurationMinutes)
-                        render()
-                    },
-                )
-            }
-        }
-    }
 
     private fun alarmDetailCard(
         type: SugarWearAlarmType,

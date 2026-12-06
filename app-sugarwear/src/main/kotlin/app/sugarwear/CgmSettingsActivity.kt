@@ -7,12 +7,16 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.sugarlicious.uishared.AppReleaseInfo
+import app.sugarlicious.uishared.WearCgmGraphScale
+import app.sugarlicious.uishared.WearSettingsUi
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
@@ -44,6 +48,7 @@ internal class CgmProfileAppearanceViewModel
 @dagger.hilt.android.AndroidEntryPoint
 class CgmSettingsActivity : CgmSettingsHostActivity() {
     private val appearance by viewModels<CgmProfileAppearanceViewModel>()
+    private val directSettings by lazy { CgmDirectToWatchSettingsStore(this) }
     private val navigation by viewModels<CgmSettingsNavigationViewModel>()
     private val aboutExpanded get() = navigation.state.value.aboutExpanded
     private var scrollView: ScrollView? = null
@@ -113,7 +118,7 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
                         }.apply {
                             tag = "settings-category-" + section.name.lowercase()
                         }
-                }
+                } + if (CgmSettingsSection.IN_APP in sections) listOf(diagramHeightRow(palette)) else emptyList()
             root.addView(
                 app.sugarlicious.uishared.WearSettingsUi.navigationGroup(
                     this,
@@ -127,23 +132,39 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
             root.addView(
                 LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(13.dp, 12.dp, 13.dp, 12.dp)
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    setPadding(13.dp, 16.dp, 13.dp, 12.dp)
                     this.background =
                         GradientDrawable().apply {
                             setColor(palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE))
                             cornerRadius = 22.dp.toFloat()
                         }
-                    addView(text("SugarWear", 12f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
+                    addView(
+                        ImageView(context).apply {
+                            tag = "about-wordmark"
+                            setImageResource(R.drawable.sugarwear_wordmark)
+                            adjustViewBounds = true
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                            contentDescription = getString(R.string.app_name)
+                        },
+                        fullWidth(),
+                    )
+                    val secondary = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)
                     addView(
                         text(
-                            app.sugarlicious.uishared.AppReleaseInfo.summary(
-                                this@CgmSettingsActivity,
-                                app.sugarlicious.uishared.AppReleaseInfo.Product.COLLECTOR,
-                            ),
+                            getString(R.string.cgm_about_version, AppReleaseInfo.version(context)),
                             9f,
-                            palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY),
-                        ),
+                            secondary,
+                        ).apply {
+                            tag = "about-version"
+                            gravity = Gravity.CENTER
+                        },
+                        cardParams(10),
                     )
+                    val changes = AppReleaseInfo.changes(AppReleaseInfo.Product.COLLECTOR)
+                    if (changes.isNotEmpty()) {
+                        addView(text(changes.joinToString("\n", prefix = "Neu\n") { "• $it" }, 9f, secondary), cardParams(12))
+                    }
                 },
                 cardParams(6),
             )
@@ -166,6 +187,29 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
                     )
                 }.applyCgmEdgeFade()
         showSettingsView(checkNotNull(scrollView), palette)
+    }
+
+    private fun diagramHeightRow(palette: CgmAppearancePalette): LinearLayout {
+        val title = getString(R.string.cgm_graph_maximum_title)
+        val primary = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)
+        val secondary = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)
+        return WearSettingsUi.navigationRow(this, title, null, primary, secondary) {
+            val surface = palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)
+            val accent = palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY)
+            val unit = directSettings.glucoseUnit()
+            val selected = directSettings.graphMaximumMgDl()
+            val options = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val dialog = showCgmSettingsDialog(title, options)
+            WearCgmGraphScale.maximumOptionsMgDl.forEach { option ->
+                options.addView(
+                    WearSettingsUi
+                        .choice(this, cgmGraphGlucoseLabel(this, option, unit), option == selected, accent, surface) {
+                            if (option != selected) directSettings.saveGraphMaximumMgDl(option)
+                            dialog.dismiss()
+                        }.apply { setTextColor(primary) },
+                )
+            }
+        }
     }
 
     private fun openSection(section: CgmSettingsSection) {

@@ -43,19 +43,44 @@ class CgmAlarmSettingsEditsTest {
         assertEquals(baseline(), applyCgmAlarmSettingsEdit(restored, CgmAlarmSettingsEdit.ResetAll))
     }
 
-    @Test fun `delayed queued toggles preserve both independent edits`() =
+    @Test fun `delayed quiet mode toggles leave only the most recent mode active`() =
         runTest {
             var persisted = baseline()
             val worker = CgmSettingsWorker(backgroundScope, StandardTestDispatcher(testScheduler)) { persisted }
             runCurrent()
-            worker.submit({ persisted = applyCgmAlarmSettingsEdit(persisted, CgmAlarmSettingsEdit.GlobalMuteAll(true)) })
-            worker.submit({ persisted = applyCgmAlarmSettingsEdit(persisted, CgmAlarmSettingsEdit.GlobalVibrateOnly(true)) })
+            worker.submit({ persisted = applyCgmAlarmSettingsEdit(persisted, CgmAlarmSettingsEdit.SetQuietMode(SugarWearQuietMode.MUTE, true)) })
+            worker.submit({ persisted = applyCgmAlarmSettingsEdit(persisted, CgmAlarmSettingsEdit.SetQuietMode(SugarWearQuietMode.VIBRATE, true)) })
             assertFalse(persisted.globalMuteAll)
             assertFalse(persisted.globalVibrateOnly)
             runCurrent()
-            assertTrue(persisted.globalMuteAll)
+            assertFalse(persisted.globalMuteAll)
             assertTrue(persisted.globalVibrateOnly)
         }
+
+    @Test fun `quiet modes retain their chosen duration and expire exactly at the stored deadline`() {
+        val now = 100_000L
+        val mode = SugarWearQuietMode.MUTE
+        val active = applyCgmAlarmSettingsEdit(baseline(), CgmAlarmSettingsEdit.SetQuietMode(mode, true), now = now)
+        assertEquals(now + 30 * 60_000L, active.quietModeUntilEpochMs)
+        val extended = applyCgmAlarmSettingsEdit(active, CgmAlarmSettingsEdit.QuietModeDuration(mode, SugarWearQuietDuration.SIX_HOURS), now = now + 5)
+        val restored = Json.decodeFromString<SugarWearAlarmSettings>(Json.encodeToString(extended))
+        val until = now + 5 + 6 * 3_600_000L
+        assertEquals(SugarWearQuietDuration.SIX_HOURS, restored.quietDuration())
+        assertEquals(mode, restored.quietModeAt(until - 1))
+        assertEquals(baseline(), restored.expireQuietMode(until))
+        assertNull(applyCgmAlarmSettingsEdit(restored, CgmAlarmSettingsEdit.QuietModeDuration(mode, SugarWearQuietDuration.HALF_HOUR), now = until).quietModeAt(until))
+    }
+
+    @Test fun `indefinite and legacy quiet modes end only when switched off`() {
+        val legacy = Json.decodeFromString<SugarWearAlarmSettings>("""{"globalVibrateOnly":true,"globalMuteAll":true}""")
+        val mode = SugarWearQuietMode.MUTE
+        assertEquals(mode, legacy.quietModeAt(Long.MAX_VALUE))
+        assertEquals(SugarWearQuietDuration.UNTIL_DISABLED, legacy.quietDuration())
+        val active = applyCgmAlarmSettingsEdit(baseline(), CgmAlarmSettingsEdit.SetQuietMode(mode, true), now = 1L)
+        val indefinite = applyCgmAlarmSettingsEdit(active, CgmAlarmSettingsEdit.QuietModeDuration(mode, SugarWearQuietDuration.UNTIL_DISABLED), now = 2L)
+        assertEquals(mode, indefinite.quietModeAt(Long.MAX_VALUE))
+        assertEquals(baseline(), applyCgmAlarmSettingsEdit(indefinite, CgmAlarmSettingsEdit.SetQuietMode(mode, false), now = 3L))
+    }
 
     @Test fun `high alert delay range supports 5 minutes to 240 minutes`() =
         runTest {

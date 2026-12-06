@@ -30,6 +30,7 @@ internal data class CgmOverviewSnapshot(
     val bluetoothEnabled: Boolean = true,
     val lastValidReading: CgmReading? = null,
     val pairingCode: String? = null,
+    val alarmSettings: SugarWearAlarmSettings? = null,
 )
 
 internal data class CgmOverviewState(
@@ -116,6 +117,7 @@ internal class AndroidCgmOverviewRepository(
                         CGM_CREDENTIAL_PREFERENCES,
                         "g7_ui_sensor_transition",
                         CgmAlarmCoordinator.PREFERENCES,
+                        SugarWearAlarmMigration.NEW_PREFERENCES,
                     )
                 for (name in prefNames) {
                     val p = app.getSharedPreferences(name, Context.MODE_PRIVATE)
@@ -173,6 +175,7 @@ internal class AndroidCgmOverviewRepository(
                     pendingAlarms = CgmAlarmCoordinator.pendingNotices(app),
                     bluetoothPermission = bluetoothPermission,
                     bluetoothEnabled = bluetoothEnabled,
+                    alarmSettings = CgmAlarmSettingsStore.read(app, nowAnchor),
                 )
             }.distinctUntilChanged()
             .flowOn(io)
@@ -218,6 +221,7 @@ internal class CollectorViewModel(
                     while (!current.failed &&
                         current.snapshot?.let { snapshot ->
                             snapshot.persisted.sensor != null ||
+                                snapshot.alarmSettings?.quietModeUntilEpochMs?.let { it > current.now } == true ||
                                 collectorAttemptPresentation(snapshot.persisted, snapshot.transition, current.now)?.expiresAt != null
                         } == true
                     ) {
@@ -246,7 +250,8 @@ internal fun nextCgmOverviewRefresh(snapshot: CgmOverviewSnapshot, now: Long): L
             ?.takeIf { !snapshot.persisted.collectorEnabled && it.action == CgmUiSensorAction.PAUSE }
             ?.let { it.startedAt + CGM_PAUSED_VALUE_DURATION_MS }
             ?.takeIf { it > now }
-    val expiry = listOfNotNull(collectorAttemptPresentation(snapshot.persisted, snapshot.transition, now)?.expiresAt, pauseExpiry).minOrNull()
+    val quietExpiry = snapshot.alarmSettings?.quietModeUntilEpochMs?.takeIf { it > now }
+    val expiry = listOfNotNull(collectorAttemptPresentation(snapshot.persisted, snapshot.transition, now)?.expiresAt, pauseExpiry, quietExpiry).minOrNull()
     val target = minOf(minute, expiry ?: Long.MAX_VALUE)
     val remaining = target - now
     return if (remaining > 0L) remaining else 1_000L

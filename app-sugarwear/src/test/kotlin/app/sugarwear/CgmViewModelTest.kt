@@ -182,6 +182,8 @@ class CgmViewModelTest {
 
         val snapMissing = CgmOverviewSnapshot(CgmPersistedState(collectorEnabled = true), false, emptyList(), null)
         assertEquals(45_000L, nextCgmOverviewRefresh(snapMissing, 15_000L))
+        val quietSettings = SugarWearAlarmSettings(globalMuteAll = true, quietModeUntilEpochMs = 15_123L)
+        assertEquals(123L, nextCgmOverviewRefresh(snapMissing.copy(alarmSettings = quietSettings), 15_000L))
 
         val snapPause500 =
             CgmOverviewSnapshot(

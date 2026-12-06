@@ -401,12 +401,51 @@ class CgmAlarmsTest {
     }
 
     @Test
+    fun `new readings update and replay the same unacknowledged glucose alarm`() {
+        val low = SugarWearAlarmType.LOW
+        val settings = CgmAlarmSettingsStore.read(context)
+        CgmAlarmSettingsStore.write(context, settings.copy(rules = settings.rules + (low to settings.ruleFor(low).copy(snoozeEnabled = false))))
+        CgmAlarmCoordinator.onReading(context, reading("sensor-a", "session-a", 65.0), NOW)
+        val initial = CgmAlarmCoordinator.pendingNotices(context).single { it.type == low }
+
+        CgmAlarmCoordinator.repeatActive(context, low, NOW + 30_000L)
+        assertEquals(initial, CgmAlarmCoordinator.pendingNotices(context).single { it.type == low })
+
+        val next =
+            reading("sensor-a", "session-a", 62.0, NOW + 120_000L)
+                .copy(trend = app.sugarlicious.model.Trend.FORTY_FIVE_DOWN)
+        CgmAlarmCoordinator.onReading(context, next, next.receivedAtEpochMs)
+        val refreshed = CgmAlarmCoordinator.pendingNotices(context).single { it.type == low }
+        assertEquals(cgmAlarmEpisodeKey(initial), cgmAlarmEpisodeKey(refreshed))
+        assertEquals(62.0, requireNotNull(refreshed.triggerGlucoseMgDl), 0.0)
+        assertEquals("FORTY_FIVE_DOWN", refreshed.triggerTrend)
+        assertEquals(next.receivedAtEpochMs, refreshed.lastNotifiedAtEpochMs)
+        val notification = shadowOf(notificationManager).getNotification(LOW_NOTIFICATION_ID)
+        assertTrue(
+            notification.extras
+                .getCharSequence(android.app.Notification.EXTRA_TEXT)
+                .toString()
+                .contains("62 mg/dL ↘"),
+        )
+
+        CgmAlarmCoordinator.onReading(context, next, next.receivedAtEpochMs + 1L)
+        assertEquals(refreshed, CgmAlarmCoordinator.pendingNotices(context).single { it.type == low })
+
+        assertTrue(CgmAlarmCoordinator.acknowledgeEpisode(context, initial))
+        val afterAck = reading("sensor-a", "session-a", 63.0, NOW + 240_000L)
+        CgmAlarmCoordinator.onReading(context, afterAck, afterAck.receivedAtEpochMs)
+        assertFalse(CgmAlarmCoordinator.isVisible(context, low))
+    }
+
+    @Test
     fun `unacknowledged notice survives recovery until explicitly acknowledged`() {
         CgmAlarmCoordinator.onReading(context, reading("sensor-a", "session-a", 65.0), NOW)
         CgmAlarmCoordinator.onReading(context, reading("sensor-a", "session-a", 120.0), NOW)
         assertFalse(CgmAlarmCoordinator.isActive(context, SugarWearAlarmType.LOW))
         assertTrue(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.LOW))
         CgmAlarmCoordinator.restore(context, NOW)
+        CgmAlarmCoordinator.repeatActive(context, SugarWearAlarmType.LOW, NOW + 300_000L)
+        assertNull(shadowOf(notificationManager).getNotification(LOW_NOTIFICATION_ID))
         assertTrue(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.LOW))
         CgmAlarmDelivery.perform(context, SugarWearAlarmType.LOW, "ack")
         assertFalse(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.LOW))
@@ -477,13 +516,18 @@ class CgmAlarmsTest {
     }
 
     @Test
-    fun `acknowledging an older lower priority notice preserves urgent vibration`() {
+    fun `urgent alarm replaces the open low alarm and ignores its old actions`() {
         CgmAlarmCoordinator.onReading(context, reading("sensor-a", "session-a", 65.0), NOW)
         val low = CgmAlarmCoordinator.pendingNotices(context).first { it.type == SugarWearAlarmType.LOW }
         CgmAlarmCoordinator.onReading(context, reading("sensor-a", "session-a", 40.0), NOW + 1)
         val vibrator = context.getSystemService(android.os.Vibrator::class.java)
         vibrator.vibrate(android.os.VibrationEffect.createOneShot(1_000L, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
-        assertTrue(CgmAlarmCoordinator.acknowledgeEpisode(context, low))
+        assertEquals(
+            listOf(SugarWearAlarmType.URGENT_LOW),
+            CgmAlarmCoordinator.pendingNotices(context).filter { it.type.usesGlucoseReading }.map { it.type },
+        )
+        CgmAlarmCoordinator.repeatActive(context, low.type, NOW + 300_000L)
+        assertFalse(CgmAlarmCoordinator.acknowledgeEpisode(context, low))
         assertTrue(shadowOf(vibrator).isVibrating)
         CgmAlarmCoordinator.acknowledge(context, SugarWearAlarmType.URGENT_LOW, NOW + 2)
         assertFalse(shadowOf(vibrator).isVibrating)

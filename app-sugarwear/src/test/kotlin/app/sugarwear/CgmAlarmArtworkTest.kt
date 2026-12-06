@@ -285,7 +285,14 @@ class CgmAlarmArtworkTest {
                 )
             assertEquals(SugarWearAlarmType.entries.toSet(), cases.map { it.first }.toSet())
             for ((type, role, id) in cases) {
-                CgmAlarmNotifier.show(context, SugarWearAlarmInstance(type, SugarWearAlarmState.ACTIVE), SugarWearAlarmDefaults.defaultSettings(), onlyAlertOnce = true)
+                val alarm =
+                    SugarWearAlarmInstance(
+                        type,
+                        SugarWearAlarmState.ACTIVE,
+                        triggerGlucoseMgDl = 62.0.takeIf { type.usesGlucoseReading },
+                        triggerTrend = "FORTY_FIVE_DOWN".takeIf { type.usesGlucoseReading },
+                    )
+                CgmAlarmNotifier.show(context, alarm, SugarWearAlarmDefaults.defaultSettings(), onlyAlertOnce = true)
                 val notification = requireNotNull(shadowOf(manager).getNotification(id))
                 val display = requireNotNull(notification.extras.getBundle("customDisplayBundle"))
                 val card = requireNotNull(display.getBundle("nowBarData"))
@@ -293,6 +300,14 @@ class CgmAlarmArtworkTest {
                 assertEquals(palette.argb(role), card.getInt("cardColorStart"))
                 assertEquals(palette.argb(role), card.getInt("cardColorEnd"))
                 assertFalse(card.getString("cardContents").isNullOrBlank())
+                if (type.usesGlucoseReading) {
+                    val title = requireNotNull(card.getString("expandPrimaryInfo"))
+                    assertEquals(title.uppercase(), title)
+                    assertEquals("$title 62 ↘", card.getString("cardContents"))
+                    assertEquals("62 ↘", card.getString("expandSecondaryInfo"))
+                    if (type == SugarWearAlarmType.HIGH) assertEquals("HOCH", title)
+                    if (type == SugarWearAlarmType.LOW || type == SugarWearAlarmType.URGENT_LOW) assertEquals("TIEF", title)
+                }
                 assertNotNull(notification.contentIntent)
                 assertNull(OngoingActivity.recoverOngoingActivity(context))
             }

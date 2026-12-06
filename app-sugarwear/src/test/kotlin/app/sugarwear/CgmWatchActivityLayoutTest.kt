@@ -37,6 +37,8 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
+import java.time.Duration
 import kotlin.math.roundToInt
 
 @RunWith(RobolectricTestRunner::class)
@@ -99,14 +101,19 @@ class CgmWatchActivityLayoutTest {
     }
 
     @Test
+    @Config(shadows = [PausedOverviewCredentialShadow::class])
     fun `overview keeps pending alarm until acknowledgement and updates immediately`() {
         val context =
             androidx.test.core.app.ApplicationProvider
                 .getApplicationContext<android.content.Context>()
-        CgmSensorStateStore(context).save(CgmSensorStateStore(context).read().copy(collectorEnabled = true))
-        CgmAlertPolicyStore.setLocalEnabled(context, true)
+        val store = CgmSensorStateStore(context)
         val now = System.currentTimeMillis()
-        CgmAlarmCoordinator.onReading(context, CgmReading("layout-alarm", DataSourceId.DEXCOM_G7_WATCH, "layout-sensor", "layout-session", 65.0, now, now), now)
+        val reading = CgmReading("layout-alarm", DataSourceId.DEXCOM_G7_WATCH, "layout-sensor", "layout-session", 65.0, now, now)
+        val sensor = CgmSensor(reading.sensorId, reading.sessionId, deviceAddress = "00:11:22:33:44:55")
+        store.save(store.read().copy(sensor = sensor, lastReading = reading, collectorEnabled = true))
+        CgmAlertPolicyStore.setLocalEnabled(context, true)
+        CgmAlarmCoordinator.onReading(context, reading, now)
+        assertTrue(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.LOW))
         val activity =
             Robolectric
                 .buildActivity(CgmWatchActivity::class.java)
@@ -174,7 +181,8 @@ class CgmWatchActivityLayoutTest {
         assertSame(card, resume.parent)
         assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, card.layoutParams.height)
         assertNotNull(findScrollView(root))
-        val graphHost = root.findViewWithTag<View>("graph-scale-control").parent as View
+        val controls = root.findViewWithTag<View>("graph-scale-control").parent as View
+        val graphHost = controls.parent as View
         assertTrue("Graph follows the growing glucose host", graphHost.top >= (card.parent as View).bottom)
         val titleCopies = mutableListOf<String>()
         collectText(root, titleCopies)
@@ -217,49 +225,44 @@ class CgmWatchActivityLayoutTest {
                 .get()
                 .awaitUi()
         val pill = activity.window.decorView.findViewWithTag<TextView>("graph-scale-control")
-        val params = pill.layoutParams as LinearLayout.LayoutParams
-        val graphHost = pill.parent as ViewGroup
-        val glucoseTitle = findText(activity.window.decorView, "Glukose")!!
+        val controls = pill.parent as ViewGroup
+        val graphHost = controls.parent as ViewGroup
         measureAndLayout(activity.window.decorView)
-        assertTrue(pill.bottom <= graphHost.getChildAt(1).top)
-        val tile = graphHost.getChildAt(1) as ViewGroup
-        assertEquals(2, tile.childCount)
-        assertTrue(tile.getChildAt(0) is CgmCollectorGraphView)
-        val button = tile.findViewWithTag<Button>("graph-maximum-settings")
-        val bounds = button.layoutParams as android.widget.FrameLayout.LayoutParams
-        assertEquals(android.view.Gravity.TOP or android.view.Gravity.END, bounds.gravity)
-        assertEquals((48 * activity.resources.displayMetrics.density).roundToInt(), bounds.width)
-        assertEquals(bounds.width, bounds.height)
-        assertTrue(pill.text.matches(Regex("Glukoseverlauf · [0-9]+h")))
-        assertEquals(ViewGroup.LayoutParams.MATCH_PARENT, params.width)
-        assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, params.height)
+        val button = controls.findViewWithTag<ImageView>("graph-maximum-settings")
+        assertNotNull(button)
+        assertTrue(button.drawable != null)
+        assertTrue(pill.right <= button.left)
+        assertEquals((48 * activity.resources.displayMetrics.density).roundToInt(), button.width)
+        assertTrue(button.height < button.width)
+        assertEquals(pill.paddingTop, button.paddingTop)
+        assertTrue(button.paddingTop > button.paddingBottom)
+        val tile = graphHost.getChildAt(1)
+        assertTrue(tile is CgmCollectorGraphView)
+        assertTrue(controls.bottom <= tile.top)
+        assertTrue(pill.text.matches(Regex("Diagramm · [0-9]+h")))
         assertEquals(android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL, pill.gravity)
-        assertEquals(glucoseTitle.paddingLeft, pill.paddingLeft)
-        assertEquals(glucoseTitle.paddingTop, pill.paddingTop)
-        assertEquals(glucoseTitle.paddingBottom, pill.paddingBottom)
         assertEquals(700, pill.typeface.weight)
         assertTrue(pill.measuredWidth >= pill.paint.measureText(pill.text.toString()) + pill.paddingLeft + pill.paddingRight)
         val oldText = pill.text.toString()
         assertFalse(tile.performClick())
         assertEquals(oldText, pill.text.toString())
-        val settings = CgmDirectToWatchSettingsStore(activity)
-        settings.saveGlucoseUnit(GlucoseUnit.MMOL_L)
         button.performClick()
         val choices =
             org.robolectric.shadows.ShadowDialog
                 .getLatestDialog()
         val graphMenu = requireNotNull(choices.window).decorView
-        graphMenu.findViewWithTag<View>("graph-quick-maximum").performClick()
-        checkNotNull(findText(graphMenu, "13.9 mmol/L")).performClick()
+        assertNotNull(findText(graphMenu, "Alarme"))
+        assertNull(graphMenu.findViewWithTag<View>("graph-quick-maximum"))
+        assertNull(findText(graphMenu, "Abbrechen"))
         choices.dismiss()
-        assertEquals(250, CgmDirectToWatchSettingsStore(activity).graphMaximumMgDl())
         assertEquals(oldText, pill.text.toString())
         pill.performClick()
         assertFalse(oldText == pill.text.toString())
-        assertTrue(pill.text.matches(Regex("Glukoseverlauf · [0-9]+h")))
+        assertTrue(pill.text.matches(Regex("Diagramm · [0-9]+h")))
     }
 
     @Test
+    @Config(qualifiers = "w192dp-h192dp-round-night-xhdpi")
     fun `graph quick alarm controls edit the displayed profile and global quiet mode`() {
         val activity =
             Robolectric
@@ -289,38 +292,166 @@ class CgmWatchActivityLayoutTest {
         val warning = decor.findViewWithTag<android.widget.Switch>("graph-quick-warning-high")
         val slider = decor.findViewWithTag<android.widget.SeekBar>("graph-quick-threshold-high")
         awaitCondition(activity) { warning.isChecked && slider.progress == 190 }
+        assertEquals(100, slider.min)
+        assertEquals(400, slider.max)
+        assertEquals(10, slider.keyProgressIncrement)
+        val lowSlider = decor.findViewWithTag<SeekBar>("graph-quick-threshold-low")
+        val palette = CgmAppearanceStore(activity).load()
+
+        fun trackBase(view: SeekBar): Int? {
+            val layers = view.progressDrawable as android.graphics.drawable.LayerDrawable
+            return (layers.findDrawableByLayerId(android.R.id.background) as android.graphics.drawable.GradientDrawable).color?.defaultColor
+        }
+
+        assertEquals(palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), trackBase(slider))
+        assertEquals(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY), trackBase(lowSlider))
+        assertEquals("Alarm \"Hoch\"", warning.text.toString())
+        assertNull(findText(decor, "Alarmprofil · Nacht"))
+        assertNull(findText(decor, "Warnungen"))
+        measureAndLayout(decor)
+        val readout = checkNotNull(findText(decor, "190 mg/dL"))
+        assertSame(slider.parent, readout.parent)
+        assertTrue(slider.width > slider.paddingLeft + slider.paddingRight)
+        assertTrue(readout.left >= slider.right)
+        assertTrue(readout.top < slider.bottom && readout.bottom > slider.top)
+        assertNotNull(findText(decor, "Alarm \"Tief\""))
+        val quietModesLabel = checkNotNull(findText(decor, "Ruhemodi"))
+        assertEquals(0xFF22EB60.toInt(), quietModesLabel.currentTextColor)
+        assertEquals(android.view.Gravity.CENTER, (quietModesLabel.parent as LinearLayout).gravity)
+        assertEquals(android.view.Gravity.CENTER, quietModesLabel.gravity)
         assertEquals(configured, CgmAlarmSettingsStore.read(activity))
 
         slider.layout(0, 0, 300, 48)
 
-        fun touch(action: Int, x: Float) {
-            MotionEvent.obtain(1L, 10L, action, x, 24f, 0).also {
+        fun touch(action: Int, x: Float, y: Float = 24f) {
+            MotionEvent.obtain(1L, 10L, action, x, y, 0).also {
                 slider.dispatchTouchEvent(it)
                 it.recycle()
             }
         }
         touch(MotionEvent.ACTION_DOWN, 100f)
+        touch(MotionEvent.ACTION_MOVE, 101f, 100f)
+        touch(MotionEvent.ACTION_UP, 101f, 105f)
+        assertEquals(190, slider.progress)
+        touch(MotionEvent.ACTION_DOWN, 100f)
         touch(MotionEvent.ACTION_MOVE, 230f)
         assertTrue(slider.progress > 190)
+        assertEquals(0, slider.progress % 10)
         touch(MotionEvent.ACTION_CANCEL, 230f)
         assertEquals(190, slider.progress)
         assertEquals(configured, CgmAlarmSettingsStore.read(activity))
 
         val value = android.os.Bundle().apply { putFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 205f) }
         assertTrue(slider.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, value))
-        awaitCondition(activity) { CgmAlarmSettingsStore.readActive(activity).ruleFor(type).thresholdMgDl == 205.0 }
+        awaitCondition(activity) { CgmAlarmSettingsStore.readActive(activity).ruleFor(type).thresholdMgDl == 210.0 }
+        value.putFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 100f)
+        assertTrue(slider.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, value))
+        awaitCondition(activity) { CgmAlarmSettingsStore.readActive(activity).ruleFor(type).thresholdMgDl == 100.0 }
         warning.performClick()
         awaitCondition(activity) { !CgmAlarmSettingsStore.readActive(activity).ruleFor(type).enabled }
         assertEquals(configured.ruleFor(type), CgmAlarmSettingsStore.read(activity).ruleFor(type))
         assertEquals(masterEnabled, CgmAlertPolicyStore.configuredEnabled(activity))
 
+        val chevron = checkNotNull(decor.findViewWithTag<ImageView>("graph-quick-quiet-chevron"))
+        assertEquals(0f, chevron.rotation)
         decor.findViewWithTag<View>("graph-quick-quiet-modes").performClick()
+        assertEquals(180f, chevron.rotation)
+        assertEquals(android.view.Gravity.CENTER, findText(decor, "Überschreibt alle Einstellungen des Warnprofils")?.gravity)
         val mute = decor.findViewWithTag<android.widget.Switch>("graph-quick-mute")
         assertTrue(mute.isShown)
+        val vibrate = decor.findViewWithTag<android.widget.Switch>("graph-quick-vibrate")
+        for ((control, title) in listOf(vibrate to "Vibrieren", mute to "Alle Stumm")) {
+            val row = control.parent as LinearLayout
+            val icon = row.getChildAt(0)
+            assertTrue(icon is ImageView)
+            assertEquals((4 * activity.resources.displayMetrics.density).roundToInt(), (icon.layoutParams as LinearLayout.LayoutParams).marginEnd)
+            assertEquals(title, (row.getChildAt(1) as TextView).text.toString())
+        }
         mute.performClick()
         awaitCondition(activity) { CgmAlarmSettingsStore.read(activity).globalMuteAll }
         assertFalse(CgmAlarmSettingsStore.read(activity).globalVibrateOnly)
+        val muteDuration = decor.findViewWithTag<SeekBar>("graph-quick-duration-mute")
+        val vibrateDuration = decor.findViewWithTag<SeekBar>("graph-quick-duration-vibrate")
+        awaitCondition(activity) { muteDuration.isShown }
+        assertEquals(0, muteDuration.progress)
+        assertFalse(vibrateDuration.isShown)
+        assertTrue(CgmAlarmSettingsStore.read(activity).quietModeUntilEpochMs != null)
+        value.putFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, muteDuration.max.toFloat())
+        assertTrue(muteDuration.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, value))
+        awaitCondition(activity) { CgmAlarmSettingsStore.read(activity).quietModeUntilEpochMs == null }
         menu.dismiss()
+        val root = activity.window.decorView
+        awaitCondition(activity) { root.findViewWithTag<ImageView>("glucose-quiet-mode") != null }
+        val badge = checkNotNull(root.findViewWithTag<ImageView>("glucose-quiet-mode"))
+        assertEquals("Alle Alarme sind stummgeschaltet.", badge.contentDescription)
+        assertEquals(CgmAppearanceRole.GLUCOSE_LOW.defaultArgb, badge.imageTintList?.defaultColor)
+        badge.performClick()
+        val status = ShadowDialog.getLatestDialog()
+        assertNotNull(findText(checkNotNull(status.window).decorView, "Alle Alarme sind stummgeschaltet."))
+        status.dismiss()
+        val muted = CgmAlarmSettingsStore.read(activity)
+        CgmAlarmSettingsStore.write(activity, muted.withQuietMode(SugarWearQuietMode.VIBRATE, SugarWearQuietDuration.HALF_HOUR, System.currentTimeMillis()))
+        awaitCondition(activity) { root.findViewWithTag<ImageView>("glucose-quiet-mode")?.imageTintList?.defaultColor == CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb }
+        val expired = CgmAlarmSettingsStore.read(activity).copy(quietModeUntilEpochMs = System.currentTimeMillis())
+        CgmAlarmSettingsStore.write(activity, expired)
+        awaitCondition(activity) { root.findViewWithTag<ImageView>("glucose-quiet-mode") == null }
+    }
+
+    @Test
+    @Config(qualifiers = "w192dp-h192dp-round-night-xhdpi")
+    fun `graph alarm drawer closes on an immediate downward drag from its handle or back`() {
+        val activity =
+            Robolectric
+                .buildActivity(CgmWatchActivity::class.java)
+                .also { activeControllers += it }
+                .setup()
+                .visible()
+                .get()
+                .awaitUi()
+        val button = activity.window.decorView.findViewWithTag<View>("graph-maximum-settings")
+        button.performClick()
+        val dialog = ShadowDialog.getLatestDialog()
+        val decor = checkNotNull(dialog.window).decorView
+        val scroll = checkNotNull(findScrollView(decor))
+        val handle = checkNotNull(decor.findViewWithTag<View>("cgm-dialog-drawer-handle"))
+        measureAndLayout(decor)
+        val mainLooper = Shadows.shadowOf(Looper.getMainLooper())
+        val start = handle.height / 2f
+        val end = start + 140f
+
+        fun drag(target: View, from: Float, to: Float) {
+            val downTime = android.os.SystemClock.uptimeMillis()
+
+            fun touch(action: Int, y: Float) {
+                MotionEvent.obtain(downTime, android.os.SystemClock.uptimeMillis(), action, target.width / 2f, y, 0).also {
+                    target.dispatchTouchEvent(it)
+                    it.recycle()
+                }
+            }
+            touch(MotionEvent.ACTION_DOWN, from)
+            touch(MotionEvent.ACTION_MOVE, to)
+            touch(MotionEvent.ACTION_UP, to)
+            mainLooper.idleFor(Duration.ofMillis(500))
+        }
+
+        scroll.scrollTo(0, 100)
+        assertTrue(scroll.scrollY > 0)
+        drag(scroll, 140f, 340f)
+        assertEquals(0, scroll.scrollY)
+        assertTrue(dialog.isShowing)
+        drag(handle, start, start)
+        assertTrue(dialog.isShowing)
+        drag(handle, start, start + 30f)
+        assertTrue(dialog.isShowing)
+        assertEquals(0f, scroll.translationY)
+        drag(handle, start, end)
+        assertFalse(dialog.isShowing)
+
+        button.performClick()
+        val reopened = ShadowDialog.getLatestDialog()
+        assertTrue(reopened.isShowing)
+        reopened.onBackPressed()
+        assertFalse(reopened.isShowing)
     }
 
     @Test
@@ -543,23 +674,35 @@ class CgmWatchActivityLayoutTest {
     }
 
     @Test
-    fun `overview keeps the glucose heading outside one card without a separate outage header`() {
+    fun `overview shows the compact wordmark in the glucose card color`() {
         val controller = Robolectric.buildActivity(CgmWatchActivity::class.java).also { activeControllers += it }.setup()
         try {
+            val activity = controller.get()
+            val appearance = CgmAppearanceStore(activity)
             val root =
-                controller
-                    .get()
+                activity
                     .awaitUi()
                     .window.decorView
             val texts = mutableListOf<String>()
             collectText(root, texts)
             assertFalse(texts.any { it.contains("VERBUNDEN") || it.contains("SENSOREMPFANG PAUSIERT") })
             assertNull(root.findViewWithTag<View>("signal-loss-warning"))
-            val heading = findText(root, "Glukose")!!
-            val host = heading.parent as ViewGroup
-            val card = host.getChildAt(host.indexOfChild(heading) + 1) as ViewGroup
+            assertNull(findText(root, "Glukose"))
+            val wordmark = checkNotNull(root.findViewWithTag<ImageView>("glucose-wordmark"))
+            val host = wordmark.parent as ViewGroup
+            val card = host.getChildAt(host.indexOfChild(wordmark) + 1) as ViewGroup
+            assertEquals(appearance.load().argb(CgmAppearanceRole.MENU_SURFACE), wordmark.imageTintList?.defaultColor)
+            measureAndLayout(root)
+            assertTrue(wordmark.width < card.width)
+            assertTrue(wordmark.height <= (18 * activity.resources.displayMetrics.density).roundToInt())
+            assertTrue(kotlin.math.abs((wordmark.left + wordmark.right) - (card.left + card.right)) <= 2)
             assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, card.layoutParams.height)
             assertTrue(card.minimumHeight > 0)
+            val newColor = 0xFF41464D.toInt()
+            controller.pause()
+            appearance.save(CgmAppearanceRole.GRAPH_BACKGROUND, newColor)
+            controller.resume()
+            awaitCondition(activity) { root.findViewWithTag<ImageView>("glucose-wordmark")?.imageTintList?.defaultColor == newColor }
         } finally {
             controller.pause().stop().destroy()
         }
@@ -1517,7 +1660,7 @@ class CgmWatchActivityLayoutTest {
         collectText(activity.findViewById(android.R.id.content), texts)
 
         assertFalse(texts.any { it.contains("3h Verlauf", ignoreCase = true) })
-        assertTrue(texts.contains("Glukoseverlauf · 3h"))
+        assertTrue(texts.contains("Diagramm · 3h"))
         assertFalse(texts.any { it.contains("Watch Direct", ignoreCase = true) })
 
         assertFalse(texts.contains("Systemstatus"))
@@ -1558,7 +1701,10 @@ class CgmWatchActivityLayoutTest {
         assertNotNull(before)
         val scroll = findScrollView(activity.findViewById(android.R.id.content))!!
         measureAndLayout(activity.findViewById(android.R.id.content))
-        scroll.scrollTo(0, 120)
+        // Use an interior offset so a shorter card can settle without clamping to the bottom.
+        scroll.scrollTo(0, 64)
+        val scrollBefore = scroll.scrollY
+        assertTrue(scrollBefore > 0)
 
         val now = System.currentTimeMillis()
         runBlocking {
@@ -1586,7 +1732,7 @@ class CgmWatchActivityLayoutTest {
         val after = findGraph(activity.findViewById(android.R.id.content))
         assertNotNull(after)
         assertSame(before, after)
-        assertEquals(120, scroll.scrollY)
+        assertEquals(scrollBefore, scroll.scrollY)
 
         controller.pause().stop().destroy()
     }
@@ -1783,13 +1929,13 @@ class CgmWatchActivityLayoutTest {
         val originalGeometry = "scroll=${scroll.width}x${scroll.height}, content=${scroll.getChildAt(0).width}x${scroll.getChildAt(0).height}, root=${rootBefore.width}x${rootBefore.height}"
         assertEquals(80, originalScrollY)
 
-        findText(rootBefore, "Glukoseverlauf · 3h")!!.performClick()
+        findText(rootBefore, "Diagramm · 3h")!!.performClick()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
 
         val rootAfter = activity.findViewById<android.view.View>(android.R.id.content).let { (it as ViewGroup).getChildAt(0) }
         assertSame(rootBefore, rootAfter)
         assertSame(graphBefore, findGraph(rootAfter))
-        assertNotNull(findText(rootAfter, "Glukoseverlauf · 6h"))
+        assertNotNull(findText(rootAfter, "Diagramm · 6h"))
         assertEquals("Before: $originalGeometry; after: scroll=${scroll.width}x${scroll.height}, content=${scroll.getChildAt(0).width}x${scroll.getChildAt(0).height}, root=${rootAfter.width}x${rootAfter.height}", originalScrollY, scroll.scrollY)
         activity.finish()
     }

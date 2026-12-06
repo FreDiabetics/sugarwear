@@ -163,7 +163,14 @@ private fun applyNormalColors(content: Element, slotId: String, type: String) {
         stroke.set("color" to apexUvColor(index))
         stroke.one("Transform[@target='color']")?.remove()
     }
-    applyOutlineColor(content, slotId, normalColor(slotId, type, WHITE))
+    val paletteColor = normalColor(slotId, type, WHITE)
+    val outlineColor =
+        if (slotId == "6" && type == "RANGED_VALUE") {
+            "($GLUCOSE_STATUS || ($MIN == 40 && $MAX >= 200)) ? #FFFFFFFF : ($paletteColor)"
+        } else {
+            paletteColor
+        }
+    applyOutlineColor(content, slotId, outlineColor)
     if (type != "RANGED_VALUE") return
     for (group in content.all(".//Group[contains(@name,'progress-solid')]")) {
         group.need("Transform[@target='alpha']").remove()

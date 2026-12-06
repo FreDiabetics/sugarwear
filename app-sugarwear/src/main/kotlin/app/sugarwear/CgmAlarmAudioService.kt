@@ -71,7 +71,7 @@ class CgmAlarmAudioService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val type = intent?.getStringExtra("type")?.let { runCatching { SugarWearAlarmType.valueOf(it) }.getOrNull() }
         val settings = CgmAlarmSettingsStore.read(this)
-        if (type == null || settings.globalMuteAll) {
+        if (type == null || settings.globalMuteAll || settings.globalVibrateOnly) {
             stopSelf()
             return START_NOT_STICKY
         }

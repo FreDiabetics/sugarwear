@@ -1980,7 +1980,6 @@ private fun CgmCollectorService.recordAttemptProtocolState(
     }
 }
 
-
 internal fun promoteCgmForeground(
     promote: () -> Unit,
     onDenied: (ForegroundServiceStartNotAllowedException) -> Unit,

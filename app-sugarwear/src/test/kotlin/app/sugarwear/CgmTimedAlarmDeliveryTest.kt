@@ -254,7 +254,7 @@ class CgmTimedAlarmDeliveryTest {
         assertTrue(drainServices().none { it.component?.className == CgmAlarmAudioService::class.java.name })
     }
 
-    @Test fun `automatic repeat uses the alarm rule instead of the quick snooze option`() {
+    @Test fun `explicit configured snooze uses the alarm rule instead of the quick snooze option`() {
         val type = SugarWearAlarmType.LOW
         val settings = CgmAlarmSettingsStore.read(app)
         val rule = settings.ruleFor(type).copy(enabled = true, snoozeEnabled = true, snoozeMinutes = 25)
@@ -262,8 +262,9 @@ class CgmTimedAlarmDeliveryTest {
         CgmAlarmDelivery.setSnoozeMinutes(app, type, 10)
         val reading = sample(0).copy(glucoseMgDl = 65.0)
         save(reading)
-        val beforeScheduling = System.currentTimeMillis()
         CgmAlarmCoordinator.onReading(app, reading, start)
+        val beforeScheduling = System.currentTimeMillis()
+        CgmAlarmDelivery.perform(app, type, "snooze_configured")
         val afterScheduling = System.currentTimeMillis()
 
         val repeat =
@@ -319,8 +320,8 @@ class CgmTimedAlarmDeliveryTest {
                 .extras
                 .getCharSequence(android.app.Notification.EXTRA_TEXT)
                 ?.toString()
-        assertTrue(text.orEmpty().contains("230 mg/dL"))
-        assertFalse(text.orEmpty().contains("240 mg/dL"))
+        assertTrue(text.orEmpty().contains("240 mg/dL"))
+        assertFalse(text.orEmpty().contains("230 mg/dL"))
     }
 
     private fun sample(minute: Int, status: CgmReadingStatus = CgmReadingStatus.VALID) = CgmReading("reading-$minute-$status", DataSourceId.DEXCOM_G7_WATCH, "sensor", "session", 120.0, start + minute * 60_000L, start + minute * 60_000L, status = status)
