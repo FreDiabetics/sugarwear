@@ -101,6 +101,7 @@ class WearNumberEditorTest {
             { if (it.length == 4) null else "4 Ziffern" },
             { saved = it },
             { dismissed++ },
+            maxLength = 4,
         )
         val dialog = ShadowDialog.getLatestDialog()
         val root = dialog.window!!.decorView
@@ -109,6 +110,31 @@ class WearNumberEditorTest {
         assertEquals("0012", saved)
         shadowOf(android.os.Looper.getMainLooper()).idle()
         assertEquals(1, dismissed)
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun `keypad types digits and long zero inserts just one decimal point`() {
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+        val activity = controller.get()
+        shadowOf(activity.packageManager).setSystemFeature(PackageManager.FEATURE_WATCH, true)
+        var saved = ""
+        SharedNumberEditor.showText(
+            activity, "BZ", "",
+            android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL,
+            { null }, { saved = it },
+        )
+        val root = ShadowDialog.getLatestDialog().window!!.decorView
+        val input = root.findViewWithTag<EditText>("wear_number_input")
+        val zero = root.findViewWithTag<android.view.View>("wear_number_key_0")
+        assertFalse(input.showSoftInputOnFocus)
+        root.findViewWithTag<android.view.View>("wear_number_key_5").performClick()
+        assertTrue(zero.performLongClick())
+        assertTrue(zero.performLongClick())
+        root.findViewWithTag<android.view.View>("wear_number_key_6").performClick()
+        zero.performClick()
+        root.findViewWithTag<android.view.View>("wear_number_key_⌫").performClick()
+        root.findViewWithTag<android.view.View>("wear_number_save").performClick()
+        assertEquals("5.6", saved)
         controller.pause().stop().destroy()
     }
 }

@@ -1,6 +1,7 @@
 package app.sugarwear
 
 import android.app.Application
+import android.content.pm.ApplicationInfo
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -48,6 +49,51 @@ class FingerstickModelTest {
             assertEquals(FingerstickModel.Status.FUTURE, model.uiState.value.status)
             model.dismissFutureTimeWarning()
             assertEquals(FingerstickModel.Status.READY, model.uiState.value.status)
+        }
+    }
+
+    @Test
+    fun `simulation confirms separately and never changes journal save status`() {
+        val info = application.applicationInfo
+        val originalFlags = info.flags
+        try {
+            info.flags = originalFlags or ApplicationInfo.FLAG_DEBUGGABLE
+            val model = FingerstickModel(application, SavedStateHandle())
+            model.initialize(null, FingerstickDraft("115"))
+            model.requestCalibrationSimulation()
+            check(model.uiState.value.prompt is FingerstickPrompt.Calibration)
+            assertNull(model.uiState.value.calibrationResult)
+            model.confirmCalibrationSimulation()
+            assertEquals(G7CalibrationSimulation.Result.PENDING, model.uiState.value.calibrationResult)
+            val attempt = (model.uiState.value.prompt as FingerstickPrompt.CalibrationPending).attempt
+            model.simulateCalibrationReply(attempt.copy(id = "old-attempt"), accepted = false)
+            assertEquals(G7CalibrationSimulation.Result.PENDING, model.uiState.value.calibrationResult)
+            model.simulateCalibrationReply(attempt, accepted = true)
+            assertEquals(G7CalibrationSimulation.Result.ACCEPTED, model.uiState.value.calibrationResult)
+            assertEquals(FingerstickModel.Status.READY, model.uiState.value.status)
+        } finally {
+            info.flags = originalFlags
+        }
+    }
+
+    @Test
+    fun `simulation is disabled when editing an entry or running a release build`() {
+        val info = application.applicationInfo
+        val originalFlags = info.flags
+        try {
+            info.flags = originalFlags or ApplicationInfo.FLAG_DEBUGGABLE
+            val edit = FingerstickModel(application, SavedStateHandle())
+            edit.initialize("entry-1", FingerstickDraft("115"))
+            edit.requestCalibrationSimulation()
+            assertNull(edit.uiState.value.prompt)
+
+            info.flags = originalFlags and ApplicationInfo.FLAG_DEBUGGABLE.inv()
+            val release = FingerstickModel(application, SavedStateHandle())
+            release.initialize(null, FingerstickDraft("115"))
+            release.requestCalibrationSimulation()
+            assertNull(release.uiState.value.prompt)
+        } finally {
+            info.flags = originalFlags
         }
     }
 }

@@ -1,6 +1,7 @@
 package app.sugarwear
 
 import android.app.Application
+import android.content.pm.ApplicationInfo
 import android.database.SQLException
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -21,6 +22,14 @@ internal data class FingerstickDraft(
     val measuredAt: Long? = null,
 )
 
+private val decimalFingerstickValue = Regex("[0-9]+([.][0-9]+)?")
+
+internal fun parseFingerstickValue(raw: String): Double? {
+    val value = raw.trim().replace(',', '.')
+    if (!decimalFingerstickValue.matches(value)) return null
+    return value.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }
+}
+
 internal data class FingerstickUiState(
     val draft: FingerstickDraft,
     val history: List<FingerstickEntry> = emptyList(),
@@ -29,9 +38,19 @@ internal data class FingerstickUiState(
     val busy: Boolean = false,
     val status: FingerstickModel.Status = FingerstickModel.Status.READY,
     val prompt: FingerstickPrompt? = null,
+    val calibrationSimulationAvailable: Boolean = false,
+    val calibrationResult: G7CalibrationSimulation.Result? = null,
 )
 
 internal sealed interface FingerstickPrompt {
+    data class Calibration(
+        val measurement: G7CalibrationMeasurement,
+    ) : FingerstickPrompt
+
+    data class CalibrationPending(
+        val attempt: G7CalibrationSimulation.Attempt,
+    ) : FingerstickPrompt
+
     data class Date(
         val initialTime: Long,
     ) : FingerstickPrompt
@@ -65,16 +84,26 @@ internal class FingerstickModel(
             .randomUUID()
             .toString()
             .also { savedState["id"] = it }
-    private val mutableUiState = MutableStateFlow(FingerstickUiState(restoredDraft()))
+    private val calibrationSimulation =
+        if (application.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) G7CalibrationSimulation(savedState) else null
+    private val mutableUiState =
+        MutableStateFlow(
+            FingerstickUiState(
+                restoredDraft(),
+                calibrationSimulationAvailable = calibrationSimulation != null && savedState.get<String>("editId") == null,
+                calibrationResult = calibrationSimulation?.result,
+            ),
+        )
     val uiState = mutableUiState.asStateFlow()
     private var historyJob: Job? = null
 
-    enum class Status { READY, SAVING, SAVED, INVALID, FUTURE, ERROR }
+    enum class Status { READY, SAVING, SAVED, INVALID, FUTURE, ERROR, CALIBRATION_INVALID }
 
     fun initialize(editId: String?, draft: FingerstickDraft) {
         if (savedState.get<Boolean>("initialized") == true) return
         savedState["initialized"] = true
         savedState["editId"] = editId
+        mutableUiState.update { it.copy(calibrationSimulationAvailable = calibrationSimulation != null && editId == null) }
         updateDraft(draft)
     }
 
@@ -119,7 +148,48 @@ internal class FingerstickModel(
     }
 
     fun dismissPrompt() {
+        val prompt = uiState.value.prompt
+        if (prompt is FingerstickPrompt.CalibrationPending) {
+            interruptCalibrationSimulation(prompt.attempt, sensorChanged = false)
+            return
+        }
         mutableUiState.update { it.copy(prompt = null) }
+    }
+
+    fun requestCalibrationSimulation() {
+        val current = uiState.value
+        if (!current.calibrationSimulationAvailable || current.prompt != null || current.status in setOf(Status.SAVING, Status.SAVED)) return
+        val measurement = G7CalibrationMeasurement.from(current.draft, System.currentTimeMillis())
+        if (measurement == null) {
+            setStatus(Status.CALIBRATION_INVALID)
+        } else {
+            mutableUiState.update { it.copy(prompt = FingerstickPrompt.Calibration(measurement), status = Status.READY) }
+        }
+    }
+
+    fun confirmCalibrationSimulation() {
+        val simulation = calibrationSimulation ?: return
+        val prompt = uiState.value.prompt as? FingerstickPrompt.Calibration ?: return
+        val attempt = simulation.start(prompt.measurement, System.currentTimeMillis())
+        if (attempt == null) {
+            mutableUiState.update { it.copy(prompt = null, status = Status.CALIBRATION_INVALID) }
+            return
+        }
+        mutableUiState.update { it.copy(prompt = FingerstickPrompt.CalibrationPending(attempt), calibrationResult = simulation.result) }
+    }
+
+    fun simulateCalibrationReply(attempt: G7CalibrationSimulation.Attempt, accepted: Boolean) {
+        val simulation = calibrationSimulation ?: return
+        if (simulation.reply(attempt, accepted)) {
+            mutableUiState.update { it.copy(prompt = null, calibrationResult = simulation.result) }
+        }
+    }
+
+    fun interruptCalibrationSimulation(attempt: G7CalibrationSimulation.Attempt, sensorChanged: Boolean) {
+        val simulation = calibrationSimulation ?: return
+        if (simulation.pending != attempt) return
+        if (sensorChanged) simulation.changeSession() else simulation.interrupt()
+        mutableUiState.update { it.copy(prompt = null, calibrationResult = simulation.result) }
     }
 
     fun dismissFutureTimeWarning() {
@@ -137,7 +207,7 @@ internal class FingerstickModel(
             setStatus(Status.FUTURE)
             return
         }
-        if (!DECIMAL_VALUE.matches(value) || value.toDoubleOrNull()?.let { it.isFinite() && it > 0 } != true) {
+        if (parseFingerstickValue(value) == null) {
             setStatus(Status.INVALID)
             return
         }
@@ -216,6 +286,5 @@ internal class FingerstickModel(
 
     private companion object {
         const val HISTORICAL_GRAPH_HOURS = 3
-        val DECIMAL_VALUE = Regex("[0-9]+([.][0-9]+)?")
     }
 }

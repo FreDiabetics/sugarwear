@@ -109,6 +109,9 @@ internal fun cgmOverviewPresentation(
         return CgmOverviewPresentation(CgmOverviewMode.CONNECTING, phase = if (connected) "Verbunden – warte auf Glukosewert" else progress.message, animate = !connected && progress.animate, connectionConfirmed = connected)
     }
     if (!state.collectorEnabled) return CgmOverviewPresentation(CgmOverviewMode.SIGNAL_LOSS)
+    if (state.lastError?.let { it.code != CGM_BLUETOOTH_OFF_CODE && shouldPostImmediateCollectorAlert(true, it, state.sessionState) } == true) {
+        return CgmOverviewPresentation(CgmOverviewMode.ERROR, phase = "Technisches Problem")
+    }
     if (status == CgmStatusPillState.SIGNAL_LOSS) return CgmOverviewPresentation(CgmOverviewMode.SIGNAL_LOSS)
     return if (reading != null) CgmOverviewPresentation(CgmOverviewMode.LIVE, reading) else CgmOverviewPresentation(CgmOverviewMode.ERROR, phase = "Keine aktuellen Daten")
 }

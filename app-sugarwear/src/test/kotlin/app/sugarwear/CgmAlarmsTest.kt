@@ -372,7 +372,7 @@ class CgmAlarmsTest {
                 .toString(),
         )
         assertEquals(CgmWatchActivity::class.java.name, shadowOf(notification.contentIntent).savedIntent.component?.className)
-        assertEquals(CgmAlarmActivity::class.java.name, shadowOf(notification.actions.first().actionIntent).savedIntent.component?.className)
+        assertEquals(CgmAlarmAcknowledgeReceiver::class.java.name, shadowOf(notification.actions.first().actionIntent).savedIntent.component?.className)
         val episode = cgmAlarmEpisodeKey(CgmAlarmCoordinator.pendingNotices(context).first { it.type == type })
         val before = System.currentTimeMillis()
         val fullscreen =
@@ -398,6 +398,45 @@ class CgmAlarmsTest {
         assertEquals(5, CgmAlarmDelivery.snoozeMinutes(context, SugarWearAlarmType.LOW))
         CgmAlarmDelivery.setSnoozeMinutes(context, SugarWearAlarmType.LOW, 200)
         assertEquals(120, CgmAlarmDelivery.snoozeMinutes(context, SugarWearAlarmType.LOW))
+    }
+
+    @Test
+    fun `Bluetooth off opens the glucose tile and acknowledgement survives until Bluetooth returns`() {
+        val type = SugarWearAlarmType.TECHNICAL_WARNING
+        CgmAlarmCoordinator.onBluetoothChanged(context, enabled = false)
+        val alarm = CgmAlarmCoordinator.pendingNotices(context).single { it.type == type }
+        assertTrue(alarm.isBluetoothOffAlarm)
+        val notification = shadowOf(notificationManager).getNotification(7109)
+        assertEquals("Bluetooth aus", notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE))
+        assertEquals(
+            cgmAlarmEpisodeKey(alarm),
+            shadowOf(notification.contentIntent).savedIntent.getStringExtra(CgmWatchActivity.EXTRA_OPEN_ALARM_EPISODE),
+        )
+        assertTrue(CgmAlarmCoordinator.acknowledgeEpisode(context, alarm))
+        CgmAlarmCoordinator.onBluetoothChanged(context, enabled = false)
+        assertFalse(CgmAlarmCoordinator.isVisible(context, type))
+        CgmAlarmCoordinator.onBluetoothChanged(context, enabled = true)
+        CgmAlarmCoordinator.onBluetoothChanged(context, enabled = false)
+        assertTrue(CgmAlarmCoordinator.isVisible(context, type))
+    }
+
+    @Test
+    fun `acknowledging a technical alarm leaves the problem in the glucose tile until recovery`() {
+        val store = CgmSensorStateStore(context)
+        val current = reading("sensor-a", "session-a", 120.0)
+        val error = app.sugarlicious.sensor.protocol.CgmCollectorError("G7-TEST", false, NOW, "Technischer Testfehler")
+        store.save(store.read().copy(lastReading = current, lastError = error))
+        CgmAlarmCoordinator.onTechnicalError(context, error, NOW)
+        val type = SugarWearAlarmType.TECHNICAL_WARNING
+        val alarm = CgmAlarmCoordinator.pendingNotices(context).single { it.type == type }
+
+        assertTrue(CgmAlarmCoordinator.acknowledgeEpisode(context, alarm))
+        CgmAlarmCoordinator.onSignalLoss(context, current, NOW + 1_000L)
+        assertFalse(CgmAlarmCoordinator.isVisible(context, type))
+        assertEquals("Technisches Problem", cgmOverviewPresentation(store.read(), true, null, NOW + 1_000L).phase)
+
+        store.save(store.read().copy(lastError = null))
+        assertEquals(CgmOverviewMode.LIVE, cgmOverviewPresentation(store.read(), true, null, NOW + 2_000L).mode)
     }
 
     @Test

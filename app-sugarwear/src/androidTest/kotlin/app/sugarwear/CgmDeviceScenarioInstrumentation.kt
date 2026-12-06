@@ -24,6 +24,7 @@ class CgmDeviceScenarioInstrumentation : Instrumentation() {
     private lateinit var output: File
     private lateinit var activity: CgmWatchActivity
     private var nowBarOnly = false
+    private var alarmFlowOnly = false
     private var runAudioTests = false
     private var pairingHeight: Int? = null
     private val now get() = System.currentTimeMillis()
@@ -31,11 +32,16 @@ class CgmDeviceScenarioInstrumentation : Instrumentation() {
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         nowBarOnly = arguments?.getString("nowBarOnly") == "true"
+        alarmFlowOnly = arguments?.getString("alarmFlowOnly") == "true"
         runAudioTests = arguments?.getString("audio") == "true"
         start()
     }
 
     override fun onStart() {
+        if (alarmFlowOnly) {
+            verifyAlarmFlow()
+            return
+        }
         if (nowBarOnly) {
             captureNowBar()
             return
@@ -233,6 +239,178 @@ class CgmDeviceScenarioInstrumentation : Instrumentation() {
             File(output, "results.txt").writeText(results.joinToString("\n") + "\nFAIL " + error.stackTraceToString())
             finish(Activity.RESULT_CANCELED, Bundle().apply { putString("failure", error.toString()) })
         }
+    }
+
+    /** Uses synthetic UI snapshots and restores the alarm runtime immediately after each OK click. */
+    private fun verifyAlarmFlow() {
+        val context = targetContext
+        val collector = CgmSensorStateStore(context)
+        val before = collector.read()
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val prefs = context.getSharedPreferences(CgmAlarmCoordinator.PREFERENCES, android.content.Context.MODE_PRIVATE)
+        val stateKey = "state_v2"
+        val noticesKey = "pending_notices_v2"
+        val codec = kotlinx.serialization.json.Json { explicitNulls = false }
+        val noticeCodec = kotlinx.serialization.builtins.ListSerializer(SugarWearAlarmInstance.serializer())
+        val captures = File(context.filesDir, "alarm-flow-check").apply { mkdirs() }
+        val idMethod = CgmAlarmNotifier::class.java.getDeclaredMethod("notificationId", SugarWearAlarmType::class.java).apply { isAccessible = true }
+        val report = mutableListOf<String>()
+        fun shell(command: String) {
+            uiAutomation.executeShellCommand(command).use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes() }
+        }
+        fun screenshot(name: String) {
+            val bitmap = uiAutomation.takeScreenshot() ?: return
+            File(captures, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+        }
+        fun ok(view: View): View? {
+            if (view is TextView && view.text.toString() == context.getString(android.R.string.ok) && view.isClickable) return view
+            if (view is ViewGroup) for (index in 0 until view.childCount) ok(view.getChildAt(index))?.let { return it }
+            return null
+        }
+        val outcome = try {
+            val sensor = checkNotNull(before.sensor) { "A paired sensor is required for episode validation" }
+            val session = sensor.sessionId ?: sensor.sensorId
+            activity = startActivitySync(Intent(context, CgmWatchActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as CgmWatchActivity
+            val fixtures = SugarWearAlarmType.entries.map { it to false } + (SugarWearAlarmType.TECHNICAL_WARNING to true)
+            for ((type, bluetooth) in fixtures) {
+                val name = if (bluetooth) "bluetooth-off" else type.id
+                val id = idMethod.invoke(CgmAlarmNotifier, type) as Int
+                val date = now
+                val error = CgmCollectorError("G7-TEST", false, date, "Gerätetest")
+                val alarm = SugarWearAlarmInstance(
+                    type, SugarWearAlarmState.ACTIVE, sensor.sensorId, session,
+                    triggeredAtEpochMs = date, conditionFirstMetAtEpochMs = date,
+                    triggerGlucoseMgDl = if (type.usesGlucoseReading) 62.0 else null,
+                    triggerTrend = if (type.usesGlucoseReading) Trend.FORTY_FIVE_DOWN.name else null,
+                    technicalErrorSignature = if (bluetooth) "$CGM_BLUETOOTH_OFF_CODE|Bluetooth ist ausgeschaltet" else null,
+                )
+                val settings = CgmAlarmSettingsStore.readActive(context)
+                CgmAlarmNotifier.ensureAllChannels(context, settings)
+                val channel = checkNotNull(manager.getNotificationChannel(CgmAlarmNotifier.channelId(context, type, settings)))
+                check(channel.sound == null && !channel.shouldVibrate()) { "$name: user channel is audible" }
+                var posted = false
+                try {
+                    shell("input keyevent KEYCODE_WAKEUP")
+                    shell("input keyevent KEYCODE_HOME")
+                    Thread.sleep(1_200)
+                    synchronized(CgmSensorStateStore.lifecycleLock) {
+                        check(CgmAlarmCoordinator.read(context).alarms.none { it.state == SugarWearAlarmState.ACTIVE || it.state == SugarWearAlarmState.SNOOZED }) { "$name: real alarm active or snoozed" }
+                        check(manager.activeNotifications.none { it.id == id }) { "$name: real notification already posted" }
+                        CgmAlarmNotifier.show(context, alarm, settings, onlyAlertOnce = true)
+                        posted = true
+                    }
+                    Thread.sleep(1_000)
+                    if (manager.activeNotifications.none { it.id == id }) {
+                        synchronized(CgmSensorStateStore.lifecycleLock) {
+                            check(CgmAlarmCoordinator.read(context).alarms.none { it.state == SugarWearAlarmState.ACTIVE || it.state == SugarWearAlarmState.SNOOZED }) { "$name: real alarm active or snoozed" }
+                            CgmAlarmNotifier.show(context, alarm, settings, onlyAlertOnce = true)
+                        }
+                        Thread.sleep(1_000)
+                    }
+                    val notice = checkNotNull(manager.activeNotifications.firstOrNull { it.id == id }?.notification) { "$name: notification missing" }
+                    val card = checkNotNull(notice.extras.getBundle("customDisplayBundle")?.getBundle("nowBarData")) { "$name: Now Bar data missing" }
+                    val title = checkNotNull(card.getString("cardContents"))
+                    check(title.isNotBlank() && notice.fullScreenIntent == null) { "$name: invalid alarm notification" }
+                    shell("input keyevent KEYCODE_WAKEUP")
+                    shell("input keyevent KEYCODE_HOME")
+                    Thread.sleep(700)
+                    screenshot("$name-nowbar")
+                    val bounds = activity.getSystemService(android.view.WindowManager::class.java).currentWindowMetrics.bounds
+                    val tapX = bounds.centerX()
+                    val tapY = bounds.top + bounds.height() * 89 / 100
+                    shell("input tap $tapX $tapY")
+                    Thread.sleep(850)
+                    val episode = cgmAlarmEpisodeKey(alarm)
+                    val tapOpened = activity.intent.getStringExtra(CgmWatchActivity.EXTRA_OPEN_ALARM_EPISODE) == episode
+                    if (!tapOpened) {
+                        notice.contentIntent.send()
+                        Thread.sleep(850)
+                    }
+                    check(activity.intent.getStringExtra(CgmWatchActivity.EXTRA_OPEN_ALARM_EPISODE) == episode) { "$name: notification did not open the alarm in SugarWear" }
+
+                    val sample = CgmReading("alarm-flow-fixture", DataSourceId.DEXCOM_G7_WATCH, sensor.sensorId, session, 120.0, date, date)
+                    val state = before.copy(
+                        sensor = sensor.copy(state = if (type == SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM) CgmSensorState.ERROR else CgmSensorState.ACTIVE),
+                        collectorEnabled = true,
+                        lastReading = when (type) {
+                            SugarWearAlarmType.SIGNAL_LOSS -> sample.copy(timestampEpochMs = date - 40 * 60_000L)
+                            SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM -> sample.copy(status = CgmReadingStatus.SENSOR_ERROR)
+                            else -> sample
+                        },
+                        lastError = error.takeIf { type == SugarWearAlarmType.TECHNICAL_WARNING && !bluetooth },
+                    )
+                    val snapshot = CgmOverviewSnapshot(state, true, emptyList(), null, pendingAlarms = listOf(alarm), bluetoothEnabled = !bluetooth)
+                    fun render(viewState: CgmOverviewSnapshot) {
+                        field("overviewResumed").setBoolean(activity, false)
+                        field("overviewState").set(activity, CgmOverviewState(viewState, now))
+                        field("screenBuilt").setBoolean(activity, false)
+                        method("refreshScreen").invoke(activity)
+                    }
+
+                    onUi {
+                        render(snapshot)
+                        val tile = checkNotNull(activity.window.decorView.findViewWithTag<View>("glucose-tile-alarm")) { "$name: alarm tile missing" }
+                        val button = checkNotNull(ok(tile)) { "$name: OK missing" }
+                        synchronized(CgmSensorStateStore.lifecycleLock) {
+                            check(CgmAlarmCoordinator.read(context).alarms.none { it.state == SugarWearAlarmState.ACTIVE || it.state == SugarWearAlarmState.SNOOZED }) { "$name: real alarm appeared during test" }
+                            val originalState = prefs.getString(stateKey, null)
+                            val originalNotices = prefs.getString(noticesKey, null)
+                            try {
+                                val runtime = CgmAlarmCoordinator.read(context).copy(sensorId = sensor.sensorId, sessionId = session, alarms = listOf(alarm))
+                                prefs.edit()
+                                    .putString(stateKey, codec.encodeToString(SugarWearAlarmSnapshot.serializer(), runtime))
+                                    .putString(noticesKey, codec.encodeToString(noticeCodec, listOf(alarm))).apply()
+                                check(button.performClick()) { "$name: OK click not handled" }
+                                check(CgmAlarmCoordinator.pendingNotices(context).none { cgmAlarmEpisodeKey(it) == episode }) { "$name: alarm still open after OK" }
+                                check(manager.activeNotifications.none { it.id == id }) { "$name: notification still posted after OK" }
+                            } finally {
+                                prefs.edit().putString(stateKey, originalState).putString(noticesKey, originalNotices).apply()
+                            }
+                        }
+                        render(snapshot.copy(pendingAlarms = emptyList()))
+                        check(activity.window.decorView.findViewWithTag<View>("glucose-tile-alarm") == null) { "$name: alarm tile persisted after OK" }
+                    }
+                    val problem = when {
+                        bluetooth -> "Bluetooth"
+                        type == SugarWearAlarmType.SIGNAL_LOSS -> "Signalverlust"
+                        type == SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM -> "Sensorfehler"
+                        type == SugarWearAlarmType.TECHNICAL_WARNING -> "Technisches Problem"
+                        else -> null
+                    }
+                    if (problem != null) {
+                        fun contains(view: View): Boolean =
+                            (view is TextView && view.text.contains(problem)) ||
+                                (view is ViewGroup && (0 until view.childCount).any { contains(view.getChildAt(it)) })
+                        onUi {
+                            val host = checkNotNull(activity.window.decorView.findViewWithTag<View>("glucose-host"))
+                            check(contains(host)) { "$name: problem missing from glucose tile after OK" }
+                        }
+                        screenshot("$name-after-ok")
+                    }
+                    report += "PASS $name | $title | physical tap=$tapOpened | OK | persistent problem=${problem != null}"
+                } catch (error: Exception) {
+                    report += "FAIL $name: $error"
+                } finally {
+                    synchronized(CgmSensorStateStore.lifecycleLock) {
+                        if (posted && !CgmAlarmCoordinator.isActive(context, type)) manager.cancel(id)
+                    }
+                }
+            }
+            val passed = report.count { it.startsWith("PASS") }
+            (if (passed == fixtures.size) Activity.RESULT_OK else Activity.RESULT_CANCELED) to
+                Bundle().apply { putString("result", "$passed/${fixtures.size} alarm scenarios passed") }
+        } catch (error: Exception) {
+            report += error.stackTraceToString()
+            Activity.RESULT_CANCELED to Bundle().apply { putString("failure", error.toString()) }
+        }
+        val after = collector.read()
+        val sensorPreserved = before.sensor?.sensorId == after.sensor?.sensorId &&
+            before.sensor?.sessionId == after.sensor?.sessionId && before.collectorEnabled == after.collectorEnabled
+        report += "Sensor association and reception setting preserved: $sensorPreserved"
+        val result = File(captures, "results.txt").apply { writeText(report.joinToString("\n")) }
+        if (::activity.isInitialized) onUi { activity.finish() }
+        if (sensorPreserved) finish(outcome.first, outcome.second) else finish(Activity.RESULT_CANCELED, Bundle().apply { putString("failure", "Sensor association changed: ${result.name}") })
     }
 
     private fun captureNowBar() {

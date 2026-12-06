@@ -33,14 +33,16 @@ object SharedNumberEditor {
         validate: (String) -> String?,
         onValue: (String) -> Unit,
         onDismiss: () -> Unit = {},
+        maxLength: Int? = null,
     ) {
         if (activity.packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)) {
-            WearNumberEditor.show(activity, title, current, inputType, validate, onValue, onDismiss)
+            WearNumberEditor.show(activity, title, current, inputType, validate, onValue, onDismiss, maxLength)
             return
         }
         val input =
             EditText(activity).apply {
                 this.inputType = inputType
+                maxLength?.let { filters = arrayOf(android.text.InputFilter.LengthFilter(it)) }
                 setText(current)
                 setSelection(length())
                 setSelectAllOnFocus(true)

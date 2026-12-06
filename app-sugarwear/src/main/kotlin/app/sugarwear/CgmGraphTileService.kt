@@ -55,9 +55,10 @@ internal data class CgmGraphTileSnapshot(
     val maximumMgDl: Int = WearCgmGraphScale.MAXIMUM_MG_DL.toInt(),
     val displayUnit: GlucoseUnit = GlucoseUnit.MG_DL,
     val thresholds: CgmThresholds = CgmThresholds.DEFAULT,
+    val warning: String? = cgmSensorWarning(pillState, readings.any { it.status == app.sugarlicious.sensor.protocol.CgmReadingStatus.VALID }),
 ) {
     val resourceVersion: String
-        get() = "g7-graph-15-fixed-scale-$maximumMgDl-$displayUnit-${thresholds.hashCode()}-${cgmGraphHistoryFingerprint(readings)}-${activeHistoryIdentity.hashCode()}-${nowEpochMs / CGM_GRAPH_TILE_FRESHNESS_INTERVAL_MS}-${palette.hashCode()}-$graphHours-${graphStyle.hashCode()}-${pillState.name}"
+        get() = "g7-graph-15-fixed-scale-$maximumMgDl-$displayUnit-${thresholds.hashCode()}-${cgmGraphHistoryFingerprint(readings)}-${activeHistoryIdentity.hashCode()}-${nowEpochMs / CGM_GRAPH_TILE_FRESHNESS_INTERVAL_MS}-${palette.hashCode()}-$graphHours-${graphStyle.hashCode()}-${pillState.name}-${warning.hashCode()}"
 }
 
 internal data class CgmGraphTileContentSpec(
@@ -218,18 +219,26 @@ class CgmGraphTileService : TileService() {
                     LayoutElementBuilders.Row
                         .Builder()
                         .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
-                        .addContent(label("Verlauf", SugarWearTypography.spec(SugarWearTypographyRole.TILE_TITLE).sizeSp, titleColor, emphasized = false))
-                        .addContent(
-                            label(
-                                cgmGraphTileHeaderLabel(
-                                    snapshot.graphHours,
-                                    normalizeCgmLocalHistory(snapshot.readings).lastOrNull()?.timestampEpochMs,
-                                    snapshot.nowEpochMs,
-                                ).removePrefix("Verlauf"),
-                                SugarWearTypography.spec(SugarWearTypographyRole.TILE_TITLE).sizeSp,
-                                titleColor,
-                            ),
-                        ).build(),
+                        .apply {
+                            val titleSize = SugarWearTypography.spec(SugarWearTypographyRole.TILE_TITLE).sizeSp
+                            val warning = snapshot.warning?.takeUnless { snapshot.pillState == CgmStatusPillState.NO_ACTIVE_SENSOR || it == "Keine Daten" }
+                            if (warning != null) {
+                                addContent(label(warning, 12f, titleColor, emphasized = false))
+                            } else {
+                                addContent(label("Verlauf", titleSize, titleColor, emphasized = false))
+                                addContent(
+                                    label(
+                                        cgmGraphTileHeaderLabel(
+                                            snapshot.graphHours,
+                                            normalizeCgmLocalHistory(snapshot.readings).lastOrNull()?.timestampEpochMs,
+                                            snapshot.nowEpochMs,
+                                        ).removePrefix("Verlauf"),
+                                        titleSize,
+                                        titleColor,
+                                    ),
+                                )
+                            }
+                        }.build(),
                 ).build()
         val content =
             Column
@@ -260,7 +269,7 @@ class CgmGraphTileService : TileService() {
                     ).build(),
             ).addContent(content)
             .apply {
-                cgmSensorWarning(snapshot.pillState, snapshot.readings.any { it.status == app.sugarlicious.sensor.protocol.CgmReadingStatus.VALID })?.let { message ->
+                snapshot.warning?.let { message ->
                     addContent(graphTileWarning(requestParams.scope, message, device.screenWidthDp.toFloat(), device.screenHeightDp.toFloat()))
                 }
             }.build()
@@ -280,10 +289,12 @@ class CgmGraphTileService : TileService() {
             }
         val state = CgmSensorStateStore(this).read()
         val settings = CgmDirectToWatchSettingsStore(this)
+        val pill = deriveCgmStatusPillState(state, CgmCredentialStore(this).read() != null, now)
         return CgmGraphTileSnapshot(
             readings = readings,
             palette = appearance.tileGraphPalette(),
-            pillState = deriveCgmStatusPillState(state, CgmCredentialStore(this).read() != null, now),
+            pillState = pill,
+            warning = cgmWearTileWarning(this, state, pill, readings.any { it.status == app.sugarlicious.sensor.protocol.CgmReadingStatus.VALID }),
             graphHours = hours,
             nowEpochMs = now,
             activeHistoryIdentity = state.sensor?.let { CgmHistoryIdentityStore(this).canonical(it.sensorId, it.sessionId ?: it.sensorId) },

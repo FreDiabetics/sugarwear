@@ -22,6 +22,18 @@
     <string name="fingerstick_use_now">Jetzt verwenden</string>
     <string name="fingerstick_future">Die Messzeit liegt in der Zukunft.</string>
     <string name="fingerstick_show_graph">Im Graph anzeigen</string>
+    <string name="fingerstick_calibration_simulate">G7-Kalibrierung simulieren</string>
+    <string name="fingerstick_calibration_invalid">Messwert von 40 bis 400 mg/dl oder 2,2 bis 22,2 mmol/l eingeben. Die Messzeit muss innerhalb der letzten fünf Minuten liegen.</string>
+    <string name="fingerstick_calibration_confirm">%1$d mg/dl · %2$s\nDer Auftrag wird nur simuliert.</string>
+    <string name="fingerstick_calibration_start">Simulation starten</string>
+    <string name="fingerstick_calibration_pending">Sensorantwort simulieren</string>
+    <string name="fingerstick_calibration_accept">Annahme</string>
+    <string name="fingerstick_calibration_reject">Ablehnung</string>
+    <string name="fingerstick_calibration_disconnect">Verbindungsabbruch</string>
+    <string name="fingerstick_calibration_sensor_change">Sensorwechsel</string>
+    <string name="fingerstick_calibration_accepted">Simulation · Kalibrierung angenommen</string>
+    <string name="fingerstick_calibration_rejected">Simulation · Kalibrierung abgelehnt</string>
+    <string name="fingerstick_calibration_unknown">Simulation · Ergebnis unklar</string>
     <style name="FingerstickPickerTheme" parent="android:style/Theme.Material">
         <item name="android:datePickerStyle">@style/FingerstickDatePicker</item>
         <item name="android:timePickerStyle">@style/FingerstickTimePicker</item>

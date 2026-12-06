@@ -112,10 +112,35 @@ internal fun assertAndRemoveAmbientClockOverlay(root: Element, family: String) {
     assertEquals(scene.children().indexOf(interactive) + 1, scene.children().indexOf(ambient))
     assertEquals("0", ambient.attr("alpha"))
     assertEquals("255", ambient.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
-    val clock = ambient.need("AnalogClock")
-    assertEquals(listOf("HourHand", "MinuteHand"), clock.children().map { it.tagName })
-    assertEquals(listOf("hour_hand", "minute_hand"), clock.children().map { it.attr("resource") })
-    assertTrue(clock.children().all { it.attr("tintColor") == "#FFFFFFFF" })
+    val selection = ambient.one("Condition")
+    if (selection == null) {
+        val clock = ambient.need("AnalogClock")
+        assertEquals(listOf("HourHand", "MinuteHand"), clock.children().map { it.tagName })
+        assertEquals(listOf("hour_hand", "minute_hand"), clock.children().map { it.attr("resource") })
+        assertTrue(clock.children().all { it.attr("tintColor") == "#FFFFFFFF" })
+        assertEquals(2, ambient.all("PartDraw[@name='ambient-center-hub']/Ellipse").size)
+    } else {
+        val options = selection.all("Compare")
+        assertEquals(4, options.size)
+        val interactiveSelection = interactive.all(".//Condition").first { candidate ->
+            candidate.all("Compare").map { it.attr("expression") } == options.map { it.attr("expression") }
+        }
+        assertEquals(
+            interactiveSelection.all("Expressions/Expression").map { it.textContent },
+            selection.all("Expressions/Expression").map { it.textContent },
+        )
+        for ((ambientOption, interactiveOption) in options.zip(interactiveSelection.all("Compare"))) {
+            val clock = ambientOption.need("AnalogClock")
+            val foreground = interactiveOption.need(".//AnalogClock[@x='0'][@y='0'][HourHand and MinuteHand]")
+            assertEquals(listOf("HourHand", "MinuteHand"), clock.children().map { it.tagName })
+            assertEquals(listOf("HourHand", "MinuteHand").map { foreground.need(it).attr("resource") }, clock.children().map { it.attr("resource") })
+            assertTrue(clock.children().all { it.attr("tintColor") == "#FFFFFFFF" })
+            assertTrue(
+                ambientOption.one("PartDraw[@name='ambient-center-hub']") != null ||
+                    ambientOption.all("PartImage/Image").any { it.attr("resource") in setOf("grey_dot", "orbit_custom_hub_4") },
+            )
+        }
+    }
     val interactiveVisibility = interactive.need("Variant[@mode='AMBIENT'][@target='alpha']")
     assertEquals("0", interactiveVisibility.attr("value"))
     interactiveVisibility.remove()

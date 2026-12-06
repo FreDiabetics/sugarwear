@@ -214,7 +214,7 @@ class CgmCollectorTileService : TileService() {
         val appearanceStore = CgmAppearanceStore(this)
         val palette = appearanceStore.tileGlucosePalette()
         val presentation = cgmTilePresentation(reading, colorStore.read(), System.currentTimeMillis(), colorStore.readThresholds(), palette)
-        val warning = cgmSensorWarning(pillState, reading?.status == CgmReadingStatus.VALID)
+        val warning = cgmWearTileWarning(this, persistedState, pillState, reading?.status == CgmReadingStatus.VALID)
         val configuredTrendStyle = appearanceStore.tileTrendArrowStyle()
         val trendStyle = configuredTrendStyle.renderSpec()
         val visualSpec =

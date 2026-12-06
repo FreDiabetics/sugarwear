@@ -185,6 +185,10 @@ class CgmBluetoothStateReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CgmReceiverWork
             .dispatcher { app, action ->
+                if (adapterState == BluetoothAdapter.STATE_OFF || adapterState == BluetoothAdapter.STATE_ON) {
+                    CgmAlarmCoordinator.onBluetoothChanged(app, enabled = adapterState == BluetoothAdapter.STATE_ON)
+                    CgmCollectorTileService.requestUpdate(app)
+                }
                 val state = CgmSensorStateStore(app).read()
                 if (!shouldRecoverCgmAfterBluetoothState(action, adapterState, state.collectorEnabled, state.sensor != null)) {
                     return@dispatcher

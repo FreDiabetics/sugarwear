@@ -478,6 +478,21 @@ class CgmWatchActivity : ComponentActivity() {
                         },
                     )
                     contentDescription = "Vierstelliger G7 Verbindungscode"
+                    showSoftInputOnFocus = false
+                    setOnClickListener {
+                        app.sugarlicious.uishared.SharedNumberEditor.showText(
+                            activity = this@CgmWatchActivity,
+                            title = "Sensorcode",
+                            current = text?.toString().orEmpty(),
+                            inputType = android.text.InputType.TYPE_CLASS_NUMBER,
+                            validate = { if (it.length == 4 && it.all(Char::isDigit)) null else "Vier Ziffern eingeben" },
+                            onValue = { value ->
+                                setText(value)
+                                setSelection(value.length)
+                            },
+                            maxLength = 4,
+                        )
+                    }
                 }
             content.addView(code, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 28.dp).apply { gravity = Gravity.CENTER_HORIZONTAL })
             content.addView(
@@ -607,13 +622,13 @@ class CgmWatchActivity : ComponentActivity() {
         val role = cgmAlarmColorRole(alarm.type, trigger?.let(thresholds::classify))
         return CgmAlarmFullBleedView(
             this,
-            cgmAlarmArtwork(alarm.type) ?: CgmAlarmArtwork.SENSOR_ERROR,
+            if (alarm.isBluetoothOffAlarm) CgmAlarmArtwork.BLUETOOTH else cgmAlarmArtwork(alarm.type) ?: CgmAlarmArtwork.SENSOR_ERROR,
             glucoseColor = palette.argb(role),
             trendStyle = appearanceStore.trendArrowStyle().renderSpec(),
             mode = CgmAlarmContentMode.IN_GLUCOSE_TILE,
             frozenGlucoseMgDl = trigger,
             frozenTrend = alarm.triggerTrend?.let { name -> Trend.entries.firstOrNull { it.name == name } },
-            titleOverride = if (alarm.type == SugarWearAlarmType.TECHNICAL_WARNING) cgmAlarmHeadline(alarm.type) else null,
+            titleOverride = if (alarm.isBluetoothOffAlarm) "Bluetooth aus" else if (alarm.type == SugarWearAlarmType.TECHNICAL_WARNING) cgmAlarmHeadline(alarm.type) else null,
             onAcknowledge = {
                 CgmAlarmCoordinator.acknowledgeEpisode(this, alarm)
                 overviewModel.retry()

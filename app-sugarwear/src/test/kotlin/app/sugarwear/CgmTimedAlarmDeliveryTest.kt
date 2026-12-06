@@ -352,8 +352,8 @@ class CgmTimedAlarmDeliveryTest {
         val intent = shadowOf(notification.contentIntent).savedIntent
         assertEquals(CgmWatchActivity::class.java.name, intent.component?.className)
         val snooze = shadowOf(notification.actions.first().actionIntent).savedIntent
-        assertEquals(CgmAlarmActivity::class.java.name, snooze.component?.className)
-        assertEquals(type.name, snooze.getStringExtra("type"))
+        assertEquals(CgmAlarmAcknowledgeReceiver::class.java.name, snooze.component?.className)
+        assertEquals(type.name, snooze.getStringExtra(CgmAlarmAcknowledgeReceiver.EXTRA_TYPE))
         assertNotNull(intent.getStringExtra(CgmWatchActivity.EXTRA_OPEN_ALARM_EPISODE))
         assertEquals(snooze.getStringExtra("episode"), intent.getStringExtra(CgmWatchActivity.EXTRA_OPEN_ALARM_EPISODE))
         assertEquals(artwork, cgmAlarmArtwork(type))

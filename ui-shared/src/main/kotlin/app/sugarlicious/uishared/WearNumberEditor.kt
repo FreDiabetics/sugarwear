@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
@@ -22,6 +23,7 @@ internal object WearNumberEditor {
         validate: (String) -> String?,
         onValue: (String) -> Unit,
         onDismiss: () -> Unit,
+        maxLength: Int? = null,
     ): Dialog {
         fun dp(value: Int) = WearSettingsUi.dp(activity, value)
         val dialog = Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar)
@@ -33,10 +35,17 @@ internal object WearNumberEditor {
                 setBackgroundColor(Color.BLACK)
             }
         root.addView(WearSettingsUi.header(activity, title, Color.WHITE) { dialog.dismiss() })
+        val decimal = inputType and android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL != 0
+        val signed = inputType and android.text.InputType.TYPE_NUMBER_FLAG_SIGNED != 0
         val input =
             EditText(activity).apply {
                 tag = "wear_number_input"
-                this.inputType = inputType
+                keyListener = android.text.method.DigitsKeyListener.getInstance(
+                    "0123456789" + (if (decimal) ".," else "") + (if (signed) "-" else ""),
+                )
+                setRawInputType(inputType)
+                showSoftInputOnFocus = false
+                maxLength?.let { filters = arrayOf(android.text.InputFilter.LengthFilter(it)) }
                 setSingleLine(true)
                 setText(current)
                 setSelectAllOnFocus(true)
@@ -60,6 +69,62 @@ internal object WearNumberEditor {
                 accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
             }
         root.addView(error)
+
+        fun editKey(key: String) {
+            val text = input.text
+            val start = minOf(input.selectionStart, input.selectionEnd).coerceIn(0, text.length)
+            val end = maxOf(input.selectionStart, input.selectionEnd).coerceIn(start, text.length)
+            when (key) {
+                "⌫" -> text.delete(if (start == end) (start - 1).coerceAtLeast(0) else start, end)
+                "−" -> if (text.startsWith("-")) text.delete(0, 1) else text.insert(0, "-")
+                "." -> if (text.removeRange(start, end).none { it == '.' || it == ',' }) {
+                    text.replace(start, end, if (start == 0) "0." else ".")
+                }
+                else -> text.replace(start, end, key)
+            }
+            error.visibility = android.view.View.GONE
+        }
+
+        val rows = listOf(
+            listOf("1", "2", "3"),
+            listOf("4", "5", "6"),
+            listOf("7", "8", "9"),
+            listOf(if (signed) "−" else "", "0", "⌫"),
+        )
+        for (keys in rows) {
+            val row = LinearLayout(activity).apply { gravity = Gravity.CENTER }
+            for (key in keys) {
+                val button = Button(activity).apply {
+                    tag = "wear_number_key_$key"
+                    text = key
+                    textSize = 21f
+                    isAllCaps = false
+                    setTextColor(Color.WHITE)
+                    minHeight = 0
+                    minimumHeight = 0
+                    minWidth = 0
+                    minimumWidth = 0
+                    setPadding(0, 0, 0, 0)
+                    stateListAnimator = null
+                    setBackgroundResource(R.drawable.sugarwear_keypad_key)
+                    SystemTypography.apply(this, false)
+                    visibility = if (key.isEmpty()) android.view.View.INVISIBLE else android.view.View.VISIBLE
+                    if (key == "⌫") contentDescription = "Letzte Ziffer löschen"
+                    if (key == "−") contentDescription = "Vorzeichen wechseln"
+                    setOnClickListener { editKey(key) }
+                    if (key == "0" && decimal) {
+                        setOnLongClickListener { editKey("."); true }
+                        ViewCompat.replaceAccessibilityAction(
+                            this,
+                            androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+                            "Dezimalpunkt einfügen",
+                        ) { _, _ -> editKey("."); true }
+                    }
+                }
+                row.addView(button, LinearLayout.LayoutParams(dp(54), dp(40)).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+            }
+            root.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
 
         fun commit() {
             val raw = input.text.toString()
@@ -117,7 +182,8 @@ internal object WearNumberEditor {
             WindowCompat.setDecorFitsSystemWindows(this, false)
             setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         }
-        scroll.requestFocus()
+        input.requestFocus()
+        input.selectAll()
         return dialog
     }
 }

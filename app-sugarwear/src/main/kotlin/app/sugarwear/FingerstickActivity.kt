@@ -8,6 +8,7 @@ import android.widget.DatePicker
 import android.widget.TimePicker
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
@@ -27,30 +28,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -133,7 +125,11 @@ class FingerstickActivity : ComponentActivity() {
                     }
                 showCgmSettingsDialog(fingerstickDateTime(prompt.entry.measuredAt), graph, cancel = getString(android.R.string.ok))
             }
-            is FingerstickPrompt.Entry, is FingerstickPrompt.Delete -> error("Prompt uses Compose actions")
+            is FingerstickPrompt.Calibration,
+            is FingerstickPrompt.CalibrationPending,
+            is FingerstickPrompt.Entry,
+            is FingerstickPrompt.Delete,
+            -> error("Prompt uses Compose actions")
         }
 
     private fun showDatePicker(initialTime: Long): android.app.Dialog {
@@ -222,38 +218,29 @@ private fun FingerstickScreen(
 @Composable
 private fun FingerstickForm(state: FingerstickUiState, model: FingerstickModel, palette: CgmAppearancePalette) {
     val label = stringResource(R.string.fingerstick_value)
-    val foreground = Color(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY))
-    val accent = Color(palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY))
     val editable = state.status !in setOf(FingerstickModel.Status.SAVING, FingerstickModel.Status.SAVED)
-    val editor = rememberTextFieldState(initialText = state.draft.value)
-    LaunchedEffect(editor) {
-        snapshotFlow { editor.text.toString() }.collect(model::updateValue)
-    }
-    BasicTextField(
-        state = editor,
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
-        enabled = editable,
-        lineLimits = TextFieldLineLimits.SingleLine,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        textStyle = TextStyle(color = foreground, fontSize = 17.sp),
-        cursorBrush = SolidColor(accent),
-        decorator = { input ->
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .background(Color(palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)), RoundedCornerShape(14.dp))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (editor.text.isEmpty()) FingerstickMessage(label, palette)
-                input()
-            }
+    val activity = LocalActivity.current as? ComponentActivity
+    FingerstickAction(
+        state.draft.value.ifBlank { label },
+        palette,
+        enabled = editable && activity != null,
+        onClick = {
+            if (activity == null) return@FingerstickAction
+            app.sugarlicious.uishared.SharedNumberEditor.showText(
+                activity = activity,
+                title = label,
+                current = state.draft.value,
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL,
+                validate = { if (it.trim().replace(',', '.').toDoubleOrNull() != null) null else "Zahlenwert eingeben" },
+                onValue = model::updateValue,
+            )
         },
     )
     when (state.status) {
         FingerstickModel.Status.INVALID -> FingerstickMessage(stringResource(R.string.fingerstick_invalid), palette)
         FingerstickModel.Status.ERROR -> FingerstickMessage(stringResource(R.string.fingerstick_error), palette)
+        FingerstickModel.Status.CALIBRATION_INVALID ->
+            FingerstickMessage(stringResource(R.string.fingerstick_calibration_invalid), palette)
         else -> Unit
     }
     FingerstickAction(state.draft.unit, palette, enabled = editable, onClick = model::toggleUnit)
@@ -262,9 +249,22 @@ private fun FingerstickForm(state: FingerstickUiState, model: FingerstickModel, 
             ?: stringResource(R.string.fingerstick_now)
     FingerstickAction(timeLabel, palette, enabled = editable, onClick = model::requestDate)
     FingerstickAction(stringResource(R.string.fingerstick_use_now), palette, enabled = editable, onClick = model::useCurrentTime)
-    FingerstickAction(stringResource(R.string.fingerstick_save), palette, enabled = editable, emphasized = true) {
-        model.updateValue(editor.text.toString())
-        model.save()
+    FingerstickAction(stringResource(R.string.fingerstick_save), palette, enabled = editable, emphasized = true, onClick = model::save)
+    if (state.calibrationSimulationAvailable) {
+        FingerstickAction(
+            stringResource(R.string.fingerstick_calibration_simulate),
+            palette,
+            enabled = editable,
+            onClick = model::requestCalibrationSimulation,
+        )
+        val resultLabel =
+            when (state.calibrationResult) {
+                G7CalibrationSimulation.Result.ACCEPTED -> R.string.fingerstick_calibration_accepted
+                G7CalibrationSimulation.Result.REJECTED -> R.string.fingerstick_calibration_rejected
+                G7CalibrationSimulation.Result.UNKNOWN -> R.string.fingerstick_calibration_unknown
+                G7CalibrationSimulation.Result.PENDING, null -> null
+            }
+        resultLabel?.let { FingerstickMessage(stringResource(it), palette) }
     }
 }
 
@@ -277,6 +277,42 @@ private fun FingerstickPromptContent(
     showNative: (FingerstickPrompt, CgmAppearancePalette) -> android.app.Dialog,
 ) {
     when (prompt) {
+        is FingerstickPrompt.Calibration ->
+            FingerstickDialog(stringResource(R.string.fingerstick_calibration_simulate), palette, model::dismissPrompt) {
+                FingerstickMessage(
+                    stringResource(
+                        R.string.fingerstick_calibration_confirm,
+                        prompt.measurement.mgDl,
+                        fingerstickDateTime(prompt.measurement.measuredAt),
+                    ),
+                    palette,
+                )
+                FingerstickAction(
+                    stringResource(R.string.fingerstick_calibration_start),
+                    palette,
+                    emphasized = true,
+                    onClick = model::confirmCalibrationSimulation,
+                )
+            }
+        is FingerstickPrompt.CalibrationPending ->
+            FingerstickDialog(
+                stringResource(R.string.fingerstick_calibration_pending),
+                palette,
+                { model.interruptCalibrationSimulation(prompt.attempt, sensorChanged = false) },
+            ) {
+                FingerstickAction(stringResource(R.string.fingerstick_calibration_accept), palette) {
+                    model.simulateCalibrationReply(prompt.attempt, accepted = true)
+                }
+                FingerstickAction(stringResource(R.string.fingerstick_calibration_reject), palette) {
+                    model.simulateCalibrationReply(prompt.attempt, accepted = false)
+                }
+                FingerstickAction(stringResource(R.string.fingerstick_calibration_disconnect), palette) {
+                    model.interruptCalibrationSimulation(prompt.attempt, sensorChanged = false)
+                }
+                FingerstickAction(stringResource(R.string.fingerstick_calibration_sensor_change), palette) {
+                    model.interruptCalibrationSimulation(prompt.attempt, sensorChanged = true)
+                }
+            }
         is FingerstickPrompt.Entry ->
             FingerstickDialog(stringResource(R.string.fingerstick_history), palette, model::dismissPrompt) {
                 FingerstickAction(stringResource(R.string.fingerstick_show_graph), palette) { model.showHistoricalGraph(prompt.entry) }

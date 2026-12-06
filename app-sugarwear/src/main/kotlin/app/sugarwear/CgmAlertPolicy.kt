@@ -81,7 +81,7 @@ internal fun shouldPostImmediateCollectorAlert(
     sessionState: CgmSessionState,
 ): Boolean {
     if (!alarmsEnabled) return false
-    if (!error.recoverable) return true
+    if (!error.recoverable || error.code == CGM_BLUETOOTH_OFF_CODE) return true
     return sessionState == CgmSessionState.USER_INTERVENTION_REQUIRED ||
         sessionState == CgmSessionState.REQUIRES_REBOND ||
         sessionState == CgmSessionState.REQUIRES_FULL_HANDSHAKE

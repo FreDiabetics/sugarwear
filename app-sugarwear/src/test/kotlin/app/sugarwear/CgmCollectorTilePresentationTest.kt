@@ -6,6 +6,7 @@ import app.sugarlicious.model.SugarWearTypographyRole
 import app.sugarlicious.model.Trend
 import app.sugarlicious.model.sugarWearTypographyParitySamples
 import app.sugarlicious.protocol.WatchGraphColors
+import app.sugarlicious.sensor.protocol.CgmPersistedState
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import org.junit.Assert.assertEquals
@@ -24,6 +25,24 @@ class CgmCollectorTilePresentationTest {
             cgmLow = 0xFFFF0000.toInt(),
             cgmHigh = 0xFFFFCC00.toInt(),
         )
+
+    @Test
+    fun `Bluetooth off overrides signal loss and active alarms on Wear OS tiles`() {
+        val state = CgmPersistedState(collectorEnabled = true)
+        val active = SugarWearAlarmInstance(SugarWearAlarmType.SIGNAL_LOSS, SugarWearAlarmState.ACTIVE)
+        assertEquals(
+            "Bluetooth deaktiviert",
+            cgmWearTileWarning(state, CgmStatusPillState.SIGNAL_LOSS, true, bluetoothOff = true, alarm = active),
+        )
+        assertEquals(
+            "Signalverlust",
+            cgmWearTileWarning(state, CgmStatusPillState.SIGNAL_LOSS, true, bluetoothOff = false, alarm = active),
+        )
+        assertEquals(
+            "Datenempfang pausiert",
+            cgmWearTileWarning(state, CgmStatusPillState.PAUSED, true, bluetoothOff = true, alarm = active),
+        )
+    }
 
     @Test
     fun `tile requests registered DeviceVendor system family with portable fallback`() {

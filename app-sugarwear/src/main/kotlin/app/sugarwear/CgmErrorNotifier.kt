@@ -3,19 +3,15 @@ package app.sugarwear
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.Icon
 import android.media.AudioAttributes
 import androidx.core.content.edit
 import app.sugarlicious.sensor.protocol.CgmCollectorError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.util.Date
 
 internal data class CgmAcknowledgedError(
     val signature: String,
@@ -88,16 +84,7 @@ internal object CgmErrorNotifier {
         // Pass event to central SugarWear alarm coordinator
         CgmAlarmCoordinator.onTechnicalError(app, error)
 
-        app.getSystemService(NotificationManager::class.java).notify(
-            NOTIFICATION_ID,
-            buildNotification(
-                context = app,
-                title = if (error.code == "G7-SIGNAL-LOSS") "Signalverlust" else "SugarWear-Fehler ${error.code}",
-                body = error.safeMessage,
-                occurredAtEpochMs = firstOccurredAt,
-                onlyAlertOnce = sameActiveError,
-            ),
-        )
+        app.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
     }
 
     fun markRecovered(context: Context) {
@@ -132,50 +119,6 @@ internal object CgmErrorNotifier {
         }
         app.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
         return CgmAcknowledgedError(signature, acknowledgedAt)
-    }
-
-    private fun buildNotification(
-        context: Context,
-        title: String,
-        body: String,
-        occurredAtEpochMs: Long,
-        onlyAlertOnce: Boolean,
-    ): Notification {
-        val openIntent = cgmOpenAppIntent(context)
-        val openApp =
-            PendingIntent.getActivity(
-                context,
-                7002,
-                openIntent,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-        val acknowledge =
-            PendingIntent.getBroadcast(
-                context,
-                7002,
-                Intent(context, CgmErrorAcknowledgeReceiver::class.java).setAction(CgmErrorAcknowledgeReceiver.ACTION_ACKNOWLEDGE),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-        val errorTime = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(occurredAtEpochMs))
-        val detail = "$body\nAufgetreten: $errorTime"
-        val actionIcon = Icon.createWithResource(context, R.drawable.ic_cgm_notification)
-        return Notification
-            .Builder(context, channelId(context))
-            .setSmallIcon(R.drawable.ic_cgm_notification)
-            .setColor(0xFFFF5D6C.toInt())
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(Notification.BigTextStyle().bigText(detail))
-            .setContentIntent(openApp)
-            .setCategory(Notification.CATEGORY_ERROR)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setWhen(occurredAtEpochMs)
-            .setShowWhen(true)
-            .setOngoing(true)
-            .setAutoCancel(false)
-            .setOnlyAlertOnce(onlyAlertOnce)
-            .addAction(Notification.Action.Builder(actionIcon, "Quittieren", acknowledge).build())
-            .build()
     }
 
     internal fun channelId(context: Context): String = CHANNEL_ID

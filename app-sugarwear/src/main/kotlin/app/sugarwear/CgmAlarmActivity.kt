@@ -25,6 +25,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal const val CGM_BLUETOOTH_OFF_CODE = "G7-BLE-103"
+
+internal val SugarWearAlarmInstance.isBluetoothOffAlarm: Boolean
+    get() = type == SugarWearAlarmType.TECHNICAL_WARNING && technicalErrorSignature?.substringBefore('|') == CGM_BLUETOOTH_OFF_CODE
+
 internal fun cgmAlarmHeadline(type: SugarWearAlarmType): String =
     if (type in setOf(SugarWearAlarmType.RAPID_RISE, SugarWearAlarmType.RAPID_FALL, SugarWearAlarmType.TECHNICAL_WARNING)) cgmAlarmTitle(type) else "${cgmAlarmTitle(type)} Alarm!"
 
