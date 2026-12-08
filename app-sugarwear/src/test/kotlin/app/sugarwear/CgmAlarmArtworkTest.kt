@@ -27,6 +27,29 @@ class CgmAlarmArtworkTest {
         shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
     }
 
+    @Test fun `glucose alarm icon value and headline use the supplied range color in both modes`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val accent = 0xFF25A9DE.toInt()
+        for (mode in CgmAlarmContentMode.entries) {
+            for ((artwork, title) in listOf(
+                CgmAlarmArtwork.HIGH to "Hoch",
+                CgmAlarmArtwork.LOW to "Tief",
+                CgmAlarmArtwork.LOW_SOON to "Bald Tief",
+                CgmAlarmArtwork.RAPID_RISE to "Schnell steigend",
+                CgmAlarmArtwork.RAPID_FALL to "Schnell fallend",
+            )) {
+                val view = CgmAlarmFullBleedView(context, artwork, glucoseColor = accent, mode = mode, frozenGlucoseMgDl = 110.0)
+                val icon = view.findViewWithTag<android.widget.ImageView>("original-alarm-artwork")
+                assertEquals(accent, icon.imageTintList?.defaultColor)
+                val text = (0 until view.childCount).map(view::getChildAt).filterIsInstance<TextView>().associateBy { it.text.toString() }
+                assertEquals(accent, text.getValue(title).currentTextColor)
+                assertEquals(accent, text.getValue("110").currentTextColor)
+            }
+            val technical = CgmAlarmFullBleedView(context, CgmAlarmArtwork.TECHNICAL_WARNING, glucoseColor = accent, mode = mode)
+            assertNull(technical.findViewWithTag<android.widget.ImageView>("original-alarm-artwork").imageTintList)
+        }
+    }
+
     @Test fun `all artwork uses native text with unclipped geometry and original black background`() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val output = File("build/reports/alarm-artwork").apply { mkdirs() }

@@ -111,14 +111,14 @@ internal object CgmAlarmDelivery {
 internal fun cgmAlarmEpisodeKey(alarm: SugarWearAlarmInstance): String =
     listOf(alarm.type.id, alarm.sensorId.orEmpty(), alarm.sessionId.orEmpty(), alarm.triggeredAtEpochMs.toString(), alarm.conditionFirstMetAtEpochMs.toString()).joinToString("|") { android.net.Uri.encode(it) }
 
-/** Full-screen threshold alarms keep their original semantic color across later CGM readings. */
+/** Glucose alarms use the range color for their alert direction. */
 internal fun cgmAlarmColorRole(
     type: SugarWearAlarmType,
     liveRange: app.sugarlicious.model.CgmRangeClass?,
 ): CgmAppearanceRole =
     when (type) {
-        SugarWearAlarmType.HIGH -> CgmAppearanceRole.GLUCOSE_HIGH
-        SugarWearAlarmType.LOW, SugarWearAlarmType.URGENT_LOW, SugarWearAlarmType.URGENT_LOW_SOON -> CgmAppearanceRole.GLUCOSE_LOW
+        SugarWearAlarmType.HIGH, SugarWearAlarmType.RAPID_RISE -> CgmAppearanceRole.GLUCOSE_HIGH
+        SugarWearAlarmType.LOW, SugarWearAlarmType.URGENT_LOW, SugarWearAlarmType.URGENT_LOW_SOON, SugarWearAlarmType.RAPID_FALL -> CgmAppearanceRole.GLUCOSE_LOW
         else ->
             when (liveRange) {
                 app.sugarlicious.model.CgmRangeClass.VERY_LOW, app.sugarlicious.model.CgmRangeClass.LOW -> CgmAppearanceRole.GLUCOSE_LOW

@@ -120,7 +120,12 @@ internal class CgmAlarmFullBleedView(
             }
         noticeCenterX = box[0] + box[2] / 2f
         noticeCenterY = box[1] + box[3] / 2f
-        noticeIcon = cgmNoticeIcon(context, icon).apply { tag = "original-alarm-artwork" }
+        val isGlucoseAlarm =
+            when (artwork) {
+                CgmAlarmArtwork.HIGH, CgmAlarmArtwork.LOW, CgmAlarmArtwork.LOW_SOON, CgmAlarmArtwork.RAPID_RISE, CgmAlarmArtwork.RAPID_FALL -> true
+                else -> false
+            }
+        noticeIcon = cgmNoticeIcon(context, icon, tint = glucoseColor.takeIf { isGlucoseAlarm }).apply { tag = "original-alarm-artwork" }
         addView(noticeIcon)
         when (artwork) {
             CgmAlarmArtwork.HIGH, CgmAlarmArtwork.LOW, CgmAlarmArtwork.LOW_SOON, CgmAlarmArtwork.RAPID_RISE, CgmAlarmArtwork.RAPID_FALL -> {
@@ -209,7 +214,8 @@ internal class CgmAlarmFullBleedView(
                             )
                         val outline = trendStyle?.outlineThicknessDp ?: 0f
                         if (outline > 0f) listOf(-outline to 0f, outline to 0f, 0f to -outline, 0f to outline).forEach { (x, y) -> arrow(trendStyle!!.outlineColor, x, y) }
-                        arrow(trendStyle?.fillColor ?: Color.WHITE)
+                        val fillAlpha = Color.alpha(trendStyle?.fillColor ?: Color.WHITE)
+                        arrow(androidx.core.graphics.ColorUtils.setAlphaComponent(glucoseColor, Color.alpha(glucoseColor) * fillAlpha / 255))
                     }
                 }
                 text("mg/dL", 100f, 284.8f, 250f, 36f, CgmAlarmDesignTokens.SECONDARY, false)
@@ -221,11 +227,10 @@ internal class CgmAlarmFullBleedView(
                         CgmAlarmArtwork.RAPID_FALL -> "Schnell fallend"
                         else -> "Bald Tief"
                     }
-                val titleColor = if (high) CgmAlarmDesignTokens.HIGH else CgmAlarmDesignTokens.LOW
                 if (longTitle) {
-                    text(title, 70f, 369.4f, 310f, 50f, titleColor, true)
+                    text(title, 70f, 369.4f, 310f, 50f, glucoseColor, true)
                 } else {
-                    text(title, 35f, 369.4f, 380f, 64f, titleColor, true)
+                    text(title, 35f, 369.4f, 380f, 64f, glucoseColor, true)
                 }
             }
             CgmAlarmArtwork.TECHNICAL_WARNING -> {
