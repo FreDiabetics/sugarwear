@@ -42,6 +42,10 @@ Quellabgleich mit xDrip+ `cb3a3a8`. `EGlucoseRxMessage2` liest aus dem G7-Live-P
 
 Die in xDrip+ ausgewertete Antwort enthält Statusdaten und eine Prüfsumme, aber weder Messzeit noch Auftragskennung. Im aktuellen SugarWear-Collector werden im Glukosepfad andere Antworttypen übersprungen und die GATT-Verbindung kehrt nach dem Live-Paket und optionalem Backfill zurück. Ein Schreibpfad braucht deshalb einen eigenen Empfangsschritt auf der authentifizierten Verbindung. Für einen ersten Versuch ist genau ein Kalibrierungsauftrag pro Verbindungsgeneration vorgesehen. Der Auftrag muss vor dem Schreiben gebunden sein, damit eine frühe Antwort nicht verloren geht. Eine nach Abbruch eintreffende Antwort bleibt ohne Zuordnung.
 
+Der Debug-Pfad übernimmt genau einen bestätigten Auftrag nach einem Live-Paket der ausgewählten Sitzung und vor dem Backfill. Das Antwortfenster gehört zur laufenden GATT-Verbindung. Nur ein Paket der Control-Characteristic mit passendem Antwortformat und gültiger Prüfsumme kann das Ergebnis bestimmen. Ein unklarer Schreibfehler führt zu „Ergebnis unklar“. Offene Aufträge werden nach Prozessverlust nicht erneut gesendet. Beim ersten Gerätelauf wurde der Schreibvorgang bestätigt. Die Verwendung des Messwerts blieb offen.
+
+Nach bestätigtem GATT-Schreiben meldet der Dialog ohne auswertbaren Ergebniscode „An den G7 gesendet. Verwendung unbestätigt.“ Die in xDrip+-G7-Logs beobachteten vier Byte langen Pakete mit Präfix `0x34` werden im Antwortfenster als Diagnose aufgezeichnet. Ihre Felder erhalten bis zum Gerätenachweis keine Aussage über Annahme oder Ablehnung. [xDrip+-G7-Logs](https://github.com/NightscoutFoundation/xDrip/discussions/4160)
+
 | Fall | Nachweis |
 | --- | --- |
 | Einzelner Schreibversuch auf freigegebenem Testaufbau | Protokoll trennt Auftragsstart, GATT-Schreibstatus und validierte Sensorantwort. Ein GATT-Erfolg oder ein allgemeiner Status im Glukosepaket reicht als Annahmebeleg nicht aus. |

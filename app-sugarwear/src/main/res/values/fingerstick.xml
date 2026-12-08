@@ -1,4 +1,9 @@
 <resources>
+    <string name="fingerstick_entry_title">Blutzucker</string>
+    <string name="fingerstick_keypad_accept">Messwert übernehmen</string>
+    <string name="fingerstick_keypad_delete">Letzte Ziffer löschen</string>
+    <string name="fingerstick_keypad_decimal">Dezimalpunkt</string>
+    <string name="fingerstick_keypad_placeholder">BZ-Wert eingeben</string>
     <string name="fingerstick_log">Blutzucker protokollieren</string>
     <string name="fingerstick_value">Gemessener Blutzucker</string>
     <string name="fingerstick_save">Eintrag speichern</string>
@@ -18,6 +23,8 @@
     <string name="fingerstick_delete_confirm">BZ-Messung löschen?</string>
     <string name="fingerstick_row">%1$s %2$s\n%3$s</string>
     <string name="fingerstick_date">Messdatum</string>
+    <string name="fingerstick_date_value">Datum %1$s</string>
+    <string name="fingerstick_current_time">Jetzt</string>
     <string name="fingerstick_now">Messzeit auswählen · Jetzt</string>
     <string name="fingerstick_use_now">Jetzt verwenden</string>
     <string name="fingerstick_future">Die Messzeit liegt in der Zukunft.</string>
@@ -34,6 +41,21 @@
     <string name="fingerstick_calibration_accepted">Simulation · Kalibrierung angenommen</string>
     <string name="fingerstick_calibration_rejected">Simulation · Kalibrierung abgelehnt</string>
     <string name="fingerstick_calibration_unknown">Simulation · Ergebnis unklar</string>
+    <string name="fingerstick_calibration_native">G7 kalibrieren · Debug</string>
+    <string name="fingerstick_calibration_use">Zur Kalibrierung verwenden</string>
+    <string name="fingerstick_calibration_locked">Kalibrierung vorübergehend gesperrt.</string>
+    <string name="fingerstick_calibration_failure">Kalibrierung fehlgeschlagen</string>
+    <string name="fingerstick_calibration_retry_later">Bitte warten Sie 1 h, bis Sie erneut kalibrieren.</string>
+    <string name="fingerstick_calibration_native_confirm">%1$d mg/dl · %2$s\nDiesen Messwert bei der nächsten Verbindung an den G7 senden?</string>
+    <string name="fingerstick_calibration_native_send">An G7 senden</string>
+    <string name="fingerstick_calibration_native_waiting">Warte auf den G7 …</string>
+    <string name="fingerstick_calibration_native_accepted">G7 hat den Auftrag angenommen.</string>
+    <string name="fingerstick_calibration_native_rejected">G7 hat den Auftrag abgelehnt.</string>
+    <string name="fingerstick_calibration_native_second">G7 meldet, dass eine weitere Messung erforderlich ist.</string>
+    <string name="fingerstick_calibration_native_duplicate">G7 meldet einen doppelten Auftrag.</string>
+    <string name="fingerstick_calibration_native_unknown">Kalibrierungsergebnis unklar.</string>
+    <string name="fingerstick_calibration_native_sent_unconfirmed">An den G7 gesendet. Verwendung unbestätigt.</string>
+    <string name="fingerstick_calibration_native_not_sent">Kalibrierungsauftrag wurde nicht gesendet.</string>
     <style name="FingerstickPickerTheme" parent="android:style/Theme.Material">
         <item name="android:datePickerStyle">@style/FingerstickDatePicker</item>
         <item name="android:timePickerStyle">@style/FingerstickTimePicker</item>

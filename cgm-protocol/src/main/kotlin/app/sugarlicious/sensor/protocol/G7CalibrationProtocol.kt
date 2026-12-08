@@ -8,6 +8,7 @@ object G7CalibrationProtocol {
     private const val REPLY_OPCODE: Byte = 0x35
     private const val REQUEST_BYTES = 9
     private const val REPLY_BYTES = 5
+    private const val SHORT_G7_RESPONSE_BYTES = 4
     private const val CRC_BYTES = 2
     private const val CRC_POLYNOMIAL = 0x1021
     private const val MAX_SENSOR_SECONDS = 0xffff_fffeL
@@ -43,6 +44,10 @@ object G7CalibrationProtocol {
         if (actualCrc != checksum(packet)) return null
         return Reply(packet[1].toInt() and 0xff, packet[2].toInt() and 0xff)
     }
+
+    fun isShortG7Response(packet: ByteArray): Boolean = packet.size == SHORT_G7_RESPONSE_BYTES && packet[0] == REQUEST_OPCODE
+
+    fun hasLegacyReplyOpcode(packet: ByteArray): Boolean = packet.firstOrNull() == REPLY_OPCODE
 
     private fun checksum(packet: ByteArray): Int {
         var crc = 0

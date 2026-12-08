@@ -10,11 +10,13 @@ import app.sugarlicious.model.RelativeGraphTimeAxis
 import app.sugarlicious.sensor.protocol.CgmReading
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal data class FingerstickDraft(
     val value: String = "",
@@ -40,6 +42,8 @@ internal data class FingerstickUiState(
     val prompt: FingerstickPrompt? = null,
     val calibrationSimulationAvailable: Boolean = false,
     val calibrationResult: G7CalibrationSimulation.Result? = null,
+    val nativeCalibrationResult: G7CalibrationCollector.Result? = null,
+    val nativeCalibrationLocked: Boolean = false,
 )
 
 internal sealed interface FingerstickPrompt {
@@ -49,6 +53,11 @@ internal sealed interface FingerstickPrompt {
 
     data class CalibrationPending(
         val attempt: G7CalibrationSimulation.Attempt,
+    ) : FingerstickPrompt
+
+    data class NativeCalibration(
+        val measurement: G7CalibrationMeasurement,
+        val target: G7CalibrationCollector.Target,
     ) : FingerstickPrompt
 
     data class Date(
@@ -92,10 +101,15 @@ internal class FingerstickModel(
                 restoredDraft(),
                 calibrationSimulationAvailable = calibrationSimulation != null && savedState.get<String>("editId") == null,
                 calibrationResult = calibrationSimulation?.result,
+                nativeCalibrationResult =
+                    savedState.get<String>(NATIVE_CALIBRATION_RESULT)?.let(G7CalibrationCollector.Result::valueOf)?.let {
+                        if (it == G7CalibrationCollector.Result.WAITING) G7CalibrationCollector.Result.UNKNOWN else it
+                    },
             ),
         )
     val uiState = mutableUiState.asStateFlow()
     private var historyJob: Job? = null
+    private var calibrationLockJob: Job? = null
 
     enum class Status { READY, SAVING, SAVED, INVALID, FUTURE, ERROR, CALIBRATION_INVALID }
 
@@ -105,6 +119,35 @@ internal class FingerstickModel(
         savedState["editId"] = editId
         mutableUiState.update { it.copy(calibrationSimulationAvailable = calibrationSimulation != null && editId == null) }
         updateDraft(draft)
+    }
+
+    fun refreshNativeCalibrationLock() {
+        calibrationLockJob?.cancel()
+        calibrationLockJob =
+            viewModelScope.launch {
+                val remaining =
+                    withContext(Dispatchers.IO) {
+                        val app = getApplication<Application>()
+                        val target = CgmSensorStateStore(app).calibrationTarget()
+                        target?.let { G7CalibrationStateStore(app).lockRemaining(it) } ?: 0L
+                    }
+                mutableUiState.update { it.copy(nativeCalibrationLocked = remaining > 0) }
+                if (remaining > 0) {
+                    delay(remaining)
+                    mutableUiState.update { it.copy(nativeCalibrationLocked = false) }
+                }
+            }
+    }
+
+    fun unlockNativeCalibration() {
+        if (!uiState.value.calibrationSimulationAvailable) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val app = getApplication<Application>()
+                CgmSensorStateStore(app).calibrationTarget()?.let { G7CalibrationStateStore(app).unlock(it) }
+            }
+            refreshNativeCalibrationLock()
+        }
     }
 
     private fun restoredDraft() =
@@ -131,6 +174,8 @@ internal class FingerstickModel(
     fun useCurrentTime() = updateDraft(uiState.value.draft.copy(measuredAt = null))
 
     fun requestDate() = showPrompt(FingerstickPrompt.Date(uiState.value.draft.measuredAt ?: System.currentTimeMillis()))
+
+    fun requestTime() = showPrompt(FingerstickPrompt.Time(uiState.value.draft.measuredAt ?: System.currentTimeMillis()))
 
     fun selectDate(date: Long) = showPrompt(FingerstickPrompt.Time(date))
 
@@ -165,6 +210,58 @@ internal class FingerstickModel(
         } else {
             mutableUiState.update { it.copy(prompt = FingerstickPrompt.Calibration(measurement), status = Status.READY) }
         }
+    }
+
+    fun requestNativeCalibration() {
+        val current = uiState.value
+        if (!current.calibrationSimulationAvailable || current.prompt != null || current.status in setOf(Status.SAVING, Status.SAVED)) return
+        if (current.nativeCalibrationResult == G7CalibrationCollector.Result.WAITING) return
+        val measurement = G7CalibrationMeasurement.from(current.draft, System.currentTimeMillis())
+        if (measurement == null) {
+            setStatus(Status.CALIBRATION_INVALID)
+            return
+        }
+        viewModelScope.launch {
+            val target = withContext(Dispatchers.IO) { CgmSensorStateStore(getApplication<Application>()).calibrationTarget() }
+            if (uiState.value != current) return@launch
+            if (target == null) {
+                setNativeCalibrationResult(G7CalibrationCollector.Result.NOT_SENT)
+            } else {
+                mutableUiState.update { it.copy(prompt = FingerstickPrompt.NativeCalibration(measurement, target), status = Status.READY) }
+            }
+        }
+    }
+
+    fun confirmNativeCalibration() {
+        val prompt = uiState.value.prompt as? FingerstickPrompt.NativeCalibration ?: return
+        dismissPrompt()
+        val remaining = NATIVE_MEASUREMENT_MAX_AGE_MS - (System.currentTimeMillis() - prompt.measurement.measuredAt)
+        if (remaining !in 1..NATIVE_MEASUREMENT_MAX_AGE_MS) {
+            setStatus(Status.CALIBRATION_INVALID)
+            return
+        }
+        val collector = G7CalibrationCollector.instance
+        val request = collector.submit(prompt.target, prompt.measurement)
+        if (request == null) {
+            setNativeCalibrationResult(G7CalibrationCollector.Result.NOT_SENT)
+            return
+        }
+        setNativeCalibrationResult(G7CalibrationCollector.Result.WAITING)
+        viewModelScope.launch {
+            try {
+                withTimeoutOrNull(remaining) { request.result.await() }
+                collector.cancelIfPending(request)
+                setNativeCalibrationResult(request.result.await())
+                refreshNativeCalibrationLock()
+            } finally {
+                collector.cancelIfPending(request)
+            }
+        }
+    }
+
+    private fun setNativeCalibrationResult(result: G7CalibrationCollector.Result) {
+        savedState[NATIVE_CALIBRATION_RESULT] = result.name
+        mutableUiState.update { it.copy(nativeCalibrationResult = result) }
     }
 
     fun confirmCalibrationSimulation() {
@@ -285,6 +382,8 @@ internal class FingerstickModel(
         }
 
     private companion object {
+        const val NATIVE_MEASUREMENT_MAX_AGE_MS = 5 * 60_000L
+        const val NATIVE_CALIBRATION_RESULT = "nativeCalibrationResult"
         const val HISTORICAL_GRAPH_HOURS = 3
     }
 }

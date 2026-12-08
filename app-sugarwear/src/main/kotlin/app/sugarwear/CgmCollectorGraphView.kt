@@ -2,6 +2,7 @@ package app.sugarwear
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Outline
@@ -39,6 +40,18 @@ internal class CgmCollectorGraphView
         private val directSettings by lazy { CgmDirectToWatchSettingsStore(context) }
         private val appearanceStore by lazy { CgmAppearanceStore(context) }
         private var bloodGlucoseMarkers = emptyList<GraphBloodGlucoseMarker>()
+        private val calibrationState by lazy { G7CalibrationStateStore(context) }
+        private val calibrationPreferences by lazy { context.getSharedPreferences(G7_CALIBRATION_STATE_PREFERENCES, Context.MODE_PRIVATE) }
+        private var outlineReading: CgmReading? = null
+        private val calibrationListener =
+            SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+                val input = boundInput
+                val suppress = calibrationState.hideOutline(outlineReading)
+                if (input != null && input.style.suppressCurrentDotOutline != suppress) {
+                    boundInput = input.copy(style = input.style.copy(suppressCurrentDotOutline = suppress))
+                    invalidate()
+                }
+            }
 
         fun setFingersticks(entries: List<FingerstickEntry>) {
             bloodGlucoseMarkers =
@@ -85,6 +98,16 @@ internal class CgmCollectorGraphView
             invalidateOutline()
         }
 
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            calibrationPreferences.registerOnSharedPreferenceChangeListener(calibrationListener)
+        }
+
+        override fun onDetachedFromWindow() {
+            calibrationPreferences.unregisterOnSharedPreferenceChangeListener(calibrationListener)
+            super.onDetachedFromWindow()
+        }
+
         fun bind(
             readings: List<CgmReading>,
             palette: CgmAppearancePalette,
@@ -107,6 +130,14 @@ internal class CgmCollectorGraphView
                         veryHighMgDl = maxOf(defaults.veryHighMgDl, high + 1),
                     ).takeIf { it.isValid } ?: defaults
             val cornerRadiusDp = directSettings.graphStyle().cornerRadiusDp
+            val latestLive =
+                readings
+                    .asSequence()
+                    .filter { it.origin == app.sugarlicious.sensor.protocol.CgmReadingOrigin.LIVE }
+                    .maxByOrNull { it.receivedAtEpochMs }
+            outlineReading = latestLive.takeUnless { historical }
+            val graphStyle = appearanceStore.inAppGraphStyle()
+            val hideCurrentOutline = calibrationState.hideOutline(outlineReading)
             val input =
                 cgmSharedGraphInput(
                     readings,
@@ -114,7 +145,7 @@ internal class CgmCollectorGraphView
                     directSettings,
                     graphHours,
                     now,
-                    styleOverride = appearanceStore.inAppGraphStyle(),
+                    styleOverride = graphStyle.copy(suppressCurrentDotOutline = hideCurrentOutline),
                     activeIdentity = activeHistoryIdentity?.let { CgmGraphSensorIdentity(DataSourceId.DEXCOM_G7_WATCH, it.first, it.second) },
                 ).copy(
                     compactLowRange = true,

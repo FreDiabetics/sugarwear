@@ -14,6 +14,22 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CgmPairingViewModelTest {
+    @Test fun `external detach clears old pairing and waits for explicit connect`() =
+        runTest {
+            val vm = SensorConnectionViewModel(Commands(), scope = backgroundScope)
+            vm.open(CgmPairingScreenStep.CONNECTING)
+            vm.editCode("0123")
+            vm.requestOpen()
+
+            vm.resetAfterExternalUnlink()
+            vm.sensorChanged(CgmPersistedState())
+            assertEquals(CgmPairingUiState(), vm.state.value)
+
+            vm.requestOpen()
+            vm.sensorChanged(CgmPersistedState())
+            assertEquals(CgmPairingScreenStep.ENTER_CODE, vm.state.value.step)
+        }
+
     @Test fun `failed code correction never presents a fresh search as detached`() =
         runTest {
             val commands =

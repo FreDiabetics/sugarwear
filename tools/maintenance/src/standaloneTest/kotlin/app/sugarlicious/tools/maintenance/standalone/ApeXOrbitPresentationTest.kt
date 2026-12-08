@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 class ApeXOrbitPresentationTest {
     private val watchfaces = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces")
 
-    @Test fun `native hands have a small shadow except in the ApeX normal palette`() {
+    @Test fun `all interactive handsets have a small shadow regardless of complication colours`() {
         for (face in listOf("apex", "orbit")) {
             val document = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
             val styles =
@@ -33,14 +33,36 @@ class ApeXOrbitPresentationTest {
                 val siblings = style.children()
                 assertEquals(siblings.indexOf(primary) - 1, siblings.indexOf(shadow), style.attr("name"))
                 assertEquals("0", shadow.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
-                val shadowVisibility = shadow.one("Transform[@target='alpha']")?.attr("value")
-                val expectedVisibility = if (face == "apex") "[CONFIGURATION.complicationColorStyle] == \"normal\" ? 0 : 255" else null
-                assertEquals(expectedVisibility, shadowVisibility, style.attr("name"))
+                assertNull(shadow.one("Transform[@target='alpha']"), style.attr("name"))
                 val shadowClock = shadow.need("AnalogClock")
                 assertEquals(listOf("HourHand", "MinuteHand"), shadowClock.children().map { it.tagName })
-                assertEquals(primary.children().map { it.attr("resource") }, shadowClock.children().map { it.attr("resource") })
-                assertTrue(shadowClock.attr("x").toInt() in 1..3 && shadowClock.attr("y").toInt() in 1..3)
-                assertTrue(shadowClock.children().all { it.attr("tintColor").matches(Regex("#[0-6][0-9A-F]000000")) })
+                assertEquals(primary.children().map { it.attr("resource") + "_shadow" }, shadowClock.children().map { it.attr("resource") })
+                assertEquals(primary.attr("x").toInt() + 2, shadowClock.attr("x").toInt())
+                assertEquals(primary.attr("y").toInt() + 4, shadowClock.attr("y").toInt())
+                val geometry = listOf("x", "y", "width", "height", "pivotX", "pivotY", "angle")
+                for ((hand, shadowHand) in primary.children().zip(shadowClock.children())) {
+                    for (attribute in geometry) assertEquals(hand.attr(attribute), shadowHand.attr(attribute), "${style.attr("name")} $attribute")
+                }
+                assertTrue(shadowClock.children().all { it.attr("tintColor") == "#FF000000" })
+            }
+        }
+    }
+
+    @Test fun `seconds shadows follow the same enabled style and movement`() {
+        for ((face, count) in mapOf("apex" to 12, "orbit" to 24)) {
+            val root = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
+            val styles = root.all("Scene//Group[AnalogClock[SecondHand] and not(@name='native-second-hand-shadow')]")
+            assertEquals(count, styles.size, face)
+            for (style in styles) {
+                val clock = style.need("AnalogClock[SecondHand]")
+                val shadow = style.need("Group[@name='native-second-hand-shadow']")
+                assertEquals(style.children().indexOf(clock) - 1, style.children().indexOf(shadow))
+                assertEquals("0", shadow.need("Variant[@mode='AMBIENT']").attr("value"))
+                val hand = clock.need("SecondHand")
+                val shadowHand = shadow.need("AnalogClock/SecondHand")
+                assertEquals(hand.attr("resource") + "_shadow", shadowHand.attr("resource"))
+                assertEquals(hand.children().map { it.tagName }, shadowHand.children().map { it.tagName })
+                assertEquals(clock.children().map { it.tagName }, shadow.need("AnalogClock").children().map { it.tagName })
             }
         }
     }

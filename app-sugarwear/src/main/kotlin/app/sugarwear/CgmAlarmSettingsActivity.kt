@@ -11,7 +11,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.viewModels
-import app.sugarlicious.uishared.SharedNumberEditor
 import java.util.Locale
 
 @dagger.hilt.android.AndroidEntryPoint
@@ -493,7 +492,7 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
         val minute = if (night) schedule.nightStartsMinute else schedule.dayStartsMinute
         val otherMinute = if (night) schedule.dayStartsMinute else schedule.nightStartsMinute
         val scrollY = scrollView.scrollY
-        SharedNumberEditor.showText(
+        SugarWearNumberEditor.showText(
             activity = this,
             title = "${profile.label} ab (HHMM)",
             current = timeLabel(minute).replace(":", ""),
@@ -546,7 +545,7 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
         onValue: (String) -> Unit,
     ) {
         val restoreScrollY = scrollView.scrollY
-        SharedNumberEditor.showText(
+        SugarWearNumberEditor.showText(
             activity = this,
             title = title,
             current = current,

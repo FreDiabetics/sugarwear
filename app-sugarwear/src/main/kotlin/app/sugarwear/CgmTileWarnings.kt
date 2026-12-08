@@ -35,32 +35,42 @@ internal fun cgmWearTileWarning(
     pill == CgmStatusPillState.NO_ACTIVE_SENSOR -> cgmSensorWarning(pill, hasValidReading)
     bluetoothOff -> "Bluetooth deaktiviert"
     alarm?.type == SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM -> "Sensorfehler"
+    alarm?.isCalibrationRejectedAlarm == true -> "Kalibrierung fehlgeschlagen\nBitte warten Sie 1 h, bis Sie erneut kalibrieren."
     alarm != null -> cgmAlarmTitle(alarm.type)
     pill == CgmStatusPillState.SENSOR_ERROR -> "Sensorfehler"
     state.lastError?.let { it.code != CGM_BLUETOOTH_OFF_CODE && shouldPostImmediateCollectorAlert(true, it, state.sessionState) } == true -> "Technisches Problem"
     else -> cgmSensorWarning(pill, hasValidReading)
 }
 
-private fun warningIcon(scope: ProtoLayoutScope, size: Float): Image =
+private fun warningIcon(scope: ProtoLayoutScope, size: Float, calibrationFailure: Boolean = false): Image =
     Image
         .Builder(scope)
-        .setImageResource(ImageResource.Builder().setAndroidResourceByResId(AndroidImageResourceByResId.Builder().setResourceId(app.sugarlicious.uishared.R.drawable.ic_alert).build()).build(), "sugarwear_sensor_warning")
-        .setWidth(dp(size))
+        .setImageResource(
+            ImageResource
+                .Builder()
+                .setAndroidResourceByResId(
+                    AndroidImageResourceByResId
+                        .Builder()
+                        .setResourceId(if (calibrationFailure) R.drawable.ic_calibrationdenied else app.sugarlicious.uishared.R.drawable.ic_alert)
+                        .build(),
+                ).build(),
+            if (calibrationFailure) "sugarwear_calibration_warning" else "sugarwear_sensor_warning",
+        ).setWidth(dp(size))
         .setHeight(dp(size))
         .build()
 
-internal fun glucoseTileWarning(scope: ProtoLayoutScope, message: String, widthDp: Float): LayoutElement =
+internal fun glucoseTileWarning(scope: ProtoLayoutScope, message: String, widthDp: Float, calibrationFailure: Boolean = false): LayoutElement =
     Column
         .Builder()
         .setWidth(dp(widthDp))
         .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
         .setModifiers(Modifiers.Builder().setSemantics(Semantics.Builder().setContentDescription(message).build()).build())
-        .addContent(warningIcon(scope, 36f))
+        .addContent(warningIcon(scope, 36f, calibrationFailure))
         .addContent(Spacer.Builder().setHeight(dp(12f)).build())
         .addContent(
             Text
                 .Builder()
-                .setText(message)
+                .setText(if (calibrationFailure) message.substringBefore('\n') else message)
                 .setMaxLines(3)
                 .setMultilineAlignment(LayoutElementBuilders.TEXT_ALIGN_CENTER)
                 .setFontStyle(
@@ -71,7 +81,25 @@ internal fun glucoseTileWarning(scope: ProtoLayoutScope, message: String, widthD
                         .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
                         .build(),
                 ).build(),
-        ).build()
+        ).apply {
+            if (calibrationFailure) {
+                addContent(Spacer.Builder().setHeight(dp(4f)).build())
+                addContent(
+                    Text
+                        .Builder()
+                        .setText(message.substringAfter('\n'))
+                        .setMaxLines(3)
+                        .setMultilineAlignment(LayoutElementBuilders.TEXT_ALIGN_CENTER)
+                        .setFontStyle(
+                            FontStyle
+                                .Builder()
+                                .setSize(sp(12f))
+                                .setColor(argb(Color.WHITE))
+                                .build(),
+                        ).build(),
+                )
+            }
+        }.build()
 
 /** The icon center lies on the upper-right 45 degree radius, with a circular-display safe margin. */
 internal fun graphTileWarning(scope: ProtoLayoutScope, message: String, widthDp: Float, heightDp: Float): LayoutElement {

@@ -432,13 +432,22 @@ internal object CgmAlarmCoordinator {
                     (previous.alarms.any { it.isBluetoothOffAlarm } &&
                         runCatching { context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.isEnabled == false }.getOrDefault(false)))
         )
-        val activeError = when {
-            activeSensor != null && !stateStore.collectorEnabled -> null
-            isBluetoothOff -> CgmCollectorError(CGM_BLUETOOTH_OFF_CODE, false, nowEpochMs, "Bluetooth ist ausgeschaltet")
-            else -> (technicalError ?: stateStore.lastError)
-                ?.takeIf { it.code != CGM_BLUETOOTH_OFF_CODE && shouldPostImmediateCollectorAlert(true, it, stateStore.sessionState) }
-                ?.copy(recoverable = false)
-        }
+        val activeError =
+            when {
+                activeSensor != null && !stateStore.collectorEnabled -> null
+                isBluetoothOff -> CgmCollectorError(CGM_BLUETOOTH_OFF_CODE, false, nowEpochMs, "Bluetooth ist ausgeschaltet")
+                else -> {
+                    val collectorError =
+                        (technicalError ?: stateStore.lastError)
+                            ?.takeIf {
+                                it.code == G7_CALIBRATION_REJECTED_CODE ||
+                                    (it.code != CGM_BLUETOOTH_OFF_CODE && shouldPostImmediateCollectorAlert(true, it, stateStore.sessionState))
+                            }?.copy(recoverable = false)
+                    collectorError ?: CgmSensorStateStore(context).calibrationTarget()?.let { target ->
+                        G7CalibrationStateStore(context).rejectionError(target, nowEpochMs, context.getString(R.string.fingerstick_calibration_failure))
+                    }
+                }
+            }
 
         val effectiveReading = reading
         val effectiveCurrentReading = currentReading
@@ -952,12 +961,18 @@ internal object CgmAlarmNotifier {
             when {
                 alarm.type.isSensorLifetime -> requireNotNull(alarm.type.lifetimeDescription)
                 alarm.isBluetoothOffAlarm -> "Bitte Bluetooth einschalten."
+                alarm.isCalibrationRejectedAlarm -> context.getString(R.string.fingerstick_calibration_retry_later)
                 alarm.type == SugarWearAlarmType.TECHNICAL_WARNING -> "Bitte den Systemstatus prüfen."
                 glucose != null -> "$glucose mg/dL $arrow".trimEnd()
                 else -> cgmAlarmTitle(alarm.type)
             }
         val alarmColor = color(context, alarm.type)
-        val alarmTitle = if (alarm.isBluetoothOffAlarm) "Bluetooth aus" else cgmAlarmHeadline(alarm.type)
+        val alarmTitle =
+            when {
+                alarm.isCalibrationRejectedAlarm -> context.getString(R.string.fingerstick_calibration_failure)
+                alarm.isBluetoothOffAlarm -> "Bluetooth aus"
+                else -> cgmAlarmHeadline(alarm.type)
+            }
         val nowBarTitle =
             if (alarm.isBluetoothOffAlarm) "Bluetooth aus" else when (alarm.type) {
                 SugarWearAlarmType.LOW, SugarWearAlarmType.URGENT_LOW -> "Tief"
@@ -969,8 +984,13 @@ internal object CgmAlarmNotifier {
         val builder =
             NotificationCompat
                 .Builder(context, channelId)
-                .setSmallIcon(if (alarm.type == SugarWearAlarmType.SENSOR_END_24H) R.drawable.ic_sensorend else R.drawable.ic_cgm_notification)
-                .setColor(alarmColor)
+                .setSmallIcon(
+                    when {
+                        alarm.isCalibrationRejectedAlarm -> R.drawable.ic_calibrationdenied
+                        alarm.type == SugarWearAlarmType.SENSOR_END_24H -> R.drawable.ic_sensorend
+                        else -> R.drawable.ic_cgm_notification
+                    },
+                ).setColor(alarmColor)
                 .setContentTitle(alarmTitle)
                 .setContentText(if (alarm.type.isSensorLifetime) body else audioAwareBody(context, body, settings))
                 .setContentIntent(open)

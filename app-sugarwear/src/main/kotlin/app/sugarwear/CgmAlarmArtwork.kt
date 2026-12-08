@@ -74,6 +74,7 @@ internal class CgmAlarmFullBleedView(
     titleOverride: String? = null,
     frozenGlucoseMgDl: Double? = null,
     frozenTrend: app.sugarlicious.model.Trend? = null,
+    calibrationFailure: Boolean = false,
 ) : ViewGroup(context) {
     private data class Placement(
         val child: View,
@@ -95,15 +96,19 @@ internal class CgmAlarmFullBleedView(
     init {
         setBackgroundColor(if (mode == CgmAlarmContentMode.FULL_BLEED) Color.BLACK else Color.TRANSPARENT)
         val icon =
-            when (artwork) {
-                CgmAlarmArtwork.HIGH, CgmAlarmArtwork.RAPID_RISE -> R.drawable.ic_artwork_high
-                CgmAlarmArtwork.LOW, CgmAlarmArtwork.RAPID_FALL -> R.drawable.ic_artwork_low
-                CgmAlarmArtwork.LOW_SOON -> R.drawable.ic_artwork_low_soon
-                CgmAlarmArtwork.SENSOR_ERROR -> R.drawable.ic_artwork_sensor_error
-                CgmAlarmArtwork.TECHNICAL_WARNING -> R.drawable.ic_artwork_low
-                CgmAlarmArtwork.SIGNAL_LOSS -> R.drawable.ic_status_signal_loss
-                CgmAlarmArtwork.BLUETOOTH -> R.drawable.ic_artwork_bluetooth
-                CgmAlarmArtwork.PAUSED -> R.drawable.ic_status_paused
+            if (calibrationFailure) {
+                R.drawable.ic_calibrationdenied
+            } else {
+                when (artwork) {
+                    CgmAlarmArtwork.HIGH, CgmAlarmArtwork.RAPID_RISE -> R.drawable.ic_artwork_high
+                    CgmAlarmArtwork.LOW, CgmAlarmArtwork.RAPID_FALL -> R.drawable.ic_artwork_low
+                    CgmAlarmArtwork.LOW_SOON -> R.drawable.ic_artwork_low_soon
+                    CgmAlarmArtwork.SENSOR_ERROR -> R.drawable.ic_artwork_sensor_error
+                    CgmAlarmArtwork.TECHNICAL_WARNING -> R.drawable.ic_artwork_low
+                    CgmAlarmArtwork.SIGNAL_LOSS -> R.drawable.ic_status_signal_loss
+                    CgmAlarmArtwork.BLUETOOTH -> R.drawable.ic_artwork_bluetooth
+                    CgmAlarmArtwork.PAUSED -> R.drawable.ic_status_paused
+                }
             }
         val box =
             when (artwork) {
@@ -224,9 +229,12 @@ internal class CgmAlarmFullBleedView(
                 }
             }
             CgmAlarmArtwork.TECHNICAL_WARNING -> {
-                val lines = (titleOverride ?: "Technisches Problem").split(" ", limit = 2)
-                text(lines.first(), 20f, 247.2f, 410f, 60f, CgmAlarmDesignTokens.LOW, true)
-                text(lines.getOrElse(1) { "" }, 40f, 307.2f, 370f, 60f, CgmAlarmDesignTokens.LOW, true)
+                val title = if (calibrationFailure) context.getString(R.string.fingerstick_calibration_failure) else titleOverride ?: "Technisches Problem"
+                val lines = title.split(" ", limit = 2)
+                val top = if (calibrationFailure) 207f else 247.2f
+                text(lines.first(), 20f, top, 410f, 60f, CgmAlarmDesignTokens.LOW, true)
+                text(lines.getOrElse(1) { "" }, 40f, top + 60f, 370f, 60f, CgmAlarmDesignTokens.LOW, true)
+                if (calibrationFailure) description(listOf("Bitte warten Sie 1 h,", "bis Sie erneut kalibrieren."), 320f)
             }
             CgmAlarmArtwork.SENSOR_ERROR -> {
                 text(titleOverride ?: "Sensorfehler", 20f, 247.2f, 410f, 60f, CgmAlarmDesignTokens.LOW, true)

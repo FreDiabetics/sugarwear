@@ -19,7 +19,6 @@ import app.sugarlicious.model.GlucoseTrendSizing
 import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.protocol.WatchGraphColors
 import app.sugarlicious.uishared.SharedColorEditor
-import app.sugarlicious.uishared.SharedNumberEditor
 import kotlin.math.roundToInt
 
 @dagger.hilt.android.AndroidEntryPoint
@@ -461,7 +460,7 @@ class CgmDirectToWatchSettingsActivity : CgmSettingsHostActivity() {
                 ?.let { if (isHigh) current.copy(highMgDl = it) else current.copy(lowMgDl = it) }
                 ?.takeIf { it.isValid && it.lowMgDl >= 40.0 && it.veryHighMgDl <= 400.0 }
         }
-        SharedNumberEditor.showText(
+        SugarWearNumberEditor.showText(
             activity = this,
             title = "Zielbereich · $title",
             current = shown,
@@ -503,7 +502,7 @@ class CgmDirectToWatchSettingsActivity : CgmSettingsHostActivity() {
         addView(value)
         value.setPadding(4.dp, 4.dp, 4.dp, 4.dp)
         value.setOnClickListener {
-            SharedNumberEditor.show(this@CgmDirectToWatchSettingsActivity, title, selectedValue, min, max) { selected ->
+            SugarWearNumberEditor.show(this@CgmDirectToWatchSettingsActivity, title, selectedValue, min, max) { selected ->
                 selectedValue = selected
                 save(selected)
                 render()

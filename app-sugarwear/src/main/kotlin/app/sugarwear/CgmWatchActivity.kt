@@ -230,6 +230,7 @@ class CgmWatchActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(EXTRA_SENSOR_UNLINKED, false) == true) {
             intent.removeExtra(EXTRA_SENSOR_UNLINKED)
             stopRequested = false
+            pairingModel.resetAfterExternalUnlink()
         }
         if (intent?.getBooleanExtra(EXTRA_OPEN_PAIRING, false) == true) {
             intent.removeExtra(EXTRA_OPEN_PAIRING)
@@ -480,7 +481,7 @@ class CgmWatchActivity : ComponentActivity() {
                     contentDescription = "Vierstelliger G7 Verbindungscode"
                     showSoftInputOnFocus = false
                     setOnClickListener {
-                        app.sugarlicious.uishared.SharedNumberEditor.showText(
+                        SugarWearNumberEditor.showText(
                             activity = this@CgmWatchActivity,
                             title = "Sensorcode",
                             current = text?.toString().orEmpty(),
@@ -629,6 +630,7 @@ class CgmWatchActivity : ComponentActivity() {
             frozenGlucoseMgDl = trigger,
             frozenTrend = alarm.triggerTrend?.let { name -> Trend.entries.firstOrNull { it.name == name } },
             titleOverride = if (alarm.isBluetoothOffAlarm) "Bluetooth aus" else if (alarm.type == SugarWearAlarmType.TECHNICAL_WARNING) cgmAlarmHeadline(alarm.type) else null,
+            calibrationFailure = alarm.isCalibrationRejectedAlarm,
             onAcknowledge = {
                 CgmAlarmCoordinator.acknowledgeEpisode(this, alarm)
                 overviewModel.retry()

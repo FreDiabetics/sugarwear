@@ -25,7 +25,7 @@ internal fun generateSugarWearEditor(root: Path) {
     for (module in listOf("vigil", "apex", "orbit")) {
         val source = root.resolve("watchfaces/$module/src/main/res/raw/watchface.xml")
         val face = parseXml(source, preserveLayout = true)
-        configureSugarWearHandSelection(face, module)
+        configureSugarWearHandSelection(face, module, source.parent.parent.resolve("drawable-nodpi"))
         if (module == "apex") {
             completeApexOuterIndices(face)
             completeApexMinuteDots(face)

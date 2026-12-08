@@ -570,7 +570,7 @@ class CgmSystemStatusActivity : CgmSettingsHostActivity() {
                 ),
             )
             target.addView(
-                pill("Entkopplung erneut versuchen", palette) {
+                pill("Trennen erneut versuchen", palette) {
                     showSensorReleaseConfirmation(detach = true)
                 },
                 buttonParams(),
@@ -601,63 +601,51 @@ class CgmSystemStatusActivity : CgmSettingsHostActivity() {
 
     private fun showSensorReleaseConfirmation(detach: Boolean = false) {
         if (bondRepairInFlight || unlinkInFlight) return
+        if (detach) {
+            showCgmSettingsDialog(
+                title = "Sensor vollständig trennen?",
+                message = "Der Empfang endet und die Sensorzuordnung auf dieser Uhr wird gelöscht. Die Messhistorie bleibt erhalten.",
+                cancel = "Abbrechen",
+                confirm = "Trennen",
+            ) { dialog ->
+                dialog.dismiss()
+                pairing.unlink()
+            }
+            return
+        }
+
         bondRepairInFlight = true
         lifecycleScope.launch {
             val controller = CgmBondRecoveryController(applicationContext)
             val candidate = controller.repairTarget()
-            val confirmedAddress = controller.currentRepairAddress()
-            if (candidate == null && !detach) {
-                showBondRepairResult("Keine eindeutige Bluetooth-Kopplung fÃ¼r den aktuellen G7 gefunden.")
+            if (candidate == null) {
+                showBondRepairResult("Keine eindeutige Bluetooth-Kopplung für den aktuellen G7 gefunden.")
                 return@launch
             }
             if (isFinishing || isDestroyed) return@launch
             var confirmed = false
             showCgmSettingsDialog(
-                title = if (detach) "Sensor vollstÃ¤ndig trennen?" else "FÃ¼r andere Uhr freigeben?",
-                message =
-                    if (detach) {
-                        "${candidate?.advertisedName ?: "G7"} entkoppeln und Setup lÃ¶schen? Messwerte und Sensorlaufzeit bleiben."
-                    } else {
-                        "${candidate?.advertisedName ?: "G7"} entkoppeln? Setup, Freigabe, Messwerte und Sensorlaufzeit bleiben."
-                    },
+                title = "Für andere Uhr freigeben?",
+                message = "${candidate.advertisedName} entkoppeln? Setup, Freigabe, Messwerte und Sensorlaufzeit bleiben.",
                 cancel = "Abbrechen",
-                confirm = if (detach) "Trennen" else "Freigeben",
+                confirm = "Freigeben",
                 onConfirm = { dialog ->
                     confirmed = true
                     dialog.dismiss()
-                    val perform = {
-                        lifecycleScope.launch {
-                            if (detach) {
-                                val result =
-                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                        unlinkCgmSensor(applicationContext, requireBondRemoval = true, confirmedAddress = confirmedAddress)
-                                    }
-                                showBondRepairResult(
-                                    if (result.detached) {
-                                        "Sensor von dieser Uhr getrennt. Messhistorie bleibt erhalten."
-                                    } else {
-                                        "Android konnte den Bond nicht entfernen. Die Sensorzuordnung bleibt erhalten."
-                                    },
-                                )
-                            } else if (candidate != null) {
+                    repairBondAccess.ensureForBondRepair(
+                        candidate.address,
+                        onReady = {
+                            lifecycleScope.launch {
                                 when (val result = controller.releaseForOtherWatch(candidate, userConfirmed = true)) {
                                     CgmRecoveryResult.ReleasedForOtherWatch ->
-                                        showBondRepairResult("Sensor freigegeben. Auf der anderen Uhr verbinden. FÃ¼r den RÃ¼ckwechsel hier â€žFortsetzenâ€œ wÃ¤hlen.")
+                                        showBondRepairResult("Sensor freigegeben. Auf der anderen Uhr verbinden. Für den Rückwechsel hier „Fortsetzen“ wählen.")
                                     is CgmRecoveryResult.Failed -> showBondRepairResult(result.reason)
                                     else -> showBondRepairResult("Android erlaubt SugarWear nicht, diese Kopplung zu entfernen.")
                                 }
                             }
-                        }
-                    }
-                    if (candidate == null) {
-                        perform()
-                    } else {
-                        repairBondAccess.ensureForBondRepair(
-                            candidate.address,
-                            onReady = { perform() },
-                            onFailure = { showBondRepairResult(it) },
-                        )
-                    }
+                        },
+                        onFailure = { showBondRepairResult(it) },
+                    )
                 },
             ).setOnDismissListener { if (!confirmed) bondRepairInFlight = false }
         }

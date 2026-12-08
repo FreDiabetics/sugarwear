@@ -170,7 +170,10 @@ class CgmGraphTileService : TileService() {
                 CgmStatusPillState.PAUSED, CgmStatusPillState.NO_ACTIVE_SENSOR -> palette.argb(CgmAppearanceRole.GLUCOSE_NO_SOURCE)
             }
         val contentSpec = cgmGraphTileContentSpec(device.screenWidthDp, device.screenHeightDp)
-        val effectiveGraphStyle = CgmAppearanceStore(this).tileGraphStyle(contentSpec.cornerRadiusDp)
+        val effectiveGraphStyle =
+            CgmAppearanceStore(this)
+                .tileGraphStyle(contentSpec.cornerRadiusDp)
+                .copy(suppressCurrentDotOutline = snapshot.graphStyle.suppressCurrentDotOutline)
         val graphWidth = contentSpec.widthDp
         val cardHeight = contentSpec.heightDp
         val graphHeight = contentSpec.heightDp
@@ -298,7 +301,7 @@ class CgmGraphTileService : TileService() {
             graphHours = hours,
             nowEpochMs = now,
             activeHistoryIdentity = state.sensor?.let { CgmHistoryIdentityStore(this).canonical(it.sensorId, it.sessionId ?: it.sensorId) },
-            graphStyle = appearance.tileGraphStyle(),
+            graphStyle = appearance.tileGraphStyle().copy(suppressCurrentDotOutline = G7CalibrationStateStore(this).hideOutline(state.lastReading)),
             maximumMgDl = settings.graphMaximumMgDl(),
             displayUnit = settings.glucoseUnit(),
             thresholds = settings.thresholds(),

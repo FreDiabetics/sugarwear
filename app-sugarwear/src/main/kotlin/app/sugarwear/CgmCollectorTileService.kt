@@ -349,8 +349,18 @@ class CgmCollectorTileService : TileService() {
                                 .setBottom(dp(square.innerPaddingDp))
                                 .build(),
                         ).build(),
-                ).addContent(if (warning != null) glucoseTileWarning(requestParams.scope, warning, square.sideDp - 2f * square.innerPaddingDp) else valueContent)
-                .build()
+                ).addContent(
+                    if (warning != null) {
+                        glucoseTileWarning(
+                            requestParams.scope,
+                            warning,
+                            square.sideDp - 2f * square.innerPaddingDp,
+                            calibrationFailure = warning.startsWith(getString(R.string.fingerstick_calibration_failure)),
+                        )
+                    } else {
+                        valueContent
+                    },
+                ).build()
 
         val header =
             Box

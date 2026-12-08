@@ -79,6 +79,7 @@ data class SharedWearCgmGraphStyle(
     val maximumScaleEnabled: Boolean = true,
     val scaleEndpointsEnabled: Boolean = false,
     val currentDotContourAtLiveEdge: Boolean = false,
+    val suppressCurrentDotOutline: Boolean = false,
     val timeHoursBold: Boolean = true,
     val timeAxisBottomInsetDp: Float? = null,
     val regularTypeface: android.graphics.Typeface? = null,
@@ -171,7 +172,7 @@ internal fun effectiveDotOutlineWidthDp(
     isCurrent: Boolean,
 ): Float? =
     if (isCurrent) {
-        style.currentDotOutlineWidthDp.coerceIn(0.25f, 3f)
+        style.currentDotOutlineWidthDp.coerceIn(0.25f, 3f).takeUnless { style.suppressCurrentDotOutline }
     } else if (style.dotOutlineEnabled && style.historicalDotOutlineEnabled) {
         style.historicalDotOutlineWidthDp.coerceIn(0.25f, 3f)
     } else {

@@ -53,6 +53,7 @@ class SharedWearCgmGraphRendererTest {
 
         assertEquals(null, effectiveDotOutlineWidthDp(style, isCurrent = false))
         assertEquals(2.2f, effectiveDotOutlineWidthDp(style, isCurrent = true))
+        assertEquals(null, effectiveDotOutlineWidthDp(style.copy(suppressCurrentDotOutline = true), isCurrent = true))
     }
 
     @Test

@@ -334,6 +334,13 @@ internal class SensorConnectionViewModel(
             }
     }
 
+    fun resetAfterExternalUnlink() {
+        openRequested = false
+        close()
+        latestSensor = CgmPersistedState()
+        mutableState.value = CgmPairingUiState()
+    }
+
     fun close() {
         ++generation
         editAfterUnlink = false

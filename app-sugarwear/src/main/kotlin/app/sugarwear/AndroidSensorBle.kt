@@ -21,12 +21,15 @@ import android.os.HandlerThread
 import android.os.SystemClock
 import androidx.core.util.size
 import app.sugarlicious.sensor.protocol.CgmAuthenticationSession
+import app.sugarlicious.sensor.protocol.CgmCollectorError
 import app.sugarlicious.sensor.protocol.CgmGattProfile
 import app.sugarlicious.sensor.protocol.CgmGlucosePacketParser
 import app.sugarlicious.sensor.protocol.CgmProtocolState
 import app.sugarlicious.sensor.protocol.CgmScanner
 import app.sugarlicious.sensor.protocol.CgmSensor
+import app.sugarlicious.sensor.protocol.CgmSensorState
 import app.sugarlicious.sensor.protocol.DirectConnectResult
+import app.sugarlicious.sensor.protocol.G7CalibrationProtocol
 import app.sugarlicious.sensor.protocol.SensorProtocolReading
 import app.sugarlicious.sensor.protocol.toCgm
 import kotlinx.coroutines.TimeoutCancellationException
@@ -1152,6 +1155,9 @@ internal class CgmGattConnection(
                 }
 
                 CgmGattProfile.controlUuid -> {
+                    if (G7CalibrationProtocol.isShortG7Response(payload)) {
+                        logCalibration("short_reply_outside_request")
+                    }
                     onState(CgmProtocolState.RECEIVING_GLUCOSE)
                     if (payload.firstOrNull() != GLUCOSE_REQUEST.first()) continue
                     val live =
@@ -1161,6 +1167,7 @@ internal class CgmGattConnection(
                     // success and the current dashboard must never wait for backfill completion.
                     val knownClock = historyAnchor(live) ?: lastStoredSensorClock
                     return publishCgmLiveBeforeBackfill(live, onLiveReading) {
+                        sendPendingCalibration(current, controlCharacteristic, live)
                         val start = CgmCollectorBackfillProtocol.requestedStart(knownClock, live.sensorClockSeconds ?: 0L)
                         if (start == null || backfillCharacteristic == null) return@publishCgmLiveBeforeBackfill CgmBackfillTransfer()
 
@@ -1192,6 +1199,78 @@ internal class CgmGattConnection(
                 }
             }
         }
+    }
+
+    private suspend fun sendPendingCalibration(
+        current: BluetoothGatt,
+        control: BluetoothGattCharacteristic,
+        live: SensorProtocolReading,
+    ) {
+        val collector = G7CalibrationCollector.instance
+        if (!collector.hasPending() || live.displayOnly || live.sensorState != CgmSensorState.ACTIVE) return
+        val store = CgmSensorStateStore(context)
+        val target = store.calibrationTarget() ?: return
+        if (target.sensorId != live.sensorId || target.sessionId != live.sessionId) return
+        val clock = live.sensorClockSeconds ?: return
+        val request = collector.claim(target) ?: return
+        val now = System.currentTimeMillis()
+        val calibrationState = G7CalibrationStateStore(context)
+        var result = G7CalibrationCollector.Result.NOT_SENT
+        try {
+            if (!request.measurement.isRecent(now) || store.calibrationTarget() != target || calibrationState.lockRemaining(target, now) > 0) return
+            val seconds = G7CalibrationProtocol.sensorSeconds(request.measurement.measuredAt, live.receivedAtEpochMs, clock) ?: return
+            val packet = G7CalibrationProtocol.encode(request.measurement.mgDl, seconds)
+            result = G7CalibrationCollector.Result.UNKNOWN
+            write(current, control, packet, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
+            result = G7CalibrationCollector.Result.SENT_UNCONFIRMED
+            logCalibration("write_confirmed")
+            calibrationState.recordSent(live, clock)
+            CgmCollectorTileService.requestUpdate(context)
+            val reply = withTimeoutOrNull(CALIBRATION_REPLY_TIMEOUT_MS) { receiveCalibrationReply() }
+            if (reply == null) logCalibration("reply_window_elapsed_without_decoded_result")
+            if (store.calibrationTarget() != target) return
+            result =
+                when (reply?.resultCode) {
+                    0x00 -> G7CalibrationCollector.Result.ACCEPTED
+                    0x06 -> G7CalibrationCollector.Result.SECOND_MEASUREMENT
+                    0x08, 0x0b, 0x0e -> G7CalibrationCollector.Result.REJECTED
+                    0x0d -> G7CalibrationCollector.Result.DUPLICATE
+                    else -> G7CalibrationCollector.Result.SENT_UNCONFIRMED
+                }
+            if (result == G7CalibrationCollector.Result.REJECTED) {
+                val deniedAt = System.currentTimeMillis()
+                calibrationState.reject(target, deniedAt)
+                CgmErrorNotifier.show(
+                    context,
+                    CgmCollectorError(G7_CALIBRATION_REJECTED_CODE, true, deniedAt, context.getString(R.string.fingerstick_calibration_failure)),
+                )
+            }
+        } catch (error: CgmBleException) {
+            // A missing GATT callback does not establish whether the sensor received the request.
+            logCalibration("transport_error ${error.errorCode}")
+        } finally {
+            collector.finish(request, result)
+            logCalibration("outcome=$result")
+        }
+    }
+
+    private suspend fun receiveCalibrationReply(): G7CalibrationProtocol.Reply {
+        while (true) {
+            val (uuid, packet) = disconnectSignal.receive(notifications)
+            if (uuid != CgmGattProfile.controlUuid) continue
+            G7CalibrationProtocol.decode(packet)?.let {
+                logCalibration("decoded_reply result_code=0x${it.resultCode.toString(16)}")
+                return it
+            }
+            when {
+                G7CalibrationProtocol.isShortG7Response(packet) -> logCalibration("short_reply bytes=${packet.toHexString()}")
+                G7CalibrationProtocol.hasLegacyReplyOpcode(packet) -> logCalibration("invalid_legacy_reply length=${packet.size}")
+            }
+        }
+    }
+
+    private fun logCalibration(event: String) {
+        android.util.Log.i("SugarWearG7Calibration", "generation=${ownership.generation} $event")
     }
 
     @SuppressLint("MissingPermission")
@@ -1443,6 +1522,7 @@ internal class CgmGattConnection(
         }
 
     private companion object {
+        const val CALIBRATION_REPLY_TIMEOUT_MS = 8_000L
         val GLUCOSE_REQUEST = byteArrayOf(0x4e)
         const val BACKFILL_IDLE_TIMEOUT_MS = 10_000L
         const val BACKFILL_TOTAL_TIMEOUT_MS = 45_000L

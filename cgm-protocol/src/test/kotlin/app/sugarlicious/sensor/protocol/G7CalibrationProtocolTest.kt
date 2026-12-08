@@ -7,6 +7,18 @@ import kotlin.test.assertNull
 
 class G7CalibrationProtocolTest {
     @Test
+    fun recognizesObservedShortG7PacketsWithoutTreatingThemAsDecodedResults() {
+        for (sample in listOf("34000100", "34000306")) {
+            val packet = sample.hexToByteArray()
+            assertEquals(true, G7CalibrationProtocol.isShortG7Response(packet))
+            assertNull(G7CalibrationProtocol.decode(packet))
+        }
+        assertEquals(false, G7CalibrationProtocol.isShortG7Response("34730078563412cdc3".hexToByteArray()))
+        assertEquals(false, G7CalibrationProtocol.isShortG7Response("350000552e".hexToByteArray()))
+        assertEquals(false, G7CalibrationProtocol.isShortG7Response("340001".hexToByteArray()))
+    }
+
+    @Test
     fun encodesGlucoseAndSensorSecondsWithLittleEndianChecksum() {
         assertContentEquals("34730078563412cdc3".hexToByteArray(), G7CalibrationProtocol.encode(115, 0x12345678))
     }

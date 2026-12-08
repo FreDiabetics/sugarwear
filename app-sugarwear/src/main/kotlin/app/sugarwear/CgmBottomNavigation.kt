@@ -137,29 +137,12 @@ internal object CgmBottomNavigation {
                         setPadding(inset, inset, inset, inset)
                         imageTintList = ColorStateList.valueOf(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY))
                         isFocusable = true
-                        setOnClickListener { showFingerstickMenu(activity, palette) }
+                        setOnClickListener { activity.startActivity(Intent(activity, FingerstickActivity::class.java)) }
                     },
                     LinearLayout.LayoutParams(48.dp(activity), 48.dp(activity)),
                 )
             }
         }
-
-    private fun showFingerstickMenu(activity: Activity, palette: CgmAppearancePalette) {
-        val actions = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        val log = activity.fingerstickButton(activity.getString(R.string.fingerstick_log), palette)
-        val history = activity.fingerstickButton(activity.getString(R.string.fingerstick_history), palette)
-        actions.addView(log)
-        actions.addView(history)
-        val menu = activity.showCgmSettingsDialog(activity.getString(R.string.fingerstick_add), actions)
-        log.setOnClickListener {
-            menu.dismiss()
-            activity.startActivity(Intent(activity, FingerstickActivity::class.java))
-        }
-        history.setOnClickListener {
-            menu.dismiss()
-            activity.startActivity(Intent(activity, FingerstickActivity::class.java).putExtra("history", true))
-        }
-    }
 
     private fun applyPillPalette(activity: Activity, pill: View, palette: CgmAppearancePalette) {
         pill.background =

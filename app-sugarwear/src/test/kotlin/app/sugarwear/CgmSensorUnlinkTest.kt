@@ -39,6 +39,26 @@ class CgmSensorUnlinkTest {
         assertNull(moveCgmSensorToThisWatch(context, "4321", saveSetup = {}).deviceAddress)
     }
 
+    @Test
+    fun `local detach with stale Bluetooth bond permits entering a replacement setup`() {
+        val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+        setup(context)
+        val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
+        org.robolectric.Shadows.shadowOf(context).grantPermissions(android.Manifest.permission.BLUETOOTH_CONNECT)
+        val oldDevice = adapter.getRemoteDevice(target)
+        org.robolectric.Shadows.shadowOf(adapter).setBondedDevices(setOf(oldDevice))
+
+        val result = detachCgmSensorLocally(context)
+
+        assertTrue(result.detached)
+        assertEquals(CgmBondRemovalStatus.NOT_REQUIRED, result.bondRemovalStatus)
+        assertTrue(adapter.bondedDevices.contains(oldDevice))
+        assertFalse(CgmSensorStateStore(context).read().collectorEnabled)
+        assertNull(CgmSensorStateStore(context).read().sensor)
+        assertFalse(CgmCredentialStore(context).hasSetupMaterial())
+        assertNull(moveCgmSensorToThisWatch(context, "4321", saveSetup = {}).deviceAddress)
+    }
+
     private val target = "AA:BB:CC:DD:EE:11"
     private val unrelated = "AA:BB:CC:DD:EE:22"
 

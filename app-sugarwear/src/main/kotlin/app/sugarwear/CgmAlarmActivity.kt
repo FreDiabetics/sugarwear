@@ -30,6 +30,9 @@ internal const val CGM_BLUETOOTH_OFF_CODE = "G7-BLE-103"
 internal val SugarWearAlarmInstance.isBluetoothOffAlarm: Boolean
     get() = type == SugarWearAlarmType.TECHNICAL_WARNING && technicalErrorSignature?.substringBefore('|') == CGM_BLUETOOTH_OFF_CODE
 
+internal val SugarWearAlarmInstance.isCalibrationRejectedAlarm: Boolean
+    get() = type == SugarWearAlarmType.TECHNICAL_WARNING && technicalErrorSignature?.substringBefore('|') == G7_CALIBRATION_REJECTED_CODE
+
 internal fun cgmAlarmHeadline(type: SugarWearAlarmType): String =
     if (type in setOf(SugarWearAlarmType.RAPID_RISE, SugarWearAlarmType.RAPID_FALL, SugarWearAlarmType.TECHNICAL_WARNING)) cgmAlarmTitle(type) else "${cgmAlarmTitle(type)} Alarm!"
 
@@ -135,6 +138,7 @@ internal data class CgmAlarmScreenState(
     val episode: String? = null,
     val glucoseColor: Int = android.graphics.Color.WHITE,
     val trendStyle: app.sugarlicious.model.TrendArrowRenderSpec? = null,
+    val calibrationFailure: Boolean = false,
 )
 
 @dagger.hilt.android.lifecycle.HiltViewModel
@@ -186,6 +190,7 @@ class CgmAlarmViewModel
                             triggerGlucose = pending?.triggerGlucoseMgDl,
                             triggerTrend = pending?.triggerTrend?.let { name -> Trend.entries.firstOrNull { it.name == name } },
                             triggeredAtEpochMs = pending?.triggeredAtEpochMs ?: 0L,
+                            calibrationFailure = pending?.isCalibrationRejectedAlarm == true,
                         )
                     }
                 if (selected == type && selectedEpisode == selection && revision == refreshRevision) mutable.value = next
@@ -241,7 +246,7 @@ internal fun CgmAlarmScreenContent(
     val type = state.type ?: return
     val artwork = cgmAlarmArtwork(type) ?: return
     val currentSnooze = androidx.compose.runtime.rememberUpdatedState(onSnooze)
-    androidx.compose.runtime.key(type, artwork, state.triggerGlucose, state.triggerTrend, state.glucoseColor, state.trendStyle) {
+    androidx.compose.runtime.key(type, artwork, state.triggerGlucose, state.triggerTrend, state.glucoseColor, state.trendStyle, state.calibrationFailure) {
         androidx.compose.ui.viewinterop.AndroidView(
             factory = {
                 CgmAlarmFullBleedView(
@@ -253,6 +258,7 @@ internal fun CgmAlarmScreenContent(
                     titleOverride = if (type == SugarWearAlarmType.TECHNICAL_WARNING) cgmAlarmHeadline(type) else null,
                     frozenGlucoseMgDl = state.triggerGlucose,
                     frozenTrend = state.triggerTrend,
+                    calibrationFailure = state.calibrationFailure,
                 )
             },
             modifier = Modifier.fillMaxSize(),

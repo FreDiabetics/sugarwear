@@ -18,7 +18,6 @@ import app.sugarlicious.model.ArgbColor
 import app.sugarlicious.model.GlucoseTrendSizing
 import app.sugarlicious.model.TrendArrowStyle
 import app.sugarlicious.uishared.SharedColorEditor
-import app.sugarlicious.uishared.SharedNumberEditor
 import kotlin.math.roundToInt
 
 @dagger.hilt.android.AndroidEntryPoint
@@ -561,7 +560,7 @@ class CgmAppearanceActivity : CgmSettingsHostActivity() {
         val valueLabel = label(format(selectedValue), 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true)
         valueLabel.setPadding(4.dp, 4.dp, 4.dp, 4.dp)
         valueLabel.setOnClickListener {
-            SharedNumberEditor.show(this@CgmAppearanceActivity, title, selectedValue, min, max) { value ->
+            SugarWearNumberEditor.show(this@CgmAppearanceActivity, title, selectedValue, min, max) { value ->
                 save(value)
                 render()
             }

@@ -67,7 +67,7 @@ internal fun moveCgmSensorToThisWatch(
     saveSetup: (CgmSetupPayload) -> Unit = { CgmCredentialStore(context.applicationContext).saveSetup(it) },
 ): CgmSensor {
     val payload = CgmSetupPayload(pairingCode)
-    // Explicit unlink must authorize and confirm the previous bond removal first.
+    // A new setup requires an empty local association. Android can retain unrelated bonds.
     val previous = CgmSensorStateStore(context.applicationContext).read()
     check(previous.sensor == null && !CgmCredentialStore(context.applicationContext).hasSetupMaterial()) {
         "Bitte den bisherigen Sensor zuerst über 'Sensor vollständig trennen' entkoppeln"
@@ -93,6 +93,10 @@ internal fun connectCgmSensorToThisWatch(
     start(context)
     return sensor
 }
+
+/** Removes the local receiver setup without contacting Android's bond manager. */
+internal fun detachCgmSensorLocally(context: Context): CgmUnlinkResult =
+    unlinkCgmSensor(context, bondRemover = CgmBondRemover { _, _ -> CgmBondRemovalStatus.NOT_REQUIRED })
 
 /** Destructive only for the explicit sensor/auth association; history and user settings remain. */
 internal fun unlinkCgmSensor(

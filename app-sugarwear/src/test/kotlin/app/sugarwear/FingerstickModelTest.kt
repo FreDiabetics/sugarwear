@@ -17,6 +17,31 @@ class FingerstickModelTest {
     private val application = ApplicationProvider.getApplicationContext<Application>()
 
     @Test
+    fun `keypad types a single decimal point and replaces an existing selection`() {
+        assertEquals("0.", typeFingerstickKey("", ".", replace = false))
+        assertEquals("6.", typeFingerstickKey("6", ".", replace = false))
+        assertEquals("6.2", typeFingerstickKey("6,2", ".", replace = false))
+        assertEquals("6.", typeFingerstickKey("6.2", "⌫", replace = false))
+        assertEquals("4", typeFingerstickKey("6.2", "4", replace = true))
+    }
+
+    @Test
+    fun `a rejected calibration locks only its session for thirty minutes and can be unlocked`() {
+        val target = G7CalibrationCollector.Target("sensor", "session", 1)
+        val now = 1_000L
+        val store = G7CalibrationStateStore(application)
+        store.reject(target, now)
+
+        assertEquals(1_800_000L, G7CalibrationStateStore(application).lockRemaining(target, now))
+        assertEquals(0L, store.lockRemaining(target.copy(sessionId = "other"), now))
+        assertEquals(0L, store.lockRemaining(target, now + 1_800_000L))
+
+        store.reject(target, System.currentTimeMillis())
+        store.unlock(target)
+        assertEquals(0L, G7CalibrationStateStore(application).lockRemaining(target))
+    }
+
+    @Test
     fun `editing preserves the entered value unit and time across recreation`() {
         val handle = SavedStateHandle()
         val entry = FingerstickDraft("115", "mg/dl", 1_000L)
