@@ -4,7 +4,7 @@ import android.app.Activity
 import android.widget.LinearLayout
 
 internal val CgmAppearancePalette.settingsHeadingArgb: Int
-    get() = 0xFFD2D2D2.toInt()
+    get() = 0xFFB7D9A5.toInt()
 
 internal fun Activity.cgmSettingsHeader(
     title: String,

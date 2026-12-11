@@ -34,7 +34,7 @@ class CgmSettingsPresentationTest {
         try {
             awaitReady(activity)
             val labels = descendants(decor).filterIsInstance<TextView>()
-            val headingColor = Color.rgb(210, 210, 210)
+            val headingColor = Color.rgb(183, 217, 165)
             for (heading in listOf("Profil", "ALARME", "DARSTELLUNG", "SYSTEM")) {
                 assertEquals(headingColor, labels.single { it.text == heading }.currentTextColor)
             }
