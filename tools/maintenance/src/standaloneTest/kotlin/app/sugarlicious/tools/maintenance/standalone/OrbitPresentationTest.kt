@@ -166,19 +166,35 @@ class OrbitPresentationTest {
         assertTrue(face.all(".//Reference[@name='orbitNormalDarkAccent']").isEmpty())
     }
 
-    @Test fun curvedShortTextIconsAreTheFirstItemInTheSameTextRun() {
+    @Test fun curvedShortTextIconsLeadTheArcAndUseTheComplicationImage() {
         for (slotId in listOf("4", "5")) {
             val complication = face.need("Scene/ComplicationSlot[@slotId='$slotId']/Complication[@type='SHORT_TEXT']")
-            val withIcon = complication.need("Condition/Compare/PartText/TextCircular")
+            val content = complication.need("Condition/Compare/Group[@name='centered-curved-complication-content']")
+            val withIcon = content.need("PartText/TextCircular")
             val font = withIcon.need("Font")
-            val image = font.need("InlineImage")
-            assertEquals("[COMPLICATION.MONOCHROMATIC_IMAGE]", image.attr("source"))
+            val image = content.need("PartImage[@name='curved-complication-icon']")
+            assertEquals("0.5", content.attr("pivotX"))
+            assertEquals("0.5", content.attr("pivotY"))
+            val correction = content.need("Transform[@target='angle']").attr("value")
+            assertTrue(correction.contains("clamp("))
+            assertTrue(correction.contains("textLength([COMPLICATION.TEXT])"))
+            assertTrue(correction.contains("textLength([COMPLICATION.TITLE])"))
+            assertEquals("[COMPLICATION.MONOCHROMATIC_IMAGE]", image.need("Image").attr("resource"))
             assertEquals(image.attr("width"), image.attr("height"))
             assertTrue(image.attr("height").toDouble() / font.attr("size").toDouble() in 0.85..0.95)
-            assertEquals("Template", image.nextSibling.nodeName)
+            assertEquals("START", withIcon.attr("align"))
             assertEquals("COUNTER_CLOCKWISE", withIcon.attr("direction"))
-            assertTrue(complication.all("Condition/Compare/PartImage").isEmpty())
-            assertTrue(complication.all("Condition/Default//InlineImage").isEmpty())
+            val size = image.attr("width").toDouble()
+            val x = image.attr("x").toDouble() + size / 2 - withIcon.attr("centerX").toDouble()
+            val y = image.attr("y").toDouble() + size / 2 - withIcon.attr("centerY").toDouble()
+            val radius = withIcon.attr("width").toDouble() / 2
+            val iconAngle = Math.toDegrees(kotlin.math.atan2(x, -y))
+            val halfIconAngle = Math.toDegrees(kotlin.math.asin(size / 2 / radius))
+            assertTrue(kotlin.math.abs(kotlin.math.hypot(x, y) - radius) < 1)
+            assertTrue(kotlin.math.abs(image.attr("angle").toDouble() - (iconAngle - 180)) < 1)
+            assertTrue(iconAngle - halfIconAngle > withIcon.attr("startAngle").toDouble())
+            assertTrue(complication.all(".//InlineImage").isEmpty())
+            assertTrue(complication.all("Condition/Default/PartImage").isEmpty())
         }
     }
 
