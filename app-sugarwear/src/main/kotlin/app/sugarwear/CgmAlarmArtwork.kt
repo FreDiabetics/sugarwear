@@ -215,7 +215,10 @@ internal class CgmAlarmFullBleedView(
                         val outline = trendStyle?.outlineThicknessDp ?: 0f
                         if (outline > 0f) listOf(-outline to 0f, outline to 0f, 0f to -outline, 0f to outline).forEach { (x, y) -> arrow(trendStyle!!.outlineColor, x, y) }
                         val fillAlpha = Color.alpha(trendStyle?.fillColor ?: Color.WHITE)
-                        arrow(androidx.core.graphics.ColorUtils.setAlphaComponent(glucoseColor, Color.alpha(glucoseColor) * fillAlpha / 255))
+                        arrow(
+                            androidx.core.graphics.ColorUtils
+                                .setAlphaComponent(glucoseColor, Color.alpha(glucoseColor) * fillAlpha / 255),
+                        )
                     }
                 }
                 text("mg/dL", 100f, 284.8f, 250f, 36f, CgmAlarmDesignTokens.SECONDARY, false)

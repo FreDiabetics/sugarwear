@@ -320,11 +320,12 @@ class CgmAlarmArtworkTest {
                 val display = requireNotNull(notification.extras.getBundle("customDisplayBundle"))
                 val card = requireNotNull(display.getBundle("nowBarData"))
                 assertTrue(display.getBoolean("enableNowBar"))
-                val chipColor = when (type) {
-                    SugarWearAlarmType.SIGNAL_LOSS, SugarWearAlarmType.TECHNICAL_WARNING -> 0xFF626A73.toInt()
-                    SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM -> 0xFFD63850.toInt()
-                    else -> palette.argb(role)
-                }
+                val chipColor =
+                    when (type) {
+                        SugarWearAlarmType.SIGNAL_LOSS, SugarWearAlarmType.TECHNICAL_WARNING -> 0xFF626A73.toInt()
+                        SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM -> 0xFFD63850.toInt()
+                        else -> palette.argb(role)
+                    }
                 assertEquals(chipColor, card.getInt("cardColorStart"))
                 assertEquals(chipColor, card.getInt("cardColorEnd"))
                 assertFalse(card.getString("cardContents").isNullOrBlank())
@@ -339,14 +340,21 @@ class CgmAlarmArtworkTest {
                 assertNotNull(notification.contentIntent)
                 assertNull(OngoingActivity.recoverOngoingActivity(context))
             }
-            val bluetoothAlarm = SugarWearAlarmInstance(
-                SugarWearAlarmType.TECHNICAL_WARNING,
-                SugarWearAlarmState.ACTIVE,
-                technicalErrorSignature = "$CGM_BLUETOOTH_OFF_CODE|Bluetooth ist ausgeschaltet",
-            )
+            val bluetoothAlarm =
+                SugarWearAlarmInstance(
+                    SugarWearAlarmType.TECHNICAL_WARNING,
+                    SugarWearAlarmState.ACTIVE,
+                    technicalErrorSignature = "$CGM_BLUETOOTH_OFF_CODE|Bluetooth ist ausgeschaltet",
+                )
             CgmAlarmNotifier.show(context, bluetoothAlarm, SugarWearAlarmDefaults.defaultSettings(), onlyAlertOnce = true)
-            val bluetoothCard = requireNotNull(shadowOf(manager).getNotification(7109).extras
-                .getBundle("customDisplayBundle")?.getBundle("nowBarData"))
+            val bluetoothCard =
+                requireNotNull(
+                    shadowOf(manager)
+                        .getNotification(7109)
+                        .extras
+                        .getBundle("customDisplayBundle")
+                        ?.getBundle("nowBarData"),
+                )
             assertEquals("Bluetooth aus", bluetoothCard.getString("cardContents"))
             assertEquals(0xFF1769AA.toInt(), bluetoothCard.getInt("cardColorStart"))
             assertEquals(0xFF1769AA.toInt(), bluetoothCard.getInt("cardColorEnd"))

@@ -62,20 +62,23 @@ internal fun installAmbientNativeClock(root: Element, family: String) {
         interactive.insertBefore(variant, interactive.firstChild)
     }
     val configuration = if (family == "apex") "handStyle" else "apexHands"
-    val interactiveSelection = interactive.all(".//Condition").firstOrNull { condition ->
-        condition.all("Expressions/Expression").any { it.textContent.contains("[CONFIGURATION.$configuration]") }
-    }
+    val interactiveSelection =
+        interactive.all(".//Condition").firstOrNull { condition ->
+            condition.all("Expressions/Expression").any { it.textContent.contains("[CONFIGURATION.$configuration]") }
+        }
     scene.one("Group[@name='ambient-native-clock']")?.remove()
     val width = root.attr("width")
     val height = root.attr("height")
     val ambient = scene.add("Group", "name" to "ambient-native-clock", "x" to "0", "y" to "0", "width" to width, "height" to height, "alpha" to "0")
     ambient.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to "255")
     scene.insertBefore(ambient, interactive.nextSibling)
+
     fun addStandardHub(parent: Element) {
         val hub = parent.add("PartDraw", "name" to "ambient-center-hub", "x" to "0", "y" to "0", "width" to width, "height" to height)
         val innerDiameter = if (family == "orbit") 8 else 6
         for ((diameter, color) in listOf(18 to "#FFFFFFFF", innerDiameter to "#FF000000")) {
-            hub.add("Ellipse", "x" to ((width.toInt() - diameter) / 2).toString(), "y" to ((height.toInt() - diameter) / 2).toString(), "width" to diameter.toString(), "height" to diameter.toString())
+            hub
+                .add("Ellipse", "x" to ((width.toInt() - diameter) / 2).toString(), "y" to ((height.toInt() - diameter) / 2).toString(), "width" to diameter.toString(), "height" to diameter.toString())
                 .add("Fill", "color" to color)
         }
     }
@@ -87,7 +90,9 @@ internal fun installAmbientNativeClock(root: Element, family: String) {
         addStandardHub(ambient)
         return
     }
-    interactive.all("Transform").filter { it.attr("target") in setOf("scaleX", "scaleY") }
+    interactive
+        .all("Transform")
+        .filter { it.attr("target") in setOf("scaleX", "scaleY") }
         .forEach { ambient.appendChild(it.cloneNode(true)) }
     val selection = ambient.add("Condition")
     selection.appendChild(interactiveSelection.need("Expressions").cloneNode(true))
@@ -98,10 +103,11 @@ internal fun installAmbientNativeClock(root: Element, family: String) {
         ambientClock.children().filterNot { it.tagName == "HourHand" || it.tagName == "MinuteHand" }.forEach { it.remove() }
         ambientClock.children().forEach { it.set("tintColor" to "#FFFFFFFF") }
         option.appendChild(ambientClock)
-        val hubs = interactiveOption.all(".//PartImage").filter { image ->
-            image.attr("name") in setOf("transparent-center-white", "transparent-center-black") ||
-                image.one("Image[@resource='orbit_custom_hub_4']") != null
-        }
+        val hubs =
+            interactiveOption.all(".//PartImage").filter { image ->
+                image.attr("name") in setOf("transparent-center-white", "transparent-center-black") ||
+                    image.one("Image[@resource='orbit_custom_hub_4']") != null
+            }
         if (hubs.isEmpty()) {
             addStandardHub(option)
         } else {

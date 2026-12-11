@@ -15,11 +15,18 @@ internal fun cgmWearTileWarning(
     pill: CgmStatusPillState,
     hasValidReading: Boolean,
 ): String? {
-    val bluetoothOff = state.collectorEnabled && state.sensor != null &&
-        context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
-        runCatching { context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.isEnabled == false }.getOrDefault(false)
-    val activeTypes = CgmAlarmCoordinator.read(context).alarms
-        .filter { it.state == SugarWearAlarmState.ACTIVE }.map { it.type }.toSet()
+    val bluetoothOff =
+        state.collectorEnabled &&
+            state.sensor != null &&
+            context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
+            runCatching { context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.isEnabled == false }.getOrDefault(false)
+    val activeTypes =
+        CgmAlarmCoordinator
+            .read(context)
+            .alarms
+            .filter { it.state == SugarWearAlarmState.ACTIVE }
+            .map { it.type }
+            .toSet()
     val pending = CgmAlarmCoordinator.pendingNotices(context).firstOrNull { it.type in activeTypes && (bluetoothOff || !it.isBluetoothOffAlarm) }
     return cgmWearTileWarning(state, pill, hasValidReading, bluetoothOff, pending)
 }
@@ -30,17 +37,18 @@ internal fun cgmWearTileWarning(
     hasValidReading: Boolean,
     bluetoothOff: Boolean,
     alarm: SugarWearAlarmInstance?,
-): String? = when {
-    pill == CgmStatusPillState.PAUSED -> "Datenempfang pausiert"
-    pill == CgmStatusPillState.NO_ACTIVE_SENSOR -> cgmSensorWarning(pill, hasValidReading)
-    bluetoothOff -> "Bluetooth deaktiviert"
-    alarm?.type == SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM -> "Sensorfehler"
-    alarm?.isCalibrationRejectedAlarm == true -> "Kalibrierung fehlgeschlagen\nBitte warten Sie 1 h, bis Sie erneut kalibrieren."
-    alarm != null -> cgmAlarmTitle(alarm.type)
-    pill == CgmStatusPillState.SENSOR_ERROR -> "Sensorfehler"
-    state.lastError?.let { it.code != CGM_BLUETOOTH_OFF_CODE && shouldPostImmediateCollectorAlert(true, it, state.sessionState) } == true -> "Technisches Problem"
-    else -> cgmSensorWarning(pill, hasValidReading)
-}
+): String? =
+    when {
+        pill == CgmStatusPillState.PAUSED -> "Datenempfang pausiert"
+        pill == CgmStatusPillState.NO_ACTIVE_SENSOR -> cgmSensorWarning(pill, hasValidReading)
+        bluetoothOff -> "Bluetooth deaktiviert"
+        alarm?.type == SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM -> "Sensorfehler"
+        alarm?.isCalibrationRejectedAlarm == true -> "Kalibrierung fehlgeschlagen\nBitte warten Sie 1 h, bis Sie erneut kalibrieren."
+        alarm != null -> cgmAlarmTitle(alarm.type)
+        pill == CgmStatusPillState.SENSOR_ERROR -> "Sensorfehler"
+        state.lastError?.let { it.code != CGM_BLUETOOTH_OFF_CODE && shouldPostImmediateCollectorAlert(true, it, state.sessionState) } == true -> "Technisches Problem"
+        else -> cgmSensorWarning(pill, hasValidReading)
+    }
 
 private fun warningIcon(scope: ProtoLayoutScope, size: Float, calibrationFailure: Boolean = false): Image =
     Image

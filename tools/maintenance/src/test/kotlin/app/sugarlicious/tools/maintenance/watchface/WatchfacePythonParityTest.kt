@@ -122,9 +122,10 @@ internal fun assertAndRemoveAmbientClockOverlay(root: Element, family: String) {
     } else {
         val options = selection.all("Compare")
         assertEquals(4, options.size)
-        val interactiveSelection = interactive.all(".//Condition").first { candidate ->
-            candidate.all("Compare").map { it.attr("expression") } == options.map { it.attr("expression") }
-        }
+        val interactiveSelection =
+            interactive.all(".//Condition").first { candidate ->
+                candidate.all("Compare").map { it.attr("expression") } == options.map { it.attr("expression") }
+            }
         assertEquals(
             interactiveSelection.all("Expressions/Expression").map { it.textContent },
             selection.all("Expressions/Expression").map { it.textContent },

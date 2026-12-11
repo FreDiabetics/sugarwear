@@ -149,10 +149,14 @@ class OrbitPresentationTest {
         assertEquals(primary.attr("defaultValue"), accent.attr("defaultValue"))
         val strongColors = primary.all("ColorOption").associate { it.attr("id") to it.attr("colors").split(" ").last() }
         assertEquals(strongColors, accent.all("ColorOption").associate { it.attr("id") to it.attr("colors") })
-        val seconds = face.all("Scene/Group[@name='hands']//Group[AnalogClock/SecondHand]")
+        val seconds = face.all("Scene/Group[@name='hands']//Group[starts-with(@name,'seconds-motion-') and AnalogClock/SecondHand]")
         assertEquals(24, seconds.size)
         for (hand in seconds) {
             assertTrue(hand.need("Transform[@target='tintColor']").attr("value").startsWith("$metallicMode ? $accentColor :"))
+            val shadow = hand.need("Group[@name='native-second-hand-shadow']")
+            val resource = hand.need("AnalogClock/SecondHand").attr("resource")
+            assertEquals("${resource}_shadow", shadow.need("AnalogClock/SecondHand").attr("resource"))
+            assertEquals("0", shadow.need("Variant[@mode='AMBIENT' and @target='alpha']").attr("value"))
         }
     }
 

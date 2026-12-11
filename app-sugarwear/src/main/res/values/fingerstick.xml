@@ -10,7 +10,6 @@
     <string name="fingerstick_saved">Blutzucker gespeichert</string>
     <string name="fingerstick_invalid">Bitte einen positiven Messwert eingeben.</string>
     <string name="fingerstick_error">Speichern fehlgeschlagen. Bitte erneut versuchen.</string>
-    <string name="fingerstick_time">Messzeit %1$s</string>
     <string name="fingerstick_measurement_time">Messzeit</string>
     <string name="fingerstick_add">Hinzufügen</string>
     <string name="fingerstick_history">Verlauf</string>
@@ -23,9 +22,7 @@
     <string name="fingerstick_delete_confirm">BZ-Messung löschen?</string>
     <string name="fingerstick_row">%1$s %2$s\n%3$s</string>
     <string name="fingerstick_date">Messdatum</string>
-    <string name="fingerstick_date_value">Datum %1$s</string>
     <string name="fingerstick_current_time">Jetzt</string>
-    <string name="fingerstick_now">Messzeit auswählen · Jetzt</string>
     <string name="fingerstick_use_now">Jetzt verwenden</string>
     <string name="fingerstick_future">Die Messzeit liegt in der Zukunft.</string>
     <string name="fingerstick_show_graph">Im Graph anzeigen</string>
@@ -38,9 +35,6 @@
     <string name="fingerstick_calibration_reject">Ablehnung</string>
     <string name="fingerstick_calibration_disconnect">Verbindungsabbruch</string>
     <string name="fingerstick_calibration_sensor_change">Sensorwechsel</string>
-    <string name="fingerstick_calibration_accepted">Simulation · Kalibrierung angenommen</string>
-    <string name="fingerstick_calibration_rejected">Simulation · Kalibrierung abgelehnt</string>
-    <string name="fingerstick_calibration_unknown">Simulation · Ergebnis unklar</string>
     <string name="fingerstick_calibration_native">G7 kalibrieren · Debug</string>
     <string name="fingerstick_calibration_use">Zur Kalibrierung verwenden</string>
     <string name="fingerstick_calibration_locked">Kalibrierung vorübergehend gesperrt.</string>

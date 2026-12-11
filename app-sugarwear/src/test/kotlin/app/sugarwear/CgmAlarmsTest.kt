@@ -424,7 +424,9 @@ class CgmAlarmsTest {
     fun `acknowledging a technical alarm leaves the problem in the glucose tile until recovery`() {
         val store = CgmSensorStateStore(context)
         val current = reading("sensor-a", "session-a", 120.0)
-        val error = app.sugarlicious.sensor.protocol.CgmCollectorError("G7-TEST", false, NOW, "Technischer Testfehler")
+        val error =
+            app.sugarlicious.sensor.protocol
+                .CgmCollectorError("G7-TEST", false, NOW, "Technischer Testfehler")
         store.save(store.read().copy(lastReading = current, lastError = error))
         CgmAlarmCoordinator.onTechnicalError(context, error, NOW)
         val type = SugarWearAlarmType.TECHNICAL_WARNING

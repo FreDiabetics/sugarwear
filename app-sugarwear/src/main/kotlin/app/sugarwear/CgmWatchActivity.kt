@@ -646,7 +646,14 @@ class CgmWatchActivity : ComponentActivity() {
             mode = CgmAlarmContentMode.IN_GLUCOSE_TILE,
             frozenGlucoseMgDl = trigger,
             frozenTrend = alarm.triggerTrend?.let { name -> Trend.entries.firstOrNull { it.name == name } },
-            titleOverride = if (alarm.isBluetoothOffAlarm) "Bluetooth aus" else if (alarm.type == SugarWearAlarmType.TECHNICAL_WARNING) cgmAlarmHeadline(alarm.type) else null,
+            titleOverride =
+                if (alarm.isBluetoothOffAlarm) {
+                    "Bluetooth aus"
+                } else if (alarm.type == SugarWearAlarmType.TECHNICAL_WARNING) {
+                    cgmAlarmHeadline(alarm.type)
+                } else {
+                    null
+                },
             calibrationFailure = alarm.isCalibrationRejectedAlarm,
             onAcknowledge = {
                 CgmAlarmCoordinator.acknowledgeEpisode(this, alarm)

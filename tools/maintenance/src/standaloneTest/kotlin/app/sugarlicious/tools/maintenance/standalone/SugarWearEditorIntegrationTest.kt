@@ -53,9 +53,11 @@ class SugarWearEditorIntegrationTest {
             if (face == "orbit") {
                 val config = document.need("UserConfigurations/ListConfiguration[@id='secondSweep']")
                 assertEquals(setOf("0", "1", "2", "3", "0_tick", "1_tick", "2_tick"), config.all("ListOption").map { it.attr("id") }.toSet())
-                val ticks = document.all(".//SecondHand/Tick")
+                val ticks = document.all(".//Group[starts-with(@name,'seconds-motion-')]/AnalogClock/SecondHand/Tick")
+                val shadowTicks = document.all(".//Group[@name='native-second-hand-shadow']/AnalogClock/SecondHand/Tick")
                 assertEquals(12, ticks.size)
-                assertTrue(ticks.all { it.attr("duration") == "0.1" && it.attr("strength") == "0.2" })
+                assertEquals(ticks.size, shadowTicks.size)
+                assertTrue((ticks + shadowTicks).all { it.attr("duration") == "0.1" && it.attr("strength") == "0.2" })
             }
         }
         val legacy = parseXml(watchfaces.resolve("vigil/src/main/res/raw/watchface.xml"))
@@ -140,15 +142,19 @@ class SugarWearEditorIntegrationTest {
                 Files.createDirectories(destination.parent)
                 Files.createDirectories(destination.parent.parent.resolve("values"))
                 Files.copy(watchfaces.parent.resolve(relative), destination)
-                if (module == "apex") {
+                if (module != "vigil") {
                     val drawable = Files.createDirectories(destination.parent.parent.resolve("drawable-nodpi"))
                     val face = parseXml(destination)
+                    val handsGroup = if (module == "apex") "hand-variants" else "hands"
+                    val indices = if (module == "apex") listOf("hour_indices", "original_outer_indices") else emptyList()
                     val names =
-                        listOf("hour_indices", "original_outer_indices") +
-                            face.all("Scene//Group[starts-with(@name,'hand-style-')]/AnalogClock/*").map { it.attr("resource") }
+                        indices +
+                            face
+                                .all("Scene//Group[@name='$handsGroup']//Group[not(contains(@name,'-shadow'))]/AnalogClock/*[@resource]")
+                                .map { it.attr("resource") }
                     for (asset in names.distinct()) {
                         val file = "$asset.png"
-                        Files.copy(watchfaces.resolve("apex/src/main/res/drawable-nodpi").resolve(file), drawable.resolve(file))
+                        Files.copy(watchfaces.resolve("$module/src/main/res/drawable-nodpi").resolve(file), drawable.resolve(file))
                     }
                 }
             }

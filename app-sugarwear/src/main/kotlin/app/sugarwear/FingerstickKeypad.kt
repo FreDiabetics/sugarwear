@@ -131,12 +131,19 @@ internal fun SugarWearKeypad(
         ) {
             Box(Modifier.align(Alignment.TopCenter).offset(y = side * (52f / ARTBOARD))) {
                 BasicText(
-                    if (value.isEmpty()) placeholder else if (suffix.isEmpty()) value else "$value $suffix",
-                    style = TextStyle(
-                        color = if (value.isEmpty()) Color(0xFF777777) else Color.White,
-                        fontSize = (side.value * if (value.isEmpty()) .066f else .097f).sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
+                    if (value.isEmpty()) {
+                        placeholder
+                    } else if (suffix.isEmpty()) {
+                        value
+                    } else {
+                        "$value $suffix"
+                    },
+                    style =
+                        TextStyle(
+                            color = if (value.isEmpty()) Color(0xFF777777) else Color.White,
+                            fontSize = (side.value * if (value.isEmpty()) .066f else .097f).sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
                 )
             }
             for (index in 0..8) {
@@ -209,7 +216,8 @@ private fun KeypadKey(
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.fillMaxSize()
+            Modifier
+                .fillMaxSize()
                 .graphicsLayer {
                     scaleX = 1f + .18f * lift
                     scaleY = scaleX

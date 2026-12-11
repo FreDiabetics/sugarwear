@@ -44,9 +44,13 @@ class CgmSensorUnlinkTest {
         val context = ApplicationProvider.getApplicationContext<android.app.Application>()
         setup(context)
         val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
-        org.robolectric.Shadows.shadowOf(context).grantPermissions(android.Manifest.permission.BLUETOOTH_CONNECT)
+        org.robolectric.Shadows
+            .shadowOf(context)
+            .grantPermissions(android.Manifest.permission.BLUETOOTH_CONNECT)
         val oldDevice = adapter.getRemoteDevice(target)
-        org.robolectric.Shadows.shadowOf(adapter).setBondedDevices(setOf(oldDevice))
+        org.robolectric.Shadows
+            .shadowOf(adapter)
+            .setBondedDevices(setOf(oldDevice))
 
         val result = detachCgmSensorLocally(context)
 

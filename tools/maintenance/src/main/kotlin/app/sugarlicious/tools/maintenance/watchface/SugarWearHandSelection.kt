@@ -68,19 +68,25 @@ private fun writeSoftHandShadow(source: Path, destination: Path) {
     val kernel = intArrayOf(1, 8, 28, 56, 70, 56, 28, 8, 1)
     val radius = kernel.size / 2
     val horizontal = IntArray(width * height)
-    for (y in 0 until height) for (x in 0 until width) {
-        horizontal[y * width + x] = kernel.indices.sumOf { i ->
-            val column = x + i - radius
-            if (column in 0 until width) kernel[i] * (hand.getRGB(column, y) ushr 24) else 0
+    for (y in 0 until height) {
+        for (x in 0 until width) {
+            horizontal[y * width + x] =
+                kernel.indices.sumOf { i ->
+                    val column = x + i - radius
+                    if (column in 0 until width) kernel[i] * (hand.getRGB(column, y) ushr 24) else 0
+                }
         }
     }
     val shadow = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
-    for (y in 0 until height) for (x in 0 until width) {
-        val alpha = kernel.indices.sumOf { i ->
-            val row = y + i - radius
-            if (row in 0 until height) kernel[i] * horizontal[row * width + x] else 0
+    for (y in 0 until height) {
+        for (x in 0 until width) {
+            val alpha =
+                kernel.indices.sumOf { i ->
+                    val row = y + i - radius
+                    if (row in 0 until height) kernel[i] * horizontal[row * width + x] else 0
+                }
+            shadow.setRGB(x, y, (alpha * 85 / (256 * 256 * 100)) shl 24)
         }
-        shadow.setRGB(x, y, (alpha * 85 / (256 * 256 * 100)) shl 24)
     }
     check(ImageIO.write(shadow, "png", destination.toFile()))
 }
