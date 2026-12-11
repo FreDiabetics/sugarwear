@@ -620,7 +620,7 @@ class CgmDirectToWatchSettingsActivity : CgmSettingsHostActivity() {
         title: String,
         p: CgmAppearancePalette,
     ) = root.addView(
-        label(title, 9f, p.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), true).apply {
+        label(title, 9f, p.settingsHeadingArgb, true).apply {
             letterSpacing = 0f
             setPadding(16.dp, 16.dp, 16.dp, 8.dp)
         },

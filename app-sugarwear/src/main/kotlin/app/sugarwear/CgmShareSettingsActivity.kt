@@ -59,7 +59,7 @@ class CgmShareSettingsActivity : CgmSettingsHostActivity() {
                     .pagePadding(this)
                 setBackgroundColor(Color.BLACK)
             }
-        root.addView(WearSettingsUi.pageHeader(this, "Follower Funktion", white))
+        root.addView(cgmSettingsHeader("Follower Funktion", palette))
 
         root.addView(
             card(palette).apply {

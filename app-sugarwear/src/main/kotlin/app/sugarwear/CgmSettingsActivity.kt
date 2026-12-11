@@ -97,7 +97,7 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
             )
         groups.forEach { (title, sections) ->
             root.addView(
-                text(title, 9f, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), true),
+                text(title, 9f, palette.settingsHeadingArgb, true),
                 cardParams(13),
             )
             val rows =

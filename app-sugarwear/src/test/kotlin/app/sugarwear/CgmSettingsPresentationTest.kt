@@ -33,6 +33,12 @@ class CgmSettingsPresentationTest {
         val decor = activity.window.decorView
         try {
             awaitReady(activity)
+            val labels = descendants(decor).filterIsInstance<TextView>()
+            val headingColor = Color.rgb(210, 210, 210)
+            for (heading in listOf("Profil", "ALARME", "DARSTELLUNG", "SYSTEM")) {
+                assertEquals(headingColor, labels.single { it.text == heading }.currentTextColor)
+            }
+            assertEquals(Color.WHITE, labels.single { it.text == "Alarme" }.currentTextColor)
             decor.findViewWithTag<View>("settings-category-about").performClick()
             shadowOf(android.os.Looper.getMainLooper()).idle()
             val wordmark = checkNotNull(decor.findViewWithTag<ImageView>("about-wordmark"))

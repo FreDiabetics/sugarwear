@@ -134,7 +134,7 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                 )
 
                 // Section 2: Glucose Warnings
-                addView(label("GEWEBEGLUKOSE-WARNUNGEN", 9f, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), true).apply { setPadding(0, 8.dp, 0, 4.dp) })
+                addView(label("GEWEBEGLUKOSE-WARNUNGEN", 9f, palette.settingsHeadingArgb, true).apply { setPadding(0, 8.dp, 0, 4.dp) })
                 val glucoseAlarmTypes =
                     listOf(
                         SugarWearAlarmType.URGENT_LOW,
@@ -169,7 +169,7 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                 )
 
                 // Section 3: System Warnings
-                addView(label("SYSTEMWARNUNGEN", 9f, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), true).apply { setPadding(0, 8.dp, 0, 4.dp) })
+                addView(label("SYSTEMWARNUNGEN", 9f, palette.settingsHeadingArgb, true).apply { setPadding(0, 8.dp, 0, 4.dp) })
                 val systemAlarmTypes =
                     listOf(
                         SugarWearAlarmType.SIGNAL_LOSS,
@@ -223,7 +223,7 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
         palette: CgmAppearancePalette,
     ): LinearLayout =
         card(palette).apply {
-            addView(label("RUHEMODI", 8f, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), true))
+            addView(label("RUHEMODI", 8f, palette.settingsHeadingArgb, true))
             val controls = CgmQuietModeControls(context, palette, ::edit)
             controls.bind(settings)
             addView(controls.view)
@@ -237,7 +237,7 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
     ): LinearLayout =
         card(palette).apply {
             val rule = settings.ruleFor(type)
-            addView(label(cgmAlarmTitle(type).uppercase(Locale.GERMAN), 8f, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), true))
+            addView(label(cgmAlarmTitle(type).uppercase(Locale.GERMAN), 8f, palette.settingsHeadingArgb, true))
 
             // Non-disableable check
             if (type.isMandatory) {

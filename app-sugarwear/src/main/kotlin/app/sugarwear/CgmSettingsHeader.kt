@@ -3,12 +3,15 @@ package app.sugarwear
 import android.app.Activity
 import android.widget.LinearLayout
 
+internal val CgmAppearancePalette.settingsHeadingArgb: Int
+    get() = 0xFFD2D2D2.toInt()
+
 internal fun Activity.cgmSettingsHeader(
     title: String,
     palette: CgmAppearancePalette,
 ): LinearLayout =
     app.sugarlicious.uishared.WearSettingsUi
-        .pageHeader(this, title, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY))
+        .pageHeader(this, title, palette.settingsHeadingArgb)
 
 /** Menu chrome stays legible while the edited display palette retains its saved colors. */
 internal fun CgmAppearancePalette.settingsArgb(role: CgmAppearanceRole): Int =
