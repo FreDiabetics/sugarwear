@@ -59,7 +59,7 @@ enum class CgmAppearanceRole(
         0xFFB5B5B5.toInt(),
         0xFF666666.toInt(),
     ),
-    MENU_PRIMARY("menu_primary", "Primär / Sugarlicious", CgmAppearanceSection.MENU, 0xFF22EB60.toInt()),
+    MENU_PRIMARY("menu_primary", "Systemakzent", CgmAppearanceSection.MENU, SUGARWEAR_SYSTEM_ACCENT_ARGB),
 
     GLUCOSE_LOW("glucose_low", AppearanceTerminology.GLUCOSE_LOW, CgmAppearanceSection.GLUCOSE, 0xFFFF5C69.toInt()),
     GLUCOSE_IN_RANGE(

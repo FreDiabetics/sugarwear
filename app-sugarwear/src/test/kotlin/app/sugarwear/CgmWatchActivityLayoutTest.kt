@@ -316,7 +316,7 @@ class CgmWatchActivityLayoutTest {
         assertTrue(readout.top < slider.bottom && readout.bottom > slider.top)
         assertNotNull(findText(decor, "Alarm \"Tief\""))
         val quietModesLabel = checkNotNull(findText(decor, "Ruhemodi"))
-        assertEquals(0xFF22EB60.toInt(), quietModesLabel.currentTextColor)
+        assertEquals(palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), quietModesLabel.currentTextColor)
         assertEquals(android.view.Gravity.CENTER, (quietModesLabel.parent as LinearLayout).gravity)
         assertEquals(android.view.Gravity.CENTER, quietModesLabel.gravity)
         assertEquals(configured, CgmAlarmSettingsStore.read(activity))

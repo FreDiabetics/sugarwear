@@ -80,7 +80,7 @@ internal object CgmBottomNavigation {
             applyPillPalette(activity, this, palette)
             CgmNavTab.entries.forEach { tab ->
                 val active = tab == selected
-                val color = palette.settingsArgb(if (active) CgmAppearanceRole.MENU_TEXT_PRIMARY else CgmAppearanceRole.MENU_TEXT_SECONDARY)
+                val color = palette.settingsArgb(if (active) CgmAppearanceRole.MENU_PRIMARY else CgmAppearanceRole.MENU_TEXT_SECONDARY)
                 val button =
                     LinearLayout(activity).apply {
                         orientation = LinearLayout.HORIZONTAL

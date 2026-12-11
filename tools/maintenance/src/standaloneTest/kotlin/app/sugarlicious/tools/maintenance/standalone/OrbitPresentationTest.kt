@@ -166,6 +166,22 @@ class OrbitPresentationTest {
         assertTrue(face.all(".//Reference[@name='orbitNormalDarkAccent']").isEmpty())
     }
 
+    @Test fun curvedShortTextIconsAreTheFirstItemInTheSameTextRun() {
+        for (slotId in listOf("4", "5")) {
+            val complication = face.need("Scene/ComplicationSlot[@slotId='$slotId']/Complication[@type='SHORT_TEXT']")
+            val withIcon = complication.need("Condition/Compare/PartText/TextCircular")
+            val font = withIcon.need("Font")
+            val image = font.need("InlineImage")
+            assertEquals("[COMPLICATION.MONOCHROMATIC_IMAGE]", image.attr("source"))
+            assertEquals(image.attr("width"), image.attr("height"))
+            assertTrue(image.attr("height").toDouble() / font.attr("size").toDouble() in 0.85..0.95)
+            assertEquals("Template", image.nextSibling.nodeName)
+            assertEquals("COUNTER_CLOCKWISE", withIcon.attr("direction"))
+            assertTrue(complication.all("Condition/Compare/PartImage").isEmpty())
+            assertTrue(complication.all("Condition/Default//InlineImage").isEmpty())
+        }
+    }
+
     @Test fun curvedComplicationBackingsAreContinuousInEveryMode() {
         val backings = face.all("Scene/ComplicationSlot[@slotId='4' or @slotId='5']//Group[contains(@name,'-background')]")
         assertEquals(4, backings.size)

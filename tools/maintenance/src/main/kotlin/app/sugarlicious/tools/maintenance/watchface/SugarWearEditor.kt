@@ -37,6 +37,7 @@ internal fun generateSugarWearEditor(root: Path) {
             configureApexGraphBands(face)
         }
         if (module == "vigil") writeXml(face, source)
+        if (module == "apex" || module == "orbit") groupDialIndexSettings(face, module)
         val resources = if (module == "vigil") root.resolve("watchfaces/vigil/src/wff4/res") else source.parent.parent
         val masks = editorMasks(face, module)
         val configs = face.all("UserConfigurations/*[@id]")
@@ -71,6 +72,16 @@ internal fun generateSugarWearEditor(root: Path) {
         face.all(".//SecondHand/Sweep").forEach { it.set("frequency" to "SYNC_TO_DEVICE") }
         writeXml(face, resources.resolve("raw/watchface.xml"))
     }
+}
+
+private fun groupDialIndexSettings(
+    face: Element,
+    module: String,
+) {
+    val settings = face.need("UserConfigurations")
+    val beforeProgress = settings.need("*[@id='outer_progress_upper_left']")
+    val dialSettings = if (module == "apex") listOf("indexStyle", "outerIndexRing") else listOf("dialInk")
+    for (id in dialSettings) settings.insertBefore(settings.need("*[@id='$id']"), beforeProgress)
 }
 
 private fun completeApexOuterIndices(face: Element) {

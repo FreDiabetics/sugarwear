@@ -22,7 +22,6 @@ import androidx.lifecycle.lifecycleScope
 import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.uishared.ScrollSafeSeekBar
 import app.sugarlicious.uishared.ScrollSafeSwitch
-import app.sugarlicious.uishared.SugarliciousAccentPalette
 import app.sugarlicious.uishared.SystemTypography
 import app.sugarlicious.uishared.WearSettingsUi
 import kotlinx.coroutines.launch
@@ -75,7 +74,7 @@ private class GraphQuickSettings(
     private val low = WarningControl(SugarWearAlarmType.LOW, R.string.cgm_graph_quick_low_warning)
     private val quietControls = CgmQuietModeControls(context, palette) { alarms.edit(it) }
     private val quietChevron =
-        icon(R.drawable.ic_quiet_modes_chevron, SugarliciousAccentPalette.SEED).apply {
+        icon(R.drawable.ic_quiet_modes_chevron, accent).apply {
             tag = "graph-quick-quiet-chevron"
         }
     private val quietModes =
@@ -123,7 +122,7 @@ private class GraphQuickSettings(
                         context,
                         context.getString(R.string.cgm_graph_quick_quiet_modes),
                         null,
-                        SugarliciousAccentPalette.SEED,
+                        accent,
                         secondary,
                     ) {
                         quietModes.isVisible = !quietModes.isVisible

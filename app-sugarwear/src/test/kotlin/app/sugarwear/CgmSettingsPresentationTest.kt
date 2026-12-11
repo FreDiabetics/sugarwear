@@ -39,6 +39,13 @@ class CgmSettingsPresentationTest {
                 assertEquals(headingColor, labels.single { it.text == heading }.currentTextColor)
             }
             assertEquals(Color.WHITE, labels.single { it.text == "Alarme" }.currentTextColor)
+            val active = decor.findViewWithTag<ViewGroup>("nav-profile").getChildAt(0) as ImageView
+            val inactive = decor.findViewWithTag<ViewGroup>("nav-overview").getChildAt(0) as ImageView
+            val themeAccent = android.util.TypedValue()
+            assertTrue(activity.theme.resolveAttribute(android.R.attr.colorAccent, themeAccent, true))
+            assertEquals(headingColor, themeAccent.data)
+            assertEquals(headingColor, active.imageTintList?.defaultColor)
+            assertEquals(app.sugarlicious.uishared.WearSettingsUi.MENU_SECONDARY, inactive.imageTintList?.defaultColor)
             decor.findViewWithTag<View>("settings-category-about").performClick()
             shadowOf(android.os.Looper.getMainLooper()).idle()
             val wordmark = checkNotNull(decor.findViewWithTag<ImageView>("about-wordmark"))

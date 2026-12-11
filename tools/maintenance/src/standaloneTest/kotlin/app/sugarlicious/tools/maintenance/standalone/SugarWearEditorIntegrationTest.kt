@@ -16,6 +16,22 @@ import kotlin.test.assertTrue
 class SugarWearEditorIntegrationTest {
     private val watchfaces = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces")
 
+    @Test fun `ApeX and Orbit group dial and index settings between colors and progress`() {
+        val apex = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml")).all("UserConfigurations/*[@id]").map { it.attr("id") }
+        val orbit = parseXml(watchfaces.resolve("orbit/src/main/res/raw/watchface.xml")).all("UserConfigurations/*[@id]").map { it.attr("id") }
+        assertEquals(
+            listOf("materialSubTheme", "indexColorAreas", "indexInk", "indexStyle", "outerIndexRing", "outer_progress_upper_left"),
+            apex.subList(apex.indexOf("materialSubTheme"), apex.indexOf("outer_progress_upper_left") + 1),
+        )
+        assertEquals(
+            listOf("tertiary", "dialInk", "outer_progress_upper_left"),
+            orbit.subList(orbit.indexOf("tertiary"), orbit.indexOf("outer_progress_upper_left") + 1),
+        )
+        val sharedProgress = listOf("outer_progress_upper_left", "outer_progress_upper_right", "outer_progress_lower_right", "progressGradient")
+        assertEquals(sharedProgress, apex.filter { it in sharedProgress })
+        assertEquals(sharedProgress, orbit.filter { it in sharedProgress })
+    }
+
     @Test fun `each editable setting has a tintable full dial mask and an accessibility label`() {
         for (face in listOf("apex", "orbit", "vigil")) {
             val source = if (face == "vigil") "wff4" else "main"
