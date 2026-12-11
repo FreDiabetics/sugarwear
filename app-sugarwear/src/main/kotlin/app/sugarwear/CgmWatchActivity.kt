@@ -14,6 +14,7 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
@@ -281,6 +282,7 @@ class CgmWatchActivity : ComponentActivity() {
             overviewState.snapshot?.persisted ?: if (pairingStep != null) {
                 CgmPersistedState()
             } else {
+                window.clearFlags(FLAG_KEEP_SCREEN_ON)
                 screenBuilt = false
                 if (overviewState.failed) {
                     val palette = appearanceStore.load()
@@ -297,6 +299,7 @@ class CgmWatchActivity : ComponentActivity() {
         val palette = appearanceStore.load()
         pairingModel.sensorChanged(state)
         if (!screenBuilt || palette != activePalette) buildScreen(palette) else refreshLiveContent()
+        updatePairingScreenWake(state)
         if (revealAlarmTile && screenBuilt) {
             revealAlarmTile = false
             glucoseHost.post {
@@ -305,6 +308,20 @@ class CgmWatchActivity : ComponentActivity() {
                 scrollView.scrollTo(0, bounds.top)
             }
         }
+    }
+
+    private fun updatePairingScreenWake(sensor: CgmPersistedState) {
+        val pairing = pairingModel.state.value
+        val keepScreenOn =
+            when (pairing.step) {
+                CgmPairingScreenStep.CONNECTING ->
+                    pairing.bondFailure == null &&
+                        !isTerminalCgmPairingFailure(sensor, pairing.startedAt, overviewState.now)
+                // CONNECTED is the success screen shown after receiving the first live reading.
+                CgmPairingScreenStep.CONNECTED -> true
+                CgmPairingScreenStep.ENTER_CODE, null -> false
+            }
+        window.setFlags(if (keepScreenOn) FLAG_KEEP_SCREEN_ON else 0, FLAG_KEEP_SCREEN_ON)
     }
 
     private fun renderPairingTile(

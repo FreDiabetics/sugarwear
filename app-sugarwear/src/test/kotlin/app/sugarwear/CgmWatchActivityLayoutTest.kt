@@ -851,6 +851,7 @@ class CgmWatchActivityLayoutTest {
                 .getDeclaredField("mutableState")
                 .apply { isAccessible = true }
                 .get(model) as kotlinx.coroutines.flow.MutableStateFlow<CgmPairingUiState>
+        val keepScreenOn = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         val heights = mutableMapOf<CgmPairingScreenStep, Int>()
         for (step in CgmPairingScreenStep.entries) {
             flow.value = CgmPairingUiState(step = step, draft = "0123", startedAt = System.currentTimeMillis())
@@ -859,6 +860,8 @@ class CgmWatchActivityLayoutTest {
                 .apply { isAccessible = true }
                 .invoke(activity)
             measureAndLayout(activity.window.decorView)
+            val expectedWakeFlag = if (step == CgmPairingScreenStep.ENTER_CODE) 0 else keepScreenOn
+            assertEquals(expectedWakeFlag, activity.window.attributes.flags and keepScreenOn)
             val viewport = activity.window.decorView.findViewWithTag<ViewGroup>("glucose-tile-pairing")
             heights[step] = viewport.height
             assertEquals((CgmPairingTileLayout.TILE_HEIGHT_DP * activity.resources.displayMetrics.density).toInt(), viewport.height)
@@ -933,6 +936,7 @@ class CgmWatchActivityLayoutTest {
             .apply { isAccessible = true }
             .invoke(activity)
         measureAndLayout(activity.window.decorView)
+        assertEquals(0, activity.window.attributes.flags and keepScreenOn)
         val errorTile = activity.window.decorView.findViewWithTag<androidx.core.widget.NestedScrollView>("glucose-tile-pairing")
         assertEquals(heights.getValue(CgmPairingScreenStep.ENTER_CODE), errorTile.height)
         errorTile.scrollTo(0, 0)
