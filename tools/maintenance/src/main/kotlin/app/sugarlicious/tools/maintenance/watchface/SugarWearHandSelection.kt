@@ -32,10 +32,10 @@ internal fun configureSugarWearHandSelection(face: Element, module: String, draw
     }
 }
 
-private const val HAND_SHADOW_OFFSET_X = 2
-private const val HAND_SHADOW_OFFSET_Y = 4
+private const val HAND_SHADOW_OFFSET_X = 4
+private const val HAND_SHADOW_OFFSET_Y = 8
 
-/** Keep one small, screen-offset shadow behind the selected hour and minute handset. */
+/** Offset the selected hands' shadows in screen coordinates to keep the light direction fixed. */
 private fun Element.addNativeHandShadows(drawables: Path) {
     val clocks = all(".//Group[not(@name='native-hand-shadow' or @name='native-second-hand-shadow')]/AnalogClock[HourHand and MinuteHand or SecondHand]")
     val generated = mutableSetOf<String>()

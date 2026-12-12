@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 class ApeXOrbitPresentationTest {
     private val watchfaces = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces")
 
-    @Test fun `all interactive handsets have a small shadow regardless of complication colours`() {
+    @Test fun `all interactive handsets have an offset shadow regardless of complication colours`() {
         for (face in listOf("apex", "orbit")) {
             val document = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
             val styles =
@@ -37,8 +37,8 @@ class ApeXOrbitPresentationTest {
                 val shadowClock = shadow.need("AnalogClock")
                 assertEquals(listOf("HourHand", "MinuteHand"), shadowClock.children().map { it.tagName })
                 assertEquals(primary.children().map { it.attr("resource") + "_shadow" }, shadowClock.children().map { it.attr("resource") })
-                assertEquals(primary.attr("x").toInt() + 2, shadowClock.attr("x").toInt())
-                assertEquals(primary.attr("y").toInt() + 4, shadowClock.attr("y").toInt())
+                assertEquals(primary.attr("x").toInt() + 4, shadowClock.attr("x").toInt())
+                assertEquals(primary.attr("y").toInt() + 8, shadowClock.attr("y").toInt())
                 val geometry = listOf("x", "y", "width", "height", "pivotX", "pivotY", "angle")
                 for ((hand, shadowHand) in primary.children().zip(shadowClock.children())) {
                     for (attribute in geometry) assertEquals(hand.attr(attribute), shadowHand.attr(attribute), "${style.attr("name")} $attribute")
@@ -58,11 +58,14 @@ class ApeXOrbitPresentationTest {
                 val shadow = style.need("Group[@name='native-second-hand-shadow']")
                 assertEquals(style.children().indexOf(clock) - 1, style.children().indexOf(shadow))
                 assertEquals("0", shadow.need("Variant[@mode='AMBIENT']").attr("value"))
+                val shadowClock = shadow.need("AnalogClock")
+                assertEquals(clock.attr("x").toInt() + 4, shadowClock.attr("x").toInt())
+                assertEquals(clock.attr("y").toInt() + 8, shadowClock.attr("y").toInt())
                 val hand = clock.need("SecondHand")
-                val shadowHand = shadow.need("AnalogClock/SecondHand")
+                val shadowHand = shadowClock.need("SecondHand")
                 assertEquals(hand.attr("resource") + "_shadow", shadowHand.attr("resource"))
                 assertEquals(hand.children().map { it.tagName }, shadowHand.children().map { it.tagName })
-                assertEquals(clock.children().map { it.tagName }, shadow.need("AnalogClock").children().map { it.tagName })
+                assertEquals(clock.children().map { it.tagName }, shadowClock.children().map { it.tagName })
             }
         }
     }
