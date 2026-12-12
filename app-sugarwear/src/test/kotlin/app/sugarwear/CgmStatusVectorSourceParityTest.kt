@@ -66,8 +66,8 @@ class CgmStatusVectorSourceParityTest {
                 IconParityPair(
                     svgFileName = "ic_signalverlust.svg",
                     drawableResId = R.drawable.ic_status_signal_loss,
-                    expectedPathCount = 3,
-                    expectedColors = listOf("#FFFFFF", "#F73D45", "#848484"),
+                    expectedPathCount = 6,
+                    expectedColors = listOf("#FFFFFF") + List(5) { "#F73D45" },
                 ),
             )
 
