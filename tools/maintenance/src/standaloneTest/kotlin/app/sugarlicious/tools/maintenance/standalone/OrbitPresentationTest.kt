@@ -180,13 +180,8 @@ class OrbitPresentationTest {
         assertEquals(mapOf("gray" to "#FF808080") + accents.filterValues { it != "#FFFFFFFF" }, backgrounds)
         assertEquals("gray", backgrounds.keys.last())
         val layer = face.need("Scene/Group[@name='original-metal-background']/Condition/Compare/PartDraw[@name='metallic-background-color']")
-        val light = layer.previousSibling as org.w3c.dom.Element
-        assertEquals("metallic-background-light", light.attr("name"))
-        assertEquals("#FFFFFFFF", light.need("Ellipse/Fill").attr("color"))
-        assertEquals(
-            "[CONFIGURATION.metallicBackground.0] == #FF808080 ? 0 : ([CONFIGURATION.metallicBackground.0] == #FFB7F297 ? 80 : 24)",
-            light.need("Transform[@target='alpha']").attr("value"),
-        )
+        val texture = layer.previousSibling as org.w3c.dom.Element
+        assertEquals("orbit_metal_10", texture.need("Image").attr("resource"))
         assertEquals("MULTIPLY", layer.attr("blendMode"))
         assertEquals("[CONFIGURATION.metallicBackground.0]", layer.need("Ellipse/Fill").attr("color"))
         assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 0 : 255", layer.need("Transform[@target='alpha']").attr("value"))
