@@ -179,20 +179,24 @@ class OrbitPresentationTest {
         assertEquals("$metallicMode ? 255 : 77", customDot.need("Transform[@target='alpha']").attr("value"))
     }
 
-    @Test fun standardAndTransparentHandsHaveWhiteCenterRings() {
+    @Test fun standardAndTransparentHandsUseIdenticalCenterDots() {
         val hands = face.need("Scene/Group[@name='hands']")
         val transparentHands = hands.need(".//Group[@name='hands-1']")
-        val white = transparentHands.need("PartImage[@name='transparent-center-white']")
-        assertEquals("#FFFFFFFF", white.attr("tintColor"))
-        assertTrue(white.all("Transform[@target='alpha']").isEmpty())
         val standardHands = hands.need(".//Group[@name='hands-0']")
-        assertEquals("#FFFFFFFF", standardHands.need("PartDraw[@name='standard-center-white']/Ellipse/Fill").attr("color"))
-        val largerDot = standardHands.need("PartDraw[@name='standard-center-black-seconds-off']")
-        val transparentDot = transparentHands.need("PartImage[@name='transparent-center-black']")
-        for (attribute in listOf("x", "y", "width", "height")) {
-            assertEquals(transparentDot.attr(attribute), largerDot.attr(attribute))
+        val standardLayers = standardHands.all("*[not(@name='hour-minute-color')]")
+        val transparentLayers = transparentHands.all("*[not(@name='hour-minute-color')]")
+        assertEquals(transparentLayers.map { it.tagName }, standardLayers.map { it.tagName })
+        for ((standard, transparent) in standardLayers.zip(transparentLayers)) {
+            if (standard.tagName != "Condition") assertTrue(standard.isEqualNode(transparent))
         }
-        assertEquals("[CONFIGURATION.secondSweep] == \"3\" ? 255 : 0", largerDot.need("Transform[@target='alpha']").attr("value"))
+        val ambient = face.need("Scene/Group[@name='ambient-native-clock']/Condition")
+        val standardAmbient = ambient.all("Compare[@expression='hands_0']/PartImage")
+        val transparentAmbient = ambient.all("Compare[@expression='hands_1']/PartImage")
+        assertEquals(2, standardAmbient.size)
+        assertEquals(2, transparentAmbient.size)
+        for ((standard, transparent) in standardAmbient.zip(transparentAmbient)) {
+            assertTrue(standard.isEqualNode(transparent))
+        }
     }
 
     @Test fun removedBackgroundAndDarkAccentAreAbsentFromTheScene() {
