@@ -217,6 +217,7 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
                 "primary" to accent,
                 "orbitDisplayMode" to accent,
                 "normalAccent" to accent,
+                "metallicBackground" to accent,
                 "secondary" to EditorArea("progress_color", slots.take(4) + listOf(graph, battery)),
                 "tertiary" to EditorArea("indices_seconds", listOf(indices, secondSweep, slots[3], box(424.0, 230.0, 62.0, 42.0))),
                 "outer_progress_upper_left" to EditorArea("upper_left", listOf(slots[0])),

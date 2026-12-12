@@ -170,6 +170,20 @@ class OrbitPresentationTest {
         assertTrue(face.all(".//Reference[@name='orbitNormalDarkAccent']").isEmpty())
     }
 
+    @Test fun metallicBackgroundHasItsOwnPaletteAndPreservesTheGrayTexture() {
+        val settings = face.need("UserConfigurations")
+        val accent = settings.need("ColorConfiguration[@id='normalAccent']")
+        val background = settings.need("ColorConfiguration[@id='metallicBackground']")
+        val accents = accent.all("ColorOption").associate { it.attr("id") to it.attr("colors") }
+        val backgrounds = background.all("ColorOption").associate { it.attr("id") to it.attr("colors") }
+        assertEquals("gray", background.attr("defaultValue"))
+        assertEquals(mapOf("gray" to "#FF808080") + accents.filterValues { it != "#FFFFFFFF" }, backgrounds)
+        val layer = face.need("Scene/Group[@name='original-metal-background']/Condition/Compare/PartDraw[@name='metallic-background-color']")
+        assertEquals("COLOR", layer.attr("blendMode"))
+        assertEquals("[CONFIGURATION.metallicBackground.0]", layer.need("Ellipse/Fill").attr("color"))
+        assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 0 : 255", layer.need("Transform[@target='alpha']").attr("value"))
+    }
+
     @Test fun curvedShortTextIconsLeadTheArcAndUseTheComplicationImage() {
         for (slotId in listOf("4", "5")) {
             val complication = face.need("Scene/ComplicationSlot[@slotId='$slotId']/Complication[@type='SHORT_TEXT']")

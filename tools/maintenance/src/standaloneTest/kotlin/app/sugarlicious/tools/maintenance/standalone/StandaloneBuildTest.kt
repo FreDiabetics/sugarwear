@@ -358,7 +358,7 @@ class StandaloneBuildTest {
                 if (apex) {
                     listOf("handStyle", "secondStyle", "complicationColorStyle", "materialAccent", "materialSubTheme", "indexColorAreas", "indexInk", "indexStyle", "outerIndexRing")
                 } else {
-                    listOf("orbitDisplayMode", "normalAccent", "apexHands", "secondSweep", "primary", "secondary", "tertiary", "dialInk")
+                    listOf("orbitDisplayMode", "normalAccent", "metallicBackground", "apexHands", "secondSweep", "primary", "secondary", "tertiary", "dialInk")
                 }
             assertEquals(first, order.take(first.size))
             val gauges = if (apex) listOf("upper_left", "upper_right", "lower_left", "lower_right") else listOf("upper_left", "upper_right", "lower_right")
