@@ -225,9 +225,31 @@ class OrbitPresentationTest {
                 assertEquals(resource, choice.need("Default/AnalogClock/$tag").attr("resource"))
                 val layers = choice.all("Compare/AnalogClock/$tag")
                 assertEquals(listOf(resource, "${resource}_metallic_fill"), layers.map { it.attr("resource") })
-                assertEquals("[CONFIGURATION.normalAccent.0]", layers.last().attr("tintColor"))
+                val fillColor = if (module == "orbit") "[REFERENCE.orbitPrimary2]" else "[CONFIGURATION.normalAccent.0]"
+                assertEquals(fillColor, layers.last().attr("tintColor"))
             }
             assertTrue(choice.all(".//SecondHand").isEmpty())
+        }
+    }
+
+    @Test fun allOrbitHandSetsFollowTheModeWhenHandColorIsEnabled() {
+        val strongColor = face.need("Scene//PartDraw[Reference[@name='orbitPrimary2']]")
+        assertEquals(
+            "$customMode ? [CONFIGURATION.primary.2] : $accentColor",
+            strongColor.need("Transform[@target='tintColor']").attr("value"),
+        )
+        val layers = face.all("Scene/Group[@name='hands']//Group[@name='hour-minute-color']")
+        assertEquals(4, layers.size)
+        for (layer in layers) {
+            val fill = layer.need("PartDraw[@name='hour-minute-color-fill']")
+            val switch = "[CONFIGURATION.hourMinuteColor] == \"TRUE\""
+            val condition = if (layer.all("Condition/Expressions/Expression[@name='metallic_hand_fill']").isEmpty()) switch else "$switch && [CONFIGURATION.apexHands] != \"15\""
+            assertEquals(
+                "($condition) ? [REFERENCE.orbitPrimary2] : #FFFFFFFF",
+                fill.need("Rectangle/Fill/Transform[@target='color']").attr("value"),
+            )
+            assertEquals("MODULATE", fill.attr("blendMode"))
+            assertTrue(layer.all(".//SecondHand").isEmpty())
         }
     }
 
@@ -423,14 +445,12 @@ class OrbitPresentationTest {
         }
     }
 
-    @Test fun metallicAccentChangesInkHandFillsAndTheGraphPopupTarget() {
+    @Test fun metallicAccentChangesOnlyInkAndTheGraphPopupTarget() {
         val scene = face.need("Scene")
         val references = scene.all(".//*[@*[contains(.,'$accentColor')]]")
         assertTrue(references.isNotEmpty())
         for (reference in references) {
-            val isInk = reference.tagName == "Transform" && reference.attr("target") in setOf("color", "tintColor")
-            val isHandFill = reference.tagName in setOf("HourHand", "MinuteHand") && reference.attr("resource").endsWith("_metallic_fill")
-            assertTrue(isInk || isHandFill)
+            assertTrue(reference.tagName == "Transform" && reference.attr("target") in setOf("color", "tintColor"))
         }
         val selectors = scene.all(".//Expression[contains(text(),'$accentColor')]")
         assertTrue(selectors.isNotEmpty())
