@@ -37,7 +37,10 @@ internal fun generateSugarWearEditor(root: Path) {
             configureApexGraphBands(face)
         }
         if (module == "vigil") writeXml(face, source)
-        if (module == "apex" || module == "orbit") groupDialIndexSettings(face, module)
+        if (module == "apex" || module == "orbit") {
+            groupDialIndexSettings(face, module)
+            configureDeltaSignalLossTicker(face)
+        }
         val resources = if (module == "vigil") root.resolve("watchfaces/vigil/src/wff4/res") else source.parent.parent
         val masks = editorMasks(face, module)
         val configs = face.all("UserConfigurations/*[@id]")
@@ -71,6 +74,21 @@ internal fun generateSugarWearEditor(root: Path) {
         configureSlotOutlines(face, module, resources)
         face.all(".//SecondHand/Sweep").forEach { it.set("frequency" to "SYNC_TO_DEVICE") }
         writeXml(face, resources.resolve("raw/watchface.xml"))
+    }
+}
+
+private fun configureDeltaSignalLossTicker(face: Element) {
+    val text = "[COMPLICATION.TEXT]"
+    val signalLoss = "($text == \"Signalv\" || $text == \"Signalverlust\")"
+    // Keep the first and last six-character windows visible for an extra second.
+    val offset = "clamp([SECOND] % 10 - 1, 0, 7)"
+    val ticker = "subText(\"Signalverlust\", $offset, $offset + 6)"
+    for (parameter in face.all("Scene//ComplicationSlot//PartText//Template/Parameter[@expression='$text']")) {
+        parameter.set("expression" to "$signalLoss ? $ticker : $text")
+        for (inlineTitle in parameter.all("../Parameter[contains(@expression,'[COMPLICATION.TITLE]')]")) {
+            val title = inlineTitle.attr("expression")
+            inlineTitle.set("expression" to "$signalLoss ? \"\" : ($title)")
+        }
     }
 }
 

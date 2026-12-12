@@ -136,6 +136,16 @@ object SugarliciousComplicationIds {
 }
 
 object ComplicationPresentationFormatter {
+    const val DELTA_SIGNAL_LOSS = "Signalverlust"
+
+    fun deltaText(signed: String?, freshness: Freshness): String =
+        when {
+            freshness == Freshness.SIGNAL_LOSS -> DELTA_SIGNAL_LOSS
+            signed.isNullOrBlank() -> DASH
+            freshness == Freshness.DELAYED || freshness == Freshness.STALE -> "$signed*"
+            else -> signed
+        }
+
     fun format(
         id: Int,
         state: TherapyDisplayState?,
@@ -171,8 +181,10 @@ object ComplicationPresentationFormatter {
                     desc = trend?.let { "Glukosetrend ${TherapyDisplayFormatter.trendArrow(it)}" } ?: "Kein Glukosetrend",
                 )
 
-            SugarliciousComplicationIds.DELTA_ONLY ->
-                p(delta.ifBlank { DASH }, desc = "Delta ${delta.ifBlank { DASH }}")
+            SugarliciousComplicationIds.DELTA_ONLY -> {
+                val value = deltaText(delta, freshness)
+                p(value, desc = "Delta $value")
+            }
 
             SugarliciousComplicationIds.GLUCOSE_AGE ->
                 p(age, desc = "Glukosealter $age")
@@ -222,8 +234,10 @@ object ComplicationPresentationFormatter {
             SugarliciousComplicationIds.GLUCOSE_PLUS_DELTA ->
                 p(glucoseText, delta.ifBlank { DASH }, desc = "Glukose $glucoseText, Delta ${delta.ifBlank { DASH }}")
 
-            SugarliciousComplicationIds.TIME_DELTA ->
-                p(delta.ifBlank { DASH }, age, desc = "Delta ${delta.ifBlank { DASH }}, Alter $age")
+            SugarliciousComplicationIds.TIME_DELTA -> {
+                val value = deltaText(delta, freshness)
+                p(value, age, desc = "Delta $value, Alter $age")
+            }
 
             SugarliciousComplicationIds.GLUCOSE_TREND_AGE ->
                 p(glucoseText, age, trend, "Glukose $glucoseText mit Trend, Alter $age")

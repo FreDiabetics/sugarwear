@@ -13,8 +13,11 @@ import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingTimelineComplicationDataSourceService
 import androidx.wear.watchface.complications.datasource.TimeInterval
 import androidx.wear.watchface.complications.datasource.TimelineEntry
+import app.sugarlicious.model.CgmPresentationPolicy
 import app.sugarlicious.model.CgmQuality
+import app.sugarlicious.model.ComplicationPresentationFormatter
 import app.sugarlicious.model.Freshness
+import app.sugarlicious.model.FreshnessPolicy
 import app.sugarlicious.model.TherapyDisplayFormatter
 import app.sugarlicious.model.TherapyDisplayState
 import app.sugarlicious.sensor.protocol.CgmReconnectScheduler
@@ -26,20 +29,22 @@ private const val MINUTE_MS = 60_000L
 private const val AGE_TICK_MS = MINUTE_MS / 2
 private val ageLimitMinutes = CgmReconnectScheduler.EXPECTED_READING_INTERVAL_MS / MINUTE_MS.toFloat()
 
-class CgmDeltaRangedComplication : TrackedComplicationService() {
+// Short complication fields have a seven-character budget. The watch faces expand this marker.
+internal fun deltaComplicationWireText(text: String): String =
+    if (text == ComplicationPresentationFormatter.DELTA_SIGNAL_LOSS) "Signalv" else text
+
+class CgmDeltaRangedComplication : TrackedTimelineComplicationService() {
     override fun getPreviewData(type: ComplicationType): ComplicationData = cgmDeltaProgress(this, 5.0)
 
-    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData {
+    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationDataTimeline {
         ActiveProviderUpdates.activate(this, javaClass, request.complicationInstanceId)
         val now = System.currentTimeMillis()
         val state = DirectSensorReadingResolver.resolveWatchDirect(this, now)
-        return cgmDeltaForState(this, state, now)
+        return cgmDeltaTimeline(this, state, now)
     }
 }
 
-class CgmValueAgeRangedComplication : SuspendingTimelineComplicationDataSourceService() {
-    override fun getPreviewData(type: ComplicationType): ComplicationData = cgmAgeProgress(this, 2 * MINUTE_MS)
-
+abstract class TrackedTimelineComplicationService : SuspendingTimelineComplicationDataSourceService() {
     override fun onComplicationActivated(complicationInstanceId: Int, type: ComplicationType) {
         super.onComplicationActivated(complicationInstanceId, type)
         ActiveProviderUpdates.activate(this, javaClass, complicationInstanceId)
@@ -49,6 +54,10 @@ class CgmValueAgeRangedComplication : SuspendingTimelineComplicationDataSourceSe
         ActiveProviderUpdates.deactivate(this, javaClass, complicationInstanceId)
         super.onComplicationDeactivated(complicationInstanceId)
     }
+}
+
+class CgmValueAgeRangedComplication : TrackedTimelineComplicationService() {
+    override fun getPreviewData(type: ComplicationType): ComplicationData = cgmAgeProgress(this, 2 * MINUTE_MS)
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationDataTimeline {
         ActiveProviderUpdates.activate(this, javaClass, request.complicationInstanceId)
@@ -57,6 +66,29 @@ class CgmValueAgeRangedComplication : SuspendingTimelineComplicationDataSourceSe
         val measuredAt = reading?.takeIf { it.quality == CgmQuality.VALID }?.measuredAtEpochMs
         return cgmAgeTimeline(this, measuredAt, now)
     }
+}
+
+internal fun cgmDeltaTimeline(context: Context, state: TherapyDisplayState?, nowMs: Long): ComplicationDataTimeline {
+    val current = cgmDeltaForState(context, state, nowMs)
+    val measuredAt = state?.glucose?.measuredAtEpochMs
+    val freshness = TherapyDisplayFormatter.freshness(state, nowMs)
+    if (measuredAt == null || measuredAt !in 1..nowMs || freshness in setOf(Freshness.NO_DATA, Freshness.ERROR, Freshness.SIGNAL_LOSS)) {
+        return ComplicationDataTimeline(current, emptyList())
+    }
+
+    val delayedAt = measuredAt + FreshnessPolicy.CURRENT_MAX_MS + 1
+    val signalLossAt = measuredAt + CgmPresentationPolicy.SIGNAL_LOSS_AFTER_MS
+    val entries =
+        listOf(delayedAt, signalLossAt, Long.MAX_VALUE)
+            .zipWithNext()
+            .filter { (_, end) -> end > nowMs }
+            .map { (start, end) ->
+                TimelineEntry(
+                    TimeInterval(Instant.ofEpochMilli(start), Instant.ofEpochMilli(end)),
+                    cgmDeltaForState(context, state, start),
+                )
+            }
+    return ComplicationDataTimeline(current, entries)
 }
 
 internal fun cgmAgeTimeline(context: Context, measuredAtMs: Long?, nowMs: Long): ComplicationDataTimeline {
@@ -98,23 +130,23 @@ internal fun cgmDeltaProgress(
     deltaMgDl: Double?,
     freshness: Freshness = Freshness.CURRENT,
 ): ComplicationData {
-    val rounded = deltaMgDl?.takeIf(Double::isFinite)?.roundToInt()
+    val rounded = deltaMgDl?.takeIf { it.isFinite() && freshness != Freshness.SIGNAL_LOSS }?.roundToInt()
     val signed = rounded?.let { if (it > 0) "+$it" else it.toString() }
-    val text =
-        when {
-            signed == null -> "—"
-            freshness == Freshness.CURRENT -> signed
-            else -> "$signed*"
-        }
+    val text = ComplicationPresentationFormatter.deltaText(signed, freshness)
     val status = TherapyDisplayFormatter.freshnessLabel(freshness)
-    val description = if (signed == null) "Glukose-Delta nicht verfügbar" else "Glukose-Delta $signed mg/dL – $status"
+    val description =
+        when {
+            freshness == Freshness.SIGNAL_LOSS -> text
+            signed == null -> "Glukose-Delta nicht verfügbar"
+            else -> "Glukose-Delta $signed mg/dL – $status"
+        }
     return RangedValueComplicationData
         .Builder(
             rounded?.toFloat()?.coerceIn(-DELTA_LIMIT, DELTA_LIMIT) ?: 0f,
             -DELTA_LIMIT,
             DELTA_LIMIT,
             PlainComplicationText.Builder(description).build(),
-        ).setText(PlainComplicationText.Builder(text).build())
+        ).setText(PlainComplicationText.Builder(deltaComplicationWireText(text)).build())
         .setTitle(PlainComplicationText.Builder("Delta").build())
         .setMonochromaticImage(metadataIcon(context, R.drawable.ic_delta))
         .build()

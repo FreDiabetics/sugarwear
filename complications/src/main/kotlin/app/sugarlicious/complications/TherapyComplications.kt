@@ -680,12 +680,13 @@ abstract class TherapyComplicationService(
         }
 
         val shortText = presentation?.text ?: pair.first
+        val wireText = if (kind == ProviderKind.DELTA_ONLY || kind == ProviderKind.GLUCOSE_DELTA) deltaComplicationWireText(shortText) else shortText
         val shortBuilder =
             ShortTextComplicationData
                 .Builder(
                     PlainComplicationText
                         .Builder(
-                            clinicalText(if (kind == ProviderKind.IOB_COB_BASAL) shortText else shortText.take(16)),
+                            clinicalText(if (kind == ProviderKind.IOB_COB_BASAL) wireText else wireText.take(16)),
                         ).build(),
                     description,
                 ).setTapAction(tap)
