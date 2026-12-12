@@ -212,8 +212,8 @@ class StandaloneBuildTest {
                     val start = rail.attr("startAngle").toDouble()
                     val end = rail.attr("endAngle").toDouble()
                     val step = (end - start) / ageMarks.size
-                    val halfGap = if (name == "apex") 3.5 else 3.0
-                    val halfGapText = if (name == "apex") "3.5" else "3"
+                    val halfGap = 3.5
+                    val halfGapText = "3.5"
                     val boundary = "(103 + $step * $stepExpression)"
                     val gapGroup = ranged.need(".//Group[@name='outer-$position-cgm-gap']")
                     val remaining = gapGroup.need("PartDraw[@name='remaining-after']")
@@ -278,7 +278,7 @@ class StandaloneBuildTest {
                 } else {
                     mapOf("10" to "upper_left", "7" to "upper_right")
                 }
-            val halfGap = if (name == "apex") "3.5" else "3"
+            val halfGap = "3.5"
             for ((id, position) in slots) {
                 val ranged = face.need("Scene/ComplicationSlot[@slotId='$id']/Complication[@type='RANGED_VALUE']").complicationArtwork()
                 val gap = ranged.need(".//Group[@name='outer-$position-gap']")
@@ -356,9 +356,9 @@ class StandaloneBuildTest {
             val apex = name == "apex"
             val first =
                 if (apex) {
-                    listOf("handStyle", "secondStyle", "complicationColorStyle", "materialAccent", "materialSubTheme", "indexColorAreas", "indexInk")
+                    listOf("handStyle", "secondStyle", "complicationColorStyle", "materialAccent", "materialSubTheme", "indexColorAreas", "indexInk", "indexStyle", "outerIndexRing")
                 } else {
-                    listOf("orbitDisplayMode", "normalAccent", "apexHands", "secondSweep", "primary", "secondary", "tertiary")
+                    listOf("orbitDisplayMode", "normalAccent", "apexHands", "secondSweep", "primary", "secondary", "tertiary", "dialInk")
                 }
             assertEquals(first, order.take(first.size))
             val gauges = if (apex) listOf("upper_left", "upper_right", "lower_left", "lower_right") else listOf("upper_left", "upper_right", "lower_right")
