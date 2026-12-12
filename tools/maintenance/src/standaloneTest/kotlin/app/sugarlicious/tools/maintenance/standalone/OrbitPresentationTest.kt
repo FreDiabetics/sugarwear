@@ -170,6 +170,23 @@ class OrbitPresentationTest {
         assertTrue(face.all(".//Reference[@name='orbitNormalDarkAccent']").isEmpty())
     }
 
+    @Test fun hourAndMinuteHandColorsAreIndependentOfDisplayModeAndSeconds() {
+        val settings = face.need("UserConfigurations")
+        val color = settings.need("ColorConfiguration[@id='hourMinuteColor']")
+        assertEquals("999", color.attr("defaultValue"))
+        assertEquals("#FFFFFFFF", color.need("ColorOption[@id='999']").attr("colors"))
+        val handLayers = face.all("Scene/Group[@name='hands']//Group[@name='hour-minute-color']")
+        assertEquals(4, handLayers.size)
+        for (layer in handLayers) {
+            assertEquals(1, layer.all("AnalogClock[HourHand and MinuteHand]").size)
+            assertTrue(layer.all(".//SecondHand").isEmpty())
+            val fill = layer.need("PartDraw[@name='hour-minute-color-fill']")
+            assertEquals("MODULATE", fill.attr("blendMode"))
+            assertEquals("[CONFIGURATION.hourMinuteColor.0]", fill.need("Rectangle/Fill").attr("color"))
+            assertEquals(1, layer.all("PartDraw[@renderMode='MASK']/Rectangle").size)
+        }
+    }
+
     @Test fun metallicBackgroundHasItsOwnPaletteAndPreservesTheGrayTexture() {
         val settings = face.need("UserConfigurations")
         val accent = settings.need("ColorConfiguration[@id='normalAccent']")

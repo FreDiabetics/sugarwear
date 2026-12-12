@@ -3,6 +3,7 @@
     <string name="orbit_style_normal">Metallic</string>
     <string name="orbit_style_custom">Normal</string>
     <string name="orbit_normal_accent">Akzentfarbe (Metallic)</string>
+    <string name="orbit_hand_color">Stunden- und Minutenzeigerfarbe</string>
     <string name="orbit_metallic_background">Hintergrund (Metallic)</string>
     <string name="orbit_metallic_background_gray">Grau</string>
     <string name="outer_progress_style_gap">Füllung mit Abstand</string>

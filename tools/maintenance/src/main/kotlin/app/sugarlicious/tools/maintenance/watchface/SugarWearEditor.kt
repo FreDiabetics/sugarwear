@@ -213,6 +213,7 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
             val accent = EditorArea("accent", slots.drop(3) + listOf(graph, minuteMarks, background))
             mapOf(
                 "apexHands" to EditorArea("hands", listOf(handSweep, secondSweep)),
+                "hourMinuteColor" to EditorArea("hands", listOf(handSweep, secondSweep)),
                 "secondSweep" to EditorArea("seconds", listOf(secondSweep)),
                 "primary" to accent,
                 "orbitDisplayMode" to accent,
