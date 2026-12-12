@@ -274,7 +274,7 @@ class OrbitPresentationTest {
         for (slotId in listOf("4", "5")) {
             val complication = face.need("Scene/ComplicationSlot[@slotId='$slotId']/Complication[@type='SHORT_TEXT']")
             val content = complication.need("Condition/Compare/Group[@name='centered-curved-complication-content']")
-            val withIcon = content.need("PartText/TextCircular")
+            val withIcon = content.need("Condition[Expressions/Expression[@name='delta_signal_loss']]/Default/PartText/TextCircular")
             val font = withIcon.need("Font")
             val image = content.need("PartImage[@name='curved-complication-icon']")
             assertEquals("0.5", content.attr("pivotX"))
@@ -322,7 +322,8 @@ class OrbitPresentationTest {
         assertContains(gap.need("PartDraw[@name='filled-progress-local-gradient']/Transform[@target='alpha']").attr("value"), customGradient)
         val steps = gap.need("ancestor::Complication")
         assertEquals("#FF000000", scene.need("PartDraw[@name='metallic-outer-progress-frames']/Arc[@startAngle='19']/Stroke").attr("color"))
-        assertEquals("[REFERENCE.orbitOuterTextInk]", steps.need("PartText//Font").attr("color"))
+        val caption = steps.need("Condition[Expressions/Expression[@name='delta_signal_loss']]/Default/PartText//Font")
+        assertEquals("[REFERENCE.orbitOuterTextInk]", caption.attr("color"))
         assertEquals("$metallicMode ? #FFFFFFFF : [REFERENCE.orbitSecondary0]", scene.need("PartDraw[@name='orbitOuterTextInk']/Transform[@target='tintColor']").attr("value"))
         assertEquals(
             "$metallicMode ? $accentColor : [REFERENCE.orbitSecondary0]",
@@ -357,7 +358,8 @@ class OrbitPresentationTest {
             }
         }
         for ((slotId, textCount) in mapOf("3" to 7, "4" to 4, "5" to 4)) {
-            val texts = scene.need("ComplicationSlot[@slotId='$slotId']").all("Complication//PartText//Font")
+            val slot = scene.need("ComplicationSlot[@slotId='$slotId']")
+            val texts = slot.all("Complication//PartText[not(ancestor::Compare[@expression='delta_signal_loss'])]//Font")
             assertEquals(textCount, texts.size)
             for (text in texts) {
                 assertTrue(text.need("Transform[@target='color']").attr("value").startsWith("$metallicMode ? #FFFFFFFF :"))
@@ -374,8 +376,9 @@ class OrbitPresentationTest {
     }
 
     @Test fun outerCaptionsUseTheSameRadiusAndTextPalette() {
-        val allOuterCaptions = face.all("Scene/ComplicationSlot[@slotId='10' or @slotId='7' or @slotId='11']/Complication/PartText/TextCircular")
-        val diameter = face.need("Scene/ComplicationSlot[@slotId='10']/Complication/PartText/TextCircular").attr("width")
+        val outerSlots = "Scene/ComplicationSlot[@slotId='10' or @slotId='7' or @slotId='11']/Complication"
+        val allOuterCaptions = face.all("$outerSlots/PartText/TextCircular | $outerSlots/Condition/Default/PartText/TextCircular")
+        val diameter = allOuterCaptions.first().attr("width")
         assertEquals(7, allOuterCaptions.size)
         for (caption in allOuterCaptions) {
             assertEquals(diameter, caption.attr("width"))

@@ -79,16 +79,25 @@ internal fun generateSugarWearEditor(root: Path) {
 
 private fun configureDeltaSignalLossTicker(face: Element) {
     val text = "[COMPLICATION.TEXT]"
-    val signalLoss = "($text == \"Signalv\" || $text == \"Signalverlust\")"
+    val signalLoss = "$text == \"Signalv\" || $text == \"Signalverlust\""
+    val branch = "delta_signal_loss"
     // Keep the first and last six-character windows visible for an extra second.
     val offset = "clamp([SECOND] % 10 - 1, 0, 7)"
     val ticker = "subText(\"Signalverlust\", $offset, $offset + 6)"
-    for (parameter in face.all("Scene//ComplicationSlot//PartText//Template/Parameter[@expression='$text']")) {
-        parameter.set("expression" to "$signalLoss ? $ticker : $text")
-        for (inlineTitle in parameter.all("../Parameter[contains(@expression,'[COMPLICATION.TITLE]')]")) {
-            val title = inlineTitle.attr("expression")
-            inlineTitle.set("expression" to "$signalLoss ? \"\" : ($title)")
+    val textParts = face.all("Scene//ComplicationSlot//PartText[.//Template/Parameter[@expression='$text'] and not(parent::Default/parent::Condition/Expressions/Expression[@name='$branch'])]")
+    for (normal in textParts) {
+        val scrolling = normal.copy()
+        for (parameter in scrolling.all(".//Template/Parameter[@expression='$text']")) {
+            parameter.set("expression" to ticker)
+            for (inlineTitle in parameter.all("../Parameter[contains(@expression,'[COMPLICATION.TITLE]')]")) {
+                inlineTitle.set("expression" to "\"\"")
+            }
         }
+        val condition = normal.ownerDocument.createElement("Condition")
+        normal.parentNode.insertBefore(condition, normal)
+        condition.add("Expressions").add("Expression", "name" to branch).textContent = signalLoss
+        condition.add("Compare", "expression" to branch).appendChild(scrolling)
+        condition.add("Default").appendChild(normal)
     }
 }
 
