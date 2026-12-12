@@ -156,11 +156,28 @@ class OrbitPresentationTest {
         val seconds = face.all("Scene/Group[@name='hands']//Group[starts-with(@name,'seconds-motion-') and AnalogClock/SecondHand]")
         assertEquals(24, seconds.size)
         for (hand in seconds) {
-            assertTrue(hand.need("Transform[@target='tintColor']").attr("value").startsWith("$metallicMode ? $accentColor :"))
+            val secondsColor =
+                when (hand.attr("name").split("-")[4]) {
+                    "0" -> "#FFFFFFFF"
+                    "1" -> "$metallicMode ? $accentColor : [REFERENCE.orbitTertiary1]"
+                    "2" -> "#FFFF4040"
+                    else -> error("Unknown seconds color: ${hand.attr("name")}")
+                }
+            assertEquals(secondsColor, hand.need("Transform[@target='tintColor']").attr("value"))
             val shadow = hand.need("Group[@name='native-second-hand-shadow']")
             val resource = hand.need("AnalogClock/SecondHand").attr("resource")
             assertEquals("${resource}_shadow", shadow.need("AnalogClock/SecondHand").attr("resource"))
             assertEquals("0", shadow.need("Variant[@mode='AMBIENT' and @target='alpha']").attr("value"))
+        }
+    }
+
+    @Test fun secondsHubGrayMatchesUnfilledProgressSegments() {
+        val track = face.need(".//PartDraw[@name='remainder-after-progress']/Arc/Stroke/Transform[@target='color']")
+        val grayDots = face.all("Scene/Group[@name='hands']//PartImage[@name='transparent-center-grey' or @name='custom-hub-4-gray']")
+        assertEquals(2, grayDots.size)
+        for (dot in grayDots) {
+            assertEquals(track.attr("value"), dot.need("Transform[@target='tintColor']").attr("value"))
+            assertContains(dot.need("Transform[@target='alpha']").attr("value"), "$metallicMode ? 255 : 77")
         }
     }
 
