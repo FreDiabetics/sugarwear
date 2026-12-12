@@ -172,18 +172,20 @@ class OrbitPresentationTest {
     }
 
     @Test fun secondsHubGrayMatchesUnfilledProgressSegments() {
-        val track = face.need(".//PartDraw[@name='remainder-after-progress']/Arc/Stroke/Transform[@target='color']")
+        val track = face.need(".//PartDraw[@name='remainder-after-progress']/Arc/Stroke")
         val hands = face.need("Scene/Group[@name='hands']")
         val customDot = hands.need(".//PartImage[@name='custom-hub-4-gray']")
-        assertEquals(track.attr("value"), customDot.need("Transform[@target='tintColor']").attr("value"))
+        assertEquals(track.need("Transform[@target='color']").attr("value"), customDot.need("Transform[@target='tintColor']").attr("value"))
         assertEquals("$metallicMode ? 255 : 77", customDot.need("Transform[@target='alpha']").attr("value"))
-        val transparentDot = hands.need(".//Group[@name='transparent-center-grey']")
-        val backing = transparentDot.need("PartDraw[1]")
-        val gray = transparentDot.need("PartDraw[@name='transparent-center-grey-fill']")
-        assertEquals("#FF000000", backing.need("Ellipse/Fill").attr("color"))
-        assertEquals(backing.need("Ellipse").attrs(), gray.need("Ellipse").attrs())
-        assertEquals(track.attr("value"), gray.need("Ellipse/Fill/Transform[@target='color']").attr("value"))
-        assertEquals("$metallicMode ? 255 : 77", gray.need("Transform[@target='alpha']").attr("value"))
+        val transparentHands = hands.need(".//Group[@name='hands-1']")
+        val gray = transparentHands.need("PartDraw[@name='transparent-center-grey']")
+        val fill = gray.need("Ellipse/Fill")
+        assertEquals(track.attr("color"), fill.attr("color"))
+        assertTrue(fill.all("Transform").isEmpty())
+        assertTrue(gray.all("Transform").isEmpty())
+        val white = transparentHands.need("PartImage[@name='transparent-center-white']")
+        assertEquals("0", white.attr("alpha"))
+        assertEquals("255", white.need("Variant[@mode='AMBIENT' and @target='alpha']").attr("value"))
     }
 
     @Test fun removedBackgroundAndDarkAccentAreAbsentFromTheScene() {
