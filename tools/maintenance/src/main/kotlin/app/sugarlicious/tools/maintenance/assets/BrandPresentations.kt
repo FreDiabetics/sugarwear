@@ -34,7 +34,7 @@ internal fun brandPresentations(args: List<String>, defaultRoot: Path) {
     combined.documentElement.appendChild(group)
     val path = combined.importNode(source, true) as org.w3c.dom.Element
     path.removeAttribute("class")
-    path.setAttribute("fill", "#ffffff")
+    path.setAttribute("fill", source.getAttribute("fill").ifBlank { "#ffffff" })
     group.appendChild(path)
     writeXml(directory.resolve("readme.svg"), combined)
     svgPng(
