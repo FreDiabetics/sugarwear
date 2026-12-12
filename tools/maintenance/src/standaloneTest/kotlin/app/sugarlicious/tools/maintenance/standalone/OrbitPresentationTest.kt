@@ -171,21 +171,28 @@ class OrbitPresentationTest {
         }
     }
 
-    @Test fun secondsHubGrayMatchesUnfilledProgressSegments() {
+    @Test fun customSecondsHubGrayMatchesUnfilledProgressSegments() {
         val track = face.need(".//PartDraw[@name='remainder-after-progress']/Arc/Stroke")
         val hands = face.need("Scene/Group[@name='hands']")
         val customDot = hands.need(".//PartImage[@name='custom-hub-4-gray']")
         assertEquals(track.need("Transform[@target='color']").attr("value"), customDot.need("Transform[@target='tintColor']").attr("value"))
         assertEquals("$metallicMode ? 255 : 77", customDot.need("Transform[@target='alpha']").attr("value"))
+    }
+
+    @Test fun standardAndTransparentHandsHaveWhiteCenterRings() {
+        val hands = face.need("Scene/Group[@name='hands']")
         val transparentHands = hands.need(".//Group[@name='hands-1']")
-        val gray = transparentHands.need("PartDraw[@name='transparent-center-grey']")
-        val fill = gray.need("Ellipse/Fill")
-        assertEquals(track.attr("color"), fill.attr("color"))
-        assertTrue(fill.all("Transform").isEmpty())
-        assertTrue(gray.all("Transform").isEmpty())
         val white = transparentHands.need("PartImage[@name='transparent-center-white']")
-        assertEquals("0", white.attr("alpha"))
-        assertEquals("255", white.need("Variant[@mode='AMBIENT' and @target='alpha']").attr("value"))
+        assertEquals("#FFFFFFFF", white.attr("tintColor"))
+        assertTrue(white.all("Transform[@target='alpha']").isEmpty())
+        val standardHands = hands.need(".//Group[@name='hands-0']")
+        assertEquals("#FFFFFFFF", standardHands.need("PartDraw[@name='standard-center-white']/Ellipse/Fill").attr("color"))
+        val largerDot = standardHands.need("PartDraw[@name='standard-center-black-seconds-off']")
+        val transparentDot = transparentHands.need("PartImage[@name='transparent-center-black']")
+        for (attribute in listOf("x", "y", "width", "height")) {
+            assertEquals(transparentDot.attr(attribute), largerDot.attr(attribute))
+        }
+        assertEquals("[CONFIGURATION.secondSweep] == \"3\" ? 255 : 0", largerDot.need("Transform[@target='alpha']").attr("value"))
     }
 
     @Test fun removedBackgroundAndDarkAccentAreAbsentFromTheScene() {
