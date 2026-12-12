@@ -181,7 +181,7 @@ class CgmConnectionsActivity : CgmSettingsHostActivity() {
                     contentDescription = "12h Toleranzzeit"
                     background =
                         GradientDrawable().apply {
-                            setColor(if (graceAvailable) 0xFF22EB60.toInt() else 0xFF4A4A50.toInt())
+                            setColor(if (graceAvailable) SUGARWEAR_SYSTEM_ACCENT_ARGB else 0xFF4A4A50.toInt())
                             cornerRadius = 3.dp.toFloat()
                         }
                 },
@@ -195,7 +195,7 @@ class CgmConnectionsActivity : CgmSettingsHostActivity() {
                     View(this@CgmConnectionsActivity).apply {
                         background =
                             GradientDrawable().apply {
-                                setColor(if (known && index < remaining) 0xFF22EB60.toInt() else 0xFF4A4A50.toInt())
+                                setColor(if (known && index < remaining) SUGARWEAR_SYSTEM_ACCENT_ARGB else 0xFF4A4A50.toInt())
                                 cornerRadius = 3.dp.toFloat()
                             }
                     },

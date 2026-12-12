@@ -67,8 +67,15 @@ object WearSettingsUi {
         }
     }
 
-    fun accent(context: Context): Int =
-        SugarliciousAccentPalette.primary(context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES)
+    fun accent(context: Context): Int {
+        val value = android.util.TypedValue()
+        if (context.theme.resolveAttribute(android.R.attr.colorAccent, value, true) &&
+            value.type in android.util.TypedValue.TYPE_FIRST_COLOR_INT..android.util.TypedValue.TYPE_LAST_COLOR_INT
+        ) {
+            return value.data
+        }
+        return SugarliciousAccentPalette.primary(context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES)
+    }
 
     fun dp(context: Context, value: Int): Int = (value * context.resources.displayMetrics.density).roundToInt()
 

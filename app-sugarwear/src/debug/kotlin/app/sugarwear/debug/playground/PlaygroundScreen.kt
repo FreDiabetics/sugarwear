@@ -16,6 +16,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.sugarwear.SUGARWEAR_SYSTEM_ACCENT_ARGB
 import app.sugarwear.debug.playground.editor.PlaygroundEditor
 import app.sugarwear.debug.playground.screens.AlarmPlaygroundScreen
 import app.sugarwear.debug.playground.screens.ComponentPlaygroundScreen
@@ -64,7 +65,7 @@ fun PlaygroundScreen(
                         category.label.take(4),
                         Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (isSelected) Color(0xFF22EB60) else Color.Transparent)
+                            .background(if (isSelected) Color(SUGARWEAR_SYSTEM_ACCENT_ARGB) else Color.Transparent)
                             .clickable { viewModel.onAction(PlaygroundAction.SelectCategory(category)) }
                             .padding(horizontal = 6.dp, vertical = 4.dp),
                         style =
@@ -99,7 +100,7 @@ fun PlaygroundScreen(
                             label,
                             Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(if (active) Color(0xFF22EB60) else Color.Transparent)
+                                .background(if (active) Color(SUGARWEAR_SYSTEM_ACCENT_ARGB) else Color.Transparent)
                                 .clickable { viewModel.onAction(PlaygroundAction.SetDataMode(mode)) }
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                             style =

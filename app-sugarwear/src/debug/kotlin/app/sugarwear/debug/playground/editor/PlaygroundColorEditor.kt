@@ -9,6 +9,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.sugarwear.SUGARWEAR_SYSTEM_ACCENT_ARGB
 import app.sugarwear.ui.visual.GraphVisualStyle
 
 /**
@@ -21,7 +22,7 @@ fun PlaygroundColorEditor(
 ) {
     val presets =
         listOf(
-            Color(0xFF22EB60),
+            Color(SUGARWEAR_SYSTEM_ACCENT_ARGB),
             Color(0xFFFF5C69),
             Color(0xFFFFD040),
             Color(0xFF4CAF50),

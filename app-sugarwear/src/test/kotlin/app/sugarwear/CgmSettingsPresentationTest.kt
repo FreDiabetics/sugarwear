@@ -11,6 +11,7 @@ import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import app.sugarlicious.model.AppearanceMode
 import app.sugarlicious.uishared.ScrollSafeSwitch
+import app.sugarlicious.uishared.WearSettingsUi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,6 +45,7 @@ class CgmSettingsPresentationTest {
             val themeAccent = android.util.TypedValue()
             assertTrue(activity.theme.resolveAttribute(android.R.attr.colorAccent, themeAccent, true))
             assertEquals(headingColor, themeAccent.data)
+            assertEquals(headingColor, WearSettingsUi.accent(activity))
             assertEquals(headingColor, active.imageTintList?.defaultColor)
             assertEquals(app.sugarlicious.uishared.WearSettingsUi.MENU_SECONDARY, inactive.imageTintList?.defaultColor)
             decor.findViewWithTag<View>("settings-category-about").performClick()

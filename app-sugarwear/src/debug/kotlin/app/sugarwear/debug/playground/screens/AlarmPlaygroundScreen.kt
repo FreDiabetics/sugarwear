@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.sugarwear.CgmAlarmScreenContent
+import app.sugarwear.SUGARWEAR_SYSTEM_ACCENT_ARGB
 import app.sugarwear.SugarWearAlarmType
 import app.sugarwear.debug.playground.PlaygroundAction
 import app.sugarwear.debug.playground.PlaygroundUiState
@@ -54,7 +55,7 @@ fun AlarmPlaygroundScreen(
                     type.name.take(4),
                     Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (isSelected) Color(0xFF22EB60) else Color(0xFF333333))
+                        .background(if (isSelected) Color(SUGARWEAR_SYSTEM_ACCENT_ARGB) else Color(0xFF333333))
                         .clickable { activeAlarmType = type }
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     style =

@@ -15,6 +15,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.sugarwear.SUGARWEAR_SYSTEM_ACCENT_ARGB
 
 /**
  * Reusable Wear OS friendly control widgets for the debug editor screen.
@@ -44,7 +45,7 @@ fun PlaygroundSliderControl(
             )
             BasicText(
                 formatValue(value),
-                style = TextStyle(color = Color(0xFF22EB60), fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                style = TextStyle(color = Color(SUGARWEAR_SYSTEM_ACCENT_ARGB), fontSize = 12.sp, fontWeight = FontWeight.Bold),
             )
         }
 
@@ -80,7 +81,7 @@ fun PlaygroundSliderControl(
                     Modifier
                         .fillMaxHeight()
                         .fillMaxWidth(fraction)
-                        .background(Color(0xFF22EB60)),
+                        .background(Color(SUGARWEAR_SYSTEM_ACCENT_ARGB)),
                 )
             }
 
@@ -123,7 +124,7 @@ fun PlaygroundSwitchControl(
                 .width(36.dp)
                 .height(20.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(if (checked) Color(0xFF22EB60) else Color(0xFF444444))
+                .background(if (checked) Color(SUGARWEAR_SYSTEM_ACCENT_ARGB) else Color(0xFF444444))
                 .padding(2.dp),
             contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
         ) {
