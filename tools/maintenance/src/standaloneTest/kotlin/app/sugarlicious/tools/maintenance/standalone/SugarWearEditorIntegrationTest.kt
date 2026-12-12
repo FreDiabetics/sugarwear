@@ -145,7 +145,7 @@ class SugarWearEditorIntegrationTest {
                 val uri = URI(choice.need("PartDraw/Launch").attr("target"))
                 assertEquals("app://sugarwear.watchface-graph/$module?color=$graphColor&inRange=$inRange&outline=$outlineColor", uri.toString())
             }
-            assertEquals(157, mode.all(".//Launch").size)
+            assertEquals(1 + accents.size + primary.size, mode.all(".//Launch").size)
         }
     }
 

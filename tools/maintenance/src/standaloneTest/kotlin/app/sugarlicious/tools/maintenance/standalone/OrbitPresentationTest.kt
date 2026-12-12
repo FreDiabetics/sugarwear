@@ -148,7 +148,11 @@ class OrbitPresentationTest {
         val accent = settings.need("ColorConfiguration[@id='normalAccent']")
         assertEquals(primary.attr("defaultValue"), accent.attr("defaultValue"))
         val strongColors = primary.all("ColorOption").associate { it.attr("id") to it.attr("colors").split(" ").last() }
-        assertEquals(strongColors, accent.all("ColorOption").associate { it.attr("id") to it.attr("colors") })
+        val metallicColors = accent.all("ColorOption").associate { it.attr("id") to it.attr("colors") }
+        assertEquals(listOf("74", "70", "7", "72", "18", "26", "58", "34", "36", "39", "40", "999"), metallicColors.keys.toList())
+        assertEquals(strongColors.filterKeys { it in metallicColors }, metallicColors)
+        assertEquals("#FFB7F297", metallicColors["72"])
+        assertEquals("#FFFF5F0D", metallicColors["70"])
         val seconds = face.all("Scene/Group[@name='hands']//Group[starts-with(@name,'seconds-motion-') and AnalogClock/SecondHand]")
         assertEquals(24, seconds.size)
         for (hand in seconds) {
