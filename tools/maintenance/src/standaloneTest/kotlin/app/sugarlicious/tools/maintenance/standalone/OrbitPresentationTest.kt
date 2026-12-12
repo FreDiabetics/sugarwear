@@ -173,12 +173,17 @@ class OrbitPresentationTest {
 
     @Test fun secondsHubGrayMatchesUnfilledProgressSegments() {
         val track = face.need(".//PartDraw[@name='remainder-after-progress']/Arc/Stroke/Transform[@target='color']")
-        val grayDots = face.all("Scene/Group[@name='hands']//PartImage[@name='transparent-center-grey' or @name='custom-hub-4-gray']")
-        assertEquals(2, grayDots.size)
-        for (dot in grayDots) {
-            assertEquals(track.attr("value"), dot.need("Transform[@target='tintColor']").attr("value"))
-            assertContains(dot.need("Transform[@target='alpha']").attr("value"), "$metallicMode ? 255 : 77")
-        }
+        val hands = face.need("Scene/Group[@name='hands']")
+        val customDot = hands.need(".//PartImage[@name='custom-hub-4-gray']")
+        assertEquals(track.attr("value"), customDot.need("Transform[@target='tintColor']").attr("value"))
+        assertEquals("$metallicMode ? 255 : 77", customDot.need("Transform[@target='alpha']").attr("value"))
+        val transparentDot = hands.need(".//Group[@name='transparent-center-grey']")
+        val backing = transparentDot.need("PartDraw[1]")
+        val gray = transparentDot.need("PartDraw[@name='transparent-center-grey-fill']")
+        assertEquals("#FF000000", backing.need("Ellipse/Fill").attr("color"))
+        assertEquals(backing.need("Ellipse").attrs(), gray.need("Ellipse").attrs())
+        assertEquals(track.attr("value"), gray.need("Ellipse/Fill/Transform[@target='color']").attr("value"))
+        assertEquals("$metallicMode ? 255 : 77", gray.need("Transform[@target='alpha']").attr("value"))
     }
 
     @Test fun removedBackgroundAndDarkAccentAreAbsentFromTheScene() {
