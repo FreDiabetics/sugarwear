@@ -120,9 +120,9 @@
   <string name="material_orange">Material Orange</string>
   <string name="material_red">Material Rot</string>
   <string name="hand_style_label">Zeiger</string>
-  <string name="hand_style_standard">Standard</string>
-  <string name="hand_style_transparent">Transparent</string>
-  <string name="hand_style_black_gray">Schwarz &amp; Grau</string>
+  <string name="hand_style_standard">Hand set 1</string>
+  <string name="hand_style_transparent">Hand set 3</string>
+  <string name="hand_style_black_gray">Hand set 4</string>
   <string name="material_amber">Material Bernstein</string>
   <string name="material_gold">Material Gold</string>
   <string name="material_pink">Material Pink</string>
@@ -249,5 +249,5 @@
   <string name="native_profile_aurora">Aurora</string>
   <string name="native_profile_solar">Solarsturm</string>
 <string name="progress_gradient_toggle">Farbverlauf</string>
-  <string name="hand_style_orbit_four">Orbit · 4</string>
+  <string name="hand_style_orbit_four">Hand set 5</string>
 </resources>

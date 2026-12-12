@@ -356,7 +356,7 @@ class StandaloneBuildTest {
             val apex = name == "apex"
             val first =
                 if (apex) {
-                    listOf("handStyle", "secondStyle", "complicationColorStyle", "materialAccent", "materialSubTheme", "indexColorAreas", "indexInk", "indexStyle", "outerIndexRing")
+                    listOf("handStyle", "secondStyle", "hourMinuteColor", "complicationColorStyle", "normalAccent", "materialAccent", "materialSubTheme", "indexColorAreas", "indexInk", "indexStyle", "outerIndexRing")
                 } else {
                     listOf("orbitDisplayMode", "apexHands", "secondSweep", "hourMinuteColor", "normalAccent", "metallicBackground", "primary", "secondary", "tertiary", "dialInk")
                 }

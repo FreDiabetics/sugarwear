@@ -138,7 +138,7 @@ class OrbitPresentationTest {
     @Test fun metallicUsesTheFourthHandsAndOneStrongSwatchPerPalette() {
         val settings = face.need("UserConfigurations")
         val hands = settings.need("ListConfiguration[@id='apexHands']")
-        val fourth = hands.all("ListOption")[3].attr("id")
+        val fourth = hands.need("ListOption[@id='3']").attr("id")
         assertEquals(fourth, hands.attr("defaultValue"))
         for (flavor in settings.all("Flavors/Flavor")) {
             assertEquals(fourth, flavor.need("Configuration[@id='apexHands']").attr("optionId"))
@@ -205,20 +205,29 @@ class OrbitPresentationTest {
         assertTrue(face.all(".//Reference[@name='orbitNormalDarkAccent']").isEmpty())
     }
 
-    @Test fun hourAndMinuteHandColorsAreIndependentOfDisplayModeAndSeconds() {
-        val settings = face.need("UserConfigurations")
-        val color = settings.need("ColorConfiguration[@id='hourMinuteColor']")
-        assertEquals("999", color.attr("defaultValue"))
-        assertEquals("#FFFFFFFF", color.need("ColorOption[@id='999']").attr("colors"))
-        val handLayers = face.all("Scene/Group[@name='hands']//Group[@name='hour-minute-color']")
-        assertEquals(4, handLayers.size)
-        for (layer in handLayers) {
-            assertEquals(1, layer.all("AnalogClock[HourHand and MinuteHand]").size)
-            assertTrue(layer.all(".//SecondHand").isEmpty())
-            val fill = layer.need("PartDraw[@name='hour-minute-color-fill']")
-            assertEquals("MODULATE", fill.attr("blendMode"))
-            assertEquals("[CONFIGURATION.hourMinuteColor.0]", fill.need("Rectangle/Fill").attr("color"))
-            assertEquals(1, layer.all("PartDraw[@renderMode='MASK']/Rectangle").size)
+    @Test fun handSetTwoUsesTheSameMetallicPaletteAndFillInBothFaces() {
+        val palette = face.all("UserConfigurations/ColorConfiguration[@id='normalAccent']/ColorOption").map { it.attr("colors") }
+        for ((module, handSetting) in mapOf("orbit" to "apexHands", "apex" to "handStyle")) {
+            val document = parseXml(Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces/$module/src/main/res/raw/watchface.xml"))
+            val settings = document.need("UserConfigurations")
+            assertEquals(
+                listOf("0", "15", "1", "2", "3"),
+                settings.all("ListConfiguration[@id='$handSetting']/ListOption").map { it.attr("id") },
+            )
+            assertEquals("TRUE", settings.need("BooleanConfiguration[@id='hourMinuteColor']").attr("defaultValue"))
+            assertEquals(palette, settings.all("ColorConfiguration[@id='normalAccent']/ColorOption").map { it.attr("colors") })
+            val choice = document.need(".//Condition[Expressions/Expression[@name='metallic_hand_fill']]")
+            assertEquals(
+                "[CONFIGURATION.$handSetting] == \"15\" && [CONFIGURATION.hourMinuteColor] == \"TRUE\"",
+                choice.need("Expressions/Expression").textContent,
+            )
+            for ((tag, resource) in mapOf("HourHand" to "hour_hand_transparent", "MinuteHand" to "minute_hand_transparent")) {
+                assertEquals(resource, choice.need("Default/AnalogClock/$tag").attr("resource"))
+                val layers = choice.all("Compare/AnalogClock/$tag")
+                assertEquals(listOf(resource, "${resource}_metallic_fill"), layers.map { it.attr("resource") })
+                assertEquals("[CONFIGURATION.normalAccent.0]", layers.last().attr("tintColor"))
+            }
+            assertTrue(choice.all(".//SecondHand").isEmpty())
         }
     }
 
@@ -414,12 +423,14 @@ class OrbitPresentationTest {
         }
     }
 
-    @Test fun metallicAccentChangesOnlyInkAndTheGraphPopupTarget() {
+    @Test fun metallicAccentChangesInkHandFillsAndTheGraphPopupTarget() {
         val scene = face.need("Scene")
         val references = scene.all(".//*[@*[contains(.,'$accentColor')]]")
         assertTrue(references.isNotEmpty())
         for (reference in references) {
-            assertTrue(reference.tagName == "Transform" && reference.attr("target") in setOf("color", "tintColor"))
+            val isInk = reference.tagName == "Transform" && reference.attr("target") in setOf("color", "tintColor")
+            val isHandFill = reference.tagName in setOf("HourHand", "MinuteHand") && reference.attr("resource").endsWith("_metallic_fill")
+            assertTrue(isInk || isHandFill)
         }
         val selectors = scene.all(".//Expression[contains(text(),'$accentColor')]")
         assertTrue(selectors.isNotEmpty())

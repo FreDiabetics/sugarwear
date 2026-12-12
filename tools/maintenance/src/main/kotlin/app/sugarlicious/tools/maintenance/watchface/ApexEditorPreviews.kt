@@ -111,7 +111,8 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                 if (setting == APEX_COLOR_STYLE) canvas.drawColorStyleSample(id)
                 progressAngles[setting]?.let { angle -> canvas.drawProgressSample(id, angle) }
                 val hands = if (setting == APEX_HOUR_STYLE) id else defaultHands
-                val clock = face.need("Scene//Group[@name='hand-style-$hands']/AnalogClock[HourHand and MinuteHand]")
+                val style = face.need("Scene//Group[@name='hand-style-$hands']")
+                val clock = style.need("AnalogClock[HourHand and MinuteHand] | $HAND_FILL_CONDITION/Default/AnalogClock")
                 canvas.drawRotatedHand(image(clock.need("HourHand").attr("resource")), 304.0)
                 canvas.drawRotatedHand(image(clock.need("MinuteHand").attr("resource")), 48.0)
                 if (setting == "secondStyle" && id != "2") {

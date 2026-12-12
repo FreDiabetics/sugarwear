@@ -163,11 +163,12 @@ class SugarWearEditorIntegrationTest {
                     val face = parseXml(destination)
                     val handsGroup = if (module == "apex") "hand-variants" else "hands"
                     val indices = if (module == "apex") listOf("hour_indices", "original_outer_indices") else emptyList()
-                    val names =
-                        indices +
-                            face
-                                .all("Scene//Group[@name='$handsGroup']//Group[not(contains(@name,'-shadow'))]/AnalogClock/*[@resource]")
-                                .map { it.attr("resource") }
+                    val handResources =
+                        face.all(
+                            "Scene//Group[@name='$handsGroup']//Group[not(contains(@name,'-shadow'))]/AnalogClock/*[@resource] | " +
+                                "Scene//Group[@name='$handsGroup']//Condition/Default/AnalogClock/*[@resource]",
+                        )
+                    val names = indices + handResources.map { it.attr("resource") }
                     for (asset in names.distinct()) {
                         val file = "$asset.png"
                         Files.copy(watchfaces.resolve("$module/src/main/res/drawable-nodpi").resolve(file), drawable.resolve(file))

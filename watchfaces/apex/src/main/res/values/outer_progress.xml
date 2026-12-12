@@ -18,4 +18,19 @@
     <string name="apex_index_areas_outer">Außen gefärbt</string>
     <string name="apex_index_areas_both">Beide gefärbt</string>
     <string name="outer_index_ring_compass">Kompass</string>
+    <string name="orbit_hand_set_1_half">Hand set 2</string>
+    <string name="orbit_hand_color">Zeiger Farbe</string>
+    <string name="orbit_normal_accent">Akzentfarbe (Metallic)</string>
+    <string name="hand_metallic_74">Proto Red</string>
+    <string name="hand_metallic_70">Neon Orange</string>
+    <string name="hand_metallic_7">Limoncello</string>
+    <string name="hand_metallic_72">Alpine Green</string>
+    <string name="hand_metallic_18">Mint</string>
+    <string name="hand_metallic_26">Aqua</string>
+    <string name="hand_metallic_58">Protoblue</string>
+    <string name="hand_metallic_34">Icy Blue</string>
+    <string name="hand_metallic_36">Lilac</string>
+    <string name="hand_metallic_39">Flamingo</string>
+    <string name="hand_metallic_40">Verbena</string>
+    <string name="hand_metallic_999">Reinweiß</string>
 </resources>

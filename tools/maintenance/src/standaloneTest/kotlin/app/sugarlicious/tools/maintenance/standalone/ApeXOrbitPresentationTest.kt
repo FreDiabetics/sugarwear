@@ -1,5 +1,6 @@
 package app.sugarlicious.tools.maintenance.standalone
 
+import app.sugarlicious.tools.maintenance.watchface.HAND_FILL_CONDITION
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
 import app.sugarlicious.tools.maintenance.watchface.children
@@ -24,14 +25,15 @@ class ApeXOrbitPresentationTest {
             val document = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
             val styles =
                 document.all(
-                    "Scene//Group[AnalogClock[HourHand and MinuteHand] and not(@name='native-hand-shadow' or @name='ambient-native-clock')]",
+                    "Scene//Group[(AnalogClock[HourHand and MinuteHand] or $HAND_FILL_CONDITION) and not(@name='native-hand-shadow' or @name='ambient-native-clock')]",
                 )
             assertEquals(4, styles.size, face)
             for (style in styles) {
-                val primary = style.need("AnalogClock[HourHand and MinuteHand]")
+                val visibleLayer = style.need("AnalogClock[HourHand and MinuteHand] | $HAND_FILL_CONDITION")
+                val primary = style.need("AnalogClock[HourHand and MinuteHand] | $HAND_FILL_CONDITION/Default/AnalogClock")
                 val shadow = style.need("Group[@name='native-hand-shadow']")
                 val siblings = style.children()
-                assertEquals(siblings.indexOf(primary) - 1, siblings.indexOf(shadow), style.attr("name"))
+                assertEquals(siblings.indexOf(visibleLayer) - 1, siblings.indexOf(shadow), style.attr("name"))
                 assertEquals("0", shadow.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
                 assertNull(shadow.one("Transform[@target='alpha']"), style.attr("name"))
                 val shadowClock = shadow.need("AnalogClock")
@@ -70,12 +72,12 @@ class ApeXOrbitPresentationTest {
         }
     }
 
-    @Test fun `gray is the only metal finish available on Orbit`() {
+    @Test fun `only Orbit ships the shared gray metal background texture`() {
         val apexResources = watchfaces.resolve("apex/src/main/res")
         val apex = parseXml(apexResources.resolve("raw/watchface.xml"))
         assertNull(apex.one("UserConfigurations/ListConfiguration[@id='originalMetalBackground']"))
         assertNull(apex.one("Scene/Group[@name='original-metal-background']"))
-        Files.newDirectoryStream(apexResources.resolve("drawable-nodpi"), "*metal*").use { assertTrue(it.none()) }
+        Files.newDirectoryStream(apexResources.resolve("drawable-nodpi"), "orbit_metal_*").use { assertTrue(it.none()) }
 
         val res = watchfaces.resolve("orbit/src/main/res")
         val orbit = parseXml(res.resolve("raw/watchface.xml"))

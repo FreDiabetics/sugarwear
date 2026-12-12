@@ -35,12 +35,15 @@ internal fun configureSugarWearHandSelection(face: Element, module: String, draw
 private const val HAND_SHADOW_OFFSET_X = 4
 private const val HAND_SHADOW_OFFSET_Y = 8
 
+internal const val HAND_FILL_CONDITION = "Condition[Expressions/Expression[@name='metallic_hand_fill']]"
+
 /** Offset the selected hands' shadows in screen coordinates to keep the light direction fixed. */
 private fun Element.addNativeHandShadows(drawables: Path) {
-    val clocks = all(".//Group[not(@name='native-hand-shadow' or @name='native-second-hand-shadow')]/AnalogClock[HourHand and MinuteHand or SecondHand]")
+    val directClocks = all(".//Group[not(@name='native-hand-shadow' or @name='native-second-hand-shadow')]/AnalogClock[HourHand and MinuteHand or SecondHand]")
+    val clocks = directClocks.map { it to it } + all(".//Group/$HAND_FILL_CONDITION").map { it.need("Default/AnalogClock") to it }
     val generated = mutableSetOf<String>()
-    for (primary in clocks) {
-        val style = primary.parentNode as Element
+    for ((primary, visibleLayer) in clocks) {
+        val style = visibleLayer.parentNode as Element
         val shadowName = if (primary.one("SecondHand") == null) "native-hand-shadow" else "native-second-hand-shadow"
         style.one("Group[@name='$shadowName']")?.remove()
         val shadow = style.add("Group", "name" to shadowName, "x" to 0, "y" to 0, "width" to primary.attr("width"), "height" to primary.attr("height"))
@@ -57,7 +60,7 @@ private fun Element.addNativeHandShadows(drawables: Path) {
             hand.set("resource" to shadowResource, "tintColor" to "#FF000000")
         }
         shadow.appendChild(clock)
-        style.insertBefore(shadow, primary)
+        style.insertBefore(shadow, visibleLayer)
     }
 }
 

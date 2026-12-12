@@ -182,6 +182,8 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
             mapOf(
                 "handStyle" to EditorArea("hands", listOf(handSweep, secondSweep)),
                 "secondStyle" to EditorArea("seconds", listOf(secondSweep)),
+                "hourMinuteColor" to EditorArea("hands", listOf(handSweep, secondSweep)),
+                "normalAccent" to EditorArea("hands", listOf(handSweep, secondSweep)),
                 "materialAccent" to EditorArea("accent", slots.take(6) + listOf(graph, secondSweep, indices)),
                 "materialSubTheme" to EditorArea("detail_color", slots.drop(4) + graph),
                 "indexInk" to EditorArea("indices", listOf(indices)),
