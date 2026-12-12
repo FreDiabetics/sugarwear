@@ -17,11 +17,11 @@ argument array, preserving spaces and Unicode without constructing shell code.
 The canonical launcher also accepts `-RepositoryRoot` for an explicit product.
 For SugarWear brand import pass `--product sugarwear --repository-root PATH`.
 
-`refresh-brand-presentations` regenerates only `adaptive108/readme.svg` and the
-standalone Tile-selector vector from the saved foreground/background masters.
-Pass `--product sugarwear --repository-root PATH` for SugarWear. Both symbols
-are uniformly fitted to a painted height of 80 on a 108-unit canvas. Adaptive
-launcher safe zones, notification assets and store images remain independent.
+`refresh-brand-presentations` regenerates `adaptive108/readme.svg` and the
+Tile selector vector from the saved foreground and background masters. Pass
+`--product sugarwear --repository-root PATH` for SugarWear to also regenerate
+the collector's notification icon. The painted height is 80 on a 108-unit
+canvas for the Tile and README, and 92 for the collector notification.
 The same presentation refresh runs after a subsequent adaptive-brand import.
 
 | Former Python file stem | Kotlin command |

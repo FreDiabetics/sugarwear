@@ -69,4 +69,14 @@ class StandaloneBrandContractsTest {
         assertEquals(data, monochrome.getAttributeNS(ANDROID, "pathData"))
         assertEquals("#FFFFFFFF", monochrome.getAttributeNS(ANDROID, "fillColor"))
     }
+
+    @Test fun collectorNotificationUsesMoreOfItsIconBoundsThanTheTile() {
+        val directory = root.resolve("app-sugarwear/src/main/res/drawable")
+        val tile = parse(directory.resolve("ic_tile_brand.xml")).documentElement.child("group")
+        val collector = parse(directory.resolve("ic_cgm_collector_notification.xml")).documentElement.child("group")
+        assertEquals(tile.child("path").getAttributeNS(ANDROID, "pathData"), collector.child("path").getAttributeNS(ANDROID, "pathData"))
+        val tileScale = tile.getAttributeNS(ANDROID, "scaleY").toDouble()
+        val collectorScale = collector.getAttributeNS(ANDROID, "scaleY").toDouble()
+        assertEquals(1.15, collectorScale / tileScale, 0.000001)
+    }
 }

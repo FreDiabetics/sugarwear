@@ -1680,7 +1680,7 @@ class CgmCollectorService : Service() {
             )
         return Notification
             .Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_tile_brand)
+            .setSmallIcon(R.drawable.ic_cgm_collector_notification)
             .setColor(getColor(R.color.sugarwear_system_accent))
             .setContentTitle("Foreground Channel")
             .setContentIntent(openApp)
