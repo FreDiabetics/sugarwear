@@ -72,6 +72,24 @@ class ApeXOrbitPresentationTest {
         }
     }
 
+    @Test fun `dark handset uses the white rim and black center in both faces`() {
+        for ((face, style, expression) in listOf(Triple("apex", "hand-style", "hand_style"), Triple("orbit", "hands", "hands"))) {
+            val root = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
+            val dark = root.need("Scene//Group[@name='$style-2']")
+            val ambient = root.need("Scene/Group[@name='ambient-native-clock']//Compare[@expression='${expression}_2']")
+            for (layer in listOf(dark, ambient)) {
+                val rim = layer.need("PartImage[@name='transparent-center-white']")
+                assertEquals("#FFFFFFFF", rim.attr("tintColor"))
+                assertEquals("24", rim.attr("width"))
+                assertTrue(rim.all("Transform").isEmpty())
+                assertEquals("14", layer.need("PartImage[@name='transparent-center-black']").attr("width"))
+            }
+            val transparent = root.need("Scene//Group[@name='$style-1']/PartDraw[@name='transparent-second-hand-black-dot']")
+            val darkCap = dark.need("PartDraw[@name='transparent-second-hand-black-dot']")
+            assertTrue(darkCap.isEqualNode(transparent))
+        }
+    }
+
     @Test fun `only Orbit ships the shared gray metal background texture`() {
         val apexResources = watchfaces.resolve("apex/src/main/res")
         val apex = parseXml(apexResources.resolve("raw/watchface.xml"))
