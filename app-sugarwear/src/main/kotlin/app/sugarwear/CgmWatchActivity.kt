@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.PorterDuff
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
@@ -31,8 +32,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.edit
+import androidx.core.view.children
+import androidx.core.view.doOnLayout
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.isEmpty
 import androidx.core.view.isNotEmpty
+import androidx.core.view.updatePadding
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import app.sugarlicious.model.Trend
@@ -47,6 +52,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val OVERVIEW_TOP_PADDING_DP = 16
+private const val COMPACT_OVERVIEW_TOP_PADDING_DP = 12
+private const val COMPACT_OVERVIEW_HEIGHT_DP = 215
+private const val OVERVIEW_WORDMARK_GAP_DP = 2
+private const val OVERVIEW_BOTTOM_PADDING_DP = 30
 private const val GRAPH_HEADER_HEIGHT_DP = 40
 private const val GRAPH_HEADER_START_PADDING_DP = 12
 private const val GRAPH_HEADER_CONTROL_WIDTH_DP = 48
@@ -159,7 +168,11 @@ class CgmWatchActivity : ComponentActivity() {
     private var fingerstickLoad: kotlinx.coroutines.Job? = null
     private lateinit var graphView: CgmCollectorGraphView
     private lateinit var graphPeriodPill: TextView
-    private var revealStatusTile = false
+    private val seenAlarmEpisodes = mutableSetOf<String>()
+    private var requestedAlarmEpisode: String? = null
+    private var selectedAlarmEpisode: String? = null
+    private var alarmEpisodeToCenter: String? = null
+    private var centeredAlarmScrollY: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -186,7 +199,7 @@ class CgmWatchActivity : ComponentActivity() {
         restoredStep?.let { pairingModel.open(it) }
         stopRequested = savedInstanceState?.getBoolean("offer_stop", false) == true
         consumePairingIntent()
-        revealStatusTile = intent.hasExtra(EXTRA_OPEN_ALARM_EPISODE)
+        requestedAlarmEpisode = intent.getStringExtra(EXTRA_OPEN_ALARM_EPISODE)
         if (setup.getBoolean("productAccessReview", false)) {
             setup.edit { remove("productAccessReview") }
             val access = CgmSystemAccess.snapshot(this)
@@ -215,8 +228,8 @@ class CgmWatchActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         consumePairingIntent()
-        revealStatusTile = intent.hasExtra(EXTRA_OPEN_ALARM_EPISODE)
-        refreshScreen()
+        requestedAlarmEpisode = intent.getStringExtra(EXTRA_OPEN_ALARM_EPISODE)
+        if (overviewResumed) refreshScreen()
     }
 
     private fun consumePairingIntent() {
@@ -233,6 +246,9 @@ class CgmWatchActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        seenAlarmEpisodes.clear()
+        CgmAlarmCoordinator.pendingNotices(this).mapTo(seenAlarmEpisodes, ::cgmAlarmEpisodeKey)
+        overviewState.snapshot?.pendingAlarms?.mapTo(seenAlarmEpisodes, ::cgmAlarmEpisodeKey)
         overviewResumed = true
         pairingModel.setVisible(true)
         // Rehydrate the separately installed Vigil complication provider as well. This also
@@ -292,14 +308,6 @@ class CgmWatchActivity : ComponentActivity() {
         pairingModel.sensorChanged(state)
         if (!screenBuilt || palette != activePalette) buildScreen(palette) else refreshLiveContent()
         updatePairingScreenWake(state)
-        if (revealStatusTile && screenBuilt && statusHost.isNotEmpty()) {
-            revealStatusTile = false
-            statusHost.post {
-                val bounds = android.graphics.Rect(0, 0, statusHost.width, statusHost.height)
-                scrollView.offsetDescendantRectToMyCoords(statusHost, bounds)
-                scrollView.scrollTo(0, bounds.top)
-            }
-        }
     }
 
     private fun updatePairingScreenWake(sensor: CgmPersistedState) {
@@ -549,7 +557,7 @@ class CgmWatchActivity : ComponentActivity() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(18.dp, OVERVIEW_TOP_PADDING_DP.dp, 18.dp, 30.dp)
+                setPadding(18.dp, OVERVIEW_TOP_PADDING_DP.dp, 18.dp, OVERVIEW_BOTTOM_PADDING_DP.dp)
                 setBackgroundColor(background)
             }
 
@@ -571,10 +579,10 @@ class CgmWatchActivity : ComponentActivity() {
             },
             LinearLayout.LayoutParams(96.dp, 11.dp).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = 6.dp
+                bottomMargin = OVERVIEW_WORDMARK_GAP_DP.dp
             },
         )
-        content.addView(glucoseHost, cardParams(top = 4))
+        content.addView(glucoseHost, cardParams(top = 0))
         graphHost =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -588,19 +596,35 @@ class CgmWatchActivity : ComponentActivity() {
             }
         content.addView(statusHost, cardParams())
         scrollView =
-            CgmEdgeFadeScrollView(this)
-                .apply {
-                    isFillViewport = true
-                    setBackgroundColor(background)
-                    addView(content)
-                }.applyCgmEdgeFade()
+            object : CgmEdgeFadeScrollView(this@CgmWatchActivity) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    layoutCenteredGlucoseCircle(this, View.MeasureSpec.getSize(widthMeasureSpec), View.MeasureSpec.getSize(heightMeasureSpec))
+                    super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+                }
+
+                override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+                    super.onSizeChanged(width, height, oldWidth, oldHeight)
+                    val episode = selectedAlarmEpisode ?: return
+                    if (scrollY != centeredAlarmScrollY) return
+                    val card = statusHost.findViewWithTag<ViewGroup>("glucose-tile-alarm") ?: return
+                    alarmEpisodeToCenter = episode
+                    centerAlarmAfterLayout(this, card, episode)
+                }
+            }.apply {
+                isFillViewport = true
+                setBackgroundColor(background)
+                addView(content)
+                applyCgmEdgeFade()
+            }
         showScreen(scrollView)
         screenBuilt = true
         refreshLiveContent(preserveScroll = false)
-        if (previousScrollY > 0 && pairingStep == null) scrollView.post { scrollView.scrollTo(0, previousScrollY) }
+        if (previousScrollY > 0 && pairingStep == null && alarmEpisodeToCenter == null) {
+            scrollView.post { scrollView.scrollTo(0, previousScrollY) }
+        }
     }
 
-    private fun lifetimeAlarmCard(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette): View =
+    private fun lifetimeAlarmCard(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette): ViewGroup =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -638,7 +662,7 @@ class CgmWatchActivity : ComponentActivity() {
             )
         }
 
-    private fun buildAlarmCard(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette): View {
+    private fun buildAlarmCard(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette): ViewGroup {
         val trigger = alarm.triggerGlucoseMgDl?.takeIf(Double::isFinite)
         val thresholds = CgmGraphColorStore(this).readThresholds()
         val role = cgmAlarmColorRole(alarm.type, trigger?.let(thresholds::classify))
@@ -997,8 +1021,10 @@ class CgmWatchActivity : ComponentActivity() {
             return
         }
         val revealPairing = pairingStep != null && renderedPairingStep == null
-        preserveScrollPosition(preserveScroll && !revealPairing) {
-            val snapshot = overviewState.snapshot ?: fallbackOverviewSnapshot()
+        val snapshot = overviewState.snapshot ?: fallbackOverviewSnapshot()
+        val tileAlarm = selectOverviewAlarm(snapshot.pendingAlarms)
+        val centerAlarm = alarmEpisodeToCenter != null
+        preserveScrollPosition(preserveScroll && !revealPairing && !centerAlarm) {
             val state = snapshot.persisted
             val pillState = deriveCgmStatusPillState(state, snapshot.credentialsPresent, overviewState.now, snapshot.lastValidReading)
 
@@ -1032,20 +1058,14 @@ class CgmWatchActivity : ComponentActivity() {
             renderOverviewGlucose(snapshot, display, now, palette)
 
             CgmBottomNavigation.appendAtEnd(this, scrollView, palette, detailOpen = pairingStep != null)
-            val requestedEpisode = intent.getStringExtra(EXTRA_OPEN_ALARM_EPISODE)
-            val tileAlarm =
-                snapshot.pendingAlarms.firstOrNull { cgmAlarmEpisodeKey(it) == requestedEpisode }
-                    ?: snapshot.pendingAlarms.firstOrNull { !it.type.isSensorLifetime }
-                    ?: snapshot.pendingAlarms.firstOrNull()
             val mode = cgmGlucoseTileMode(tileAlarm != null, pairingStep, stopRequested || pairingModel.state.value.offerStop, unlinkFailed)
             statusHost.removeAllViews()
-            when (mode) {
-                CgmGlucoseTileMode.ALARM -> {
-                    val alarm = checkNotNull(tileAlarm)
-                    statusHost.addView(
-                        if (alarm.type.isSensorLifetime) lifetimeAlarmCard(alarm, palette) else buildAlarmCard(alarm, palette),
-                    )
+            val alarmCard =
+                tileAlarm?.let { alarm ->
+                    if (alarm.type.isSensorLifetime) lifetimeAlarmCard(alarm, palette) else buildAlarmCard(alarm, palette)
                 }
+            when (mode) {
+                CgmGlucoseTileMode.ALARM -> statusHost.addView(checkNotNull(alarmCard))
                 CgmGlucoseTileMode.UNLINK_ERROR ->
                     statusHost.addView(
                         LinearLayout(this).apply {
@@ -1095,8 +1115,74 @@ class CgmWatchActivity : ComponentActivity() {
                 graphHost.addView(graphTile(snapshot.graphReadings, palette), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 150.dp))
             }
             updateGraphOnly(preserveScroll = false)
+            if (centerAlarm && alarmCard != null) {
+                val viewport = scrollView
+                val episode = checkNotNull(alarmEpisodeToCenter)
+                alarmCard.doOnLayout { centerAlarmAfterLayout(viewport, alarmCard, episode) }
+            }
         }
-        if (revealPairing) scrollView.post { scrollView.scrollTo(0, 0) }
+        if (revealPairing && !centerAlarm) scrollView.post { scrollView.scrollTo(0, 0) }
+    }
+
+    private fun selectOverviewAlarm(notices: List<SugarWearAlarmInstance>): SugarWearAlarmInstance? {
+        val requested = notices.firstOrNull { cgmAlarmEpisodeKey(it) == requestedAlarmEpisode }
+        val newlyTriggered =
+            if (overviewResumed) {
+                notices
+                    .filter { it.state == SugarWearAlarmState.ACTIVE && seenAlarmEpisodes.add(cgmAlarmEpisodeKey(it)) }
+                    .maxByOrNull { SugarWearAlarmDefaults.priority(it.type) }
+            } else {
+                null
+            }
+        val reveal = requested ?: newlyTriggered
+        if (reveal != null) {
+            val episode = cgmAlarmEpisodeKey(reveal)
+            if (requested != null) requestedAlarmEpisode = null
+            selectedAlarmEpisode = episode
+            alarmEpisodeToCenter = episode
+            centeredAlarmScrollY = null
+        }
+        val selected = notices.firstOrNull { cgmAlarmEpisodeKey(it) == selectedAlarmEpisode }
+        if (selected == null) {
+            selectedAlarmEpisode = null
+            alarmEpisodeToCenter = null
+            centeredAlarmScrollY = null
+        }
+        val page = scrollView.getChildAt(0)
+        if ((reveal != null || notices.isEmpty()) && page.paddingBottom != OVERVIEW_BOTTOM_PADDING_DP.dp) {
+            page.updatePadding(bottom = OVERVIEW_BOTTOM_PADDING_DP.dp)
+        }
+        return selected ?: notices.firstOrNull { !it.type.isSensorLifetime } ?: notices.firstOrNull()
+    }
+
+    private fun centerAlarmAfterLayout(viewport: ScrollView, alarmCard: ViewGroup, episode: String) {
+        alarmCard.doOnPreDraw {
+            if (!overviewResumed || viewport !== scrollView || alarmEpisodeToCenter != episode) return@doOnPreDraw
+            if (viewport.isLayoutRequested) {
+                centerAlarmAfterLayout(viewport, alarmCard, episode)
+                return@doOnPreDraw
+            }
+            val bounds = Rect()
+            val childBounds = Rect()
+            for (child in alarmCard.children) {
+                if (child.visibility != View.VISIBLE || (child is TextView && child.text.isBlank())) continue
+                child.getHitRect(childBounds)
+                bounds.union(childBounds)
+            }
+            if (bounds.isEmpty) return@doOnPreDraw
+            viewport.offsetDescendantRectToMyCoords(alarmCard, bounds)
+            val target = (bounds.centerY() - viewport.height / 2).coerceAtLeast(0)
+            val page = viewport.getChildAt(0)
+            val missingSpace = target + viewport.height - page.height
+            if (missingSpace > 0) {
+                page.updatePadding(bottom = page.paddingBottom + missingSpace)
+                centerAlarmAfterLayout(viewport, alarmCard, episode)
+            } else {
+                alarmEpisodeToCenter = null
+                viewport.scrollTo(0, target)
+                centeredAlarmScrollY = viewport.scrollY
+            }
+        }
     }
 
     private fun renderOverviewGlucose(
@@ -1142,6 +1228,42 @@ class CgmWatchActivity : ComponentActivity() {
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
             )
         }
+    }
+
+    private fun layoutCenteredGlucoseCircle(viewport: ScrollView, width: Int, height: Int) {
+        val graphParams = graphHost.layoutParams as LinearLayout.LayoutParams
+        val circle = glucoseHost.findViewWithTag<View>("overview-glucose-circle")
+        if (circle == null) {
+            if (graphParams.topMargin != 0) {
+                graphParams.topMargin = 0
+                graphHost.layoutParams = graphParams
+            }
+            return
+        }
+        if (height <= 0) return
+        val page = viewport.getChildAt(0)
+        val topInset = if (height < COMPACT_OVERVIEW_HEIGHT_DP.dp) COMPACT_OVERVIEW_TOP_PADDING_DP.dp else OVERVIEW_TOP_PADDING_DP.dp
+        if (page.paddingTop != topInset) page.updatePadding(top = topInset)
+        val wordmark = glucoseHost.getChildAt(0).layoutParams as LinearLayout.LayoutParams
+        val logoBottom = topInset + wordmark.height
+        val availableSide = 2 * (height / 2 - logoBottom - wordmark.bottomMargin)
+        val diameterLimit = ((IN_APP_GLUCOSE_CIRCLE_DP + 2 * OVERVIEW_GLUCOSE_RING_OUTSET_DP) * resources.displayMetrics.density).toInt()
+        val side = minOf(diameterLimit, width - page.paddingLeft - page.paddingRight, availableSide).coerceAtLeast(1)
+        val gap = (height / 2 - logoBottom - side / 2).coerceAtLeast(wordmark.bottomMargin)
+        val graphTop = logoBottom + 2 * gap + side
+        val graphInset = (height - graphTop).coerceAtLeast(0)
+        if (graphParams.topMargin != graphInset) {
+            graphParams.topMargin = graphInset
+            graphHost.layoutParams = graphParams
+        }
+        val params = circle.layoutParams as LinearLayout.LayoutParams
+        val leadingMargin = gap - wordmark.bottomMargin
+        if (params.width == side && params.height == side && params.topMargin == leadingMargin && params.bottomMargin == gap) return
+        params.width = side
+        params.height = side
+        params.topMargin = leadingMargin
+        params.bottomMargin = gap
+        circle.layoutParams = params
     }
 
     private fun showQuietModeBadge(mode: SugarWearQuietMode, palette: CgmAppearancePalette) {

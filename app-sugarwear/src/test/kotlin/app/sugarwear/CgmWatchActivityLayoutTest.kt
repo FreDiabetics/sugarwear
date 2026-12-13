@@ -1,5 +1,6 @@
 package app.sugarwear
 
+import android.content.Intent
 import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
@@ -102,7 +103,7 @@ class CgmWatchActivityLayoutTest {
 
     @Test
     @Config(shadows = [PausedOverviewCredentialShadow::class])
-    fun `overview keeps pending alarm until acknowledgement and updates immediately`() {
+    fun `Now Bar opens the centered alarm until acknowledgement`() {
         val context =
             androidx.test.core.app.ApplicationProvider
                 .getApplicationContext<android.content.Context>()
@@ -114,9 +115,11 @@ class CgmWatchActivityLayoutTest {
         CgmAlertPolicyStore.setLocalEnabled(context, true)
         CgmAlarmCoordinator.onReading(context, reading, now)
         assertTrue(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.LOW))
+        val episode = CgmAlarmCoordinator.pendingNotices(context).single { it.type == SugarWearAlarmType.LOW }
+        val openAlarm = Intent(context, CgmWatchActivity::class.java).putExtra(CgmWatchActivity.EXTRA_OPEN_ALARM_EPISODE, cgmAlarmEpisodeKey(episode))
         val activity =
             Robolectric
-                .buildActivity(CgmWatchActivity::class.java)
+                .buildActivity(CgmWatchActivity::class.java, openAlarm)
                 .also { activeControllers += it }
                 .setup()
                 .visible()
@@ -128,7 +131,7 @@ class CgmWatchActivityLayoutTest {
             collectText(activity.window.decorView, labels)
             return activity.window.decorView.findViewWithTag<View>("glucose-tile-alarm") != null
         }
-        awaitCondition(activity) { hasAlarm() }
+        awaitCondition(activity) { hasCenteredAlarmContent(activity) }
         val alarmView = activity.window.decorView.findViewWithTag<View>("glucose-tile-alarm")
         val status = alarmView.parent as ViewGroup
         assertEquals("overview-status-host", status.tag)
@@ -143,6 +146,63 @@ class CgmWatchActivityLayoutTest {
         assertEquals(1, (alarmView.parent as ViewGroup).childCount)
         alarmView.findViewWithTag<View>("alarm-acknowledge").performClick()
         awaitCondition(activity) { !hasAlarm() }
+    }
+
+    @Test
+    @Config(qualifiers = "w192dp-h192dp-round-night-xhdpi", shadows = [PausedOverviewCredentialShadow::class])
+    fun `new alarm centers in the visible overview and Now Bar centers it again`() {
+        val context =
+            androidx.test.core.app.ApplicationProvider
+                .getApplicationContext<android.content.Context>()
+        val store = CgmSensorStateStore(context)
+        val now = System.currentTimeMillis()
+        val reading = CgmReading("layout-alarm-live", DataSourceId.DEXCOM_G7_WATCH, "sensor", "session", 120.0, now, now)
+        val sensor = CgmSensor(reading.sensorId, reading.sessionId, deviceAddress = "00:11:22:33:44:55")
+        store.save(store.read().copy(sensor = sensor, lastReading = reading, collectorEnabled = true))
+        CgmAlertPolicyStore.setLocalEnabled(context, true)
+        val controller =
+            Robolectric
+                .buildActivity(CgmWatchActivity::class.java)
+                .also { activeControllers += it }
+                .setup()
+                .visible()
+        val activity = controller.get().awaitUi()
+        val root = activity.window.decorView
+        assertNull(root.findViewWithTag<View>("glucose-tile-alarm"))
+
+        val triggerTime = System.currentTimeMillis()
+        val low = reading.copy(id = "layout-alarm-low", glucoseMgDl = 65.0, timestampEpochMs = triggerTime, receivedAtEpochMs = triggerTime)
+        store.save(store.read().copy(lastReading = low))
+        CgmAlarmCoordinator.onReading(context, low, triggerTime)
+        awaitCondition(activity) { hasCenteredAlarmContent(activity) }
+
+        val scroll = checkNotNull(findScrollView(root))
+        scroll.scrollTo(0, 0)
+        controller.newIntent(Intent(context, CgmWatchActivity::class.java))
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        measureAndLayout(root)
+        scroll.viewTreeObserver.dispatchOnPreDraw()
+        assertEquals(0, scroll.scrollY)
+
+        val episode = CgmAlarmCoordinator.pendingNotices(context).single { it.type == SugarWearAlarmType.LOW }
+        controller.newIntent(Intent(context, CgmWatchActivity::class.java).putExtra(CgmWatchActivity.EXTRA_OPEN_ALARM_EPISODE, cgmAlarmEpisodeKey(episode)))
+        awaitCondition(activity) { hasCenteredAlarmContent(activity) }
+    }
+
+    private fun hasCenteredAlarmContent(activity: CgmWatchActivity): Boolean {
+        val root = activity.window.decorView
+        measureAndLayout(root)
+        val scroll = findScrollView(root) ?: return false
+        scroll.viewTreeObserver.dispatchOnPreDraw()
+        val icon = root.findViewWithTag<View>("original-alarm-artwork") ?: return false
+        val button = root.findViewWithTag<View>("alarm-acknowledge") ?: return false
+        if (icon.height <= 0 || button.height <= 0) return false
+        val iconPosition = IntArray(2).also(icon::getLocationOnScreen)
+        val buttonPosition = IntArray(2).also(button::getLocationOnScreen)
+        val viewportPosition = IntArray(2).also(scroll::getLocationOnScreen)
+        val contentsCenter = (iconPosition[1] + buttonPosition[1] + button.height) / 2
+        val viewportCenter = viewportPosition[1] + scroll.height / 2
+        return kotlin.math.abs(contentsCenter - viewportCenter) <= 1
     }
 
     @Test
@@ -1863,6 +1923,17 @@ class CgmWatchActivityLayoutTest {
         assertTrue(circle is androidx.compose.ui.platform.ComposeView)
         assertEquals("glucose-host", (circle.parent as View).tag)
         assertNull(circle.background)
+        measureAndLayout(activity.window.decorView)
+        val viewport = checkNotNull(findScrollView(root))
+        val graph = root.findViewWithTag<View>("overview-graph-host")
+        val circleBounds = android.graphics.Rect(0, 0, circle.width, circle.height)
+        val graphBounds = android.graphics.Rect(0, 0, graph.width, graph.height)
+        viewport.offsetDescendantRectToMyCoords(circle, circleBounds)
+        viewport.offsetDescendantRectToMyCoords(graph, graphBounds)
+        val previousSide = ((OVERVIEW_GLUCOSE_CIRCLE_DP + 2 * OVERVIEW_GLUCOSE_RING_OUTSET_DP) * activity.resources.displayMetrics.density).roundToInt()
+        assertTrue(circle.width > previousSide)
+        assertTrue(kotlin.math.abs(circleBounds.centerY() - viewport.height / 2) <= 1)
+        assertTrue("Graph header should start below the opening viewport", graphBounds.top >= viewport.height)
         val graphHeading = root.findViewWithTag<TextView>("graph-scale-control")
         assertTrue(graphHeading.text.matches(Regex("Diagramm · [0-9]+h · 4m · \\+1")))
         assertEquals(ArcIndicator(centerAngle = -45f, sweepAngle = 40f, triangleCount = 1), reading.trend.toArcIndicator())
