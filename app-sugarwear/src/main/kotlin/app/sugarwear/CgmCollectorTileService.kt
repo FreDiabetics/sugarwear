@@ -17,6 +17,7 @@ import androidx.wear.protolayout.DimensionBuilders.expand
 import androidx.wear.protolayout.DimensionBuilders.sp
 import androidx.wear.protolayout.LayoutElementBuilders
 import androidx.wear.protolayout.LayoutElementBuilders.Box
+import androidx.wear.protolayout.LayoutElementBuilders.ColorFilter
 import androidx.wear.protolayout.LayoutElementBuilders.Column
 import androidx.wear.protolayout.LayoutElementBuilders.FontStyle
 import androidx.wear.protolayout.LayoutElementBuilders.Image
@@ -29,6 +30,7 @@ import androidx.wear.protolayout.ModifiersBuilders.Corner
 import androidx.wear.protolayout.ModifiersBuilders.Modifiers
 import androidx.wear.protolayout.ModifiersBuilders.Padding
 import androidx.wear.protolayout.ProtoLayoutScope
+import androidx.wear.protolayout.ResourceBuilders.AndroidImageResourceByResId
 import androidx.wear.protolayout.ResourceBuilders.ImageResource
 import androidx.wear.protolayout.ResourceBuilders.InlineImageResource
 import androidx.wear.protolayout.TimelineBuilders.Timeline
@@ -133,15 +135,16 @@ class CgmCollectorTileService : TileService() {
         val warning = cgmWearTileWarning(this, persistedState, pillState, reading?.status == CgmReadingStatus.VALID)
         val device = requestParams.deviceConfiguration
         val square = cgmSquareTileSpec(device.screenWidthDp, device.screenHeightDp)
-        val cardHeight = if (warning == null) square.sideDp - TILE_HEADER_LANE_DP else square.sideDp
-        val circleSide = minOf(OVERVIEW_GLUCOSE_CIRCLE_DP + 2f * OVERVIEW_GLUCOSE_RING_OUTSET_DP, cardHeight)
+        val screenSide = minOf(device.screenWidthDp, device.screenHeightDp).takeIf { it > 0 } ?: 192
+        val circleSide = minOf(174f, screenSide * 0.82f)
+        val cardHeight = if (warning == null) circleSide else square.sideDp
         val density = device.screenDensity.takeIf { it > 0f } ?: resources.displayMetrics.density
         val glucoseScalePercent = appearanceStore.tileGlucoseScalePercent()
 
         val valueCard =
             Box
                 .Builder()
-                .setWidth(dp(square.sideDp))
+                .setWidth(dp(cardHeight))
                 .setHeight(dp(cardHeight))
                 .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
                 .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
@@ -188,30 +191,33 @@ class CgmCollectorTileService : TileService() {
                     },
                 ).build()
 
-        val header =
-            Box
-                .Builder()
-                .setWidth(dp(square.sideDp))
-                .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_LEFT)
-                .setModifiers(
-                    Modifiers
-                        .Builder()
-                        .setPadding(Padding.Builder().setStart(dp(square.cornerRadiusDp)).build())
-                        .build(),
-                ).addContent(text(requestParams.scope, "Glukose", 11f, palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY), bold = false))
-                .build()
         val content =
-            Column
-                .Builder()
-                .setWidth(dp(square.sideDp))
-                .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_LEFT)
-                .apply {
-                    if (warning == null) {
-                        addContent(header)
-                        addContent(Spacer.Builder().setHeight(dp(TILE_HEADER_GAP_DP)).build())
-                    }
-                }.addContent(valueCard)
-                .build()
+            if (warning != null) {
+                valueCard
+            } else {
+                val logo =
+                    Image
+                        .Builder(requestParams.scope)
+                        .setImageResource(
+                            ImageResource
+                                .Builder()
+                                .setAndroidResourceByResId(AndroidImageResourceByResId.Builder().setResourceId(R.drawable.sugarwear_wordmark).build())
+                                .build(),
+                            "sugarwear-wordmark",
+                        ).setWidth(dp(96f))
+                        .setHeight(dp(TILE_LOGO_HEIGHT_DP))
+                        .setColorFilter(ColorFilter.Builder().setTint(argb(palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY))).build())
+                        .build()
+                Column
+                    .Builder()
+                    .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+                    .addContent(logo)
+                    .addContent(Spacer.Builder().setHeight(dp(TILE_LOGO_GAP_DP)).build())
+                    .addContent(valueCard)
+                    // Equal space above and below the circle keeps it at the display center.
+                    .addContent(Spacer.Builder().setHeight(dp(TILE_LOGO_HEIGHT_DP + TILE_LOGO_GAP_DP)).build())
+                    .build()
+            }
 
         val root =
             Box
@@ -380,10 +386,10 @@ class CgmCollectorTileService : TileService() {
             ).build()
 
     companion object {
-        private const val RESOURCES_VERSION = "g7-collector-26-glucose-circle"
+        private const val RESOURCES_VERSION = "g7-collector-27-centered-glucose-circle"
         private const val OPEN_COLLECTOR_CLICK_ID = "open_g7_watch_collector"
-        private const val TILE_HEADER_LANE_DP = 21f
-        private const val TILE_HEADER_GAP_DP = 4f
+        private const val TILE_LOGO_HEIGHT_DP = 11f
+        private const val TILE_LOGO_GAP_DP = 5f
 
         fun requestUpdate(context: Context) {
             TileService.getUpdater(context).requestUpdate(CgmCollectorTileService::class.java)

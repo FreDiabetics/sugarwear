@@ -181,9 +181,7 @@ class CgmGraphTileTest {
                     .layout!!
             val texts = textsIn(layout.root!!)
             assertTrue(texts.none { it.text!!.value == "Gewebeglukose" })
-            val title = texts.single { it.text!!.value == "Glukose" }
-            assertEquals(400, title.fontStyle!!.weight!!.value)
-            assertEquals(listOf("Glukose", "121", "mg/dL"), texts.map { it.text!!.value })
+            assertEquals(listOf("121", "mg/dL"), texts.map { it.text!!.value })
             val value = texts.single { it.text!!.value == "121" }
             val unit = texts.single { it.text!!.value == "mg/dL" }
             assertEquals(0xFFFFFFFF.toInt(), value.fontStyle!!.color!!.argb)
