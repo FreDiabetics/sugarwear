@@ -114,6 +114,13 @@ internal fun cgmSharedGraphInput(
     )
 }
 
+internal fun cgmGraphReadingSuffix(reading: CgmReading?, now: Long): String {
+    if (reading == null || reading.status != CgmReadingStatus.VALID || reading.displayOnly || reading.timestampEpochMs > now) return ""
+    val age = TherapyDisplayFormatter.ageMinutes(reading.timestampEpochMs, now)
+    val delta = TherapyDisplayFormatter.signedDelta(reading.deltaMgDl?.takeIf(Double::isFinite), GlucoseUnit.MG_DL)
+    return listOf(age, delta).filter(String::isNotBlank).joinToString(separator = " · ", prefix = " · ")
+}
+
 internal fun normalizeCgmLocalHistory(source: List<CgmReading>): List<CgmReading> {
     val valid = source.filter { it.status == CgmReadingStatus.VALID }
     val newest = valid.maxByOrNull(CgmReading::timestampEpochMs)

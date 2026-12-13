@@ -41,7 +41,6 @@ import app.sugarlicious.model.Freshness
 import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.Trend
 import app.sugarlicious.model.WearGlucoseCardInput
-import app.sugarlicious.model.cgmBoundaryDisplay
 import app.sugarlicious.model.wearGlucoseCardPresentation
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
@@ -55,12 +54,17 @@ import kotlin.math.sqrt
 internal const val OVERVIEW_GLUCOSE_CIRCLE_DP = 126f
 internal const val OVERVIEW_GLUCOSE_RING_OUTSET_DP = 8f
 internal const val OVERVIEW_GLUCOSE_VALUE_SP = 50f
-internal const val OVERVIEW_GLUCOSE_DELTA_SP = 17f * 0.76f
+internal const val OVERVIEW_GLUCOSE_UNIT_SP = 16f
+private const val OVERVIEW_GLUCOSE_LOW_LIMIT = 41.0
+private const val OVERVIEW_GLUCOSE_HIGH_LIMIT = 399.0
+private const val OVERVIEW_GLUCOSE_UNIT = "mg/dL"
+private const val OVERVIEW_GLUCOSE_LOW_COLOR = 0xFFF73D45.toInt()
+private const val OVERVIEW_GLUCOSE_HIGH_COLOR = 0xFFFCC93B.toInt()
 private val RingStrokeWidth = 8.dp
-private val DeltaLineOverlap = 2.dp
+private val UnitLineOverlap = 2.dp
 private val RingColor = Color(0xFF1A1A1A)
-internal val GLUCOSE_DELTA_COLOR = 0xFFCAC4D0.toInt()
-private val DeltaColor = Color(GLUCOSE_DELTA_COLOR)
+internal val OVERVIEW_GLUCOSE_UNIT_COLOR = 0xFFCAC4D0.toInt()
+private val UnitColor = Color(OVERVIEW_GLUCOSE_UNIT_COLOR)
 private val ValueStyle =
     TextStyle(
         fontSize = OVERVIEW_GLUCOSE_VALUE_SP.sp,
@@ -68,18 +72,21 @@ private val ValueStyle =
         fontWeight = FontWeight.Bold,
         platformStyle = PlatformTextStyle(includeFontPadding = false),
     )
-private val DeltaStyle =
+private val UnitStyle =
     TextStyle(
-        fontSize = OVERVIEW_GLUCOSE_DELTA_SP.sp,
-        lineHeight = 19.sp * 0.76f,
+        fontSize = OVERVIEW_GLUCOSE_UNIT_SP.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.Bold,
         letterSpacing = 0.4.sp,
         platformStyle = PlatformTextStyle(includeFontPadding = false),
     )
 
 internal data class OverviewGlucoseCircleData(
     val value: String,
-    val delta: String,
-    val color: Int,
+    val unit: String?,
+    val valueColor: Int,
+    val trendColor: Int,
+    val fillColor: Int? = null,
     val trend: Trend?,
     val isOutdated: Boolean,
     val showRing: Boolean,
@@ -96,7 +103,7 @@ internal fun overviewGlucoseCircleData(
             WearGlucoseCardInput(
                 valueMgDl = valid?.glucoseMgDl,
                 displayUnit = GlucoseUnit.MG_DL,
-                deltaMgDl = valid?.deltaMgDl?.takeIf(Double::isFinite),
+                deltaMgDl = null,
                 trend = valid?.trend ?: Trend.UNKNOWN,
                 measuredAtEpochMs = valid?.timestampEpochMs,
                 quality = if (valid == null) CgmQuality.INVALID else CgmQuality.VALID,
@@ -104,23 +111,33 @@ internal fun overviewGlucoseCircleData(
             thresholds,
             now,
         )
-    val boundary = cgmBoundaryDisplay(valid?.glucoseMgDl)
-    val color =
+    val value = valid?.glucoseMgDl?.takeIf(Double::isFinite)
+    val boundary =
+        when {
+            value == null -> null
+            value < OVERVIEW_GLUCOSE_LOW_LIMIT -> CgmBoundaryDisplay.LOW
+            value > OVERVIEW_GLUCOSE_HIGH_LIMIT -> CgmBoundaryDisplay.HIGH
+            else -> null
+        }
+    val fillColor =
         when (boundary) {
-            CgmBoundaryDisplay.HIGH -> Color(0xFFFCC93B)
-            CgmBoundaryDisplay.LOW -> Color(0xFFF73D45)
-            null ->
-                when (presentation.rangeClass) {
-                    CgmRangeClass.VERY_HIGH, CgmRangeClass.HIGH -> Color(0xFFFCC93B)
-                    CgmRangeClass.IN_RANGE -> Color(0xFF22EB60)
-                    CgmRangeClass.VERY_LOW, CgmRangeClass.LOW -> Color(0xFFF73D45)
-                    null -> DeltaColor
-                }
+            CgmBoundaryDisplay.LOW -> OVERVIEW_GLUCOSE_LOW_COLOR
+            CgmBoundaryDisplay.HIGH -> OVERVIEW_GLUCOSE_HIGH_COLOR
+            null -> null
+        }
+    val trendColor =
+        when (presentation.rangeClass) {
+            CgmRangeClass.VERY_HIGH, CgmRangeClass.HIGH -> OVERVIEW_GLUCOSE_HIGH_COLOR
+            CgmRangeClass.IN_RANGE -> Color(0xFF22EB60).toArgb()
+            CgmRangeClass.VERY_LOW, CgmRangeClass.LOW -> OVERVIEW_GLUCOSE_LOW_COLOR
+            null -> OVERVIEW_GLUCOSE_UNIT_COLOR
         }
     return OverviewGlucoseCircleData(
         value = boundary?.label ?: presentation.value,
-        delta = presentation.primaryMeta.takeIf { presentation.displayable && boundary == null }.orEmpty(),
-        color = if (presentation.freshness == Freshness.SIGNAL_LOSS) 0xFF9E9E9E.toInt() else color.toArgb(),
+        unit = OVERVIEW_GLUCOSE_UNIT.takeIf { presentation.displayable && boundary == null },
+        valueColor = if (fillColor == null) Color.White.toArgb() else Color.Black.toArgb(),
+        trendColor = trendColor,
+        fillColor = fillColor,
         trend = presentation.trend.takeIf { boundary == null },
         isOutdated = presentation.freshness == Freshness.STALE || presentation.freshness == Freshness.SIGNAL_LOSS,
         showRing = presentation.displayable || boundary != null,
@@ -142,30 +159,31 @@ internal fun overviewGlucoseForStatus(
     if (placeholder != null) {
         return OverviewGlucoseCircleData(
             value = placeholder,
-            delta = "",
-            color = GLUCOSE_DELTA_COLOR,
+            unit = null,
+            valueColor = OVERVIEW_GLUCOSE_UNIT_COLOR,
+            trendColor = OVERVIEW_GLUCOSE_UNIT_COLOR,
             trend = null,
             isOutdated = false,
             showRing = true,
         )
     }
 
-    val latest =
-        listOfNotNull(snapshot.persisted.lastReading, snapshot.lastValidReading)
-            .filter {
-                cgmReadingBelongsToSession(snapshot.persisted, it) &&
-                    it.status == CgmReadingStatus.VALID &&
-                    !it.displayOnly &&
-                    it.glucoseMgDl.isFinite() &&
-                    it.timestampEpochMs <= now
-            }.maxByOrNull { it.timestampEpochMs } ?: return null
-    return overviewGlucoseCircleData(latest, thresholds, now)
+    return latestOverviewGlucoseReading(snapshot, now)?.let { overviewGlucoseCircleData(it, thresholds, now) }
 }
+
+internal fun latestOverviewGlucoseReading(snapshot: CgmOverviewSnapshot, now: Long): CgmReading? =
+    listOfNotNull(snapshot.persisted.lastReading, snapshot.lastValidReading)
+        .filter {
+            cgmReadingBelongsToSession(snapshot.persisted, it) &&
+                it.status == CgmReadingStatus.VALID &&
+                !it.displayOnly &&
+                it.glucoseMgDl.isFinite() &&
+                it.timestampEpochMs <= now
+        }.maxByOrNull { it.timestampEpochMs }
 
 @Composable
 internal fun OverviewGlucoseCircle(data: OverviewGlucoseCircleData) {
     val trend = data.trend
-    val bgColor = Color(data.color)
     val trendDescription =
         when (trend) {
             Trend.DOUBLE_DOWN -> "stark fallend"
@@ -178,7 +196,7 @@ internal fun OverviewGlucoseCircle(data: OverviewGlucoseCircleData) {
             Trend.UNKNOWN, null -> null
         }
     val spokenReading =
-        listOfNotNull(data.value, trendDescription, data.delta.takeIf(String::isNotBlank))
+        listOfNotNull(data.value, trendDescription, data.unit)
             .joinToString(", ")
 
     BoxWithConstraints(
@@ -190,7 +208,7 @@ internal fun OverviewGlucoseCircle(data: OverviewGlucoseCircleData) {
     ) {
         val size = minOf(OVERVIEW_GLUCOSE_CIRCLE_DP.dp, maxWidth)
         if (data.showRing) {
-            Canvas(modifier = Modifier.size(size)) { drawOverviewGlucoseRing(bgColor, trend) }
+            Canvas(modifier = Modifier.size(size)) { drawOverviewGlucoseRing(data) }
         }
 
         LinesInsideRing(
@@ -202,25 +220,26 @@ internal fun OverviewGlucoseCircle(data: OverviewGlucoseCircleData) {
                         text = data.value,
                         style =
                             ValueStyle.copy(
-                                color = bgColor,
+                                color = Color(data.valueColor),
                                 textDecoration = if (data.isOutdated) TextDecoration.LineThrough else TextDecoration.None,
                             ),
                     )
                 }
             },
-            delta = {
-                if (data.delta.isNotBlank()) {
-                    BasicText(text = data.delta, style = DeltaStyle.copy(color = DeltaColor))
-                }
+            unit = {
+                data.unit?.let { BasicText(text = it, style = UnitStyle.copy(color = UnitColor)) }
             },
         )
     }
 }
 
-internal fun DrawScope.drawOverviewGlucoseRing(
-    bgColor: Color,
-    trend: Trend?,
-) {
+internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData) {
+    val fillColor = data.fillColor
+    if (fillColor != null) {
+        drawCircle(color = Color(fillColor))
+        return
+    }
+    val trendColor = Color(data.trendColor)
     val strokeWidth = RingStrokeWidth.toPx()
     val diameter = size.minDimension - strokeWidth
     if (diameter <= 0f) return
@@ -228,7 +247,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(
     val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
     val ringRadius = diameter / 2
     val ringStroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-    val indicator = trend?.toArcIndicator()
+    val indicator = data.trend?.toArcIndicator()
     val trendStrokeWidth = strokeWidth + 2.dp.toPx()
     val arcStart = indicator?.let { it.centerAngle - it.sweepAngle / 2 } ?: 0f
     val gapAngle =
@@ -265,7 +284,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(
 
     if (indicator != null) {
         drawArc(
-            color = bgColor,
+            color = trendColor,
             startAngle = arcStart,
             sweepAngle = indicator.sweepAngle,
             useCenter = false,
@@ -316,32 +335,32 @@ internal fun DrawScope.drawOverviewGlucoseRing(
                         lineTo(baseX - triHalfBase * perpX, baseY - triHalfBase * perpY)
                         close()
                     },
-                color = bgColor,
+                color = trendColor,
             )
         }
     }
 }
 
-/** Centers the value and fits the delta line into the available chord below it. */
+/** Centers the value and fits the unit line into the available chord below it. */
 @Composable
 private fun LinesInsideRing(
     circleSize: Dp,
     ringStrokeWidth: Dp,
     value: @Composable () -> Unit,
-    delta: @Composable () -> Unit,
+    unit: @Composable () -> Unit,
 ) {
     Layout(
-        contents = listOf(value, delta),
+        contents = listOf(value, unit),
         modifier = Modifier.size(circleSize),
-    ) { (valueParts, deltaParts), _ ->
+    ) { (valueParts, unitParts), _ ->
         val anySize = Constraints()
         val valueLine = valueParts.first().measure(anySize)
-        val deltaLine = deltaParts.firstOrNull()?.measure(anySize)
+        val unitLine = unitParts.firstOrNull()?.measure(anySize)
 
         val side = circleSize.roundToPx()
         val hole = (circleSize / 2 - ringStrokeWidth).toPx()
         // Let the smaller lines use some of the unused vertical space at the edges of the value's line box.
-        val overlap = DeltaLineOverlap.toPx()
+        val overlap = UnitLineOverlap.toPx()
 
         layout(side, side) {
             val ringCenter = side / 2f
@@ -349,7 +368,7 @@ private fun LinesInsideRing(
             val valueBottom = ringCenter + valueLine.height * valueScale / 2
             placeScaled(valueLine, ringCenter, ringCenter, valueScale)
 
-            deltaLine?.let { line ->
+            unitLine?.let { line ->
                 val top = valueBottom - overlap
                 // Words: letters like "p" and "g" go down to the bottom of the line, also at its ends
                 val scale = scaleToFit(line.width, top - ringCenter, line.height.toFloat(), hole)

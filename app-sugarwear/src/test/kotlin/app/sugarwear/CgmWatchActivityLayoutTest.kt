@@ -221,7 +221,7 @@ class CgmWatchActivityLayoutTest {
 
     @Test
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-    fun `graph heading groups title separator and scale above plot without reading age`() {
+    fun `graph heading fits title scale and reading metadata above plot`() {
         val activity =
             Robolectric
                 .buildActivity(CgmWatchActivity::class.java)
@@ -245,7 +245,7 @@ class CgmWatchActivityLayoutTest {
         val tile = graphHost.getChildAt(1)
         assertTrue(tile is CgmCollectorGraphView)
         assertTrue(controls.bottom <= tile.top)
-        assertTrue(pill.text.matches(Regex("Diagramm · [0-9]+h")))
+        assertTrue(pill.text.matches(Regex("Diagramm · [0-9]+h(?: · [0-9]+m(?: · [+-]?[0-9]+)?)?")))
         assertEquals(android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL, pill.gravity)
         assertEquals(700, pill.typeface.weight)
         assertTrue(pill.measuredWidth >= pill.paint.measureText(pill.text.toString()) + pill.paddingLeft + pill.paddingRight)
@@ -264,7 +264,7 @@ class CgmWatchActivityLayoutTest {
         assertEquals(oldText, pill.text.toString())
         pill.performClick()
         assertFalse(oldText == pill.text.toString())
-        assertTrue(pill.text.matches(Regex("Diagramm · [0-9]+h")))
+        assertTrue(pill.text.matches(Regex("Diagramm · [0-9]+h(?: · [0-9]+m(?: · [+-]?[0-9]+)?)?")))
     }
 
     @Test
@@ -1671,7 +1671,7 @@ class CgmWatchActivityLayoutTest {
         collectText(activity.findViewById(android.R.id.content), texts)
 
         assertFalse(texts.any { it.contains("3h Verlauf", ignoreCase = true) })
-        assertTrue(texts.contains("Diagramm · 3h"))
+        assertTrue(texts.any { it == "Diagramm · 3h" || it.startsWith("Diagramm · 3h · ") })
         assertFalse(texts.any { it.contains("Watch Direct", ignoreCase = true) })
 
         assertFalse(texts.contains("Systemstatus"))
@@ -1816,7 +1816,7 @@ class CgmWatchActivityLayoutTest {
         val context =
             androidx.test.core.app.ApplicationProvider
                 .getApplicationContext<android.content.Context>()
-        val now = System.currentTimeMillis() - 1_000L
+        val now = System.currentTimeMillis() - 4 * 60_000L
         val reading =
             CgmReading(
                 id = "canonical-trend-${System.nanoTime()}",
@@ -1827,6 +1827,7 @@ class CgmWatchActivityLayoutTest {
                 timestampEpochMs = now,
                 receivedAtEpochMs = now,
                 trend = Trend.FORTY_FIVE_UP,
+                deltaMgDl = 1.0,
                 status = CgmReadingStatus.VALID,
             )
         runBlocking {
@@ -1862,6 +1863,8 @@ class CgmWatchActivityLayoutTest {
         assertTrue(circle is androidx.compose.ui.platform.ComposeView)
         assertEquals("glucose-host", (circle.parent as View).tag)
         assertNull(circle.background)
+        val graphHeading = root.findViewWithTag<TextView>("graph-scale-control")
+        assertTrue(graphHeading.text.matches(Regex("Diagramm · [0-9]+h · 4m · \\+1")))
         assertEquals(ArcIndicator(centerAngle = -45f, sweepAngle = 40f, triangleCount = 1), reading.trend.toArcIndicator())
         activity.finish()
     }
@@ -1929,13 +1932,16 @@ class CgmWatchActivityLayoutTest {
         val originalGeometry = "scroll=${scroll.width}x${scroll.height}, content=${scroll.getChildAt(0).width}x${scroll.getChildAt(0).height}, root=${rootBefore.width}x${rootBefore.height}"
         assertEquals(80, originalScrollY)
 
-        findText(rootBefore, "Diagramm · 3h")!!.performClick()
+        val scale = rootBefore.findViewWithTag<TextView>("graph-scale-control")
+        val scaleBefore = scale.text.toString()
+        assertTrue(scaleBefore.startsWith("Diagramm · 3h"))
+        scale.performClick()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
 
         val rootAfter = activity.findViewById<android.view.View>(android.R.id.content).let { (it as ViewGroup).getChildAt(0) }
         assertSame(rootBefore, rootAfter)
         assertSame(graphBefore, findGraph(rootAfter))
-        assertNotNull(findText(rootAfter, "Diagramm · 6h"))
+        assertEquals(scaleBefore.replaceFirst("Diagramm · 3h", "Diagramm · 6h"), scale.text.toString())
         assertEquals("Before: $originalGeometry; after: scroll=${scroll.width}x${scroll.height}, content=${scroll.getChildAt(0).width}x${scroll.getChildAt(0).height}, root=${rootAfter.width}x${rootAfter.height}", originalScrollY, scroll.scrollY)
         activity.finish()
     }

@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.inset
@@ -270,13 +269,13 @@ class CgmCollectorTileService : TileService() {
                             Size(pixels.toFloat(), pixels.toFloat()),
                         ) {
                             inset(OVERVIEW_GLUCOSE_RING_OUTSET_DP * density) {
-                                drawOverviewGlucoseRing(Color(data.color), data.trend)
+                                drawOverviewGlucoseRing(data)
                             }
                         }
                         addContent(
                             Image
                                 .Builder(scope)
-                                .setImageResource(inlineTileBitmap(bitmap), "glucose-ring-${data.trend}-${data.color}-$pixels")
+                                .setImageResource(inlineTileBitmap(bitmap), "glucose-ring-${data.trend}-${data.trendColor}-${data.fillColor}-$pixels")
                                 .setWidth(dp(side))
                                 .setHeight(dp(side))
                                 .build(),
@@ -285,8 +284,8 @@ class CgmCollectorTileService : TileService() {
                         bitmap.recycle()
                     }
                 }
-                addContent(text(scope, data.value, valueSize, data.color, bold = true))
-                if (data.delta.isNotBlank()) {
+                addContent(text(scope, data.value, valueSize, data.valueColor, bold = true))
+                data.unit?.let { unit ->
                     addContent(
                         Box
                             .Builder()
@@ -299,7 +298,7 @@ class CgmCollectorTileService : TileService() {
                                     .Builder()
                                     .setPadding(Padding.Builder().setBottom(dp(OVERVIEW_GLUCOSE_RING_OUTSET_DP + 20f * scale)).build())
                                     .build(),
-                            ).addContent(text(scope, data.delta, OVERVIEW_GLUCOSE_DELTA_SP * scale, GLUCOSE_DELTA_COLOR, bold = false))
+                            ).addContent(text(scope, unit, OVERVIEW_GLUCOSE_UNIT_SP * scale, OVERVIEW_GLUCOSE_UNIT_COLOR, bold = true))
                             .build(),
                     )
                 }
@@ -381,7 +380,7 @@ class CgmCollectorTileService : TileService() {
             ).build()
 
     companion object {
-        private const val RESOURCES_VERSION = "g7-collector-25-glucose-circle"
+        private const val RESOURCES_VERSION = "g7-collector-26-glucose-circle"
         private const val OPEN_COLLECTOR_CLICK_ID = "open_g7_watch_collector"
         private const val TILE_HEADER_LANE_DP = 21f
         private const val TILE_HEADER_GAP_DP = 4f

@@ -48,6 +48,7 @@ import kotlinx.coroutines.withContext
 
 private const val OVERVIEW_TOP_PADDING_DP = 16
 private const val GRAPH_HEADER_HEIGHT_DP = 40
+private const val GRAPH_HEADER_START_PADDING_DP = 12
 private const val GRAPH_HEADER_CONTROL_WIDTH_DP = 48
 private const val GRAPH_HEADER_CONTENT_TOP_PADDING_DP = 16
 
@@ -1261,8 +1262,11 @@ class CgmWatchActivity : ComponentActivity() {
         val palette = activePalette ?: return
         preserveScrollPosition(preserveScroll) {
             val hours = directSettings.graphHours()
-            graphPeriodPill.text = getString(R.string.cgm_graph_period_hours, hours)
-            graphPeriodPill.contentDescription = resources.getQuantityString(R.plurals.cgm_graph_period_action, hours, hours)
+            val now = overviewState.now.takeIf { it > 0L } ?: System.currentTimeMillis()
+            val latest = overviewState.snapshot?.let { latestOverviewGlucoseReading(it, now) }
+            val suffix = cgmGraphReadingSuffix(latest, now)
+            graphPeriodPill.text = getString(R.string.cgm_graph_period_hours, hours) + suffix
+            graphPeriodPill.contentDescription = resources.getQuantityString(R.plurals.cgm_graph_period_action, hours, hours) + suffix
             val readings = overviewState.snapshot?.graphReadings.orEmpty()
             graphView.bind(
                 readings = readings,
@@ -1292,7 +1296,9 @@ class CgmWatchActivity : ComponentActivity() {
                     tag = "graph-scale-control"
                     gravity = Gravity.START or Gravity.CENTER_VERTICAL
                     includeFontPadding = false
-                    setPadding(WearGlucoseCardStyle.CARD_RADIUS_DP.toInt().dp, GRAPH_HEADER_CONTENT_TOP_PADDING_DP.dp, 0, 0)
+                    setPadding(GRAPH_HEADER_START_PADDING_DP.dp, GRAPH_HEADER_CONTENT_TOP_PADDING_DP.dp, 0, 0)
+                    maxLines = 1
+                    setAutoSizeTextTypeUniformWithConfiguration(8, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
                     minimumHeight = GRAPH_HEADER_HEIGHT_DP.dp
                     setOnClickListener {
                         advanceGraphScale(directSettings.graphHours())

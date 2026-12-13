@@ -78,7 +78,7 @@ class CgmCollectorTilePresentationTest {
 
         val stale = overviewGlucoseCircleData(reading(120.0, now - CGM_SIGNAL_LOSS_AFTER_MS), CgmThresholds.DEFAULT, now)
         assertEquals("120", stale.value)
-        assertEquals(0xFF9E9E9E.toInt(), stale.color)
+        assertEquals(0xFFFFFFFF.toInt(), stale.valueColor)
         assertEquals(Trend.FLAT, stale.trend)
         assertTrue(stale.isOutdated)
 
@@ -88,25 +88,36 @@ class CgmCollectorTilePresentationTest {
     }
 
     @Test
-    fun `the circle shares range colors and formats only the delta with units`() {
+    fun `numeric values stay white and show the unit below`() {
         val low = overviewGlucoseCircleData(reading(69.0, delta = -3.0), CgmThresholds.DEFAULT, now)
         val normal = overviewGlucoseCircleData(reading(123.0, now - 120_000L, delta = 5.0), CgmThresholds.DEFAULT, now)
         val high = overviewGlucoseCircleData(reading(181.0), CgmThresholds.DEFAULT, now)
 
-        assertEquals(0xFFF73D45.toInt(), low.color)
-        assertEquals(0xFF22EB60.toInt(), normal.color)
-        assertEquals(0xFFFCC93B.toInt(), high.color)
-        assertEquals("-3 mg/dL", low.delta)
-        assertEquals("+5 mg/dL", normal.delta)
+        assertEquals(0xFFF73D45.toInt(), low.trendColor)
+        assertEquals(0xFF22EB60.toInt(), normal.trendColor)
+        assertEquals(0xFFFCC93B.toInt(), high.trendColor)
+        listOf(low, normal, high).forEach {
+            assertEquals(0xFFFFFFFF.toInt(), it.valueColor)
+            assertEquals("mg/dL", it.unit)
+            assertNull(it.fillColor)
+        }
     }
 
     @Test
-    fun `boundary and unknown trend never invent an arc`() {
-        val boundary = overviewGlucoseCircleData(reading(401.0, delta = 8.0), CgmThresholds.DEFAULT, now)
+    fun `boundary circles fill red or yellow and hide trend and unit`() {
+        val low = overviewGlucoseCircleData(reading(40.0), CgmThresholds.DEFAULT, now)
+        val high = overviewGlucoseCircleData(reading(400.0), CgmThresholds.DEFAULT, now)
+        assertEquals("TIEF", low.value)
+        assertEquals(0xFFF73D45.toInt(), low.fillColor)
+        assertEquals("HOCH", high.value)
+        assertEquals(0xFFFCC93B.toInt(), high.fillColor)
+        listOf(low, high).forEach {
+            assertNull(it.unit)
+            assertNull(it.trend)
+        }
+        assertEquals("41", overviewGlucoseCircleData(reading(41.0), CgmThresholds.DEFAULT, now).value)
+        assertEquals("399", overviewGlucoseCircleData(reading(399.0), CgmThresholds.DEFAULT, now).value)
         val unknownTrend = overviewGlucoseCircleData(reading(123.0, trend = Trend.UNKNOWN), CgmThresholds.DEFAULT, now)
-        assertEquals("HOCH", boundary.value)
-        assertTrue(boundary.delta.isEmpty())
-        assertNull(boundary.trend)
         assertEquals("123", unknownTrend.value)
         assertNull(unknownTrend.trend)
     }
@@ -128,9 +139,9 @@ class CgmCollectorTilePresentationTest {
 
         assertEquals("--", shownFor(CgmOverviewMode.SIGNAL_LOSS)?.value)
         assertEquals("?", shownFor(CgmOverviewMode.SENSOR_ERROR)?.value)
-        assertTrue(checkNotNull(shownFor(CgmOverviewMode.SENSOR_ERROR)).delta.isEmpty())
+        assertNull(checkNotNull(shownFor(CgmOverviewMode.SENSOR_ERROR)).unit)
         assertEquals("123", shownFor(CgmOverviewMode.BLUETOOTH_OFF)?.value)
-        assertEquals("+5 mg/dL", shownFor(CgmOverviewMode.PAUSED)?.delta)
+        assertEquals("mg/dL", shownFor(CgmOverviewMode.PAUSED)?.unit)
         assertNull(shownFor(CgmOverviewMode.CONNECTING, snapshot.copy(lastValidReading = null)))
         assertNull(shownFor(CgmOverviewMode.LIVE, snapshot.copy(lastValidReading = latest.copy(sessionId = "other"))))
     }

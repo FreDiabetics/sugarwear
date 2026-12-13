@@ -100,8 +100,11 @@ class CgmGraphTileTest {
         assertTrue(opened)
     }
 
-    @Test fun `graph tile header contains scale and latest CGM age`() {
-        assertEquals("Verlauf 2h · 3m", cgmGraphTileHeaderLabel(2, now - 3 * 60_000L, now))
+    @Test fun `graph tile header contains scale followed by CGM age and signed delta`() {
+        val latest = reading("sensor", "session", 1, now - 4 * 60_000L, CgmReadingOrigin.LIVE)
+        assertEquals("Verlauf 2h · 4m · +1", cgmGraphTileHeaderLabel(2, latest.copy(deltaMgDl = 1.0), now))
+        assertEquals("Verlauf 2h · 4m · -1", cgmGraphTileHeaderLabel(2, latest.copy(deltaMgDl = -1.0), now))
+        assertEquals("Verlauf 2h · 4m", cgmGraphTileHeaderLabel(2, latest, now))
         assertEquals("Verlauf 2h", cgmGraphTileHeaderLabel(2, null, now))
     }
 
@@ -132,7 +135,7 @@ class CgmGraphTileTest {
 
     @Test
     @Config(shadows = [PausedOverviewCredentialShadow::class])
-    fun `collector tile shows the glucose circle and only the delta below the value`() {
+    fun `collector tile shows only the bold grey unit below the white value`() {
         val timestamp = System.currentTimeMillis()
         val reading = reading("tile-header", "tile-session", 1, timestamp, CgmReadingOrigin.LIVE).copy(deltaMgDl = 5.0)
         val state =
@@ -180,7 +183,12 @@ class CgmGraphTileTest {
             assertTrue(texts.none { it.text!!.value == "Gewebeglukose" })
             val title = texts.single { it.text!!.value == "Glukose" }
             assertEquals(400, title.fontStyle!!.weight!!.value)
-            assertEquals(listOf("Glukose", "121", "+5 mg/dL"), texts.map { it.text!!.value })
+            assertEquals(listOf("Glukose", "121", "mg/dL"), texts.map { it.text!!.value })
+            val value = texts.single { it.text!!.value == "121" }
+            val unit = texts.single { it.text!!.value == "mg/dL" }
+            assertEquals(0xFFFFFFFF.toInt(), value.fontStyle!!.color!!.argb)
+            assertEquals(OVERVIEW_GLUCOSE_UNIT_COLOR, unit.fontStyle!!.color!!.argb)
+            assertEquals(700, unit.fontStyle!!.weight!!.value)
         } finally {
             service.onDestroy()
         }

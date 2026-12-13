@@ -102,16 +102,11 @@ internal fun cgmGraphEmptyLabel(
         else -> "Keine Daten"
     }
 
-internal fun cgmGraphScaleAgeLabel(graphHours: Int, measuredAtEpochMs: Long?, nowEpochMs: Long): String {
-    val age = measuredAtEpochMs?.let { ((nowEpochMs - it).coerceAtLeast(0L) / 60_000L).toString() + "m" }
-    return listOfNotNull("${graphHours}h", age).joinToString(" • ")
-}
-
 internal fun cgmGraphTileHeaderLabel(
     graphHours: Int,
-    measuredAtEpochMs: Long?,
+    latest: CgmReading?,
     nowEpochMs: Long,
-): String = "Verlauf ${cgmGraphScaleAgeLabel(graphHours, measuredAtEpochMs, nowEpochMs).replace(" • ", " · ")}"
+): String = "Verlauf ${graphHours}h" + cgmGraphReadingSuffix(latest, nowEpochMs)
 
 internal fun cgmGraphTileGraphInput(
     snapshot: CgmGraphTileSnapshot,
@@ -228,12 +223,14 @@ class CgmGraphTileService : TileService() {
                             if (warning != null) {
                                 addContent(label(warning, 12f, titleColor, emphasized = false))
                             } else {
+                                val latest =
+                                    normalizeCgmLocalHistory(snapshot.readings.filter { !it.displayOnly && it.timestampEpochMs <= snapshot.nowEpochMs }).lastOrNull()
                                 addContent(label("Verlauf", titleSize, titleColor, emphasized = false))
                                 addContent(
                                     label(
                                         cgmGraphTileHeaderLabel(
                                             snapshot.graphHours,
-                                            normalizeCgmLocalHistory(snapshot.readings).lastOrNull()?.timestampEpochMs,
+                                            latest,
                                             snapshot.nowEpochMs,
                                         ).removePrefix("Verlauf"),
                                         titleSize,
