@@ -494,15 +494,15 @@ class OrbitPresentationTest {
             val paint = line.need("Stroke/Transform[@target='color']").attr("value")
             assertEquals("$metallicMode ? $accentColor : (($alpha) == 255 ? [REFERENCE.orbitSecondary2] : [REFERENCE.orbitSecondary0])", paint)
 
-            fun coordinateWhenInactive(target: String): Double {
-                val value = line.all("Transform[@target='$target']").single().attr("value")
+            fun startWhenInactive(axis: String): Double {
+                val value = line.all("Transform[@target='start$axis']").single().attr("value")
                 assertTrue(value.startsWith("($alpha) == 77 ?"))
-                assertEquals(line.attr(target), value.substringAfterLast(" : ").trimEnd(')'))
+                assertEquals(line.attr("start$axis"), value.substringAfterLast(" : ").trimEnd(')'))
                 return value.substringAfter(") == 77 ? ").substringBefore(" : ").toDouble()
             }
 
-            val dx = coordinateWhenInactive("endX") - coordinateWhenInactive("startX")
-            val dy = coordinateWhenInactive("endY") - coordinateWhenInactive("startY")
+            val dx = line.attr("endX").toDouble() - startWhenInactive("X")
+            val dy = line.attr("endY").toDouble() - startWhenInactive("Y")
             val inactiveLength = kotlin.math.hypot(dx, dy)
             val activeDx = line.attr("endX").toDouble() - line.attr("startX").toDouble()
             val activeDy = line.attr("endY").toDouble() - line.attr("startY").toDouble()

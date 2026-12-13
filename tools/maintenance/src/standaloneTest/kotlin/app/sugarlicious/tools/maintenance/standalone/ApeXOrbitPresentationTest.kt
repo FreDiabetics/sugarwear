@@ -20,38 +20,30 @@ import kotlin.test.assertTrue
 class ApeXOrbitPresentationTest {
     private val watchfaces = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces")
 
-    @Test fun `outer complication ticks share the track centerline at every length`() {
+    @Test fun `short progress ticks are centered and all lengths share their outer endpoint`() {
         val quadrants = listOf("upper_left", "upper_right", "lower_right", "lower_left")
-        for (face in listOf("apex", "orbit")) {
+        for ((face, shortLength) in mapOf("apex" to 10.24, "orbit" to 10.0)) {
             val scene = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml")).need("Scene")
             for (quadrant in quadrants) {
                 val groups = scene.all(".//Group[starts-with(@name,'outer-$quadrant-') and PartDraw/Line]").toMutableList()
                 if (face == "apex" && quadrant == "upper_right") groups += scene.need(".//Group[@name='apex-uv-ticks']")
-                if (face == "orbit" && quadrant == "lower_left") {
-                    assertTrue(groups.isEmpty())
-                    continue
-                }
+                if (face == "orbit" && quadrant == "lower_left") continue
                 assertTrue(groups.isNotEmpty(), "$face $quadrant")
-                val arc = scene.one(".//Group[@name='outer-$quadrant-available-track']/PartDraw/Arc")
-                    ?: scene.need(".//Group[@name='outer-$quadrant-ticks']/PartDraw[@name='progress-track']/Arc")
+                val arc =
+                    scene.one(".//Group[@name='outer-$quadrant-available-track']/PartDraw/Arc")
+                        ?: scene.need(".//Group[@name='outer-$quadrant-ticks']/PartDraw[@name='progress-track']/Arc")
                 val cx = arc.attr("centerX").toDouble()
                 val cy = arc.attr("centerY").toDouble()
+                val radius = arc.attr("width").toDouble() / 2
                 for (line in groups.flatMap { it.all("PartDraw/Line") }) {
-                    fun checkCenterline(coordinate: (String) -> Double) {
-                        val x = (coordinate("startX") + coordinate("endX")) / 2
-                        val y = (coordinate("startY") + coordinate("endY")) / 2
-                        assertEquals(arc.attr("width").toDouble() / 2, hypot(x - cx, y - cy), 0.000002, "$face $quadrant")
-                    }
-                    checkCenterline { line.attr(it).toDouble() }
-                    if (face == "orbit") {
-                        fun alternatives(key: String) =
-                            line.need("Transform[@target='$key']").attr("value").substringAfterLast(") == 77 ? ")
-
-                        checkCenterline { key -> alternatives(key).substringBefore(" : ").toDouble() }
-                        if (" ? " in alternatives("startX")) {
-                            checkCenterline { key -> alternatives(key).substringAfterLast(" ? ").substringBefore(" : ").toDouble() }
-                        }
-                    }
+                    val endX = line.attr("endX").toDouble()
+                    val endY = line.attr("endY").toDouble()
+                    val dx = line.attr("startX").toDouble() - endX
+                    val dy = line.attr("startY").toDouble() - endY
+                    val halfShort = shortLength / (2 * hypot(dx, dy))
+                    assertEquals(radius, hypot(endX + dx * halfShort - cx, endY + dy * halfShort - cy), 0.000002, "$face $quadrant")
+                    assertEquals(radius + shortLength / 2, hypot(endX - cx, endY - cy), 0.000002, "$face $quadrant")
+                    assertNull(line.one("Transform[@target='endX' or @target='endY']"))
                 }
             }
         }

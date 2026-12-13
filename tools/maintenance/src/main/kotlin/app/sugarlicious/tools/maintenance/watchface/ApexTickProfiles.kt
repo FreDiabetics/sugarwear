@@ -4,7 +4,7 @@ import org.w3c.dom.Element
 import kotlin.math.abs
 import kotlin.math.hypot
 
-private const val SHORT_TICK = 10.24
+internal const val APEX_SHORT_TICK = 10.24
 private const val BASE_LONG_TICK = 16.896
 private const val LONG_TICK = BASE_LONG_TICK + 0.8
 private const val DELTA_FILL_EXTENSION = 1.5
@@ -29,8 +29,8 @@ internal fun configureApexTickProfiles(face: Element) {
                     name == "outer-upper_right-ticks" ->
                         when (position) {
                             9 -> LONG_TICK
-                            8 -> (SHORT_TICK + LONG_TICK) / 2
-                            else -> SHORT_TICK
+                            8 -> (APEX_SHORT_TICK + LONG_TICK) / 2
+                            else -> APEX_SHORT_TICK
                         }
                     id.startsWith("age-tick-") && position % 2 == 0 -> LONG_TICK
                     else -> continue
@@ -41,13 +41,13 @@ internal fun configureApexTickProfiles(face: Element) {
     }
     val inactiveDelta = face.need("Scene//Group[@name='outer-upper_left-delta-scale']")
     for (tick in inactiveDelta.all("PartDraw[Line]")) {
-        tick.need("Line").setTickLength(SHORT_TICK)
+        tick.need("Line").setTickLength(APEX_SHORT_TICK)
     }
 }
 
 private fun deltaTickLength(position: Int): Double {
     val distance = abs(position - DELTA_CENTER)
-    return SHORT_TICK + DELTA_FILL_EXTENSION + (distance - 1).coerceAtLeast(0) * (BASE_LONG_TICK - SHORT_TICK) / (DELTA_CENTER - 1)
+    return APEX_SHORT_TICK + DELTA_FILL_EXTENSION + (distance - 1).coerceAtLeast(0) * (BASE_LONG_TICK - APEX_SHORT_TICK) / (DELTA_CENTER - 1)
 }
 
 private fun configureDeltaCenter(group: Element, tick: Element, overlay: Element?, rounded: Boolean) {
@@ -62,8 +62,8 @@ private fun configureDeltaCenter(group: Element, tick: Element, overlay: Element
             val name = DELTA_ZERO_HIGHLIGHT + GRADIENT_SUFFIX
             group.one("PartDraw[@name='$name']") ?: it.copy().set("name" to name).also { copy -> group.insertBefore(copy, tick) }
         }
-    zero.need("Line").setTickLength(SHORT_TICK)
-    zeroOverlay?.need("Line")?.setTickLength(SHORT_TICK)
+    zero.need("Line").setTickLength(APEX_SHORT_TICK)
+    zeroOverlay?.need("Line")?.setTickLength(APEX_SHORT_TICK)
     setTickVisibility(zero, zeroOverlay, "$delta == 0 ? 255 : 0")
     setTickVisibility(tick, overlay, "$delta != 0 ? 255 : 0")
 }
