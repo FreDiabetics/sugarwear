@@ -130,11 +130,17 @@ class CgmWatchActivityLayoutTest {
         }
         awaitCondition(activity) { hasAlarm() }
         val alarmView = activity.window.decorView.findViewWithTag<View>("glucose-tile-alarm")
-        assertEquals("glucose-host", (alarmView.parent as View).tag)
+        val status = alarmView.parent as ViewGroup
+        assertEquals("overview-status-host", status.tag)
+        val page = status.parent as ViewGroup
+        val graph = page.findViewWithTag<View>("overview-graph-host")
+        val navigation = page.findViewWithTag<View>("sugarwear-nav-pill")
+        assertTrue(page.indexOfChild(graph) < page.indexOfChild(status))
+        assertTrue(page.indexOfChild(status) < page.indexOfChild(navigation))
         assertTrue(alarmView.background is android.graphics.drawable.GradientDrawable)
         assertTrue(alarmView.clipToOutline)
         assertTrue(alarmView.width <= (alarmView.parent as View).width)
-        assertEquals(2, (alarmView.parent as ViewGroup).childCount)
+        assertEquals(1, (alarmView.parent as ViewGroup).childCount)
         alarmView.findViewWithTag<View>("alarm-acknowledge").performClick()
         awaitCondition(activity) { !hasAlarm() }
     }
@@ -183,7 +189,7 @@ class CgmWatchActivityLayoutTest {
         assertNotNull(findScrollView(root))
         val controls = root.findViewWithTag<View>("graph-scale-control").parent as View
         val graphHost = controls.parent as View
-        assertTrue("Graph follows the growing glucose host", graphHost.top >= (card.parent as View).bottom)
+        assertTrue("Status card follows the graph", (card.parent as View).top >= graphHost.bottom)
         val titleCopies = mutableListOf<String>()
         collectText(root, titleCopies)
         assertEquals(1, titleCopies.count { it.startsWith("Datenempfang pausiert") })
@@ -674,7 +680,7 @@ class CgmWatchActivityLayoutTest {
     }
 
     @Test
-    fun `overview shows the compact wordmark in the glucose card color`() {
+    fun `overview centers the compact wordmark close to the top edge`() {
         val controller = Robolectric.buildActivity(CgmWatchActivity::class.java).also { activeControllers += it }.setup()
         try {
             val activity = controller.get()
@@ -690,14 +696,14 @@ class CgmWatchActivityLayoutTest {
             assertNull(findText(root, "Glukose"))
             val wordmark = checkNotNull(root.findViewWithTag<ImageView>("glucose-wordmark"))
             val host = wordmark.parent as ViewGroup
-            val card = host.getChildAt(host.indexOfChild(wordmark) + 1) as ViewGroup
+            val page = host.parent as ViewGroup
+            val density = activity.resources.displayMetrics.density
             assertEquals(appearance.load().argb(CgmAppearanceRole.MENU_SURFACE), wordmark.imageTintList?.defaultColor)
             measureAndLayout(root)
-            assertTrue(wordmark.width < card.width)
-            assertTrue(wordmark.height <= (18 * activity.resources.displayMetrics.density).roundToInt())
-            assertTrue(kotlin.math.abs((wordmark.left + wordmark.right) - (card.left + card.right)) <= 2)
-            assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, card.layoutParams.height)
-            assertTrue(card.minimumHeight > 0)
+            assertTrue(wordmark.width < host.width)
+            assertTrue(wordmark.height <= (18 * density).roundToInt())
+            assertTrue(kotlin.math.abs((wordmark.left + wordmark.right) - host.width) <= 2)
+            assertTrue(page.paddingTop in (12 * density).roundToInt()..(20 * density).roundToInt())
             val newColor = 0xFF41464D.toInt()
             controller.pause()
             appearance.save(CgmAppearanceRole.GRAPH_BACKGROUND, newColor)
@@ -812,6 +818,7 @@ class CgmWatchActivityLayoutTest {
             val tile = root.findViewWithTag<View>("glucose-tile-pairing")
             assertNotNull(tile)
             assertEquals("glucose-host", (tile.parent as View).tag)
+            assertNull(root.findViewWithTag<View>("overview-glucose-circle"))
             assertNotNull(root.findViewWithTag<View>("graph-scale-control"))
             val editor = findEditor(root)!!
             editor.setText("0123")
@@ -1805,7 +1812,7 @@ class CgmWatchActivityLayoutTest {
 
     @Test
     @Config(shadows = [PausedOverviewCredentialShadow::class])
-    fun `collector overview uses canonical drawable trend arrow geometry`() {
+    fun `collector overview renders the glucose trend circle for a live reading`() {
         val context =
             androidx.test.core.app.ApplicationProvider
                 .getApplicationContext<android.content.Context>()
@@ -1849,24 +1856,13 @@ class CgmWatchActivityLayoutTest {
                 .visible()
                 .get()
                 .awaitUi()
-        val arrows = mutableListOf<ImageView>()
-        collectTrendArrows(activity.findViewById(android.R.id.content), arrows)
-
-        assertEquals(1, arrows.size)
-        val arrow = arrows.single()
-        val arrowContainer = arrow.parent as android.widget.FrameLayout
-        assertEquals(1f, CGM_TREND_OPTICAL_OFFSET_DP)
-        val opticalOffsetPx = (CGM_TREND_OPTICAL_OFFSET_DP * activity.resources.displayMetrics.density).roundToInt()
-        assertEquals(0f, arrow.rotation)
-        assertEquals(0f, arrow.translationY)
-        assertEquals(arrow.layoutParams.height + 2 * opticalOffsetPx, arrowContainer.layoutParams.height)
-        assertEquals(2 * opticalOffsetPx, (arrow.layoutParams as android.widget.FrameLayout.LayoutParams).topMargin)
-        assertTrue(
-            arrow
-                .contentDescription
-                .toString()
-                .contains("FORTY_FIVE_UP"),
-        )
+        val root = activity.findViewById<View>(android.R.id.content)
+        awaitCondition(activity) { root.findViewWithTag<View>("overview-glucose-circle") != null }
+        val circle = root.findViewWithTag<View>("overview-glucose-circle")
+        assertTrue(circle is androidx.compose.ui.platform.ComposeView)
+        assertEquals("glucose-host", (circle.parent as View).tag)
+        assertNull(circle.background)
+        assertEquals(ArcIndicator(centerAngle = -45f, sweepAngle = 40f, triangleCount = 1), reading.trend.toArcIndicator())
         activity.finish()
     }
 
@@ -1989,14 +1985,6 @@ class CgmWatchActivityLayoutTest {
         if (view is android.widget.EditText) return view
         if (view is ViewGroup) for (index in 0 until view.childCount) findEditor(view.getChildAt(index))?.let { return it }
         return null
-    }
-
-    private fun collectTrendArrows(
-        view: android.view.View,
-        output: MutableList<ImageView>,
-    ) {
-        if (view is ImageView && view.contentDescription?.toString()?.startsWith("Trend ") == true) output += view
-        if (view is ViewGroup) for (index in 0 until view.childCount) collectTrendArrows(view.getChildAt(index), output)
     }
 
     private fun findTextStartingWith(

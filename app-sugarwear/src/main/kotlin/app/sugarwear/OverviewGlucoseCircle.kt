@@ -1,0 +1,431 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Adapted from AndroidAPS BgInfoSection.kt at 916257265a (nightscout/AndroidAPS).
+package app.sugarwear
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.sugarlicious.model.CgmBoundaryDisplay
+import app.sugarlicious.model.CgmQuality
+import app.sugarlicious.model.CgmRangeClass
+import app.sugarlicious.model.CgmThresholds
+import app.sugarlicious.model.Freshness
+import app.sugarlicious.model.GlucoseUnit
+import app.sugarlicious.model.Trend
+import app.sugarlicious.model.WearGlucoseCardInput
+import app.sugarlicious.model.cgmBoundaryDisplay
+import app.sugarlicious.model.wearGlucoseCardPresentation
+import app.sugarlicious.sensor.protocol.CgmReading
+import app.sugarlicious.sensor.protocol.CgmReadingStatus
+import kotlin.math.PI
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+internal const val OVERVIEW_GLUCOSE_CIRCLE_DP = 126f
+internal const val OVERVIEW_GLUCOSE_RING_OUTSET_DP = 8f
+internal const val OVERVIEW_GLUCOSE_VALUE_SP = 50f
+internal const val OVERVIEW_GLUCOSE_DELTA_SP = 17f * 0.76f
+private val RingStrokeWidth = 8.dp
+private val DeltaLineOverlap = 2.dp
+private val RingColor = Color(0xFF1A1A1A)
+internal val GLUCOSE_DELTA_COLOR = 0xFFCAC4D0.toInt()
+private val DeltaColor = Color(GLUCOSE_DELTA_COLOR)
+private val ValueStyle =
+    TextStyle(
+        fontSize = OVERVIEW_GLUCOSE_VALUE_SP.sp,
+        lineHeight = 52.sp,
+        fontWeight = FontWeight.Bold,
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+    )
+private val DeltaStyle =
+    TextStyle(
+        fontSize = OVERVIEW_GLUCOSE_DELTA_SP.sp,
+        lineHeight = 19.sp * 0.76f,
+        letterSpacing = 0.4.sp,
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+    )
+
+internal data class OverviewGlucoseCircleData(
+    val value: String,
+    val delta: String,
+    val color: Int,
+    val trend: Trend?,
+    val isOutdated: Boolean,
+    val showRing: Boolean,
+)
+
+internal fun overviewGlucoseCircleData(
+    reading: CgmReading?,
+    thresholds: CgmThresholds,
+    now: Long,
+): OverviewGlucoseCircleData {
+    val valid = reading?.takeIf { it.status == CgmReadingStatus.VALID && !it.displayOnly }
+    val presentation =
+        wearGlucoseCardPresentation(
+            WearGlucoseCardInput(
+                valueMgDl = valid?.glucoseMgDl,
+                displayUnit = GlucoseUnit.MG_DL,
+                deltaMgDl = valid?.deltaMgDl?.takeIf(Double::isFinite),
+                trend = valid?.trend ?: Trend.UNKNOWN,
+                measuredAtEpochMs = valid?.timestampEpochMs,
+                quality = if (valid == null) CgmQuality.INVALID else CgmQuality.VALID,
+            ),
+            thresholds,
+            now,
+        )
+    val boundary = cgmBoundaryDisplay(valid?.glucoseMgDl)
+    val color =
+        when (boundary) {
+            CgmBoundaryDisplay.HIGH -> Color(0xFFFCC93B)
+            CgmBoundaryDisplay.LOW -> Color(0xFFF73D45)
+            null ->
+                when (presentation.rangeClass) {
+                    CgmRangeClass.VERY_HIGH, CgmRangeClass.HIGH -> Color(0xFFFCC93B)
+                    CgmRangeClass.IN_RANGE -> Color(0xFF22EB60)
+                    CgmRangeClass.VERY_LOW, CgmRangeClass.LOW -> Color(0xFFF73D45)
+                    null -> DeltaColor
+                }
+        }
+    return OverviewGlucoseCircleData(
+        value = boundary?.label ?: presentation.value,
+        delta = presentation.primaryMeta.takeIf { presentation.displayable && boundary == null }.orEmpty(),
+        color = if (presentation.freshness == Freshness.SIGNAL_LOSS) 0xFF9E9E9E.toInt() else color.toArgb(),
+        trend = presentation.trend.takeIf { boundary == null },
+        isOutdated = presentation.freshness == Freshness.STALE || presentation.freshness == Freshness.SIGNAL_LOSS,
+        showRing = presentation.displayable || boundary != null,
+    )
+}
+
+internal fun overviewGlucoseForStatus(
+    display: CgmOverviewPresentation,
+    snapshot: CgmOverviewSnapshot,
+    thresholds: CgmThresholds,
+    now: Long,
+): OverviewGlucoseCircleData? {
+    val placeholder =
+        when (display.mode) {
+            CgmOverviewMode.SIGNAL_LOSS -> "--"
+            CgmOverviewMode.SENSOR_ERROR -> "?"
+            else -> null
+        }
+    if (placeholder != null) {
+        return OverviewGlucoseCircleData(
+            value = placeholder,
+            delta = "",
+            color = GLUCOSE_DELTA_COLOR,
+            trend = null,
+            isOutdated = false,
+            showRing = true,
+        )
+    }
+
+    val latest =
+        listOfNotNull(snapshot.persisted.lastReading, snapshot.lastValidReading)
+            .filter {
+                cgmReadingBelongsToSession(snapshot.persisted, it) &&
+                    it.status == CgmReadingStatus.VALID &&
+                    !it.displayOnly &&
+                    it.glucoseMgDl.isFinite() &&
+                    it.timestampEpochMs <= now
+            }.maxByOrNull { it.timestampEpochMs } ?: return null
+    return overviewGlucoseCircleData(latest, thresholds, now)
+}
+
+@Composable
+internal fun OverviewGlucoseCircle(data: OverviewGlucoseCircleData) {
+    val trend = data.trend
+    val bgColor = Color(data.color)
+    val trendDescription =
+        when (trend) {
+            Trend.DOUBLE_DOWN -> "stark fallend"
+            Trend.SINGLE_DOWN -> "fallend"
+            Trend.FORTY_FIVE_DOWN -> "leicht fallend"
+            Trend.FLAT -> "gleichbleibend"
+            Trend.FORTY_FIVE_UP -> "leicht steigend"
+            Trend.SINGLE_UP -> "steigend"
+            Trend.DOUBLE_UP -> "stark steigend"
+            Trend.UNKNOWN, null -> null
+        }
+    val spokenReading =
+        listOfNotNull(data.value, trendDescription, data.delta.takeIf(String::isNotBlank))
+            .joinToString(", ")
+
+    BoxWithConstraints(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .padding(OVERVIEW_GLUCOSE_RING_OUTSET_DP.dp)
+                .clearAndSetSemantics { contentDescription = spokenReading },
+    ) {
+        val size = minOf(OVERVIEW_GLUCOSE_CIRCLE_DP.dp, maxWidth)
+        if (data.showRing) {
+            Canvas(modifier = Modifier.size(size)) { drawOverviewGlucoseRing(bgColor, trend) }
+        }
+
+        LinesInsideRing(
+            circleSize = size,
+            ringStrokeWidth = RingStrokeWidth,
+            value = {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1f)) {
+                    BasicText(
+                        text = data.value,
+                        style =
+                            ValueStyle.copy(
+                                color = bgColor,
+                                textDecoration = if (data.isOutdated) TextDecoration.LineThrough else TextDecoration.None,
+                            ),
+                    )
+                }
+            },
+            delta = {
+                if (data.delta.isNotBlank()) {
+                    BasicText(text = data.delta, style = DeltaStyle.copy(color = DeltaColor))
+                }
+            },
+        )
+    }
+}
+
+internal fun DrawScope.drawOverviewGlucoseRing(
+    bgColor: Color,
+    trend: Trend?,
+) {
+    val strokeWidth = RingStrokeWidth.toPx()
+    val diameter = size.minDimension - strokeWidth
+    if (diameter <= 0f) return
+    val arcSize = Size(diameter, diameter)
+    val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
+    val ringRadius = diameter / 2
+    val ringStroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+    val indicator = trend?.toArcIndicator()
+    val trendStrokeWidth = strokeWidth + 2.dp.toPx()
+    val arcStart = indicator?.let { it.centerAngle - it.sweepAngle / 2 } ?: 0f
+    val gapAngle =
+        indicator?.let {
+            val ringCap = asin((strokeWidth / 2 / ringRadius).coerceAtMost(1f))
+            val trendCap = asin((trendStrokeWidth / 2 / ringRadius).coerceAtMost(1f))
+            ((ringCap + trendCap + 4.dp.toPx() / ringRadius) * 180f / PI.toFloat())
+                .coerceAtMost((360f - it.sweepAngle) / 2)
+        } ?: 0f
+    val trendSweep = indicator?.sweepAngle ?: 0f
+
+    if (indicator != null) {
+        // Both colored strokes end in round caps over the black separation.
+        drawArc(
+            color = Color.Black,
+            startAngle = arcStart - gapAngle,
+            sweepAngle = trendSweep + 2 * gapAngle,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt),
+        )
+    }
+
+    drawArc(
+        color = RingColor,
+        startAngle = arcStart + trendSweep + gapAngle,
+        sweepAngle = 360f - trendSweep - 2 * gapAngle,
+        useCenter = false,
+        topLeft = topLeft,
+        size = arcSize,
+        style = ringStroke,
+    )
+
+    if (indicator != null) {
+        drawArc(
+            color = bgColor,
+            startAngle = arcStart,
+            sweepAngle = indicator.sweepAngle,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = trendStrokeWidth, cap = StrokeCap.Round),
+        )
+
+        // Triangles pointing outward, each placed on the circle at its own angle
+        val ringCenterX = topLeft.x + arcSize.width / 2
+        val ringCenterY = topLeft.y + arcSize.height / 2
+        val triHeight = strokeWidth * 1.2f
+        val triHalfBase = strokeWidth * 1.6f
+        val n = indicator.triangleCount
+        val baseDist = ringRadius + strokeWidth * 0.2f
+        // Same expressions the JDK's Math.toDegrees / Math.toRadians use, written out
+        // so they work on every platform. Note the order: toRadians divides first.
+        val angularSpacing = ((triHalfBase * 1.6 / ringRadius) * 180.0 / PI).toFloat()
+
+        for (i in 0 until n) {
+            val triAngle = indicator.centerAngle + (i - (n - 1) / 2f) * angularSpacing
+            val triRad = triAngle.toDouble() / 180.0 * PI
+            val dirX = cos(triRad).toFloat()
+            val dirY = sin(triRad).toFloat()
+            val perpX = -dirY
+            val perpY = dirX
+            val baseX = ringCenterX + baseDist * dirX
+            val baseY = ringCenterY + baseDist * dirY
+            val tipX = baseX + triHeight * dirX
+            val tipY = baseY + triHeight * dirY
+            val tipRounding = 0.35f
+            val roundedTipX = tipX - triHeight * tipRounding * dirX
+            val roundedTipY = tipY - triHeight * tipRounding * dirY
+            val tipHalfWidth = triHalfBase * tipRounding
+            drawPath(
+                path =
+                    Path().apply {
+                        moveTo(baseX + triHalfBase * perpX, baseY + triHalfBase * perpY)
+                        lineTo(roundedTipX + tipHalfWidth * perpX, roundedTipY + tipHalfWidth * perpY)
+                        cubicTo(
+                            tipX,
+                            tipY,
+                            tipX,
+                            tipY,
+                            roundedTipX - tipHalfWidth * perpX,
+                            roundedTipY - tipHalfWidth * perpY,
+                        )
+                        lineTo(baseX - triHalfBase * perpX, baseY - triHalfBase * perpY)
+                        close()
+                    },
+                color = bgColor,
+            )
+        }
+    }
+}
+
+/** Centers the value and fits the delta line into the available chord below it. */
+@Composable
+private fun LinesInsideRing(
+    circleSize: Dp,
+    ringStrokeWidth: Dp,
+    value: @Composable () -> Unit,
+    delta: @Composable () -> Unit,
+) {
+    Layout(
+        contents = listOf(value, delta),
+        modifier = Modifier.size(circleSize),
+    ) { (valueParts, deltaParts), _ ->
+        val anySize = Constraints()
+        val valueLine = valueParts.first().measure(anySize)
+        val deltaLine = deltaParts.firstOrNull()?.measure(anySize)
+
+        val side = circleSize.roundToPx()
+        val hole = (circleSize / 2 - ringStrokeWidth).toPx()
+        // Let the smaller lines use some of the unused vertical space at the edges of the value's line box.
+        val overlap = DeltaLineOverlap.toPx()
+
+        layout(side, side) {
+            val ringCenter = side / 2f
+            val valueScale = scaleToFit(valueLine.width, 0f, valueLine.height / 2f * NUMBERS_INK, hole)
+            val valueBottom = ringCenter + valueLine.height * valueScale / 2
+            placeScaled(valueLine, ringCenter, ringCenter, valueScale)
+
+            deltaLine?.let { line ->
+                val top = valueBottom - overlap
+                // Words: letters like "p" and "g" go down to the bottom of the line, also at its ends
+                val scale = scaleToFit(line.width, top - ringCenter, line.height.toFloat(), hole)
+                placeScaled(line, ringCenter, top + line.height * scale / 2, scale)
+            }
+        }
+    }
+}
+
+/**
+ * Numbers do not fill their line: there is nothing above the top of a digit, and only the comma goes
+ * below it, in the middle. So the outer part of a line of numbers, about 15 %, stays empty and may
+ * reach the ring.
+ */
+private const val NUMBERS_INK = 0.85f
+
+/**
+ * The biggest scale, at most 1, at which a line stays inside a hole of [hole] radius. The line is
+ * [width] wide, its edge nearest to the centre is [near] from the centre, and at full size its ink
+ * reaches [ink] further out. Solves (width·s/2)² + (near + ink·s)² = hole² for s.
+ */
+private fun scaleToFit(
+    width: Int,
+    near: Float,
+    ink: Float,
+    hole: Float,
+): Float {
+    if (near >= hole) return 0f
+    val a = width * width / 4f + ink * ink
+    val b = near * ink
+    val c = near * near - hole * hole
+    return ((-b + sqrt(b * b - a * c)) / a).coerceAtMost(1f)
+}
+
+/** Places [line] with its centre at [centerX], [centerY], drawn at [scale] of its size. */
+private fun Placeable.PlacementScope.placeScaled(
+    line: Placeable,
+    centerX: Float,
+    centerY: Float,
+    scale: Float,
+) {
+    val x = (centerX - line.width / 2f).roundToInt()
+    val y = (centerY - line.height / 2f).roundToInt()
+    if (scale >= 1f) {
+        line.place(x, y)
+    } else {
+        line.placeWithLayer(x, y) {
+            scaleX = scale
+            scaleY = scale
+        }
+    }
+}
+
+internal data class ArcIndicator(
+    val centerAngle: Float,
+    val sweepAngle: Float,
+    val triangleCount: Int,
+)
+
+/**
+ * Maps Trend to arc indicator with five fixed positions and one or two triangles.
+ * Returns null for UNKNOWN (no arc drawn).
+ *
+ * Positions: Up (-90°), 45°-up (-45°), Flat (0°), 45°-down (45°), Down (90°)
+ * Double trends use the same positions and show two triangles.
+ */
+internal fun Trend.toArcIndicator(): ArcIndicator? {
+    val sweepAngle = 40f
+    return when (this) {
+        Trend.UNKNOWN -> null
+        Trend.FLAT -> ArcIndicator(centerAngle = 0f, sweepAngle = sweepAngle, triangleCount = 1)
+        Trend.FORTY_FIVE_UP -> ArcIndicator(centerAngle = -45f, sweepAngle = sweepAngle, triangleCount = 1)
+        Trend.FORTY_FIVE_DOWN -> ArcIndicator(centerAngle = 45f, sweepAngle = sweepAngle, triangleCount = 1)
+        Trend.SINGLE_UP -> ArcIndicator(centerAngle = -90f, sweepAngle = sweepAngle, triangleCount = 1)
+        Trend.SINGLE_DOWN -> ArcIndicator(centerAngle = 90f, sweepAngle = sweepAngle, triangleCount = 1)
+        Trend.DOUBLE_UP -> ArcIndicator(centerAngle = -90f, sweepAngle = sweepAngle, triangleCount = 2)
+        Trend.DOUBLE_DOWN -> ArcIndicator(centerAngle = 90f, sweepAngle = sweepAngle, triangleCount = 2)
+    }
+}

@@ -132,9 +132,9 @@ class CgmGraphTileTest {
 
     @Test
     @Config(shadows = [PausedOverviewCredentialShadow::class])
-    fun `collector tile title is Glukose in regular weight`() {
+    fun `collector tile shows the glucose circle and only the delta below the value`() {
         val timestamp = System.currentTimeMillis()
-        val reading = reading("tile-header", "tile-session", 1, timestamp, CgmReadingOrigin.LIVE)
+        val reading = reading("tile-header", "tile-session", 1, timestamp, CgmReadingOrigin.LIVE).copy(deltaMgDl = 5.0)
         val state =
             app.sugarlicious.sensor.protocol
                 .CgmPersistedState(
@@ -180,6 +180,7 @@ class CgmGraphTileTest {
             assertTrue(texts.none { it.text!!.value == "Gewebeglukose" })
             val title = texts.single { it.text!!.value == "Glukose" }
             assertEquals(400, title.fontStyle!!.weight!!.value)
+            assertEquals(listOf("Glukose", "121", "+5 mg/dL"), texts.map { it.text!!.value })
         } finally {
             service.onDestroy()
         }

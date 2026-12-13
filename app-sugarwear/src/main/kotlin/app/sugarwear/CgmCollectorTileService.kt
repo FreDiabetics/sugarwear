@@ -2,6 +2,15 @@ package app.sugarwear
 
 import android.content.ComponentName
 import android.content.Context
+import android.graphics.Bitmap
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ColorBuilders.argb
 import androidx.wear.protolayout.DimensionBuilders.dp
@@ -9,11 +18,9 @@ import androidx.wear.protolayout.DimensionBuilders.expand
 import androidx.wear.protolayout.DimensionBuilders.sp
 import androidx.wear.protolayout.LayoutElementBuilders
 import androidx.wear.protolayout.LayoutElementBuilders.Box
-import androidx.wear.protolayout.LayoutElementBuilders.ColorFilter
 import androidx.wear.protolayout.LayoutElementBuilders.Column
 import androidx.wear.protolayout.LayoutElementBuilders.FontStyle
 import androidx.wear.protolayout.LayoutElementBuilders.Image
-import androidx.wear.protolayout.LayoutElementBuilders.Row
 import androidx.wear.protolayout.LayoutElementBuilders.Spacer
 import androidx.wear.protolayout.LayoutElementBuilders.Text
 import androidx.wear.protolayout.ModifiersBuilders.Background
@@ -23,120 +30,30 @@ import androidx.wear.protolayout.ModifiersBuilders.Corner
 import androidx.wear.protolayout.ModifiersBuilders.Modifiers
 import androidx.wear.protolayout.ModifiersBuilders.Padding
 import androidx.wear.protolayout.ProtoLayoutScope
-import androidx.wear.protolayout.ResourceBuilders.AndroidImageResourceByResId
 import androidx.wear.protolayout.ResourceBuilders.ImageResource
+import androidx.wear.protolayout.ResourceBuilders.InlineImageResource
 import androidx.wear.protolayout.TimelineBuilders.Timeline
 import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders.Tile
 import androidx.wear.tiles.TileService
 import app.sugarlicious.model.ArgbContrast
-import app.sugarlicious.model.CgmQuality
-import app.sugarlicious.model.CgmRangeClass
 import app.sugarlicious.model.GlucoseTrendSizing
-import app.sugarlicious.model.GlucoseUnit
-import app.sugarlicious.model.GlucoseVisualSpec
-import app.sugarlicious.model.PresentationSurface
 import app.sugarlicious.model.SugarWearTypography
-import app.sugarlicious.model.SugarWearTypographyRole
-import app.sugarlicious.model.TherapyDisplayFormatter
-import app.sugarlicious.model.Trend
-import app.sugarlicious.model.TrendVisualAsset
-import app.sugarlicious.model.TrendVisuals
-import app.sugarlicious.model.WearGlucoseCardInput
-import app.sugarlicious.model.WearGlucoseCardStyle
-import app.sugarlicious.model.cgmBoundaryDisplay
-import app.sugarlicious.model.wearGlucoseCardPresentation
-import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
-import app.sugarlicious.uishared.TrendDrawableResources
 import com.google.common.util.concurrent.SettableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.io.ByteArrayOutputStream
 import java.util.Locale
-
-internal data class CgmTilePresentation(
-    val glucoseValue: String,
-    val meta: String,
-    val age: String,
-    val cardBackground: Int,
-    val cardForeground: Int,
-    val trend: Trend? = null,
-) {
-    val value: String
-        get() {
-            val arrow = trend?.let(TherapyDisplayFormatter::trendArrow).orEmpty()
-            return listOf(glucoseValue, arrow).filter(String::isNotBlank).joinToString(" ")
-        }
-
-    val tileValue: String
-        get() = glucoseValue
-
-    val tileMeta: String
-        get() = listOf(meta, age).filter(String::isNotBlank).joinToString("  ·  ")
-
-    // Compatibility properties keep the in-app glucose card on the same validated presentation
-    // without duplicating source, freshness or range logic in CgmWatchActivity.
-    val background: Int
-        get() = cardBackground
-
-    val foreground: Int
-        get() = cardForeground
-}
+import kotlin.math.roundToInt
 
 internal data class CgmTileStatusPresentation(
     val label: String,
     val color: Int,
 )
-
-internal fun cgmTilePresentation(
-    reading: CgmReading?,
-    colors: app.sugarlicious.protocol.WatchGraphColors,
-    nowEpochMs: Long,
-    thresholds: app.sugarlicious.model.CgmThresholds = app.sugarlicious.model.CgmThresholds.DEFAULT,
-    palette: CgmAppearancePalette? = null,
-): CgmTilePresentation {
-    val shared =
-        wearGlucoseCardPresentation(
-            WearGlucoseCardInput(
-                valueMgDl = reading?.glucoseMgDl,
-                displayUnit = GlucoseUnit.MG_DL,
-                deltaMgDl = reading?.deltaMgDl,
-                trend = reading?.trend ?: Trend.UNKNOWN,
-                measuredAtEpochMs = reading?.timestampEpochMs,
-                quality =
-                    when (reading?.status) {
-                        CgmReadingStatus.VALID -> CgmQuality.VALID
-                        CgmReadingStatus.SENSOR_ERROR -> CgmQuality.SENSOR_ERROR
-                        else -> CgmQuality.INVALID
-                    },
-                sourceLabel = "",
-            ),
-            thresholds,
-            nowEpochMs,
-        )
-    val valueColor =
-        if (shared.freshness == app.sugarlicious.model.Freshness.SIGNAL_LOSS) {
-            0xFF9E9E9E.toInt()
-        } else {
-            when (shared.rangeClass) {
-                CgmRangeClass.VERY_LOW, CgmRangeClass.LOW -> palette?.argb(CgmAppearanceRole.GLUCOSE_LOW) ?: colors.cgmLow
-                CgmRangeClass.VERY_HIGH, CgmRangeClass.HIGH -> palette?.argb(CgmAppearanceRole.GLUCOSE_HIGH) ?: colors.cgmHigh
-                else -> palette?.argb(CgmAppearanceRole.GLUCOSE_IN_RANGE) ?: CGM_TILE_TEXT_PRIMARY
-            }
-        }
-    val boundary = reading?.takeIf { it.status == CgmReadingStatus.VALID }?.glucoseMgDl.let(::cgmBoundaryDisplay)
-    return CgmTilePresentation(
-        glucoseValue = boundary?.label ?: shared.value,
-        meta = if (boundary == null) shared.primaryMeta else "",
-        age = cgmCompactAgeText(shared.secondaryMeta),
-        cardBackground = palette?.argb(CgmAppearanceRole.MENU_SURFACE) ?: CGM_TILE_CARD_BACKGROUND,
-        cardForeground = valueColor,
-        trend = shared.trend.takeIf { boundary == null },
-    )
-}
 
 internal fun cgmTileStatusPresentation(
     status: CgmStatusPillState,
@@ -213,110 +130,14 @@ class CgmCollectorTileService : TileService() {
         val colorStore = CgmGraphColorStore(this)
         val appearanceStore = CgmAppearanceStore(this)
         val palette = appearanceStore.tileGlucosePalette()
-        val presentation = cgmTilePresentation(reading, colorStore.read(), System.currentTimeMillis(), colorStore.readThresholds(), palette)
+        val presentation = overviewGlucoseCircleData(reading, colorStore.readThresholds(), System.currentTimeMillis())
         val warning = cgmWearTileWarning(this, persistedState, pillState, reading?.status == CgmReadingStatus.VALID)
-        val configuredTrendStyle = appearanceStore.tileTrendArrowStyle()
-        val trendStyle = configuredTrendStyle.renderSpec()
-        val visualSpec =
-            GlucoseVisualSpec(
-                surface = PresentationSurface.TILE,
-                glucoseTextSize = WearGlucoseCardStyle.VALUE_TEXT_SP,
-                trendHeight = GlucoseTrendSizing.arrowHeightForGlucoseHeight(WearGlucoseCardStyle.VALUE_TEXT_SP),
-                spacing = 8f,
-            ).scaled(appearanceStore.tileGlucoseScalePercent(), configuredTrendStyle.sizePercent)
         val device = requestParams.deviceConfiguration
         val square = cgmSquareTileSpec(device.screenWidthDp, device.screenHeightDp)
-        val cardHeight = if (warning != null) square.sideDp else square.sideDp - TILE_HEADER_LANE_DP
-        val valueTextSize = (visualSpec.glucoseTextSize * square.sideDp / 146f).coerceIn(30f, 46f)
-        val trendHeight = (visualSpec.trendHeight * square.sideDp / 146f).coerceIn(24f, 40f)
-        val metadataPalette = appearanceStore.load()
-        val metadataWidth = square.sideDp - 2f * square.innerPaddingDp
-        val metadataSize = minOf(SugarWearTypography.spec(SugarWearTypographyRole.META).sizeSp, ((cardHeight - 2f * square.innerPaddingDp - valueTextSize - 18f) / 2.4f).coerceAtLeast(14f))
-
-        fun metadataRow(value: String, icon: Int): LayoutElementBuilders.LayoutElement =
-            Row
-                .Builder()
-                .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
-                .addContent(
-                    Image
-                        .Builder(requestParams.scope)
-                        .setImageResource(ImageResource.Builder().setAndroidResourceByResId(AndroidImageResourceByResId.Builder().setResourceId(icon).build()).build(), "metadata-$icon")
-                        .setWidth(dp(metadataSize))
-                        .setHeight(dp(metadataSize))
-                        .build(),
-                ).addContent(Spacer.Builder().setWidth(dp(4f)).build())
-                .addContent(metadataText(requestParams.scope, value, metadataSize, metadataPalette.argb(CgmAppearanceRole.METADATA_PILL_VALUE), bold = true))
-                .build()
-
-        val metadataRows =
-            Column
-                .Builder()
-                .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-                .apply {
-                    if (presentation.meta.isNotBlank()) addContent(metadataRow(presentation.meta, app.sugarlicious.uishared.R.drawable.ic_metadata_delta))
-                    if (presentation.meta.isNotBlank() && presentation.age.isNotBlank()) {
-                        addContent(Spacer.Builder().setHeight(dp(2f)).build())
-                        addContent(
-                            Box
-                                .Builder()
-                                .setWidth(dp(metadataWidth - 16f))
-                                .setHeight(dp(1f))
-                                .setModifiers(Modifiers.Builder().setBackground(Background.Builder().setColor(argb(metadataPalette.argb(CgmAppearanceRole.METADATA_PILL_DIVIDER))).build()).build())
-                                .build(),
-                        )
-                        addContent(Spacer.Builder().setHeight(dp(2f)).build())
-                    }
-                    if (presentation.age.isNotBlank()) addContent(metadataRow(presentation.age, app.sugarlicious.uishared.R.drawable.ic_metadata_age))
-                }.build()
-        val metadataPill =
-            Box
-                .Builder()
-                .setWidth(dp(metadataWidth))
-                .setModifiers(
-                    Modifiers
-                        .Builder()
-                        .setBackground(
-                            Background
-                                .Builder()
-                                .setColor(argb(metadataPalette.argb(CgmAppearanceRole.METADATA_PILL_BACKGROUND)))
-                                .setCorner(Corner.Builder().setRadius(dp(36f)).build())
-                                .build(),
-                        ).setPadding(
-                            Padding
-                                .Builder()
-                                .setStart(dp(8f))
-                                .setEnd(dp(8f))
-                                .setTop(dp(4f))
-                                .setBottom(dp(4f))
-                                .build(),
-                        ).build(),
-                ).addContent(metadataRows)
-                .build()
-
-        val primaryRow =
-            Row
-                .Builder()
-                .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
-                .addContent(text(requestParams.scope, presentation.tileValue, valueTextSize, presentation.cardForeground, bold = true))
-                .apply {
-                    val spec = presentation.trend?.let(TrendVisuals::spec)
-                    if (spec != null) {
-                        addContent(Spacer.Builder().setWidth(dp(8f)).build())
-                        addContent(trendImage(requestParams.scope, spec, trendStyle.fillColor, trendHeight))
-                    }
-                }.build()
-
-        val valueContent =
-            Column
-                .Builder()
-                .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-                .addContent(primaryRow)
-                .apply {
-                    if (presentation.meta.isNotBlank() || presentation.age.isNotBlank()) {
-                        addContent(Spacer.Builder().setHeight(dp(5f)).build())
-                        addContent(metadataPill)
-                    }
-                }.build()
+        val cardHeight = if (warning == null) square.sideDp - TILE_HEADER_LANE_DP else square.sideDp
+        val circleSide = minOf(OVERVIEW_GLUCOSE_CIRCLE_DP + 2f * OVERVIEW_GLUCOSE_RING_OUTSET_DP, cardHeight)
+        val density = device.screenDensity.takeIf { it > 0f } ?: resources.displayMetrics.density
+        val glucoseScalePercent = appearanceStore.tileGlucoseScalePercent()
 
         val valueCard =
             Box
@@ -328,27 +149,33 @@ class CgmCollectorTileService : TileService() {
                 .setModifiers(
                     Modifiers
                         .Builder()
-                        .setBackground(
-                            Background
-                                .Builder()
-                                .setColor(argb(presentation.cardBackground))
-                                .setCorner(Corner.Builder().setRadius(dp(square.cornerRadiusDp)).build())
-                                .build(),
-                        ).setBorder(
-                            Border
-                                .Builder()
-                                .setColor(argb(palette.argb(CgmAppearanceRole.MENU_BORDER)))
-                                .setWidth(dp(1f))
-                                .build(),
-                        ).setPadding(
-                            Padding
-                                .Builder()
-                                .setStart(dp(square.innerPaddingDp))
-                                .setEnd(dp(square.innerPaddingDp))
-                                .setTop(dp(square.innerPaddingDp))
-                                .setBottom(dp(square.innerPaddingDp))
-                                .build(),
-                        ).build(),
+                        .apply {
+                            if (warning != null) {
+                                setBackground(
+                                    Background
+                                        .Builder()
+                                        .setColor(argb(palette.argb(CgmAppearanceRole.MENU_SURFACE)))
+                                        .setCorner(Corner.Builder().setRadius(dp(square.cornerRadiusDp)).build())
+                                        .build(),
+                                )
+                                setBorder(
+                                    Border
+                                        .Builder()
+                                        .setColor(argb(palette.argb(CgmAppearanceRole.MENU_BORDER)))
+                                        .setWidth(dp(1f))
+                                        .build(),
+                                )
+                                setPadding(
+                                    Padding
+                                        .Builder()
+                                        .setStart(dp(square.innerPaddingDp))
+                                        .setEnd(dp(square.innerPaddingDp))
+                                        .setTop(dp(square.innerPaddingDp))
+                                        .setBottom(dp(square.innerPaddingDp))
+                                        .build(),
+                                )
+                            }
+                        }.build(),
                 ).addContent(
                     if (warning != null) {
                         glucoseTileWarning(
@@ -358,7 +185,7 @@ class CgmCollectorTileService : TileService() {
                             calibrationFailure = warning.startsWith(getString(R.string.fingerstick_calibration_failure)),
                         )
                     } else {
-                        valueContent
+                        glucoseCircle(requestParams.scope, presentation, circleSide, density, glucoseScalePercent)
                     },
                 ).build()
 
@@ -410,39 +237,86 @@ class CgmCollectorTileService : TileService() {
                         ).build(),
                 ).addContent(content)
                 .build()
-        val token = listOf(presentation, warning, configuredTrendStyle, CgmAppearanceRole.entries.map { palette.argb(it) }, resources.configuration.fontScale, resources.configuration.densityDpi).hashCode()
+        val token = listOf(presentation, warning, circleSide, density, glucoseScalePercent, CgmAppearanceRole.entries.map { palette.argb(it) }, resources.configuration.fontScale, resources.configuration.densityDpi).hashCode()
         return RenderedTile(root, "$RESOURCES_VERSION-$token")
     }
 
-    private fun trendImage(
+    private fun glucoseCircle(
         scope: ProtoLayoutScope,
-        spec: app.sugarlicious.model.TrendVisualSpec,
-        color: Int,
-        height: Float,
+        data: OverviewGlucoseCircleData,
+        side: Float,
+        density: Float,
+        glucoseScalePercent: Int,
     ): LayoutElementBuilders.LayoutElement {
-        val width = height * spec.aspectRatio
-        return Column
+        val scale = (side - 2f * OVERVIEW_GLUCOSE_RING_OUTSET_DP) / OVERVIEW_GLUCOSE_CIRCLE_DP
+        val valueScale = GlucoseTrendSizing.scaleFactor(glucoseScalePercent)
+        val glyphLimit = if (data.value.length > 3) 36f else OVERVIEW_GLUCOSE_VALUE_SP
+        val valueSize = minOf(OVERVIEW_GLUCOSE_VALUE_SP * valueScale, glyphLimit) * scale
+        return Box
             .Builder()
-            .setWidth(dp(width))
-            .setHeight(dp(height + 2f * CGM_TREND_OPTICAL_OFFSET_DP))
+            .setWidth(dp(side))
+            .setHeight(dp(side))
+            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-            .addContent(Spacer.Builder().setHeight(dp(2f * CGM_TREND_OPTICAL_OFFSET_DP)).build())
-            .addContent(
-                Image
-                    .Builder(scope)
-                    .setImageResource(
-                        ImageResource
+            .apply {
+                if (data.showRing) {
+                    val pixels = (side * density).roundToInt().coerceAtLeast(1)
+                    val bitmap = Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888)
+                    try {
+                        CanvasDrawScope().draw(
+                            Density(density),
+                            LayoutDirection.Ltr,
+                            Canvas(bitmap.asImageBitmap()),
+                            Size(pixels.toFloat(), pixels.toFloat()),
+                        ) {
+                            inset(OVERVIEW_GLUCOSE_RING_OUTSET_DP * density) {
+                                drawOverviewGlucoseRing(Color(data.color), data.trend)
+                            }
+                        }
+                        addContent(
+                            Image
+                                .Builder(scope)
+                                .setImageResource(inlineTileBitmap(bitmap), "glucose-ring-${data.trend}-${data.color}-$pixels")
+                                .setWidth(dp(side))
+                                .setHeight(dp(side))
+                                .build(),
+                        )
+                    } finally {
+                        bitmap.recycle()
+                    }
+                }
+                addContent(text(scope, data.value, valueSize, data.color, bold = true))
+                if (data.delta.isNotBlank()) {
+                    addContent(
+                        Box
                             .Builder()
-                            .setAndroidResourceByResId(
-                                AndroidImageResourceByResId
+                            .setWidth(dp(side))
+                            .setHeight(dp(side))
+                            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_BOTTOM)
+                            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+                            .setModifiers(
+                                Modifiers
                                     .Builder()
-                                    .setResourceId(TrendDrawableResources.forAsset(spec.asset))
+                                    .setPadding(Padding.Builder().setBottom(dp(OVERVIEW_GLUCOSE_RING_OUTSET_DP + 20f * scale)).build())
                                     .build(),
-                            ).build(),
-                        trendResourceId(spec.asset),
-                    ).setWidth(dp(width))
-                    .setHeight(dp(height))
-                    .setColorFilter(ColorFilter.Builder().setTint(argb(color)).build())
+                            ).addContent(text(scope, data.delta, OVERVIEW_GLUCOSE_DELTA_SP * scale, GLUCOSE_DELTA_COLOR, bold = false))
+                            .build(),
+                    )
+                }
+            }.build()
+    }
+
+    private fun inlineTileBitmap(bitmap: Bitmap): ImageResource {
+        val bytes =
+            ByteArrayOutputStream().apply { bitmap.compress(Bitmap.CompressFormat.PNG, 100, this) }.toByteArray()
+        return ImageResource
+            .Builder()
+            .setInlineResource(
+                InlineImageResource
+                    .Builder()
+                    .setData(bytes)
+                    .setWidthPx(bitmap.width)
+                    .setHeightPx(bitmap.height)
                     .build(),
             ).build()
     }
@@ -454,7 +328,6 @@ class CgmCollectorTileService : TileService() {
         size: Float,
         color: Int,
         bold: Boolean,
-        metadata: Boolean,
     ): LayoutElementBuilders.LayoutElement? {
         if (!android.os.Build.MANUFACTURER
                 .equals("samsung", ignoreCase = true)
@@ -462,25 +335,9 @@ class CgmCollectorTileService : TileService() {
             return null
         }
         val face = deviceVendorOneTypefaces.get(bold) ?: return null
-        val content = if (metadata) app.sugarlicious.uishared.glucoseMetadataText(value) else value
-        val bitmap = app.sugarlicious.uishared.renderDeviceTileTextBitmap(this, face, content, size, color)
-        val bytes =
-            java.io
-                .ByteArrayOutputStream()
-                .apply { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, this) }
-                .toByteArray()
+        val bitmap = app.sugarlicious.uishared.renderDeviceTileTextBitmap(this, face, value, size, color)
         val density = resources.displayMetrics.density
-        val image =
-            ImageResource
-                .Builder()
-                .setInlineResource(
-                    androidx.wear.protolayout.ResourceBuilders.InlineImageResource
-                        .Builder()
-                        .setData(bytes)
-                        .setWidthPx(bitmap.width)
-                        .setHeightPx(bitmap.height)
-                        .build(),
-                ).build()
+        val image = inlineTileBitmap(bitmap)
         val id = "samsung_one_${value.hashCode()}_${size}_${color}_${bold}_${resources.configuration.fontScale}"
         val result =
             Image
@@ -502,29 +359,6 @@ class CgmCollectorTileService : TileService() {
         return result
     }
 
-    private fun metadataText(scope: ProtoLayoutScope, value: String, size: Float, color: Int, bold: Boolean): LayoutElementBuilders.LayoutElement {
-        deviceVendorOneText(scope, value, size, color, bold, metadata = true)?.let { return it }
-        val builder = LayoutElementBuilders.Spannable.Builder().setMaxLines(1)
-        Regex("[A-Za-z/]+\\.?|[^A-Za-z/]+").findAll(value).forEach { match ->
-            val secondary = match.value.first().isLetter() || match.value.first() == '/'
-            builder.addSpan(
-                LayoutElementBuilders.SpanText
-                    .Builder()
-                    .setText(match.value)
-                    .setFontStyle(
-                        FontStyle
-                            .Builder()
-                            .setSize(sp(size * if (secondary) .82f else 1f))
-                            .setColor(argb(if (secondary) CGM_TILE_TEXT_SECONDARY else color))
-                            .setWeight(sugarWearTileWeight(bold))
-                            .setPreferredFontFamilies(sugarWearTileFontFamily(android.os.Build.MANUFACTURER))
-                            .build(),
-                    ).build(),
-            )
-        }
-        return builder.build()
-    }
-
     private fun text(
         scope: ProtoLayoutScope,
         value: String,
@@ -532,7 +366,7 @@ class CgmCollectorTileService : TileService() {
         color: Int,
         bold: Boolean,
     ): LayoutElementBuilders.LayoutElement =
-        deviceVendorOneText(scope, value, size, color, bold, metadata = false) ?: Text
+        deviceVendorOneText(scope, value, size, color, bold) ?: Text
             .Builder()
             .setText(value)
             .setMaxLines(1)
@@ -547,7 +381,7 @@ class CgmCollectorTileService : TileService() {
             ).build()
 
     companion object {
-        private const val RESOURCES_VERSION = "g7-collector-24-metadata-pill"
+        private const val RESOURCES_VERSION = "g7-collector-25-glucose-circle"
         private const val OPEN_COLLECTOR_CLICK_ID = "open_g7_watch_collector"
         private const val TILE_HEADER_LANE_DP = 21f
         private const val TILE_HEADER_GAP_DP = 4f
@@ -558,8 +392,6 @@ class CgmCollectorTileService : TileService() {
         }
     }
 }
-
-private fun trendResourceId(asset: TrendVisualAsset): String = "trend_${asset.name.lowercase()}"
 
 internal fun withTileAlpha(
     color: Int,

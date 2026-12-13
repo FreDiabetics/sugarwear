@@ -1,14 +1,15 @@
 package app.sugarwear
 
+import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.DataSourceId
 import app.sugarlicious.model.SugarWearTypography
 import app.sugarlicious.model.SugarWearTypographyRole
 import app.sugarlicious.model.Trend
 import app.sugarlicious.model.sugarWearTypographyParitySamples
-import app.sugarlicious.protocol.WatchGraphColors
 import app.sugarlicious.sensor.protocol.CgmPersistedState
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
+import app.sugarlicious.sensor.protocol.CgmSensor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -17,14 +18,6 @@ import org.junit.Test
 
 class CgmCollectorTilePresentationTest {
     private val now = 2_000_000L
-    private val colors =
-        WatchGraphColors(
-            graphBackground = 0xFF111111.toInt(),
-            rangeLow = 0xFFAA0000.toInt(),
-            rangeHigh = 0xFFCCAA00.toInt(),
-            cgmLow = 0xFFFF0000.toInt(),
-            cgmHigh = 0xFFFFCC00.toInt(),
-        )
 
     @Test
     fun `Bluetooth off overrides signal loss and active alarms on Wear OS tiles`() {
@@ -78,90 +71,68 @@ class CgmCollectorTilePresentationTest {
     }
 
     @Test
-    fun `signal loss keeps validated value and trend while invalid states stay neutral`() {
-        val noData = cgmTilePresentation(null, colors, now)
-        assertEquals(CGM_TILE_CARD_BACKGROUND, noData.cardBackground)
+    fun `circle retains the last valid trend in signal loss and suppresses invalid readings`() {
+        val noData = overviewGlucoseCircleData(null, CgmThresholds.DEFAULT, now)
+        assertFalse(noData.showRing)
         assertNull(noData.trend)
 
-        val stale = cgmTilePresentation(reading(120.0, now - CGM_SIGNAL_LOSS_AFTER_MS), colors, now)
-        assertEquals("120 →", stale.value)
-        assertEquals(CGM_TILE_CARD_BACKGROUND, stale.cardBackground)
-        assertEquals(0xFF9E9E9E.toInt(), stale.cardForeground)
+        val stale = overviewGlucoseCircleData(reading(120.0, now - CGM_SIGNAL_LOSS_AFTER_MS), CgmThresholds.DEFAULT, now)
+        assertEquals("120", stale.value)
+        assertEquals(0xFF9E9E9E.toInt(), stale.color)
         assertEquals(Trend.FLAT, stale.trend)
+        assertTrue(stale.isOutdated)
 
-        val invalid = cgmTilePresentation(reading(120.0, status = CgmReadingStatus.INVALID), colors, now)
+        val invalid = overviewGlucoseCircleData(reading(120.0, status = CgmReadingStatus.INVALID), CgmThresholds.DEFAULT, now)
+        assertFalse(invalid.showRing)
         assertEquals("—", invalid.value)
-        assertEquals(CGM_TILE_CARD_BACKGROUND, invalid.cardBackground)
-
-        val sensorError = cgmTilePresentation(reading(0.0, status = CgmReadingStatus.SENSOR_ERROR), colors, now)
-        assertEquals("—", sensorError.value)
-        assertEquals(CGM_TILE_CARD_BACKGROUND, sensorError.cardBackground)
     }
 
     @Test
-    fun `glucose card stays neutral while value follows range color`() {
-        val low = cgmTilePresentation(reading(69.0), colors, now)
-        val normal = cgmTilePresentation(reading(123.0), colors, now)
-        val high = cgmTilePresentation(reading(181.0), colors, now)
+    fun `the circle shares range colors and formats only the delta with units`() {
+        val low = overviewGlucoseCircleData(reading(69.0, delta = -3.0), CgmThresholds.DEFAULT, now)
+        val normal = overviewGlucoseCircleData(reading(123.0, now - 120_000L, delta = 5.0), CgmThresholds.DEFAULT, now)
+        val high = overviewGlucoseCircleData(reading(181.0), CgmThresholds.DEFAULT, now)
 
-        assertEquals(CGM_TILE_CARD_BACKGROUND, low.cardBackground)
-        assertEquals(CGM_TILE_CARD_BACKGROUND, normal.cardBackground)
-        assertEquals(CGM_TILE_CARD_BACKGROUND, high.cardBackground)
-        assertEquals(colors.cgmLow, low.cardForeground)
-        assertEquals(CGM_TILE_TEXT_PRIMARY, normal.cardForeground)
-        assertEquals(colors.cgmHigh, high.cardForeground)
-        assertEquals(CGM_TILE_BACKGROUND, 0xFF181818.toInt())
-        assertEquals(CGM_TILE_CARD_BORDER, 0xFF404040.toInt())
+        assertEquals(0xFFF73D45.toInt(), low.color)
+        assertEquals(0xFF22EB60.toInt(), normal.color)
+        assertEquals(0xFFFCC93B.toInt(), high.color)
+        assertEquals("-3 mg/dL", low.delta)
+        assertEquals("+5 mg/dL", normal.delta)
     }
 
     @Test
-    fun `tile shows vector trend delta unit and compact age without source`() {
-        val presentation =
-            cgmTilePresentation(
-                reading(123.0, now - 2 * 60_000L, delta = 5.0, trend = Trend.FORTY_FIVE_UP),
-                colors,
-                now,
+    fun `boundary and unknown trend never invent an arc`() {
+        val boundary = overviewGlucoseCircleData(reading(401.0, delta = 8.0), CgmThresholds.DEFAULT, now)
+        val unknownTrend = overviewGlucoseCircleData(reading(123.0, trend = Trend.UNKNOWN), CgmThresholds.DEFAULT, now)
+        assertEquals("HOCH", boundary.value)
+        assertTrue(boundary.delta.isEmpty())
+        assertNull(boundary.trend)
+        assertEquals("123", unknownTrend.value)
+        assertNull(unknownTrend.trend)
+    }
+
+    @Test
+    fun `app status replaces the reading only for signal loss or sensor error`() {
+        val latest = reading(123.0, delta = 5.0)
+        val snapshot =
+            CgmOverviewSnapshot(
+                persisted = CgmPersistedState(sensor = CgmSensor(latest.sensorId, latest.sessionId)),
+                credentialsPresent = true,
+                graphReadings = emptyList(),
+                transition = null,
+                lastValidReading = latest,
             )
 
-        assertEquals("123", presentation.tileValue)
-        assertEquals(Trend.FORTY_FIVE_UP, presentation.trend)
-        assertTrue(presentation.tileMeta.contains("+5"))
-        assertTrue(presentation.tileMeta.contains("vor 2 Min"))
-        assertTrue(presentation.tileMeta.contains("mg/dL"))
-        assertFalse(presentation.tileMeta.contains("Watch Direct"))
-        assertFalse(presentation.tileMeta.contains("min"))
-        assertFalse(presentation.tileMeta.contains("Aktuell", ignoreCase = true))
-    }
+        fun shownFor(mode: CgmOverviewMode, data: CgmOverviewSnapshot = snapshot) =
+            overviewGlucoseForStatus(CgmOverviewPresentation(mode), data, CgmThresholds.DEFAULT, now)
 
-    @Test
-    fun `collector app value shows the same validated trend beside glucose`() {
-        val up =
-            cgmTilePresentation(
-                reading(123.0, delta = 5.0, trend = Trend.FORTY_FIVE_UP),
-                colors,
-                now,
-            )
-        val doubleDown =
-            cgmTilePresentation(
-                reading(98.0, delta = -9.0, trend = Trend.DOUBLE_DOWN),
-                colors,
-                now,
-            )
-
-        assertEquals("123 ↗", up.value)
-        assertEquals("98 ⇊", doubleDown.value)
-        assertEquals("+5 mg/dL", up.meta)
-        assertEquals("vor 0 Min.", up.age)
-        assertEquals(up.cardBackground, up.background)
-        assertEquals(up.cardForeground, up.foreground)
-    }
-
-    @Test
-    fun `unknown trend never invents a tile or in-app arrow`() {
-        val presentation = cgmTilePresentation(reading(123.0, trend = Trend.UNKNOWN), colors, now)
-        assertNull(presentation.trend)
-        assertEquals("123", presentation.value)
-        assertEquals("123", presentation.tileValue)
+        assertEquals("--", shownFor(CgmOverviewMode.SIGNAL_LOSS)?.value)
+        assertEquals("?", shownFor(CgmOverviewMode.SENSOR_ERROR)?.value)
+        assertTrue(checkNotNull(shownFor(CgmOverviewMode.SENSOR_ERROR)).delta.isEmpty())
+        assertEquals("123", shownFor(CgmOverviewMode.BLUETOOTH_OFF)?.value)
+        assertEquals("+5 mg/dL", shownFor(CgmOverviewMode.PAUSED)?.delta)
+        assertNull(shownFor(CgmOverviewMode.CONNECTING, snapshot.copy(lastValidReading = null)))
+        assertNull(shownFor(CgmOverviewMode.LIVE, snapshot.copy(lastValidReading = latest.copy(sessionId = "other"))))
     }
 
     @Test
