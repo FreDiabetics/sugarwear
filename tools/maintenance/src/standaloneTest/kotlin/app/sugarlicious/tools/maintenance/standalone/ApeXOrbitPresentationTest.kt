@@ -20,6 +20,43 @@ import kotlin.test.assertTrue
 class ApeXOrbitPresentationTest {
     private val watchfaces = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces")
 
+    @Test fun `outer complication ticks share the track centerline at every length`() {
+        val quadrants = listOf("upper_left", "upper_right", "lower_right", "lower_left")
+        for (face in listOf("apex", "orbit")) {
+            val scene = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml")).need("Scene")
+            for (quadrant in quadrants) {
+                val groups = scene.all(".//Group[starts-with(@name,'outer-$quadrant-') and PartDraw/Line]").toMutableList()
+                if (face == "apex" && quadrant == "upper_right") groups += scene.need(".//Group[@name='apex-uv-ticks']")
+                if (face == "orbit" && quadrant == "lower_left") {
+                    assertTrue(groups.isEmpty())
+                    continue
+                }
+                assertTrue(groups.isNotEmpty(), "$face $quadrant")
+                val arc = scene.one(".//Group[@name='outer-$quadrant-available-track']/PartDraw/Arc")
+                    ?: scene.need(".//Group[@name='outer-$quadrant-ticks']/PartDraw[@name='progress-track']/Arc")
+                val cx = arc.attr("centerX").toDouble()
+                val cy = arc.attr("centerY").toDouble()
+                for (line in groups.flatMap { it.all("PartDraw/Line") }) {
+                    fun checkCenterline(coordinate: (String) -> Double) {
+                        val x = (coordinate("startX") + coordinate("endX")) / 2
+                        val y = (coordinate("startY") + coordinate("endY")) / 2
+                        assertEquals(arc.attr("width").toDouble() / 2, hypot(x - cx, y - cy), 0.000002, "$face $quadrant")
+                    }
+                    checkCenterline { line.attr(it).toDouble() }
+                    if (face == "orbit") {
+                        fun alternatives(key: String) =
+                            line.need("Transform[@target='$key']").attr("value").substringAfterLast(") == 77 ? ")
+
+                        checkCenterline { key -> alternatives(key).substringBefore(" : ").toDouble() }
+                        if (" ? " in alternatives("startX")) {
+                            checkCenterline { key -> alternatives(key).substringAfterLast(" ? ").substringBefore(" : ").toDouble() }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test fun `all interactive handsets have an offset shadow regardless of complication colours`() {
         for (face in listOf("apex", "orbit")) {
             val document = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))

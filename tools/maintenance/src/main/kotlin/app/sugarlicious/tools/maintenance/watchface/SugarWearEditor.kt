@@ -38,6 +38,7 @@ internal fun generateSugarWearEditor(root: Path) {
         }
         if (module == "vigil") writeXml(face, source)
         if (module == "apex" || module == "orbit") {
+            centerOuterProgressTicks(face)
             groupDialIndexSettings(face, module)
             configureDeltaSignalLossTicker(face)
         }

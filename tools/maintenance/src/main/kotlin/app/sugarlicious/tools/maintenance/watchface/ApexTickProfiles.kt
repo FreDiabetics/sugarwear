@@ -83,6 +83,8 @@ internal fun Element.setTickLength(length: Double) {
     val endY = attr("endY").toDouble()
     val dx = attr("startX").toDouble() - endX
     val dy = attr("startY").toDouble() - endY
-    val scale = length / hypot(dx, dy)
+    val currentLength = hypot(dx, dy)
+    if (abs(length - currentLength) < 0.000002) return
+    val scale = length / currentLength
     set("startX" to fixed(endX + dx * scale, 6), "startY" to fixed(endY + dy * scale, 6))
 }

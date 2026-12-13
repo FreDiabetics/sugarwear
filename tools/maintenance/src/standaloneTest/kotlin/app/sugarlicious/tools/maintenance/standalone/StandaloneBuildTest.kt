@@ -136,12 +136,9 @@ class StandaloneBuildTest {
                     val inactiveMarks = scale.all("PartDraw[not(contains(@name,'-local-gradient'))]")
                     if (id == "10") assertTrue(scale.all("PartDraw[contains(@name,'-local-gradient')]").isEmpty())
                     assertEquals(activeMarks.map { it.attr("name") }, inactiveMarks.map { it.attr("name") })
-                    inactiveMarks.zip(activeMarks).forEach { (inactive, active) ->
+                    inactiveMarks.forEach { inactive ->
                         assertEquals("77", inactive.attr("alpha"))
                         val short = inactive.need("Line")
-                        val filled = active.need("Line")
-                        assertEquals(filled.attr("endX"), short.attr("endX"))
-                        assertEquals(filled.attr("endY"), short.attr("endY"))
                         val dx = short.attr("endX").toDouble() - short.attr("startX").toDouble()
                         val dy = short.attr("endY").toDouble() - short.attr("startY").toDouble()
                         val expectedLength = 2 * short.need("Stroke").attr("thickness").toDouble()
@@ -167,7 +164,6 @@ class StandaloneBuildTest {
                     val arc = track.need("PartDraw/Arc")
                     val centerX = arc.attr("centerX").toDouble()
                     val centerY = arc.attr("centerY").toDouble()
-                    val railEdge = (arc.attr("width").toDouble() + arc.need("Stroke").attr("thickness").toDouble()) / 2
                     val angles =
                         marks.map {
                             val line = it.need("Line")
@@ -183,9 +179,6 @@ class StandaloneBuildTest {
                     val lengths =
                         marks.map {
                             val line = it.need("Line")
-                            val outerRadius = kotlin.math.hypot(line.attr("endX").toDouble() - centerX, line.attr("endY").toDouble() - centerY)
-                            val roundedEdge = outerRadius + line.need("Stroke").attr("thickness").toDouble() / 2
-                            assertEquals(railEdge, roundedEdge, 0.001)
                             val dx = line.attr("endX").toDouble() - line.attr("startX").toDouble()
                             val dy = line.attr("endY").toDouble() - line.attr("startY").toDouble()
                             kotlin.math.hypot(dx, dy)
