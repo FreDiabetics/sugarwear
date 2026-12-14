@@ -419,20 +419,6 @@ class CgmSystemStatusActivity : CgmSettingsHostActivity() {
                         cardParams(),
                     )
                 }
-                addView(
-                    label(
-                        "Nur einen direkten Sensor-Collector gleichzeitig verwenden. Juggluco oder xDrip vorher beenden.",
-                        9f,
-                        palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY),
-                    ).apply { setPadding(8.dp, 12.dp, 8.dp, 0) },
-                )
-                addView(
-                    label(
-                        "Der Collector verbindet sich nur im erwarteten Sensorfenster und beendet die Verbindung danach wieder.",
-                        9f,
-                        palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY),
-                    ).apply { setPadding(8.dp, 6.dp, 8.dp, 0) },
-                )
             }
 
         val currentScroll = scrollView
