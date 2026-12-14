@@ -131,7 +131,15 @@ class CgmCollectorTileService : TileService() {
         val colorStore = CgmGraphColorStore(this)
         val appearanceStore = CgmAppearanceStore(this)
         val palette = appearanceStore.tileGlucosePalette()
-        val presentation = overviewGlucoseCircleData(reading, colorStore.readThresholds(), System.currentTimeMillis())
+        val logoColor = appearanceStore.load().argb(CgmAppearanceRole.MENU_SURFACE)
+        val presentation =
+            overviewGlucoseCircleData(
+                reading,
+                colorStore.readThresholds(),
+                System.currentTimeMillis(),
+                lowColor = palette.argb(CgmAppearanceRole.GLUCOSE_LOW),
+                highColor = palette.argb(CgmAppearanceRole.GLUCOSE_HIGH),
+            )
         val warning = cgmWearTileWarning(this, persistedState, pillState, reading?.status == CgmReadingStatus.VALID)
         val device = requestParams.deviceConfiguration
         val square = cgmSquareTileSpec(device.screenWidthDp, device.screenHeightDp)
@@ -206,7 +214,7 @@ class CgmCollectorTileService : TileService() {
                             "sugarwear-wordmark",
                         ).setWidth(dp(96f))
                         .setHeight(dp(TILE_LOGO_HEIGHT_DP))
-                        .setColorFilter(ColorFilter.Builder().setTint(argb(palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY))).build())
+                        .setColorFilter(ColorFilter.Builder().setTint(argb(logoColor)).build())
                         .build()
                 Column
                     .Builder()
@@ -242,7 +250,7 @@ class CgmCollectorTileService : TileService() {
                         ).build(),
                 ).addContent(content)
                 .build()
-        val token = listOf(presentation, warning, circleSide, density, glucoseScalePercent, CgmAppearanceRole.entries.map { palette.argb(it) }, resources.configuration.fontScale, resources.configuration.densityDpi).hashCode()
+        val token = listOf(presentation, warning, logoColor, circleSide, density, glucoseScalePercent, CgmAppearanceRole.entries.map { palette.argb(it) }, resources.configuration.fontScale, resources.configuration.densityDpi).hashCode()
         return RenderedTile(root, "$RESOURCES_VERSION-$token")
     }
 
@@ -281,7 +289,7 @@ class CgmCollectorTileService : TileService() {
                         addContent(
                             Image
                                 .Builder(scope)
-                                .setImageResource(inlineTileBitmap(bitmap), "glucose-ring-${data.trend}-${data.trendColor}-${data.fillColor}-$pixels")
+                                .setImageResource(inlineTileBitmap(bitmap), "glucose-ring-${data.trend}-${data.fillColor}-$pixels")
                                 .setWidth(dp(side))
                                 .setHeight(dp(side))
                                 .build(),
@@ -386,7 +394,7 @@ class CgmCollectorTileService : TileService() {
             ).build()
 
     companion object {
-        private const val RESOURCES_VERSION = "g7-collector-27-centered-glucose-circle"
+        private const val RESOURCES_VERSION = "g7-collector-28-glucose-colors"
         private const val OPEN_COLLECTOR_CLICK_ID = "open_g7_watch_collector"
         private const val TILE_LOGO_HEIGHT_DP = 11f
         private const val TILE_LOGO_GAP_DP = 5f

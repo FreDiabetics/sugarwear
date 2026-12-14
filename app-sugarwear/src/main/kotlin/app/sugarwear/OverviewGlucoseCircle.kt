@@ -59,11 +59,10 @@ internal const val OVERVIEW_GLUCOSE_UNIT_SP = 16f
 private const val OVERVIEW_GLUCOSE_LOW_LIMIT = 41.0
 private const val OVERVIEW_GLUCOSE_HIGH_LIMIT = 399.0
 private const val OVERVIEW_GLUCOSE_UNIT = "mg/dL"
-private const val OVERVIEW_GLUCOSE_LOW_COLOR = 0xFFF73D45.toInt()
-private const val OVERVIEW_GLUCOSE_HIGH_COLOR = 0xFFFCC93B.toInt()
 private val RingStrokeWidth = 8.dp
 private val UnitLineOverlap = 2.dp
-private val RingColor = Color(0xFF1A1A1A)
+private val RingColor = Color.White
+private val TrendColor = Color(0xFF808080)
 internal val OVERVIEW_GLUCOSE_UNIT_COLOR = 0xFFCAC4D0.toInt()
 private val UnitColor = Color(OVERVIEW_GLUCOSE_UNIT_COLOR)
 private val ValueStyle =
@@ -86,7 +85,6 @@ internal data class OverviewGlucoseCircleData(
     val value: String,
     val unit: String?,
     val valueColor: Int,
-    val trendColor: Int,
     val fillColor: Int? = null,
     val trend: Trend?,
     val isOutdated: Boolean,
@@ -97,6 +95,8 @@ internal fun overviewGlucoseCircleData(
     reading: CgmReading?,
     thresholds: CgmThresholds,
     now: Long,
+    lowColor: Int = CgmAppearanceRole.GLUCOSE_LOW.defaultArgb,
+    highColor: Int = CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb,
 ): OverviewGlucoseCircleData {
     val valid = reading?.takeIf { it.status == CgmReadingStatus.VALID && !it.displayOnly }
     val presentation =
@@ -122,22 +122,20 @@ internal fun overviewGlucoseCircleData(
         }
     val fillColor =
         when (boundary) {
-            CgmBoundaryDisplay.LOW -> OVERVIEW_GLUCOSE_LOW_COLOR
-            CgmBoundaryDisplay.HIGH -> OVERVIEW_GLUCOSE_HIGH_COLOR
+            CgmBoundaryDisplay.LOW -> lowColor
+            CgmBoundaryDisplay.HIGH -> highColor
             null -> null
         }
-    val trendColor =
+    val rangeColor =
         when (presentation.rangeClass) {
-            CgmRangeClass.VERY_HIGH, CgmRangeClass.HIGH -> OVERVIEW_GLUCOSE_HIGH_COLOR
-            CgmRangeClass.IN_RANGE -> Color(0xFF22EB60).toArgb()
-            CgmRangeClass.VERY_LOW, CgmRangeClass.LOW -> OVERVIEW_GLUCOSE_LOW_COLOR
-            null -> OVERVIEW_GLUCOSE_UNIT_COLOR
+            CgmRangeClass.VERY_HIGH, CgmRangeClass.HIGH -> highColor
+            CgmRangeClass.VERY_LOW, CgmRangeClass.LOW -> lowColor
+            CgmRangeClass.IN_RANGE, null -> Color.White.toArgb()
         }
     return OverviewGlucoseCircleData(
         value = boundary?.label ?: presentation.value,
         unit = OVERVIEW_GLUCOSE_UNIT.takeIf { presentation.displayable && boundary == null },
-        valueColor = if (fillColor == null) Color.White.toArgb() else Color.Black.toArgb(),
-        trendColor = trendColor,
+        valueColor = if (fillColor == null) rangeColor else tileForegroundFor(fillColor),
         fillColor = fillColor,
         trend = presentation.trend.takeIf { boundary == null },
         isOutdated = presentation.freshness == Freshness.STALE || presentation.freshness == Freshness.SIGNAL_LOSS,
@@ -150,6 +148,8 @@ internal fun overviewGlucoseForStatus(
     snapshot: CgmOverviewSnapshot,
     thresholds: CgmThresholds,
     now: Long,
+    lowColor: Int = CgmAppearanceRole.GLUCOSE_LOW.defaultArgb,
+    highColor: Int = CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb,
 ): OverviewGlucoseCircleData? {
     val placeholder =
         when (display.mode) {
@@ -162,14 +162,13 @@ internal fun overviewGlucoseForStatus(
             value = placeholder,
             unit = null,
             valueColor = OVERVIEW_GLUCOSE_UNIT_COLOR,
-            trendColor = OVERVIEW_GLUCOSE_UNIT_COLOR,
             trend = null,
             isOutdated = false,
             showRing = true,
         )
     }
 
-    return latestOverviewGlucoseReading(snapshot, now)?.let { overviewGlucoseCircleData(it, thresholds, now) }
+    return latestOverviewGlucoseReading(snapshot, now)?.let { overviewGlucoseCircleData(it, thresholds, now, lowColor, highColor) }
 }
 
 internal fun latestOverviewGlucoseReading(snapshot: CgmOverviewSnapshot, now: Long): CgmReading? =
@@ -248,7 +247,6 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, 
         drawCircle(color = Color(fillColor))
         return
     }
-    val trendColor = Color(data.trendColor)
     val strokeWidth = RingStrokeWidth.toPx() * scale
     val diameter = size.minDimension - strokeWidth
     if (diameter <= 0f) return
@@ -293,7 +291,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, 
 
     if (indicator != null) {
         drawArc(
-            color = trendColor,
+            color = TrendColor,
             startAngle = arcStart,
             sweepAngle = indicator.sweepAngle,
             useCenter = false,
@@ -344,7 +342,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, 
                         lineTo(baseX - triHalfBase * perpX, baseY - triHalfBase * perpY)
                         close()
                     },
-                color = trendColor,
+                color = TrendColor,
             )
         }
     }

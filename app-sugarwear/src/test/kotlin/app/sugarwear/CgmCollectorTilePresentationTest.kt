@@ -88,16 +88,15 @@ class CgmCollectorTilePresentationTest {
     }
 
     @Test
-    fun `numeric values stay white and show the unit below`() {
+    fun `numeric values follow the configured range colors and show the unit below`() {
         val low = overviewGlucoseCircleData(reading(69.0, delta = -3.0), CgmThresholds.DEFAULT, now)
         val normal = overviewGlucoseCircleData(reading(123.0, now - 120_000L, delta = 5.0), CgmThresholds.DEFAULT, now)
         val high = overviewGlucoseCircleData(reading(181.0), CgmThresholds.DEFAULT, now)
 
-        assertEquals(0xFFF73D45.toInt(), low.trendColor)
-        assertEquals(0xFF22EB60.toInt(), normal.trendColor)
-        assertEquals(0xFFFCC93B.toInt(), high.trendColor)
+        assertEquals(CgmAppearanceRole.GLUCOSE_LOW.defaultArgb, low.valueColor)
+        assertEquals(0xFFFFFFFF.toInt(), normal.valueColor)
+        assertEquals(CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb, high.valueColor)
         listOf(low, normal, high).forEach {
-            assertEquals(0xFFFFFFFF.toInt(), it.valueColor)
             assertEquals("mg/dL", it.unit)
             assertNull(it.fillColor)
         }
@@ -108,9 +107,9 @@ class CgmCollectorTilePresentationTest {
         val low = overviewGlucoseCircleData(reading(40.0), CgmThresholds.DEFAULT, now)
         val high = overviewGlucoseCircleData(reading(400.0), CgmThresholds.DEFAULT, now)
         assertEquals("TIEF", low.value)
-        assertEquals(0xFFF73D45.toInt(), low.fillColor)
+        assertEquals(CgmAppearanceRole.GLUCOSE_LOW.defaultArgb, low.fillColor)
         assertEquals("HOCH", high.value)
-        assertEquals(0xFFFCC93B.toInt(), high.fillColor)
+        assertEquals(CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb, high.fillColor)
         listOf(low, high).forEach {
             assertNull(it.unit)
             assertNull(it.trend)

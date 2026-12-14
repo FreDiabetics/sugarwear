@@ -1214,7 +1214,15 @@ class CgmWatchActivity : ComponentActivity() {
             return
         }
 
-        val data = overviewGlucoseForStatus(display, snapshot, CgmGraphColorStore(this).readThresholds(), now)
+        val data =
+            overviewGlucoseForStatus(
+                display,
+                snapshot,
+                CgmGraphColorStore(this).readThresholds(),
+                now,
+                lowColor = palette.argb(CgmAppearanceRole.GLUCOSE_LOW),
+                highColor = palette.argb(CgmAppearanceRole.GLUCOSE_HIGH),
+            )
         if (renderedPairingStep == null && renderedGlucoseData == data) return
         if (glucoseHost.childCount > 1) glucoseHost.removeViewAt(1)
         renderedPairingStep = null
