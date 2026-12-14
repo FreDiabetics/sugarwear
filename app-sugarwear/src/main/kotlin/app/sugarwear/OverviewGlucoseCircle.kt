@@ -68,7 +68,7 @@ internal const val OVERVIEW_GLUCOSE_UNIT_LIFT_DP = 7f
 private val UnitLineOverlap = (2f + OVERVIEW_GLUCOSE_UNIT_LIFT_DP).dp
 private val RingColor = Color.White
 private val TrendColor = Color(0xFF808080)
-internal val OVERVIEW_GLUCOSE_UNIT_COLOR = 0xFF87828E.toInt()
+internal val OVERVIEW_GLUCOSE_UNIT_COLOR = 0xFF707070.toInt()
 private val UnitColor = Color(OVERVIEW_GLUCOSE_UNIT_COLOR)
 private val ValueStyle =
     TextStyle(
