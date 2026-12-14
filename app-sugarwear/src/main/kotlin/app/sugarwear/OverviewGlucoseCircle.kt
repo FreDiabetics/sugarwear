@@ -351,9 +351,10 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData) 
                     },
                 color = TrendColor,
             )
-            val cutoutInset = strokeWidth * 0.5f
-            val cutoutBase = Offset(baseX + cutoutInset * dirX, baseY + cutoutInset * dirY)
-            val cutoutTip = Offset(tipX - cutoutInset * dirX, tipY - cutoutInset * dirY)
+            val segmentOuterRadius = ringRadius + trendStrokeWidth / 2f
+            val cutoutBase = Offset(ringCenterX + segmentOuterRadius * dirX, ringCenterY + segmentOuterRadius * dirY)
+            val cutoutTipInset = strokeWidth * 0.33f
+            val cutoutTip = Offset(tipX - cutoutTipInset * dirX, tipY - cutoutTipInset * dirY)
             val cutoutHalfBase = strokeWidth * 0.84f
             val baseOffset = Offset(perpX * cutoutHalfBase, perpY * cutoutHalfBase)
             val corners = listOf(cutoutBase + baseOffset, cutoutTip, cutoutBase - baseOffset)
