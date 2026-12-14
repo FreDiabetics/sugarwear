@@ -355,12 +355,22 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData) 
             val cutoutBase = Offset(baseX + cutoutInset * dirX, baseY + cutoutInset * dirY)
             val cutoutTip = Offset(tipX - cutoutInset * dirX, tipY - cutoutInset * dirY)
             val cutoutHalfBase = strokeWidth * 0.84f
+            val baseOffset = Offset(perpX * cutoutHalfBase, perpY * cutoutHalfBase)
+            val corners = listOf(cutoutBase + baseOffset, cutoutTip, cutoutBase - baseOffset)
+            val cornerInset = 0.14f
             drawPath(
                 path =
                     Path().apply {
-                        moveTo(cutoutBase.x + cutoutHalfBase * perpX, cutoutBase.y + cutoutHalfBase * perpY)
-                        lineTo(cutoutTip.x, cutoutTip.y)
-                        lineTo(cutoutBase.x - cutoutHalfBase * perpX, cutoutBase.y - cutoutHalfBase * perpY)
+                        val start = corners.first() + (corners.last() - corners.first()) * cornerInset
+                        moveTo(start.x, start.y)
+                        corners.forEachIndexed { index, corner ->
+                            val previous = corners[(index + corners.lastIndex) % corners.size]
+                            val next = corners[(index + 1) % corners.size]
+                            val entry = corner + (previous - corner) * cornerInset
+                            val exit = corner + (next - corner) * cornerInset
+                            lineTo(entry.x, entry.y)
+                            quadraticTo(corner.x, corner.y, exit.x, exit.y)
+                        }
                         close()
                     },
                 color = Color.Black,
