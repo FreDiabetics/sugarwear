@@ -58,7 +58,7 @@ internal const val GLUCOSE_WORDMARK_GAP_DP = 5
 
 internal fun centeredGlucoseCircleSideDp(screenSideDp: Float): Float = minOf(174f, screenSideDp * 0.82f)
 
-internal const val OVERVIEW_GLUCOSE_RING_OUTSET_DP = 8f
+internal const val OVERVIEW_GLUCOSE_RING_OUTSET_DP = 13f
 internal const val OVERVIEW_GLUCOSE_VALUE_SP = 50f
 internal const val OVERVIEW_GLUCOSE_UNIT_SP = 16f
 private const val OVERVIEW_GLUCOSE_LOW_LIMIT = 41.0
@@ -310,10 +310,10 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData) 
         // Triangles pointing outward, each placed on the circle at its own angle
         val ringCenterX = topLeft.x + arcSize.width / 2
         val ringCenterY = topLeft.y + arcSize.height / 2
-        val triHeight = strokeWidth * 1.2f
+        val triHeight = strokeWidth * 1.9f
         val triHalfBase = strokeWidth * 1.6f
         val n = indicator.triangleCount
-        val baseDist = ringRadius + strokeWidth * 0.2f
+        val baseDist = ringRadius + strokeWidth * 0.3f
         // Same expressions the JDK's Math.toDegrees / Math.toRadians use, written out
         // so they work on every platform. Note the order: toRadians divides first.
         val angularSpacing = ((triHalfBase * 1.6 / ringRadius) * 180.0 / PI).toFloat()
@@ -350,6 +350,20 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData) 
                         close()
                     },
                 color = TrendColor,
+            )
+            val cutoutInset = strokeWidth * 0.5f
+            val cutoutBase = Offset(baseX + cutoutInset * dirX, baseY + cutoutInset * dirY)
+            val cutoutTip = Offset(tipX - cutoutInset * dirX, tipY - cutoutInset * dirY)
+            val cutoutHalfBase = strokeWidth * 0.64f
+            drawPath(
+                path =
+                    Path().apply {
+                        moveTo(cutoutBase.x + cutoutHalfBase * perpX, cutoutBase.y + cutoutHalfBase * perpY)
+                        lineTo(cutoutTip.x, cutoutTip.y)
+                        lineTo(cutoutBase.x - cutoutHalfBase * perpX, cutoutBase.y - cutoutHalfBase * perpY)
+                        close()
+                    },
+                color = Color.Black,
             )
         }
     }
