@@ -64,10 +64,11 @@ private const val OVERVIEW_GLUCOSE_LOW_LIMIT = 41.0
 private const val OVERVIEW_GLUCOSE_HIGH_LIMIT = 399.0
 private const val OVERVIEW_GLUCOSE_UNIT = "mg/dL"
 private val RingStrokeWidth = 8.dp
-private val UnitLineOverlap = 2.dp
+internal const val OVERVIEW_GLUCOSE_UNIT_LIFT_DP = 3f
+private val UnitLineOverlap = (2f + OVERVIEW_GLUCOSE_UNIT_LIFT_DP).dp
 private val RingColor = Color.White
 private val TrendColor = Color(0xFF808080)
-internal val OVERVIEW_GLUCOSE_UNIT_COLOR = 0xFFCAC4D0.toInt()
+internal val OVERVIEW_GLUCOSE_UNIT_COLOR = 0xFFA8A3AE.toInt()
 private val UnitColor = Color(OVERVIEW_GLUCOSE_UNIT_COLOR)
 private val ValueStyle =
     TextStyle(
@@ -165,7 +166,7 @@ internal fun overviewGlucoseForStatus(
         return OverviewGlucoseCircleData(
             value = placeholder,
             unit = null,
-            valueColor = OVERVIEW_GLUCOSE_UNIT_COLOR,
+            valueColor = 0xFFCAC4D0.toInt(),
             trend = null,
             isOutdated = false,
             showRing = true,

@@ -310,7 +310,7 @@ class CgmCollectorTileService : TileService() {
                             .setModifiers(
                                 Modifiers
                                     .Builder()
-                                    .setPadding(Padding.Builder().setBottom(dp(OVERVIEW_GLUCOSE_RING_OUTSET_DP + 20f * scale)).build())
+                                    .setPadding(Padding.Builder().setBottom(dp(OVERVIEW_GLUCOSE_RING_OUTSET_DP + (20f + OVERVIEW_GLUCOSE_UNIT_LIFT_DP) * scale)).build())
                                     .build(),
                             ).addContent(text(scope, unit, OVERVIEW_GLUCOSE_UNIT_SP * scale, OVERVIEW_GLUCOSE_UNIT_COLOR, bold = true))
                             .build(),
@@ -394,7 +394,7 @@ class CgmCollectorTileService : TileService() {
             ).build()
 
     companion object {
-        private const val RESOURCES_VERSION = "g7-collector-28-glucose-colors"
+        private const val RESOURCES_VERSION = "g7-collector-29-unit-position"
         private const val OPEN_COLLECTOR_CLICK_ID = "open_g7_watch_collector"
 
         fun requestUpdate(context: Context) {
