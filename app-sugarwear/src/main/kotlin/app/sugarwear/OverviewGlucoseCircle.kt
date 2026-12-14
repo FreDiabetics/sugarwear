@@ -311,7 +311,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData) 
         val ringCenterX = topLeft.x + arcSize.width / 2
         val ringCenterY = topLeft.y + arcSize.height / 2
         val triHeight = strokeWidth * 1.9f
-        val triHalfBase = strokeWidth * 1.6f
+        val triHalfBase = strokeWidth * 2.0f
         val n = indicator.triangleCount
         val baseDist = ringRadius + strokeWidth * 0.3f
         // Same expressions the JDK's Math.toDegrees / Math.toRadians use, written out
@@ -354,7 +354,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData) 
             val cutoutInset = strokeWidth * 0.5f
             val cutoutBase = Offset(baseX + cutoutInset * dirX, baseY + cutoutInset * dirY)
             val cutoutTip = Offset(tipX - cutoutInset * dirX, tipY - cutoutInset * dirY)
-            val cutoutHalfBase = strokeWidth * 0.64f
+            val cutoutHalfBase = strokeWidth * 0.84f
             drawPath(
                 path =
                     Path().apply {
