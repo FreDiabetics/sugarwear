@@ -163,14 +163,7 @@ private fun applyNormalColors(content: Element, slotId: String, type: String) {
         stroke.set("color" to apexUvColor(index))
         stroke.one("Transform[@target='color']")?.remove()
     }
-    val paletteColor = normalColor(slotId, type, WHITE)
-    val outlineColor =
-        if (slotId == "6" && type == "RANGED_VALUE") {
-            "($GLUCOSE_STATUS || ($MIN == 40 && $MAX >= 200)) ? #FFFFFFFF : ($paletteColor)"
-        } else {
-            paletteColor
-        }
-    applyOutlineColor(content, slotId, outlineColor)
+    applyOutlineColor(content, slotId, normalColor(slotId, type, WHITE))
     if (type != "RANGED_VALUE") return
     for (group in content.all(".//Group[contains(@name,'progress-solid')]")) {
         group.need("Transform[@target='alpha']").remove()
@@ -290,6 +283,11 @@ private fun configureApexSlotText(scene: Element) {
     glucose.all(".//PartText[.//Parameter[contains(@expression,'$TITLE')]]").forEach { it.remove() }
     glucose.all(".//Condition[not(Compare/* or Default/*)]").forEach { it.remove() }
     val normalGlucose = glucose.need(".//Group[@name='$NORMAL_ARTWORK']")
+    val defaultOutline = normalColor(slotId = "6", type = "RANGED_VALUE", prior = WHITE)
+    val outlineColor =
+        "($TITLE == \"ApexGlucoseLow\") ? $RED : (($TITLE == \"ApexGlucoseHigh\") ? $YELLOW : " +
+            "(($GLUCOSE_STATUS || ($MIN == 40 && $MAX >= 200)) ? #FFFFFFFF : ($defaultOutline)))"
+    normalGlucose.need("PartDraw[@name='apex-inner-outline']/Arc/Stroke/Transform[@target='color']").set("value" to outlineColor)
     val valueColor = normalColor(slotId = "6", type = "RANGED_VALUE", prior = WHITE, glucoseTargetColor = "#FFFFFFFF")
     for (font in normalGlucose.all(".//PartText//Font[.//Parameter[contains(@expression,'$TEXT')]]")) {
         font.need("Transform[@target='color']").set("value" to valueColor)
