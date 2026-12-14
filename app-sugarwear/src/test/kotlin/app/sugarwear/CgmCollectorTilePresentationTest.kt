@@ -97,6 +97,7 @@ class CgmCollectorTilePresentationTest {
         assertEquals(0xFFFFFFFF.toInt(), normal.valueColor)
         assertEquals(CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb, high.valueColor)
         listOf(low, normal, high).forEach {
+            assertEquals(it.valueColor, it.ringColor)
             assertEquals("mg/dL", it.unit)
             assertNull(it.fillColor)
         }

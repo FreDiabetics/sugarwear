@@ -67,7 +67,6 @@ private const val OVERVIEW_GLUCOSE_UNIT = "mg/dL"
 private val RingStrokeWidth = 8.dp
 internal const val OVERVIEW_GLUCOSE_UNIT_LIFT_DP = 7f
 private val UnitLineOverlap = (2f + OVERVIEW_GLUCOSE_UNIT_LIFT_DP).dp
-private val RingColor = Color.White
 private val TrendColor = Color(0xFF808080)
 internal val OVERVIEW_GLUCOSE_UNIT_COLOR = 0xFF707070.toInt()
 private val UnitColor = Color(OVERVIEW_GLUCOSE_UNIT_COLOR)
@@ -91,6 +90,7 @@ internal data class OverviewGlucoseCircleData(
     val value: String,
     val unit: String?,
     val valueColor: Int,
+    val ringColor: Int = Color.White.toArgb(),
     val fillColor: Int? = null,
     val trend: Trend?,
     val isOutdated: Boolean,
@@ -142,6 +142,7 @@ internal fun overviewGlucoseCircleData(
         value = boundary?.label ?: presentation.value,
         unit = OVERVIEW_GLUCOSE_UNIT.takeIf { presentation.displayable && boundary == null },
         valueColor = if (fillColor == null) rangeColor else tileForegroundFor(fillColor),
+        ringColor = rangeColor,
         fillColor = fillColor,
         trend = presentation.trend.takeIf { boundary == null },
         isOutdated = presentation.freshness == Freshness.STALE || presentation.freshness == Freshness.SIGNAL_LOSS,
@@ -286,7 +287,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData) 
     }
 
     drawArc(
-        color = RingColor,
+        color = Color(data.ringColor),
         startAngle = arcStart + trendSweep + gapAngle,
         sweepAngle = 360f - trendSweep - 2 * gapAngle,
         useCenter = false,

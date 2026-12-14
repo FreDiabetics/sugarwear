@@ -289,7 +289,7 @@ class CgmCollectorTileService : TileService() {
                         addContent(
                             Image
                                 .Builder(scope)
-                                .setImageResource(inlineTileBitmap(bitmap), "glucose-ring-${data.trend}-${data.fillColor}-$pixels")
+                                .setImageResource(inlineTileBitmap(bitmap), "glucose-ring-${data.trend}-${data.ringColor}-${data.fillColor}-$pixels")
                                 .setWidth(dp(side))
                                 .setHeight(dp(side))
                                 .build(),
@@ -394,7 +394,7 @@ class CgmCollectorTileService : TileService() {
             ).build()
 
     companion object {
-        private const val RESOURCES_VERSION = "g7-collector-30-unit-position"
+        private const val RESOURCES_VERSION = "g7-collector-31-range-ring"
         private const val OPEN_COLLECTOR_CLICK_ID = "open_g7_watch_collector"
 
         fun requestUpdate(context: Context) {
