@@ -52,7 +52,11 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 internal const val OVERVIEW_GLUCOSE_CIRCLE_DP = 126f
-internal const val IN_APP_GLUCOSE_CIRCLE_DP = 146f
+internal const val GLUCOSE_WORDMARK_HEIGHT_DP = 11
+internal const val GLUCOSE_WORDMARK_GAP_DP = 5
+
+internal fun centeredGlucoseCircleSideDp(screenSideDp: Float): Float = minOf(174f, screenSideDp * 0.82f)
+
 internal const val OVERVIEW_GLUCOSE_RING_OUTSET_DP = 8f
 internal const val OVERVIEW_GLUCOSE_VALUE_SP = 50f
 internal const val OVERVIEW_GLUCOSE_UNIT_SP = 16f
@@ -206,15 +210,15 @@ internal fun OverviewGlucoseCircle(data: OverviewGlucoseCircleData) {
                 .padding(OVERVIEW_GLUCOSE_RING_OUTSET_DP.dp)
                 .clearAndSetSemantics { contentDescription = spokenReading },
     ) {
-        val size = minOf(IN_APP_GLUCOSE_CIRCLE_DP.dp, maxWidth)
+        val size = maxWidth
         val scale = size / OVERVIEW_GLUCOSE_CIRCLE_DP.dp
         if (data.showRing) {
-            Canvas(modifier = Modifier.size(size)) { drawOverviewGlucoseRing(data, scale) }
+            Canvas(modifier = Modifier.size(size)) { drawOverviewGlucoseRing(data) }
         }
 
         LinesInsideRing(
             circleSize = size,
-            ringStrokeWidth = RingStrokeWidth * scale,
+            ringStrokeWidth = RingStrokeWidth,
             value = {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1f)) {
                     BasicText(
@@ -241,13 +245,13 @@ internal fun OverviewGlucoseCircle(data: OverviewGlucoseCircleData) {
     }
 }
 
-internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, scale: Float = 1f) {
+internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData) {
     val fillColor = data.fillColor
     if (fillColor != null) {
         drawCircle(color = Color(fillColor))
         return
     }
-    val strokeWidth = RingStrokeWidth.toPx() * scale
+    val strokeWidth = RingStrokeWidth.toPx()
     val diameter = size.minDimension - strokeWidth
     if (diameter <= 0f) return
     val arcSize = Size(diameter, diameter)
@@ -255,13 +259,13 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, 
     val ringRadius = diameter / 2
     val ringStroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
     val indicator = data.trend?.toArcIndicator()
-    val trendStrokeWidth = strokeWidth + 2.dp.toPx() * scale
+    val trendStrokeWidth = strokeWidth + 2.dp.toPx()
     val arcStart = indicator?.let { it.centerAngle - it.sweepAngle / 2 } ?: 0f
     val gapAngle =
         indicator?.let {
             val ringCap = asin((strokeWidth / 2 / ringRadius).coerceAtMost(1f))
             val trendCap = asin((trendStrokeWidth / 2 / ringRadius).coerceAtMost(1f))
-            ((ringCap + trendCap + 4.dp.toPx() * scale / ringRadius) * 180f / PI.toFloat())
+            ((ringCap + trendCap + 4.dp.toPx() / ringRadius) * 180f / PI.toFloat())
                 .coerceAtMost((360f - it.sweepAngle) / 2)
         } ?: 0f
     val trendSweep = indicator?.sweepAngle ?: 0f

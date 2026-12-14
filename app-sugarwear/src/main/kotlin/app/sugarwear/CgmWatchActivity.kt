@@ -52,9 +52,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val OVERVIEW_TOP_PADDING_DP = 16
-private const val COMPACT_OVERVIEW_TOP_PADDING_DP = 12
-private const val COMPACT_OVERVIEW_HEIGHT_DP = 215
-private const val OVERVIEW_WORDMARK_GAP_DP = 2
 private const val OVERVIEW_BOTTOM_PADDING_DP = 30
 private const val GRAPH_HEADER_HEIGHT_DP = 40
 private const val GRAPH_HEADER_START_PADDING_DP = 12
@@ -577,9 +574,9 @@ class CgmWatchActivity : ComponentActivity() {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },
-            LinearLayout.LayoutParams(96.dp, 11.dp).apply {
+            LinearLayout.LayoutParams(96.dp, GLUCOSE_WORDMARK_HEIGHT_DP.dp).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = OVERVIEW_WORDMARK_GAP_DP.dp
+                bottomMargin = GLUCOSE_WORDMARK_GAP_DP.dp
             },
         )
         content.addView(glucoseHost, cardParams(top = 0))
@@ -1250,27 +1247,25 @@ class CgmWatchActivity : ComponentActivity() {
         }
         if (height <= 0) return
         val page = viewport.getChildAt(0)
-        val topInset = if (height < COMPACT_OVERVIEW_HEIGHT_DP.dp) COMPACT_OVERVIEW_TOP_PADDING_DP.dp else OVERVIEW_TOP_PADDING_DP.dp
-        if (page.paddingTop != topInset) page.updatePadding(top = topInset)
+        val density = resources.displayMetrics.density
+        val side = (centeredGlucoseCircleSideDp(minOf(width, height) / density) * density).toInt().coerceAtLeast(1)
         val wordmark = glucoseHost.getChildAt(0).layoutParams as LinearLayout.LayoutParams
-        val logoBottom = topInset + wordmark.height
-        val availableSide = 2 * (height / 2 - logoBottom - wordmark.bottomMargin)
-        val diameterLimit = ((IN_APP_GLUCOSE_CIRCLE_DP + 2 * OVERVIEW_GLUCOSE_RING_OUTSET_DP) * resources.displayMetrics.density).toInt()
-        val side = minOf(diameterLimit, width - page.paddingLeft - page.paddingRight, availableSide).coerceAtLeast(1)
-        val gap = (height / 2 - logoBottom - side / 2).coerceAtLeast(wordmark.bottomMargin)
-        val graphTop = logoBottom + 2 * gap + side
+        val circleTop = (height - side) / 2
+        val topInset = (circleTop - wordmark.height - wordmark.bottomMargin).coerceAtLeast(0)
+        if (page.paddingTop != topInset) page.updatePadding(top = topInset)
+        val graphTop = circleTop + side + wordmark.bottomMargin
         val graphInset = (height - graphTop).coerceAtLeast(0)
         if (graphParams.topMargin != graphInset) {
             graphParams.topMargin = graphInset
             graphHost.layoutParams = graphParams
         }
         val params = circle.layoutParams as LinearLayout.LayoutParams
-        val leadingMargin = gap - wordmark.bottomMargin
-        if (params.width == side && params.height == side && params.topMargin == leadingMargin && params.bottomMargin == gap) return
+        val leadingMargin = 0
+        if (params.width == side && params.height == side && params.topMargin == leadingMargin && params.bottomMargin == wordmark.bottomMargin) return
         params.width = side
         params.height = side
         params.topMargin = leadingMargin
-        params.bottomMargin = gap
+        params.bottomMargin = wordmark.bottomMargin
         circle.layoutParams = params
     }
 

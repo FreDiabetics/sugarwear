@@ -144,7 +144,7 @@ class CgmCollectorTileService : TileService() {
         val device = requestParams.deviceConfiguration
         val square = cgmSquareTileSpec(device.screenWidthDp, device.screenHeightDp)
         val screenSide = minOf(device.screenWidthDp, device.screenHeightDp).takeIf { it > 0 } ?: 192
-        val circleSide = minOf(174f, screenSide * 0.82f)
+        val circleSide = centeredGlucoseCircleSideDp(screenSide.toFloat())
         val cardHeight = if (warning == null) circleSide else square.sideDp
         val density = device.screenDensity.takeIf { it > 0f } ?: resources.displayMetrics.density
         val glucoseScalePercent = appearanceStore.tileGlucoseScalePercent()
@@ -213,17 +213,17 @@ class CgmCollectorTileService : TileService() {
                                 .build(),
                             "sugarwear-wordmark",
                         ).setWidth(dp(96f))
-                        .setHeight(dp(TILE_LOGO_HEIGHT_DP))
+                        .setHeight(dp(GLUCOSE_WORDMARK_HEIGHT_DP.toFloat()))
                         .setColorFilter(ColorFilter.Builder().setTint(argb(logoColor)).build())
                         .build()
                 Column
                     .Builder()
                     .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
                     .addContent(logo)
-                    .addContent(Spacer.Builder().setHeight(dp(TILE_LOGO_GAP_DP)).build())
+                    .addContent(Spacer.Builder().setHeight(dp(GLUCOSE_WORDMARK_GAP_DP.toFloat())).build())
                     .addContent(valueCard)
                     // Equal space above and below the circle keeps it at the display center.
-                    .addContent(Spacer.Builder().setHeight(dp(TILE_LOGO_HEIGHT_DP + TILE_LOGO_GAP_DP)).build())
+                    .addContent(Spacer.Builder().setHeight(dp((GLUCOSE_WORDMARK_HEIGHT_DP + GLUCOSE_WORDMARK_GAP_DP).toFloat())).build())
                     .build()
             }
 
@@ -396,8 +396,6 @@ class CgmCollectorTileService : TileService() {
     companion object {
         private const val RESOURCES_VERSION = "g7-collector-28-glucose-colors"
         private const val OPEN_COLLECTOR_CLICK_ID = "open_g7_watch_collector"
-        private const val TILE_LOGO_HEIGHT_DP = 11f
-        private const val TILE_LOGO_GAP_DP = 5f
 
         fun requestUpdate(context: Context) {
             TileService.getUpdater(context).requestUpdate(CgmCollectorTileService::class.java)
