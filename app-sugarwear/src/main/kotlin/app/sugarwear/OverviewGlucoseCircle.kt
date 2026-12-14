@@ -52,7 +52,8 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 internal const val OVERVIEW_GLUCOSE_CIRCLE_DP = 126f
-internal const val GLUCOSE_WORDMARK_HEIGHT_DP = 11
+internal const val GLUCOSE_WORDMARK_WIDTH_DP = 79
+internal const val GLUCOSE_WORDMARK_HEIGHT_DP = 9
 internal const val GLUCOSE_WORDMARK_GAP_DP = 5
 
 internal fun centeredGlucoseCircleSideDp(screenSideDp: Float): Float = minOf(174f, screenSideDp * 0.82f)

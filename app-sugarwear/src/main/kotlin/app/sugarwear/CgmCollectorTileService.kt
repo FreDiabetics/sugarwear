@@ -212,7 +212,7 @@ class CgmCollectorTileService : TileService() {
                                 .setAndroidResourceByResId(AndroidImageResourceByResId.Builder().setResourceId(R.drawable.sugarwear_wordmark).build())
                                 .build(),
                             "sugarwear-wordmark",
-                        ).setWidth(dp(96f))
+                        ).setWidth(dp(GLUCOSE_WORDMARK_WIDTH_DP.toFloat()))
                         .setHeight(dp(GLUCOSE_WORDMARK_HEIGHT_DP.toFloat()))
                         .setColorFilter(ColorFilter.Builder().setTint(argb(logoColor)).build())
                         .build()

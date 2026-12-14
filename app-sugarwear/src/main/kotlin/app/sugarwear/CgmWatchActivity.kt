@@ -574,7 +574,7 @@ class CgmWatchActivity : ComponentActivity() {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },
-            LinearLayout.LayoutParams(96.dp, GLUCOSE_WORDMARK_HEIGHT_DP.dp).apply {
+            LinearLayout.LayoutParams(GLUCOSE_WORDMARK_WIDTH_DP.dp, GLUCOSE_WORDMARK_HEIGHT_DP.dp).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 bottomMargin = GLUCOSE_WORDMARK_GAP_DP.dp
             },
