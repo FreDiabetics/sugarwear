@@ -394,7 +394,7 @@ class CgmCollectorTileService : TileService() {
             ).build()
 
     companion object {
-        private const val RESOURCES_VERSION = "g7-collector-29-unit-position"
+        private const val RESOURCES_VERSION = "g7-collector-30-unit-position"
         private const val OPEN_COLLECTOR_CLICK_ID = "open_g7_watch_collector"
 
         fun requestUpdate(context: Context) {
