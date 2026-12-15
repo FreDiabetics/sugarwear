@@ -139,8 +139,9 @@ class CgmCollectorTileService : TileService() {
                 System.currentTimeMillis(),
                 lowColor = palette.argb(CgmAppearanceRole.GLUCOSE_LOW),
                 highColor = palette.argb(CgmAppearanceRole.GLUCOSE_HIGH),
+                alarm = CgmAlarmCoordinator.pendingNotices(this).firstOrNull { it.type.usesGlucoseReading },
             )
-        val warning = cgmWearTileWarning(this, persistedState, pillState, reading?.status == CgmReadingStatus.VALID)
+        val warning = cgmWearTileWarning(this, persistedState, pillState, reading?.status == CgmReadingStatus.VALID, includeGlucoseAlarms = false)
         val device = requestParams.deviceConfiguration
         val square = cgmSquareTileSpec(device.screenWidthDp, device.screenHeightDp)
         val screenSide = minOf(device.screenWidthDp, device.screenHeightDp).takeIf { it > 0 } ?: 192
@@ -394,7 +395,7 @@ class CgmCollectorTileService : TileService() {
             ).build()
 
     companion object {
-        private const val RESOURCES_VERSION = "g7-collector-35-longer-trend-cutout"
+        private const val RESOURCES_VERSION = "g7-collector-36-alarm-center"
         private const val OPEN_COLLECTOR_CLICK_ID = "open_g7_watch_collector"
 
         fun requestUpdate(context: Context) {

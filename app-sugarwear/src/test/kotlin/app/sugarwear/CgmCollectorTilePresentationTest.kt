@@ -88,29 +88,29 @@ class CgmCollectorTilePresentationTest {
     }
 
     @Test
-    fun `numeric values follow the configured range colors and show the unit below`() {
-        val low = overviewGlucoseCircleData(reading(69.0, delta = -3.0), CgmThresholds.DEFAULT, now)
+    fun `only the center fill follows the active alarm color`() {
+        val low = overviewGlucoseCircleData(reading(69.0, delta = -3.0), CgmThresholds.DEFAULT, now, alarm = SugarWearAlarmInstance(SugarWearAlarmType.LOW, SugarWearAlarmState.ACTIVE))
         val normal = overviewGlucoseCircleData(reading(123.0, now - 120_000L, delta = 5.0), CgmThresholds.DEFAULT, now)
-        val high = overviewGlucoseCircleData(reading(181.0), CgmThresholds.DEFAULT, now)
+        val high = overviewGlucoseCircleData(reading(181.0), CgmThresholds.DEFAULT, now, alarm = SugarWearAlarmInstance(SugarWearAlarmType.HIGH, SugarWearAlarmState.ACTIVE))
 
-        assertEquals(CgmAppearanceRole.GLUCOSE_LOW.defaultArgb, low.valueColor)
+        assertEquals(CgmAppearanceRole.GLUCOSE_LOW.defaultArgb, low.fillColor)
         assertEquals(0xFFFFFFFF.toInt(), normal.valueColor)
-        assertEquals(CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb, high.valueColor)
+        assertEquals(CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb, high.fillColor)
         listOf(low, normal, high).forEach {
+            assertEquals(0xFFFFFFFF.toInt(), it.valueColor)
             assertEquals(it.valueColor, it.ringColor)
             assertEquals("mg/dL", it.unit)
-            assertNull(it.fillColor)
         }
     }
 
     @Test
-    fun `boundary circles fill red or yellow and hide trend and unit`() {
+    fun `boundary readings show their labels and hide trend and unit`() {
         val low = overviewGlucoseCircleData(reading(40.0), CgmThresholds.DEFAULT, now)
         val high = overviewGlucoseCircleData(reading(400.0), CgmThresholds.DEFAULT, now)
         assertEquals("TIEF", low.value)
-        assertEquals(CgmAppearanceRole.GLUCOSE_LOW.defaultArgb, low.fillColor)
+        assertNull(low.fillColor)
         assertEquals("HOCH", high.value)
-        assertEquals(CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb, high.fillColor)
+        assertNull(high.fillColor)
         listOf(low, high).forEach {
             assertNull(it.unit)
             assertNull(it.trend)

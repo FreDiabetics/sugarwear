@@ -14,6 +14,7 @@ internal fun cgmWearTileWarning(
     state: app.sugarlicious.sensor.protocol.CgmPersistedState,
     pill: CgmStatusPillState,
     hasValidReading: Boolean,
+    includeGlucoseAlarms: Boolean = true,
 ): String? {
     val bluetoothOff =
         state.collectorEnabled &&
@@ -27,7 +28,10 @@ internal fun cgmWearTileWarning(
             .filter { it.state == SugarWearAlarmState.ACTIVE }
             .map { it.type }
             .toSet()
-    val pending = CgmAlarmCoordinator.pendingNotices(context).firstOrNull { it.type in activeTypes && (bluetoothOff || !it.isBluetoothOffAlarm) }
+    val pending =
+        CgmAlarmCoordinator.pendingNotices(context).firstOrNull {
+            (includeGlucoseAlarms || !it.type.usesGlucoseReading) && it.type in activeTypes && (bluetoothOff || !it.isBluetoothOffAlarm)
+        }
     return cgmWearTileWarning(state, pill, hasValidReading, bluetoothOff, pending)
 }
 

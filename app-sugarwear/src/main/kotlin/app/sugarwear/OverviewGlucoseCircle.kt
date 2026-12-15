@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.sugarlicious.model.CgmBoundaryDisplay
 import app.sugarlicious.model.CgmQuality
-import app.sugarlicious.model.CgmRangeClass
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.Freshness
 import app.sugarlicious.model.GlucoseUnit
@@ -103,6 +102,7 @@ internal fun overviewGlucoseCircleData(
     now: Long,
     lowColor: Int = CgmAppearanceRole.GLUCOSE_LOW.defaultArgb,
     highColor: Int = CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb,
+    alarm: SugarWearAlarmInstance? = null,
 ): OverviewGlucoseCircleData {
     val valid = reading?.takeIf { it.status == CgmReadingStatus.VALID && !it.displayOnly }
     val presentation =
@@ -127,22 +127,15 @@ internal fun overviewGlucoseCircleData(
             else -> null
         }
     val fillColor =
-        when (boundary) {
-            CgmBoundaryDisplay.LOW -> lowColor
-            CgmBoundaryDisplay.HIGH -> highColor
-            null -> null
-        }
-    val rangeColor =
-        when (presentation.rangeClass) {
-            CgmRangeClass.VERY_HIGH, CgmRangeClass.HIGH -> highColor
-            CgmRangeClass.VERY_LOW, CgmRangeClass.LOW -> lowColor
-            CgmRangeClass.IN_RANGE, null -> Color.White.toArgb()
+        when (alarm?.takeIf { it.state == SugarWearAlarmState.ACTIVE }?.type) {
+            SugarWearAlarmType.HIGH, SugarWearAlarmType.RAPID_RISE -> highColor
+            SugarWearAlarmType.LOW, SugarWearAlarmType.URGENT_LOW, SugarWearAlarmType.URGENT_LOW_SOON, SugarWearAlarmType.RAPID_FALL -> lowColor
+            else -> null
         }
     return OverviewGlucoseCircleData(
         value = boundary?.label ?: presentation.value,
         unit = OVERVIEW_GLUCOSE_UNIT.takeIf { presentation.displayable && boundary == null },
-        valueColor = if (fillColor == null) rangeColor else tileForegroundFor(fillColor),
-        ringColor = rangeColor,
+        valueColor = Color.White.toArgb(),
         fillColor = fillColor,
         trend = presentation.trend.takeIf { boundary == null },
         isOutdated = presentation.freshness == Freshness.STALE || presentation.freshness == Freshness.SIGNAL_LOSS,
@@ -157,6 +150,7 @@ internal fun overviewGlucoseForStatus(
     now: Long,
     lowColor: Int = CgmAppearanceRole.GLUCOSE_LOW.defaultArgb,
     highColor: Int = CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb,
+    alarm: SugarWearAlarmInstance? = null,
 ): OverviewGlucoseCircleData? {
     val placeholder =
         when (display.mode) {
@@ -175,7 +169,7 @@ internal fun overviewGlucoseForStatus(
         )
     }
 
-    return latestOverviewGlucoseReading(snapshot, now)?.let { overviewGlucoseCircleData(it, thresholds, now, lowColor, highColor) }
+    return latestOverviewGlucoseReading(snapshot, now)?.let { overviewGlucoseCircleData(it, thresholds, now, lowColor, highColor, alarm) }
 }
 
 internal fun latestOverviewGlucoseReading(snapshot: CgmOverviewSnapshot, now: Long): CgmReading? =
@@ -249,17 +243,17 @@ internal fun OverviewGlucoseCircle(data: OverviewGlucoseCircleData) {
 }
 
 internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData) {
-    val fillColor = data.fillColor
-    if (fillColor != null) {
-        drawCircle(color = Color(fillColor))
-        return
-    }
     val strokeWidth = RingStrokeWidth.toPx()
     val diameter = size.minDimension - strokeWidth
     if (diameter <= 0f) return
     val arcSize = Size(diameter, diameter)
     val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
     val ringRadius = diameter / 2
+    val ringGap = 4.dp.toPx()
+    drawCircle(
+        color = data.fillColor?.let { Color(it) } ?: Color.Black,
+        radius = (ringRadius - strokeWidth / 2f - ringGap).coerceAtLeast(0f),
+    )
     val ringStroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
     val indicator = data.trend?.toArcIndicator()
     val trendStrokeWidth = strokeWidth + 2.dp.toPx()
@@ -268,7 +262,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData) 
         indicator?.let {
             val ringCap = asin((strokeWidth / 2 / ringRadius).coerceAtMost(1f))
             val trendCap = asin((trendStrokeWidth / 2 / ringRadius).coerceAtMost(1f))
-            ((ringCap + trendCap + 4.dp.toPx() / ringRadius) * 180f / PI.toFloat())
+            ((ringCap + trendCap + ringGap / ringRadius) * 180f / PI.toFloat())
                 .coerceAtMost((360f - it.sweepAngle) / 2)
         } ?: 0f
     val trendSweep = indicator?.sweepAngle ?: 0f
@@ -362,16 +356,20 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData) 
             drawPath(
                 path =
                     Path().apply {
-                        val start = corners.first() + (corners.last() - corners.first()) * cornerInset
+                        val baseTop = corners.first()
+                        val baseBottom = corners.last()
+                        val tipTop = cutoutTip + (baseTop - cutoutTip) * tipRounding
+                        val tipBottom = cutoutTip + (baseBottom - cutoutTip) * tipRounding
+                        val start = baseTop + (baseBottom - baseTop) * cornerInset
                         moveTo(start.x, start.y)
-                        corners.forEachIndexed { index, corner ->
-                            val previous = corners[(index + corners.lastIndex) % corners.size]
-                            val next = corners[(index + 1) % corners.size]
-                            val entry = corner + (previous - corner) * cornerInset
-                            val exit = corner + (next - corner) * cornerInset
-                            lineTo(entry.x, entry.y)
-                            quadraticTo(corner.x, corner.y, exit.x, exit.y)
-                        }
+                        val upper = baseTop + (cutoutTip - baseTop) * cornerInset
+                        quadraticTo(baseTop.x, baseTop.y, upper.x, upper.y)
+                        lineTo(tipTop.x, tipTop.y)
+                        cubicTo(cutoutTip.x, cutoutTip.y, cutoutTip.x, cutoutTip.y, tipBottom.x, tipBottom.y)
+                        val lower = baseBottom + (cutoutTip - baseBottom) * cornerInset
+                        lineTo(lower.x, lower.y)
+                        val end = baseBottom + (baseTop - baseBottom) * cornerInset
+                        quadraticTo(baseBottom.x, baseBottom.y, end.x, end.y)
                         close()
                     },
                 color = Color.Black,

@@ -158,6 +158,7 @@ class CgmWatchActivity : ComponentActivity() {
     private lateinit var scrollView: ScrollView
     private lateinit var statusHost: LinearLayout
     private var stopRequested = false
+    private var shownOverviewStatus: String? = null
     private var renderedGlucoseData: OverviewGlucoseCircleData? = null
     private lateinit var glucoseHost: LinearLayout
     private lateinit var graphHost: LinearLayout
@@ -1019,8 +1020,9 @@ class CgmWatchActivity : ComponentActivity() {
         }
         val revealPairing = pairingStep != null && renderedPairingStep == null
         val snapshot = overviewState.snapshot ?: fallbackOverviewSnapshot()
-        val tileAlarm = selectOverviewAlarm(snapshot.pendingAlarms)
+        val tileAlarm = selectOverviewAlarm(snapshot.pendingAlarms.filter { it.type.usesGlucoseReading })
         val centerAlarm = alarmEpisodeToCenter != null
+        var revealOverviewStatus = false
         preserveScrollPosition(preserveScroll && !revealPairing && !centerAlarm) {
             val state = snapshot.persisted
             val pillState = deriveCgmStatusPillState(state, snapshot.credentialsPresent, overviewState.now, snapshot.lastValidReading)
@@ -1052,19 +1054,11 @@ class CgmWatchActivity : ComponentActivity() {
                     snapshot.bluetoothPermission,
                     snapshot.lastValidReading,
                 )
-            renderOverviewGlucose(snapshot, display, now, palette)
-
-            CgmBottomNavigation.appendAtEnd(this, scrollView, palette, detailOpen = pairingStep != null)
-            val mode = cgmGlucoseTileMode(tileAlarm != null, pairingStep, stopRequested || pairingModel.state.value.offerStop, unlinkFailed)
-            statusHost.removeAllViews()
-            val alarmCard =
-                tileAlarm?.let { alarm ->
-                    if (alarm.type.isSensorLifetime) lifetimeAlarmCard(alarm, palette) else buildAlarmCard(alarm, palette)
-                }
-            when (mode) {
-                CgmGlucoseTileMode.ALARM -> statusHost.addView(checkNotNull(alarmCard))
-                CgmGlucoseTileMode.UNLINK_ERROR ->
-                    statusHost.addView(
+            val otherAlarm = snapshot.pendingAlarms.firstOrNull { !it.type.usesGlucoseReading && (it.state == SugarWearAlarmState.ACTIVE || it.type.isSensorLifetime) }
+            val replacement =
+                when {
+                    otherAlarm != null -> if (otherAlarm.type.isSensorLifetime) lifetimeAlarmCard(otherAlarm, palette) else buildAlarmCard(otherAlarm, palette)
+                    unlinkFailed ->
                         LinearLayout(this).apply {
                             orientation = LinearLayout.VERTICAL
                             gravity = Gravity.CENTER
@@ -1074,11 +1068,8 @@ class CgmWatchActivity : ComponentActivity() {
                             addView(label("Entkopplung durch Android nicht bestätigt. Sensor bleibt pausiert und kann nicht als vollständig getrennt gelten. Auf Samsung-Uhren sind BLE-Geräte im Bluetooth-Menü oft nicht sichtbar; bitte die Entkopplung hier erneut versuchen. Die Glukosehistorie bleibt erhalten.", 11f, palette.argb(CgmAppearanceRole.GLUCOSE_ERROR)))
                             unlinkFailureReason?.let { addView(label(it, 11f, palette.argb(CgmAppearanceRole.GLUCOSE_ERROR))) }
                             addView(pill("Entkopplung erneut versuchen") { performSensorUnlink() })
-                        },
-                    )
-                CgmGlucoseTileMode.PAIRING -> Unit
-                CgmGlucoseTileMode.STOP ->
-                    statusHost.addView(
+                        }
+                    stopRequested || pairingModel.state.value.offerStop ->
                         LinearLayout(this).apply {
                             orientation = LinearLayout.VERTICAL
                             gravity = Gravity.CENTER
@@ -1095,16 +1086,22 @@ class CgmWatchActivity : ComponentActivity() {
                                     refreshLiveContent()
                                 },
                             )
-                        },
-                    )
-                CgmGlucoseTileMode.SENSOR ->
-                    when {
-                        warmup !is CgmWarmupPresentation.NotWarmingUp -> statusHost.addView(warmupTile(warmup, palette))
-                        display.mode != CgmOverviewMode.LIVE || overviewState.failed ->
-                            statusHost.addView(sensorStatusTile(snapshot, display, now, warning, palette))
-                    }
-            }
-            snapshot.alarmSettings?.quietModeAt(overviewState.now)?.let { showQuietModeBadge(it, palette) }
+                        }
+                    warmup !is CgmWarmupPresentation.NotWarmingUp && display.mode in setOf(CgmOverviewMode.LIVE, CgmOverviewMode.CONNECTING) -> warmupTile(warmup, palette)
+                    display.mode != CgmOverviewMode.LIVE || overviewState.failed -> sensorStatusTile(snapshot, display, now, warning, palette)
+                    else -> null
+                }
+            val statusKey = replacement?.let { otherAlarm?.let(::cgmAlarmEpisodeKey) ?: "${display.mode}:${display.phase}:$unlinkFailed:$stopRequested" }
+            revealOverviewStatus = statusKey != null && statusKey != shownOverviewStatus && pairingStep == null
+            shownOverviewStatus = statusKey
+            renderOverviewGlucose(snapshot, display, now, palette, tileAlarm, replacement)
+
+            CgmBottomNavigation.appendAtEnd(this, scrollView, palette, detailOpen = pairingStep != null)
+            statusHost.removeAllViews()
+            val alarmCard = tileAlarm?.let { buildAlarmCard(it, palette) }
+            alarmCard?.let(statusHost::addView)
+            screenHost.findViewWithTag<View>("glucose-quiet-mode")?.let(screenHost::removeView)
+            snapshot.alarmSettings?.quietModeAt(overviewState.now)?.let(::showQuietModeBadge)
             statusHost.visibility = if (statusHost.isEmpty()) View.GONE else View.VISIBLE
 
             if (graphHost.isEmpty()) {
@@ -1118,7 +1115,7 @@ class CgmWatchActivity : ComponentActivity() {
                 alarmCard.doOnLayout { centerAlarmAfterLayout(viewport, alarmCard, episode) }
             }
         }
-        if (revealPairing && !centerAlarm) scrollView.post { scrollView.scrollTo(0, 0) }
+        if ((revealPairing || revealOverviewStatus) && !centerAlarm) scrollView.post { scrollView.scrollTo(0, 0) }
     }
 
     private fun selectOverviewAlarm(notices: List<SugarWearAlarmInstance>): SugarWearAlarmInstance? {
@@ -1187,6 +1184,8 @@ class CgmWatchActivity : ComponentActivity() {
         display: CgmOverviewPresentation,
         now: Long,
         palette: CgmAppearancePalette,
+        alarm: SugarWearAlarmInstance?,
+        replacement: View?,
     ) {
         val step = pairingStep
         if (step != null) {
@@ -1211,6 +1210,14 @@ class CgmWatchActivity : ComponentActivity() {
             return
         }
 
+        if (replacement != null) {
+            if (glucoseHost.childCount > 1) glucoseHost.removeViewAt(1)
+            renderedPairingStep = null
+            renderedGlucoseData = null
+            glucoseHost.addView(replacement)
+            return
+        }
+
         val data =
             overviewGlucoseForStatus(
                 display,
@@ -1219,8 +1226,9 @@ class CgmWatchActivity : ComponentActivity() {
                 now,
                 lowColor = palette.argb(CgmAppearanceRole.GLUCOSE_LOW),
                 highColor = palette.argb(CgmAppearanceRole.GLUCOSE_HIGH),
+                alarm = alarm,
             )
-        if (renderedPairingStep == null && renderedGlucoseData == data) return
+        if (renderedPairingStep == null && renderedGlucoseData == data && (data != null || glucoseHost.childCount == 1)) return
         if (glucoseHost.childCount > 1) glucoseHost.removeViewAt(1)
         renderedPairingStep = null
         renderedGlucoseData = data
@@ -1269,37 +1277,26 @@ class CgmWatchActivity : ComponentActivity() {
         circle.layoutParams = params
     }
 
-    private fun showQuietModeBadge(mode: SugarWearQuietMode, palette: CgmAppearancePalette) {
-        val tile =
-            statusHost.getChildAt(0) ?: View(this).apply {
-                minimumHeight = 48.dp
-                background = rounded(palette.argb(CgmAppearanceRole.MENU_SURFACE), Color.TRANSPARENT, WearGlucoseCardStyle.CARD_RADIUS_DP)
-            }
+    private fun showQuietModeBadge(mode: SugarWearQuietMode) {
         val muted = mode == SugarWearQuietMode.MUTE
         val description = getString(if (muted) R.string.cgm_quiet_mute_status else R.string.cgm_quiet_vibration_status)
         val badgeTint = if (muted) CgmAppearanceRole.GLUCOSE_LOW.defaultArgb else CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb
-        statusHost.removeView(tile)
-        statusHost.addView(
-            FrameLayout(this).apply {
-                addView(tile, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-                addView(
-                    ImageButton(context).apply {
-                        tag = "glucose-quiet-mode"
-                        contentDescription = description
-                        setImageResource(R.drawable.ic_alarm_quiet_status)
-                        imageTintList = ColorStateList.valueOf(badgeTint)
-                        background = null
-                        scaleType = ImageView.ScaleType.CENTER
-                        setPadding(0, 0, 0, 0)
-                        setOnClickListener {
-                            showCgmSettingsDialog(getString(R.string.cgm_graph_quick_settings_title), message = description, cancel = getString(android.R.string.ok))
-                        }
-                    },
-                    FrameLayout.LayoutParams(40.dp, 40.dp, Gravity.TOP or Gravity.END).apply {
-                        topMargin = 4.dp
-                        marginEnd = 8.dp
-                    },
-                )
+        screenHost.addView(
+            ImageButton(this).apply {
+                tag = "glucose-quiet-mode"
+                contentDescription = description
+                setImageResource(R.drawable.ic_alarm_quiet_status)
+                imageTintList = ColorStateList.valueOf(badgeTint)
+                background = null
+                scaleType = ImageView.ScaleType.CENTER
+                setPadding(0, 0, 0, 0)
+                setOnClickListener {
+                    showCgmSettingsDialog(getString(R.string.cgm_graph_quick_settings_title), message = description, cancel = getString(android.R.string.ok))
+                }
+            },
+            FrameLayout.LayoutParams(40.dp, 40.dp, Gravity.TOP or Gravity.END).apply {
+                topMargin = 4.dp
+                marginEnd = 8.dp
             },
         )
     }

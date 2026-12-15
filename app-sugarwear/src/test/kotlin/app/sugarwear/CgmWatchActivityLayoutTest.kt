@@ -249,7 +249,10 @@ class CgmWatchActivityLayoutTest {
         assertNotNull(findScrollView(root))
         val controls = root.findViewWithTag<View>("graph-scale-control").parent as View
         val graphHost = controls.parent as View
-        assertTrue("Status card follows the graph", (card.parent as View).top >= graphHost.bottom)
+        val glucoseHost = card.parent as View
+        assertEquals("glucose-host", glucoseHost.tag)
+        assertTrue(glucoseHost.bottom <= graphHost.top)
+        assertNull(glucoseHost.findViewWithTag<View>("overview-glucose-circle"))
         val titleCopies = mutableListOf<String>()
         collectText(root, titleCopies)
         assertEquals(1, titleCopies.count { it.startsWith("Datenempfang pausiert") })
