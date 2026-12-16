@@ -151,14 +151,19 @@ class CgmSettingsPresentationTest {
     }
 
     @Test
-    fun `profile units use the same persistent setting as Vigil`() {
+    fun `profile units show only the menu title and use the same persistent setting as Vigil`() {
         val controller = Robolectric.buildActivity(CgmSettingsActivity::class.java).setup().visible()
         val activity = controller.get()
         try {
             awaitReady(activity)
-            activity.window.decorView
-                .findViewWithTag<View>("settings-category-units")
-                .performClick()
+            val units = activity.window.decorView.findViewWithTag<View>("settings-category-units")
+            val labels =
+                descendants(units)
+                    .filterIsInstance<TextView>()
+                    .map { it.text.toString() }
+                    .toList()
+            assertEquals(listOf("Einheiten"), labels)
+            units.performClick()
             val dialog = ShadowDialog.getLatestDialog()
             descendants(checkNotNull(dialog.window).decorView)
                 .filterIsInstance<TextView>()

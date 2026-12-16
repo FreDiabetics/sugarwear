@@ -23,7 +23,6 @@ import app.sugarlicious.uishared.WearSettingsUi
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.IOException
 import javax.inject.Inject
 
@@ -91,7 +90,7 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
     private val navigation by viewModels<CgmSettingsNavigationViewModel>()
     private val aboutExpanded get() = navigation.state.value.aboutExpanded
     private var scrollView: ScrollView? = null
-    private var renderedState: Triple<CgmProfileAppearance, Boolean, GlucoseUnit>? = null
+    private var renderedState: Pair<CgmProfileAppearance, Boolean>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -103,7 +102,6 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
     override fun onResume() {
         super.onResume()
         appearance.refresh()
-        render()
     }
 
     private fun render() {
@@ -114,8 +112,7 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
         }
         val snapshot = checkNotNull(state.snapshot)
         val palette = snapshot.palette
-        val unit = directSettings.glucoseUnit()
-        val presentation = Triple(snapshot, aboutExpanded, unit)
+        val presentation = snapshot to aboutExpanded
         if (renderedState == presentation) return
         renderedState = presentation
         val background = palette.settingsArgb(CgmAppearanceRole.MENU_BACKGROUND)
@@ -146,11 +143,7 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
                             .navigationRow(
                                 this,
                                 section.title,
-                                when {
-                                    section.requiresSugarstyleMode -> getString(R.string.cgm_sugarstyle_mode)
-                                    section == CgmSettingsSection.UNITS -> unit.label
-                                    else -> null
-                                },
+                                if (section.requiresSugarstyleMode) getString(R.string.cgm_sugarstyle_mode) else null,
                                 palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
                                 palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY),
                             ) {
@@ -291,10 +284,7 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
                 WearSettingsUi
                     .choice(this, unit.label, unit == selected, accent, surface) {
                         if (unit != selected) {
-                            lifecycleScope.launch {
-                                withContext(Dispatchers.IO) { directSettings.saveGlucoseUnit(unit) }
-                                render()
-                            }
+                            lifecycleScope.launch(Dispatchers.IO) { directSettings.saveGlucoseUnit(unit) }
                         }
                         dialog.dismiss()
                     }.apply { setTextColor(primary) },
