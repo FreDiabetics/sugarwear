@@ -47,7 +47,7 @@ internal fun brandPresentations(args: List<String>, defaultRoot: Path) {
     val drawables = root.resolve("${if (wear) "app-sugarwear" else "app-wear"}/src/main/res/drawable")
     writeBrandGlyph(drawables.resolve("ic_tile_brand.xml"), data, fit)
     if (wear) {
-        writeBrandGlyph(drawables.resolve("ic_cgm_collector_notification.xml"), data, fitBrandSymbol(data, paintedHeight = 92.0))
+        writeBrandGlyph(drawables.resolve("ic_cgm_collector_notification.xml"), data, fitBrandSymbol(data, paintedHeight = 104.0))
     }
 }
 

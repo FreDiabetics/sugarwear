@@ -222,13 +222,17 @@ object DirectSensorReadingResolver {
     fun resolveWatchDirect(
         context: Context,
         nowEpochMs: Long = System.currentTimeMillis(),
-    ): TherapyDisplayState? =
-        resolve(
-            context = context,
-            fallback = null,
-            nowEpochMs = nowEpochMs,
-            dataSource = WatchDataSource.DEXCOM_G7_WATCH,
-        )
+    ): TherapyDisplayState? {
+        val state =
+            resolve(
+                context = context,
+                fallback = null,
+                nowEpochMs = nowEpochMs,
+                dataSource = WatchDataSource.DEXCOM_G7_WATCH,
+            ) ?: return null
+        val glucose = state.glucose ?: return state
+        return state.copy(glucose = glucose.copy(displayUnit = DirectToWatchPreferences.glucoseUnit(context)))
+    }
 
     fun sourceState(state: TherapyDisplayState?): CgmSourceState? =
         state

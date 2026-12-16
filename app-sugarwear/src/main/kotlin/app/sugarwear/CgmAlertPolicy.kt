@@ -88,8 +88,24 @@ internal fun shouldPostImmediateCollectorAlert(
 }
 
 internal object CgmSignalLossMonitor {
+    const val ACTION_STARTUP_ALARM_RECOVERY = "app.sugarwear.action.STARTUP_ALARM_RECOVERY"
     private const val REQUEST_CODE = 7011
     private const val MIN_TRIGGER_LEAD_MS = 1_000L
+
+    fun refreshFromAppStart(
+        context: Context,
+        now: Long = System.currentTimeMillis(),
+    ) = synchronized(CgmSensorStateStore.lifecycleLock) {
+        val state = CgmSensorStateStore(context).read()
+        if (!state.collectorEnabled || state.sensor == null) return@synchronized
+        CgmAlarmCoordinator.reevaluateSavedConditions(context, now)
+        scheduleFromState(context, state, now)
+        CgmAlarmCoordinator.restore(context, now)
+    }
+
+    fun scheduleStartupRecovery(context: Context) {
+        schedule(context, System.currentTimeMillis(), action = ACTION_STARTUP_ALARM_RECOVERY)
+    }
 
     fun scheduleFromState(
         context: Context,
@@ -134,12 +150,13 @@ internal object CgmSignalLossMonitor {
         context: Context,
         requestedAtEpochMs: Long,
         nowEpochMs: Long = System.currentTimeMillis(),
+        action: String? = null,
     ) = synchronized(CgmSensorStateStore.lifecycleLock) {
         if (!CgmSensorStateStore(context).read().collectorEnabled) return@synchronized
         val app = context.applicationContext
         val alarmManager = app.getSystemService(AlarmManager::class.java)
         val triggerElapsed = SystemClock.elapsedRealtime() + maxOf(requestedAtEpochMs - nowEpochMs, MIN_TRIGGER_LEAD_MS)
-        val pending = pendingIntent(app)
+        val pending = pendingIntent(app, action)
         val exactAllowed = alarmManager.canScheduleExactAlarms()
         if (exactAllowed) {
             runCatching {
@@ -152,11 +169,11 @@ internal object CgmSignalLossMonitor {
         }
     }
 
-    private fun pendingIntent(context: Context): PendingIntent =
+    private fun pendingIntent(context: Context, action: String? = null): PendingIntent =
         PendingIntent.getBroadcast(
             context,
             REQUEST_CODE,
-            Intent(context, CgmSignalLossReceiver::class.java),
+            Intent(context, CgmSignalLossReceiver::class.java).setAction(action),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 }
@@ -172,9 +189,13 @@ class CgmSignalLossReceiver : BroadcastReceiver() {
         // collector process precisely while it is waiting for the next sensor advertisement.
         val pending = goAsync()
         CgmReceiverWork
-            .dispatcher { app, _ ->
+            .dispatcher { app, action ->
                 try {
                     val now = System.currentTimeMillis()
+                    if (action == CgmSignalLossMonitor.ACTION_STARTUP_ALARM_RECOVERY) {
+                        CgmSignalLossMonitor.refreshFromAppStart(app, now)
+                        return@dispatcher
+                    }
                     // The signal-loss alarm is an independent, already proven wake path. Let it
                     // repair a dead collector chain, but keep it out of the primary collection
                     // cadence: reconciliation only arms the next plausible G7 slot.

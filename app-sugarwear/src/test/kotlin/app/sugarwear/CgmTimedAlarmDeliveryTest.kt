@@ -105,6 +105,47 @@ class CgmTimedAlarmDeliveryTest {
         assertDelivered(SugarWearAlarmType.SIGNAL_LOSS, 7107, CgmAlarmArtwork.SIGNAL_LOSS)
     }
 
+    @Test fun `opening SugarWear delivers an overdue enabled signal loss without waiting for the collector`() {
+        val last = sample(0)
+        save(last)
+        CgmAlarmCoordinator.onReading(app, last, start)
+        val deadline = start + 20 * 60_000L
+
+        CgmSignalLossMonitor.refreshFromAppStart(app, deadline - 1)
+        assertNull(shadowOf(manager).getNotification(7107))
+
+        CgmSignalLossMonitor.refreshFromAppStart(app, deadline)
+        assertDelivered(SugarWearAlarmType.SIGNAL_LOSS, 7107, CgmAlarmArtwork.SIGNAL_LOSS)
+    }
+
+    @Test fun `opening SugarWear evaluates a fresh urgent low once and ignores an old reading`() {
+        val low = sample(0).copy(glucoseMgDl = 50.0)
+        save(low)
+        CgmSignalLossMonitor.refreshFromAppStart(app, start + 10 * 60_000L)
+        assertFalse(CgmAlarmCoordinator.pendingNotices(app).any { it.type == SugarWearAlarmType.URGENT_LOW })
+
+        val fresh = sample(11).copy(glucoseMgDl = 50.0)
+        save(fresh)
+        CgmSignalLossMonitor.refreshFromAppStart(app, fresh.timestampEpochMs)
+        assertTrue(CgmAlarmCoordinator.pendingNotices(app).any { it.type == SugarWearAlarmType.URGENT_LOW })
+        val audio = CgmAlarmAudioService::class.java.name
+        assertEquals(1, drainServices().count { it.component?.className == audio })
+        CgmSignalLossMonitor.refreshFromAppStart(app, fresh.timestampEpochMs + 1)
+        assertTrue(drainServices().none { it.component?.className == audio })
+    }
+
+    @Test fun `the startup alarm wake is independent of normal monitoring`() {
+        CgmSignalLossMonitor.scheduleStartupRecovery(app)
+        CgmSignalLossMonitor.scheduleFromState(app, CgmSensorStateStore(app).read())
+
+        val scheduled = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
+        val wakes =
+            scheduled.map { shadowOf(it.operation).savedIntent }.filter {
+                it.component?.className == CgmSignalLossReceiver::class.java.name
+            }
+        assertEquals(setOf(null, CgmSignalLossMonitor.ACTION_STARTUP_ALARM_RECOVERY), wakes.map { it.action }.toSet())
+    }
+
     @Test fun `a newly received sensor error counts as contact during the same evaluation`() {
         val error = sample(0, CgmReadingStatus.SENSOR_ERROR).copy(receivedAtEpochMs = start + 20 * 60_000L)
         save(error)

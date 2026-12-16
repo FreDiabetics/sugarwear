@@ -2,13 +2,13 @@
 // Adapted from AndroidAPS BgInfoSection.kt at 916257265a (nightscout/AndroidAPS).
 package app.sugarwear
 
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -18,72 +18,72 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.Placeable
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.core.graphics.ColorUtils
 import app.sugarlicious.model.CgmBoundaryDisplay
 import app.sugarlicious.model.CgmQuality
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.Freshness
+import app.sugarlicious.model.GlucoseTrendSizing
 import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.Trend
 import app.sugarlicious.model.WearGlucoseCardInput
 import app.sugarlicious.model.wearGlucoseCardPresentation
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
+import app.sugarlicious.uishared.graphTextContrast
 import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.cos
-import kotlin.math.roundToInt
+import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-internal const val OVERVIEW_GLUCOSE_CIRCLE_DP = 126f
+private const val OVERVIEW_GLUCOSE_CIRCLE_DP = 126f
 internal const val GLUCOSE_WORDMARK_WIDTH_DP = 79
 internal const val GLUCOSE_WORDMARK_HEIGHT_DP = 9
 internal const val GLUCOSE_WORDMARK_GAP_DP = 5
 
 internal fun centeredGlucoseCircleSideDp(screenSideDp: Float): Float = minOf(174f, screenSideDp * 0.82f)
 
-internal const val OVERVIEW_GLUCOSE_RING_OUTSET_DP = 13f
-internal const val OVERVIEW_GLUCOSE_VALUE_SP = 50f
-internal const val OVERVIEW_GLUCOSE_UNIT_SP = 16f
+private const val OVERVIEW_GLUCOSE_RING_OUTSET_DP = 13f
+private const val OVERVIEW_GLUCOSE_LABEL_DP = 45f
+private const val OVERVIEW_GLUCOSE_NUMERIC_DP = 48f
+private const val OVERVIEW_GLUCOSE_NUMERIC_WEIGHT = 900
+private const val OVERVIEW_GLUCOSE_UNIT_DP = 14f
+private const val OVERVIEW_GLUCOSE_UNIT_GAP_DP = 9f
+private const val OVERVIEW_GLUCOSE_COMMA_SCALE = 0.50f
+internal const val OVERVIEW_GLUCOSE_MAX_TEXT_SCALE_PERCENT = 115
 private const val OVERVIEW_GLUCOSE_LOW_LIMIT = 41.0
 private const val OVERVIEW_GLUCOSE_HIGH_LIMIT = 399.0
-private const val OVERVIEW_GLUCOSE_UNIT = "mg/dL"
 private val RingStrokeWidth = 8.dp
-internal const val OVERVIEW_GLUCOSE_UNIT_LIFT_DP = 7f
-private val UnitLineOverlap = (2f + OVERVIEW_GLUCOSE_UNIT_LIFT_DP).dp
-private val TrendColor = Color(0xFF808080)
-internal val OVERVIEW_GLUCOSE_UNIT_COLOR = 0xFF707070.toInt()
-private val UnitColor = Color(OVERVIEW_GLUCOSE_UNIT_COLOR)
-private val ValueStyle =
-    TextStyle(
-        fontSize = OVERVIEW_GLUCOSE_VALUE_SP.sp,
-        lineHeight = 52.sp,
-        fontWeight = FontWeight.Bold,
-        platformStyle = PlatformTextStyle(includeFontPadding = false),
-    )
-private val UnitStyle =
-    TextStyle(
-        fontSize = OVERVIEW_GLUCOSE_UNIT_SP.sp,
-        lineHeight = 18.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.4.sp,
-        platformStyle = PlatformTextStyle(includeFontPadding = false),
-    )
+private val TrendRingGap = 4.dp
+private val InnerRingGap = 8.dp
+private val TextInset = 7.dp
+private val ValueInset = 3.dp
+internal val OVERVIEW_GLUCOSE_UNIT_COLOR = 0xFF777777.toInt()
+private val LightOverviewGray = 0xFFA8A8A8.toInt()
+private val DarkOverviewGray = 0xFF2D2D2D.toInt()
+private const val OVERVIEW_GLUCOSE_UNIT_MIN_CONTRAST = 4.5
+
+internal fun overviewGlucoseInkColor(fillColor: Int?): Int {
+    val black = android.graphics.Color.BLACK
+    val background = ColorUtils.compositeColors(fillColor ?: black, black)
+    val contrastColor = graphTextContrast(background)
+    val gray = if (contrastColor == black) DarkOverviewGray else LightOverviewGray
+    return when {
+        ColorUtils.calculateContrast(OVERVIEW_GLUCOSE_UNIT_COLOR, background) >= OVERVIEW_GLUCOSE_UNIT_MIN_CONTRAST -> OVERVIEW_GLUCOSE_UNIT_COLOR
+        ColorUtils.calculateContrast(gray, background) >= OVERVIEW_GLUCOSE_UNIT_MIN_CONTRAST -> gray
+        else -> contrastColor
+    }
+}
 
 internal data class OverviewGlucoseCircleData(
     val value: String,
@@ -94,6 +94,7 @@ internal data class OverviewGlucoseCircleData(
     val trend: Trend?,
     val isOutdated: Boolean,
     val showRing: Boolean,
+    val valueScalePercent: Int = GlucoseTrendSizing.DEFAULT_SCALE_PERCENT,
 )
 
 internal fun overviewGlucoseCircleData(
@@ -103,13 +104,16 @@ internal fun overviewGlucoseCircleData(
     lowColor: Int = CgmAppearanceRole.GLUCOSE_LOW.defaultArgb,
     highColor: Int = CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb,
     alarm: SugarWearAlarmInstance? = null,
+    displayUnit: GlucoseUnit = GlucoseUnit.MG_DL,
+    targetColor: Int = CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb,
+    alarmSettings: SugarWearAlarmSettings? = null,
 ): OverviewGlucoseCircleData {
     val valid = reading?.takeIf { it.status == CgmReadingStatus.VALID && !it.displayOnly }
     val presentation =
         wearGlucoseCardPresentation(
             WearGlucoseCardInput(
                 valueMgDl = valid?.glucoseMgDl,
-                displayUnit = GlucoseUnit.MG_DL,
+                displayUnit = displayUnit,
                 deltaMgDl = null,
                 trend = valid?.trend ?: Trend.UNKNOWN,
                 measuredAtEpochMs = valid?.timestampEpochMs,
@@ -126,16 +130,40 @@ internal fun overviewGlucoseCircleData(
             value > OVERVIEW_GLUCOSE_HIGH_LIMIT -> CgmBoundaryDisplay.HIGH
             else -> null
         }
+    val activeAlarm =
+        alarm?.type?.takeIf {
+            alarm.state == SugarWearAlarmState.ACTIVE &&
+                alarmSettings?.ruleFor(it)?.enabled != false &&
+                // The overview can see a newly stored reading before its alarm evaluation completes.
+                alarm.measuredAtEpochMs?.let { it == valid?.timestampEpochMs } != false
+        }
+    val rangeAlarm =
+        value?.takeIf { presentation.freshness == Freshness.CURRENT }?.let { current ->
+            val low = alarmSettings?.ruleFor(SugarWearAlarmType.LOW)
+            val high = alarmSettings?.ruleFor(SugarWearAlarmType.HIGH)
+            when {
+                low?.enabled == true && current <= low.thresholdMgDl -> SugarWearAlarmType.LOW
+                high?.enabled == true && current >= high.thresholdMgDl -> SugarWearAlarmType.HIGH
+                else -> null
+            }
+        }
+    val colorAlarm = activeAlarm ?: rangeAlarm
+    val isHighAlarm = colorAlarm == SugarWearAlarmType.HIGH || colorAlarm == SugarWearAlarmType.RAPID_RISE
     val fillColor =
-        when (alarm?.takeIf { it.state == SugarWearAlarmState.ACTIVE }?.type) {
+        when (colorAlarm) {
             SugarWearAlarmType.HIGH, SugarWearAlarmType.RAPID_RISE -> highColor
             SugarWearAlarmType.LOW, SugarWearAlarmType.URGENT_LOW, SugarWearAlarmType.URGENT_LOW_SOON, SugarWearAlarmType.RAPID_FALL -> lowColor
-            else -> null
+            else -> targetColor
         }
     return OverviewGlucoseCircleData(
-        value = boundary?.label ?: presentation.value,
-        unit = OVERVIEW_GLUCOSE_UNIT.takeIf { presentation.displayable && boundary == null },
-        valueColor = Color.White.toArgb(),
+        value = boundary?.label ?: presentation.value.replace('.', ','),
+        unit = displayUnit.label.takeIf { presentation.displayable && boundary == null },
+        valueColor =
+            when {
+                isHighAlarm -> Color.Black.toArgb()
+                colorAlarm == null && Color(targetColor).luminance() > 0.179f -> Color.Black.toArgb()
+                else -> Color.White.toArgb()
+            },
         fillColor = fillColor,
         trend = presentation.trend.takeIf { boundary == null },
         isOutdated = presentation.freshness == Freshness.STALE || presentation.freshness == Freshness.SIGNAL_LOSS,
@@ -151,6 +179,8 @@ internal fun overviewGlucoseForStatus(
     lowColor: Int = CgmAppearanceRole.GLUCOSE_LOW.defaultArgb,
     highColor: Int = CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb,
     alarm: SugarWearAlarmInstance? = null,
+    displayUnit: GlucoseUnit = GlucoseUnit.MG_DL,
+    targetColor: Int = CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb,
 ): OverviewGlucoseCircleData? {
     val placeholder =
         when (display.mode) {
@@ -169,22 +199,38 @@ internal fun overviewGlucoseForStatus(
         )
     }
 
-    return latestOverviewGlucoseReading(snapshot, now)?.let { overviewGlucoseCircleData(it, thresholds, now, lowColor, highColor, alarm) }
+    return latestOverviewGlucoseReading(snapshot, now)?.let {
+        val settings = snapshot.alarmSettings
+        overviewGlucoseCircleData(it, thresholds, now, lowColor, highColor, alarm, displayUnit, targetColor, settings?.forProfile(settings.activeProfile(now).profile))
+    }
 }
 
 internal fun latestOverviewGlucoseReading(snapshot: CgmOverviewSnapshot, now: Long): CgmReading? =
-    listOfNotNull(snapshot.persisted.lastReading, snapshot.lastValidReading)
+    latestOverviewGlucoseReading(snapshot.persisted, snapshot.lastValidReading, now)
+
+internal suspend fun CgmReadingDatabase.latestOverviewReading(
+    persisted: app.sugarlicious.sensor.protocol.CgmPersistedState,
+    now: Long,
+): CgmReading? {
+    val sensor = persisted.sensor ?: return null
+    return getLatestValidBefore(sensor.sensorId, sensor.sessionId ?: persisted.lastReading?.sessionId ?: sensor.sensorId, now + 1L)
+}
+
+internal fun latestOverviewGlucoseReading(
+    persisted: app.sugarlicious.sensor.protocol.CgmPersistedState,
+    lastValidReading: CgmReading?,
+    now: Long,
+): CgmReading? =
+    listOfNotNull(persisted.lastReading, lastValidReading)
         .filter {
-            cgmReadingBelongsToSession(snapshot.persisted, it) &&
+            cgmReadingBelongsToSession(persisted, it) &&
                 it.status == CgmReadingStatus.VALID &&
                 !it.displayOnly &&
                 it.glucoseMgDl.isFinite() &&
                 it.timestampEpochMs <= now
         }.maxByOrNull { it.timestampEpochMs }
 
-@Composable
-internal fun OverviewGlucoseCircle(data: OverviewGlucoseCircleData) {
-    val trend = data.trend
+internal fun OverviewGlucoseCircleData.spokenReading(): String {
     val trendDescription =
         when (trend) {
             Trend.DOUBLE_DOWN -> "stark fallend"
@@ -196,49 +242,152 @@ internal fun OverviewGlucoseCircle(data: OverviewGlucoseCircleData) {
             Trend.DOUBLE_UP -> "stark steigend"
             Trend.UNKNOWN, null -> null
         }
-    val spokenReading =
-        listOfNotNull(data.value, trendDescription, data.unit)
-            .joinToString(", ")
+    return listOfNotNull(value, trendDescription, unit).joinToString(", ")
+}
 
+@Composable
+internal fun OverviewGlucoseCircle(data: OverviewGlucoseCircleData) {
     BoxWithConstraints(
         contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .padding(OVERVIEW_GLUCOSE_RING_OUTSET_DP.dp)
-                .clearAndSetSemantics { contentDescription = spokenReading },
+        modifier = Modifier.clearAndSetSemantics { contentDescription = data.spokenReading() },
     ) {
-        val size = maxWidth
-        val scale = size / OVERVIEW_GLUCOSE_CIRCLE_DP.dp
-        if (data.showRing) {
-            Canvas(modifier = Modifier.size(size)) { drawOverviewGlucoseRing(data) }
+        Canvas(modifier = Modifier.size(maxWidth)) { drawOverviewGlucoseCircle(data) }
+    }
+}
+
+internal fun DrawScope.drawOverviewGlucoseCircle(data: OverviewGlucoseCircleData) {
+    inset(OVERVIEW_GLUCOSE_RING_OUTSET_DP.dp.toPx()) {
+        val inkColor = overviewGlucoseInkColor(data.fillColor)
+        if (data.showRing) drawOverviewGlucoseRing(data)
+        val circleScale = size.minDimension / OVERVIEW_GLUCOSE_CIRCLE_DP.dp.toPx()
+        val textRadius = (size.minDimension / 2f - (RingStrokeWidth + InnerRingGap + TextInset).toPx()).coerceAtLeast(0f)
+        if (textRadius <= 0f) return@inset
+
+        val valueTypeface =
+            if (data.unit != null) {
+                Typeface.create(Typeface.SANS_SERIF, OVERVIEW_GLUCOSE_NUMERIC_WEIGHT, false)
+            } else {
+                Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            }
+        val unitTypeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        val paint =
+            Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+                typeface = valueTypeface
+                textAlign = Paint.Align.LEFT
+                color = data.valueColor
+                isStrikeThruText = data.isOutdated
+            }
+        val valueInk = Rect()
+        val unitInk = Rect()
+        val runInk = Rect()
+        var digitHeight = 0
+        var digitWidth = 0f
+        var unitFitHeight = 0
+        val valueScale = GlucoseTrendSizing.scaleFactor(data.valueScalePercent.coerceAtMost(OVERVIEW_GLUCOSE_MAX_TEXT_SCALE_PERCENT))
+        val baseValueSize = if (data.unit != null) OVERVIEW_GLUCOSE_NUMERIC_DP else OVERVIEW_GLUCOSE_LABEL_DP
+        val valueSize = baseValueSize.dp.toPx() * circleScale * valueScale
+        val unitSize = OVERVIEW_GLUCOSE_UNIT_DP.dp.toPx() * circleScale
+        val unitGap = if (data.unit == null) 0f else OVERVIEW_GLUCOSE_UNIT_GAP_DP.dp.toPx() * circleScale
+        val separator = data.value.indexOf(',')
+        val valueRuns =
+            if (separator in 1 until data.value.lastIndex) {
+                listOf(
+                    data.value.substring(0, separator) to 1f,
+                    "," to OVERVIEW_GLUCOSE_COMMA_SCALE,
+                    data.value.substring(separator + 1) to CGM_GLUCOSE_FRACTION_TEXT_SCALE,
+                )
+            } else {
+                listOf(data.value to 1f)
+            }
+
+        fun measureValue(fit: Float): Float {
+            valueInk.setEmpty()
+            paint.typeface = valueTypeface
+            var width = 0f
+            for ((text, scale) in valueRuns) {
+                paint.textSize = valueSize * fit * scale
+                if (text != ",") {
+                    paint.getTextBounds(text, 0, text.length, runInk)
+                    valueInk.union(runInk)
+                }
+                width += paint.measureText(text)
+            }
+            digitHeight = valueInk.height()
+            digitWidth = width
+            if (data.unit != null) {
+                // Size the numeric block for up to three digits in either unit.
+                val digits = "0123456789"
+                paint.textSize = valueSize * fit
+                paint.getTextBounds(digits, 0, digits.length, runInk)
+                digitHeight = runInk.height()
+                digitWidth = maxOf(width, paint.measureText("000"))
+            }
+            return width
         }
 
-        LinesInsideRing(
-            circleSize = size,
-            ringStrokeWidth = RingStrokeWidth,
-            value = {
-                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1f)) {
-                    BasicText(
-                        text = data.value,
-                        style =
-                            ValueStyle.copy(
-                                color = Color(data.valueColor),
-                                fontSize = ValueStyle.fontSize * scale,
-                                lineHeight = ValueStyle.lineHeight * scale,
-                                textDecoration = if (data.isOutdated) TextDecoration.LineThrough else TextDecoration.None,
-                            ),
-                    )
+        fun measureUnit(fit: Float): Float {
+            val unit = data.unit ?: return 0f
+            paint.typeface = unitTypeface
+            paint.textSize = unitSize * fit
+            paint.getTextBounds(unit, 0, unit.length, unitInk)
+            // Fit to the larger unit so switching units cannot resize the glucose value.
+            val reference = GlucoseUnit.MMOL_L.label
+            paint.getTextBounds(reference, 0, reference.length, runInk)
+            val mmolHeight = runInk.height()
+            val mgDl = GlucoseUnit.MG_DL.label
+            paint.getTextBounds(mgDl, 0, mgDl.length, runInk)
+            unitFitHeight = maxOf(mmolHeight, runInk.height())
+            return maxOf(paint.measureText(mgDl), paint.measureText(reference))
+        }
+
+        var width = measureValue(1f)
+        val unitWidth = measureUnit(1f)
+        val isBoundary = data.value == CgmBoundaryDisplay.HIGH.label || data.value == CgmBoundaryDisplay.LOW.label
+        val fit =
+            if (isBoundary) {
+                // Use the wider label to set a shared type size for HOCH and TIEF.
+                val label = CgmBoundaryDisplay.HIGH.label
+                paint.textSize = valueSize
+                paint.getTextBounds(label, 0, label.length, runInk)
+                val radius = hypot(paint.measureText(label), runInk.height().toFloat()) / 2f
+                (textRadius / radius).coerceAtMost(1f)
+            } else {
+                val availableRadius = textRadius + (TextInset - ValueInset).toPx()
+                val digitRadius = hypot(digitWidth, digitHeight.toFloat()) / 2f
+                val digitFit = (availableRadius / digitRadius).coerceAtMost(1f)
+                if (data.unit == null) {
+                    digitFit
+                } else {
+                    // The unit sits below the centered number, so each line has its own bounds.
+                    val unitRadius = hypot(unitWidth / 2f, digitHeight / 2f + unitFitHeight)
+                    minOf(digitFit, (availableRadius - unitGap).coerceAtLeast(0f) / unitRadius)
                 }
-            },
-            unit = {
-                data.unit?.let {
-                    BasicText(
-                        text = it,
-                        style = UnitStyle.copy(color = UnitColor, fontSize = UnitStyle.fontSize * scale, lineHeight = UnitStyle.lineHeight * scale),
-                    )
-                }
-            },
-        )
+            }
+        if (fit < 1f) {
+            width = measureValue(fit)
+            measureUnit(fit)
+        }
+        val digitBottom = center.y + valueInk.height() / 2f
+
+        drawIntoCanvas { canvas ->
+            var x = center.x - width / 2f
+            val baseline = digitBottom - valueInk.bottom
+            paint.typeface = valueTypeface
+            for ((text, scale) in valueRuns) {
+                paint.textSize = valueSize * fit * scale
+                canvas.nativeCanvas.drawText(text, x, baseline, paint)
+                x += paint.measureText(text)
+            }
+            data.unit?.let { unit ->
+                val unitTop = digitBottom + unitGap
+                paint.color = inkColor
+                paint.textAlign = Paint.Align.CENTER
+                paint.isStrikeThruText = false
+                paint.typeface = unitTypeface
+                paint.textSize = unitSize * fit
+                canvas.nativeCanvas.drawText(unit, center.x, unitTop - unitInk.top, paint)
+            }
+        }
     }
 }
 
@@ -249,10 +398,10 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData) 
     val arcSize = Size(diameter, diameter)
     val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
     val ringRadius = diameter / 2
-    val ringGap = 4.dp.toPx()
+    val ringGap = TrendRingGap.toPx()
     drawCircle(
         color = data.fillColor?.let { Color(it) } ?: Color.Black,
-        radius = (ringRadius - strokeWidth / 2f - ringGap).coerceAtLeast(0f),
+        radius = (ringRadius - strokeWidth / 2f - InnerRingGap.toPx()).coerceAtLeast(0f),
     )
     val ringStroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
     val indicator = data.trend?.toArcIndicator()
@@ -292,7 +441,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData) 
 
     if (indicator != null) {
         drawArc(
-            color = TrendColor,
+            color = Color.White,
             startAngle = arcStart,
             sweepAngle = indicator.sweepAngle,
             useCenter = false,
@@ -308,6 +457,13 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData) 
         val triHalfBase = strokeWidth * 2.0f
         val n = indicator.triangleCount
         val baseDist = ringRadius + strokeWidth * 0.3f
+        val segmentOuterRadius = ringRadius + trendStrokeWidth / 2f
+        // Offset both flanks by the same perpendicular distance, then intersect them at the base.
+        val cutoutBorder = strokeWidth * 0.30f
+        val flankLength = sqrt(triHeight * triHeight + triHalfBase * triHalfBase)
+        val cutoutTipInset = cutoutBorder * flankLength / triHalfBase
+        val cutoutHeight = baseDist + triHeight - cutoutTipInset - segmentOuterRadius
+        val cutoutHalfBase = cutoutHeight * triHalfBase / triHeight
         // Same expressions the JDK's Math.toDegrees / Math.toRadians use, written out
         // so they work on every platform. Note the order: toRadians divides first.
         val angularSpacing = ((triHalfBase * 1.6 / ringRadius) * 180.0 / PI).toFloat()
@@ -343,21 +499,17 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData) 
                         lineTo(baseX - triHalfBase * perpX, baseY - triHalfBase * perpY)
                         close()
                     },
-                color = TrendColor,
+                color = Color.White,
             )
-            val segmentOuterRadius = ringRadius + trendStrokeWidth / 2f
             val cutoutBase = Offset(ringCenterX + segmentOuterRadius * dirX, ringCenterY + segmentOuterRadius * dirY)
-            val cutoutTipInset = strokeWidth * 0.33f
             val cutoutTip = Offset(tipX - cutoutTipInset * dirX, tipY - cutoutTipInset * dirY)
-            val cutoutHalfBase = strokeWidth * 0.84f
             val baseOffset = Offset(perpX * cutoutHalfBase, perpY * cutoutHalfBase)
-            val corners = listOf(cutoutBase + baseOffset, cutoutTip, cutoutBase - baseOffset)
+            val baseTop = cutoutBase + baseOffset
+            val baseBottom = cutoutBase - baseOffset
             val cornerInset = 0.14f
             drawPath(
                 path =
                     Path().apply {
-                        val baseTop = corners.first()
-                        val baseBottom = corners.last()
                         val tipTop = cutoutTip + (baseTop - cutoutTip) * tipRounding
                         val tipBottom = cutoutTip + (baseBottom - cutoutTip) * tipRounding
                         val start = baseTop + (baseBottom - baseTop) * cornerInset
@@ -374,87 +526,6 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData) 
                     },
                 color = Color.Black,
             )
-        }
-    }
-}
-
-/** Centers the value and fits the unit line into the available chord below it. */
-@Composable
-private fun LinesInsideRing(
-    circleSize: Dp,
-    ringStrokeWidth: Dp,
-    value: @Composable () -> Unit,
-    unit: @Composable () -> Unit,
-) {
-    Layout(
-        contents = listOf(value, unit),
-        modifier = Modifier.size(circleSize),
-    ) { (valueParts, unitParts), _ ->
-        val anySize = Constraints()
-        val valueLine = valueParts.first().measure(anySize)
-        val unitLine = unitParts.firstOrNull()?.measure(anySize)
-
-        val side = circleSize.roundToPx()
-        val hole = (circleSize / 2 - ringStrokeWidth).toPx()
-        // Let the smaller lines use some of the unused vertical space at the edges of the value's line box.
-        val overlap = UnitLineOverlap.toPx()
-
-        layout(side, side) {
-            val ringCenter = side / 2f
-            val valueScale = scaleToFit(valueLine.width, 0f, valueLine.height / 2f * NUMBERS_INK, hole)
-            val valueBottom = ringCenter + valueLine.height * valueScale / 2
-            placeScaled(valueLine, ringCenter, ringCenter, valueScale)
-
-            unitLine?.let { line ->
-                val top = valueBottom - overlap
-                // Words: letters like "p" and "g" go down to the bottom of the line, also at its ends
-                val scale = scaleToFit(line.width, top - ringCenter, line.height.toFloat(), hole)
-                placeScaled(line, ringCenter, top + line.height * scale / 2, scale)
-            }
-        }
-    }
-}
-
-/**
- * Numbers do not fill their line: there is nothing above the top of a digit, and only the comma goes
- * below it, in the middle. So the outer part of a line of numbers, about 15 %, stays empty and may
- * reach the ring.
- */
-private const val NUMBERS_INK = 0.85f
-
-/**
- * The biggest scale, at most 1, at which a line stays inside a hole of [hole] radius. The line is
- * [width] wide, its edge nearest to the centre is [near] from the centre, and at full size its ink
- * reaches [ink] further out. Solves (width·s/2)² + (near + ink·s)² = hole² for s.
- */
-private fun scaleToFit(
-    width: Int,
-    near: Float,
-    ink: Float,
-    hole: Float,
-): Float {
-    if (near >= hole) return 0f
-    val a = width * width / 4f + ink * ink
-    val b = near * ink
-    val c = near * near - hole * hole
-    return ((-b + sqrt(b * b - a * c)) / a).coerceAtMost(1f)
-}
-
-/** Places [line] with its centre at [centerX], [centerY], drawn at [scale] of its size. */
-private fun Placeable.PlacementScope.placeScaled(
-    line: Placeable,
-    centerX: Float,
-    centerY: Float,
-    scale: Float,
-) {
-    val x = (centerX - line.width / 2f).roundToInt()
-    val y = (centerY - line.height / 2f).roundToInt()
-    if (scale >= 1f) {
-        line.place(x, y)
-    } else {
-        line.placeWithLayer(x, y) {
-            scaleX = scale
-            scaleY = scale
         }
     }
 }

@@ -7,28 +7,25 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ColorBuilders.argb
 import androidx.wear.protolayout.DimensionBuilders.dp
 import androidx.wear.protolayout.DimensionBuilders.expand
-import androidx.wear.protolayout.DimensionBuilders.sp
 import androidx.wear.protolayout.LayoutElementBuilders
 import androidx.wear.protolayout.LayoutElementBuilders.Box
 import androidx.wear.protolayout.LayoutElementBuilders.ColorFilter
 import androidx.wear.protolayout.LayoutElementBuilders.Column
-import androidx.wear.protolayout.LayoutElementBuilders.FontStyle
 import androidx.wear.protolayout.LayoutElementBuilders.Image
 import androidx.wear.protolayout.LayoutElementBuilders.Spacer
-import androidx.wear.protolayout.LayoutElementBuilders.Text
 import androidx.wear.protolayout.ModifiersBuilders.Background
 import androidx.wear.protolayout.ModifiersBuilders.Border
 import androidx.wear.protolayout.ModifiersBuilders.Clickable
 import androidx.wear.protolayout.ModifiersBuilders.Corner
 import androidx.wear.protolayout.ModifiersBuilders.Modifiers
 import androidx.wear.protolayout.ModifiersBuilders.Padding
+import androidx.wear.protolayout.ModifiersBuilders.Semantics
 import androidx.wear.protolayout.ProtoLayoutScope
 import androidx.wear.protolayout.ResourceBuilders.AndroidImageResourceByResId
 import androidx.wear.protolayout.ResourceBuilders.ImageResource
@@ -38,7 +35,6 @@ import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders.Tile
 import androidx.wear.tiles.TileService
 import app.sugarlicious.model.ArgbContrast
-import app.sugarlicious.model.GlucoseTrendSizing
 import app.sugarlicious.model.SugarWearTypography
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import com.google.common.util.concurrent.SettableFuture
@@ -74,20 +70,8 @@ internal fun tileForegroundFor(backgroundArgb: Int): Int = if (ArgbContrast.isLi
 
 internal fun sugarWearTileWeight(emphasized: Boolean): Int = SugarWearTypography.protoWeight(emphasized)
 
-internal fun sugarWearTileFontFamily(manufacturer: String): String =
-    if (manufacturer.equals("samsung", ignoreCase = true)) "sec" else "sans-serif"
-
 class CgmCollectorTileService : TileService() {
     private val tileScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val deviceVendorOneTypefaces =
-        CgmTileTypefaceCache { bold ->
-            app.sugarlicious.uishared.loadDeviceTileTypeface(this, bold)
-        }
-
-    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
-        super.onConfigurationChanged(newConfig)
-        deviceVendorOneTypefaces.clear()
-    }
 
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): SettableFuture<Tile> {
         val future = SettableFuture.create<Tile>()
@@ -117,30 +101,36 @@ class CgmCollectorTileService : TileService() {
     )
 
     private suspend fun layout(requestParams: RequestBuilders.TileRequest): RenderedTile {
+        val persistedState = CgmSensorStateStore(this).read()
+        val now = System.currentTimeMillis()
         val reading =
             CgmReadingDatabase(this@CgmCollectorTileService).let { database ->
                 try {
-                    database.getLatest()
+                    database.latestOverviewReading(persistedState, now)
                 } finally {
                     database.close()
                 }
             }
-        val persistedState = CgmSensorStateStore(this).read()
         val credentialsPresent = CgmCredentialStore(this).read() != null
         val pillState = deriveCgmStatusPillState(persistedState, credentialsPresent, lastValidReading = reading)
         val colorStore = CgmGraphColorStore(this)
         val appearanceStore = CgmAppearanceStore(this)
         val palette = appearanceStore.tileGlucosePalette()
-        val logoColor = appearanceStore.load().argb(CgmAppearanceRole.MENU_SURFACE)
+        val appPalette = appearanceStore.load()
+        val logoColor = appPalette.argb(CgmAppearanceRole.MENU_SURFACE)
+        val glucoseScalePercent = appearanceStore.tileGlucoseScalePercent()
         val presentation =
             overviewGlucoseCircleData(
-                reading,
+                latestOverviewGlucoseReading(persistedState, reading, now),
                 colorStore.readThresholds(),
-                System.currentTimeMillis(),
-                lowColor = palette.argb(CgmAppearanceRole.GLUCOSE_LOW),
-                highColor = palette.argb(CgmAppearanceRole.GLUCOSE_HIGH),
-                alarm = CgmAlarmCoordinator.pendingNotices(this).firstOrNull { it.type.usesGlucoseReading },
-            )
+                now,
+                lowColor = appPalette.argb(CgmAppearanceRole.GLUCOSE_LOW),
+                highColor = appPalette.argb(CgmAppearanceRole.GLUCOSE_HIGH),
+                alarm = CgmAlarmCoordinator.overviewNotices(this).firstOrNull { it.type.usesGlucoseReading },
+                displayUnit = CgmDirectToWatchSettingsStore(this).glucoseUnit(),
+                targetColor = appPalette.argb(CgmAppearanceRole.MENU_SURFACE),
+                alarmSettings = CgmAlarmSettingsStore.readActive(this, now),
+            ).copy(valueScalePercent = glucoseScalePercent)
         val warning = cgmWearTileWarning(this, persistedState, pillState, reading?.status == CgmReadingStatus.VALID, includeGlucoseAlarms = false)
         val device = requestParams.deviceConfiguration
         val square = cgmSquareTileSpec(device.screenWidthDp, device.screenHeightDp)
@@ -148,7 +138,6 @@ class CgmCollectorTileService : TileService() {
         val circleSide = centeredGlucoseCircleSideDp(screenSide.toFloat())
         val cardHeight = if (warning == null) circleSide else square.sideDp
         val density = device.screenDensity.takeIf { it > 0f } ?: resources.displayMetrics.density
-        val glucoseScalePercent = appearanceStore.tileGlucoseScalePercent()
 
         val valueCard =
             Box
@@ -196,7 +185,7 @@ class CgmCollectorTileService : TileService() {
                             calibrationFailure = warning.startsWith(getString(R.string.fingerstick_calibration_failure)),
                         )
                     } else {
-                        glucoseCircle(requestParams.scope, presentation, circleSide, density, glucoseScalePercent)
+                        glucoseCircle(requestParams.scope, presentation, circleSide, density)
                     },
                 ).build()
 
@@ -251,7 +240,7 @@ class CgmCollectorTileService : TileService() {
                         ).build(),
                 ).addContent(content)
                 .build()
-        val token = listOf(presentation, warning, logoColor, circleSide, density, glucoseScalePercent, CgmAppearanceRole.entries.map { palette.argb(it) }, resources.configuration.fontScale, resources.configuration.densityDpi).hashCode()
+        val token = listOf(presentation, warning, logoColor, circleSide, density, CgmAppearanceRole.entries.map { palette.argb(it) }, resources.configuration.fontScale, resources.configuration.densityDpi).hashCode()
         return RenderedTile(root, "$RESOURCES_VERSION-$token")
     }
 
@@ -260,64 +249,32 @@ class CgmCollectorTileService : TileService() {
         data: OverviewGlucoseCircleData,
         side: Float,
         density: Float,
-        glucoseScalePercent: Int,
-    ): LayoutElementBuilders.LayoutElement {
-        val scale = (side - 2f * OVERVIEW_GLUCOSE_RING_OUTSET_DP) / OVERVIEW_GLUCOSE_CIRCLE_DP
-        val valueScale = GlucoseTrendSizing.scaleFactor(glucoseScalePercent)
-        val glyphLimit = if (data.value.length > 3) 36f else OVERVIEW_GLUCOSE_VALUE_SP
-        val valueSize = minOf(OVERVIEW_GLUCOSE_VALUE_SP * valueScale, glyphLimit) * scale
-        return Box
-            .Builder()
-            .setWidth(dp(side))
-            .setHeight(dp(side))
-            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
-            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-            .apply {
-                if (data.showRing) {
-                    val pixels = (side * density).roundToInt().coerceAtLeast(1)
-                    val bitmap = Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888)
-                    try {
-                        CanvasDrawScope().draw(
-                            Density(density),
-                            LayoutDirection.Ltr,
-                            Canvas(bitmap.asImageBitmap()),
-                            Size(pixels.toFloat(), pixels.toFloat()),
-                        ) {
-                            inset(OVERVIEW_GLUCOSE_RING_OUTSET_DP * density) {
-                                drawOverviewGlucoseRing(data)
-                            }
-                        }
-                        addContent(
-                            Image
-                                .Builder(scope)
-                                .setImageResource(inlineTileBitmap(bitmap), "glucose-ring-${data.trend}-${data.ringColor}-${data.fillColor}-$pixels")
-                                .setWidth(dp(side))
-                                .setHeight(dp(side))
-                                .build(),
-                        )
-                    } finally {
-                        bitmap.recycle()
-                    }
-                }
-                addContent(text(scope, data.value, valueSize, data.valueColor, bold = true))
-                data.unit?.let { unit ->
-                    addContent(
-                        Box
-                            .Builder()
-                            .setWidth(dp(side))
-                            .setHeight(dp(side))
-                            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_BOTTOM)
-                            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-                            .setModifiers(
-                                Modifiers
-                                    .Builder()
-                                    .setPadding(Padding.Builder().setBottom(dp(OVERVIEW_GLUCOSE_RING_OUTSET_DP + (20f + OVERVIEW_GLUCOSE_UNIT_LIFT_DP) * scale)).build())
-                                    .build(),
-                            ).addContent(text(scope, unit, OVERVIEW_GLUCOSE_UNIT_SP * scale, OVERVIEW_GLUCOSE_UNIT_COLOR, bold = true))
-                            .build(),
-                    )
-                }
-            }.build()
+    ): Image {
+        val pixels = (side * density).roundToInt().coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888)
+        return try {
+            CanvasDrawScope().draw(
+                Density(density),
+                LayoutDirection.Ltr,
+                Canvas(bitmap.asImageBitmap()),
+                Size(pixels.toFloat(), pixels.toFloat()),
+            ) {
+                drawOverviewGlucoseCircle(data)
+            }
+            Image
+                .Builder(scope)
+                .setImageResource(inlineTileBitmap(bitmap), "sugarwear_glucose_circle")
+                .setWidth(dp(side))
+                .setHeight(dp(side))
+                .setModifiers(
+                    Modifiers
+                        .Builder()
+                        .setSemantics(Semantics.Builder().setContentDescription(data.spokenReading()).build())
+                        .build(),
+                ).build()
+        } finally {
+            bitmap.recycle()
+        }
     }
 
     private fun inlineTileBitmap(bitmap: Bitmap): ImageResource {
@@ -335,67 +292,8 @@ class CgmCollectorTileService : TileService() {
             ).build()
     }
 
-    /** DeviceVendor's Tile host ignores installed FlipFont families in native ProtoLayout text. */
-    private fun deviceVendorOneText(
-        scope: ProtoLayoutScope,
-        value: String,
-        size: Float,
-        color: Int,
-        bold: Boolean,
-    ): LayoutElementBuilders.LayoutElement? {
-        if (!android.os.Build.MANUFACTURER
-                .equals("samsung", ignoreCase = true)
-        ) {
-            return null
-        }
-        val face = deviceVendorOneTypefaces.get(bold) ?: return null
-        val bitmap = app.sugarlicious.uishared.renderDeviceTileTextBitmap(this, face, value, size, color)
-        val density = resources.displayMetrics.density
-        val image = inlineTileBitmap(bitmap)
-        val id = "samsung_one_${value.hashCode()}_${size}_${color}_${bold}_${resources.configuration.fontScale}"
-        val result =
-            Image
-                .Builder(scope)
-                .setImageResource(image, id)
-                .setWidth(dp(bitmap.width / density))
-                .setHeight(dp(bitmap.height / density))
-                .setModifiers(
-                    Modifiers
-                        .Builder()
-                        .setSemantics(
-                            androidx.wear.protolayout.ModifiersBuilders.Semantics
-                                .Builder()
-                                .setContentDescription(value)
-                                .build(),
-                        ).build(),
-                ).build()
-        bitmap.recycle()
-        return result
-    }
-
-    private fun text(
-        scope: ProtoLayoutScope,
-        value: String,
-        size: Float,
-        color: Int,
-        bold: Boolean,
-    ): LayoutElementBuilders.LayoutElement =
-        deviceVendorOneText(scope, value, size, color, bold) ?: Text
-            .Builder()
-            .setText(value)
-            .setMaxLines(1)
-            .setFontStyle(
-                FontStyle
-                    .Builder()
-                    .setSize(sp(size))
-                    .setColor(argb(color))
-                    .setWeight(sugarWearTileWeight(bold))
-                    .setPreferredFontFamilies(sugarWearTileFontFamily(android.os.Build.MANUFACTURER))
-                    .build(),
-            ).build()
-
     companion object {
-        private const val RESOURCES_VERSION = "g7-collector-36-alarm-center"
+        private const val RESOURCES_VERSION = "g7-collector-55-threshold-fill"
         private const val OPEN_COLLECTOR_CLICK_ID = "open_g7_watch_collector"
 
         fun requestUpdate(context: Context) {

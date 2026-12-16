@@ -204,7 +204,11 @@ data class SharedWearCgmGraphInput(
     val bloodGlucoseMarkers: List<GraphBloodGlucoseMarker> = emptyList(),
     val absoluteTimeAxis: Boolean = false,
     val bloodGlucoseMarkerCornerRadiusDp: Float = 0f,
+    val decimalSeparator: Char = '.',
 )
+
+private fun SharedWearCgmGraphInput.glucoseLabel(valueMgDl: Double): String =
+    TherapyDisplayFormatter.glucose(valueMgDl, displayUnit).replace('.', decimalSeparator)
 
 data class SharedWearCgmGraphMetrics(
     val visualBounds: RectF,
@@ -509,12 +513,12 @@ object SharedWearCgmGraphRenderer {
         line.strokeWidth = dp(0.8f)
         line.strokeCap = Paint.Cap.BUTT
         val targetText = Paint(axisText).apply { color = palette.targetText }
-        val highLabel = TherapyDisplayFormatter.glucose(input.guideThresholds.highMgDl, input.displayUnit)
-        val lowLabel = TherapyDisplayFormatter.glucose(input.guideThresholds.lowMgDl, input.displayUnit)
+        val highLabel = input.glucoseLabel(input.guideThresholds.highMgDl)
+        val lowLabel = input.glucoseLabel(input.guideThresholds.lowMgDl)
         val scaleMinimum = metrics.yScale.bounds.minimum
         val scaleMaximum = metrics.yScale.bounds.maximum
-        val minimumLabel = TherapyDisplayFormatter.glucose(scaleMinimum, input.displayUnit)
-        val maximumLabel = TherapyDisplayFormatter.glucose(scaleMaximum, input.displayUnit)
+        val minimumLabel = input.glucoseLabel(scaleMinimum)
+        val maximumLabel = input.glucoseLabel(scaleMaximum)
         val endpointText =
             Paint(axisText).apply {
                 SystemTypography.apply(this, emphasized = false)
@@ -826,7 +830,7 @@ object SharedWearCgmGraphRenderer {
         oneDp: Float,
         text: Paint,
     ) {
-        val label = TherapyDisplayFormatter.glucose(metrics.yScale.bounds.maximum, input.displayUnit)
+        val label = input.glucoseLabel(metrics.yScale.bounds.maximum)
         val layout = wearMaximumScaleLayout(metrics, widthPx, oneDp, text.measureText(label), input.style)
         val baseline = layout.centerY - (text.ascent() + text.descent()) / 2f
         text.color = input.palette.axisText

@@ -35,7 +35,7 @@ class CgmAppearanceActivity : CgmSettingsHostActivity() {
     private fun visibleCategory(title: String): Boolean =
         when (intent.getStringExtra(EXTRA_SCOPE)) {
             SCOPE_IN_APP -> !title.startsWith("WearOS-Tile")
-            SCOPE_TILES -> title.startsWith("WearOS-Tile")
+            SCOPE_TILES -> title.startsWith("WearOS-Tile") || title == "Glukosekreis"
             else -> true
         }
 
@@ -102,6 +102,11 @@ class CgmAppearanceActivity : CgmSettingsHostActivity() {
         val glucoseCard = card("Glukosewert")
         content = glucoseCard
         content.addView(scaleRow("Glukosewert", store.glucoseScalePercent(), palette, store::setGlucoseScalePercent), params(top = 5))
+        content = card("Glukosekreis")
+        content.addView(
+            scaleRow("Schriftgröße", store.tileGlucoseScalePercent(), palette, store::setTileGlucoseScalePercent, max = OVERVIEW_GLUCOSE_MAX_TEXT_SCALE_PERCENT),
+            params(top = 5),
+        )
         content = card("Trendpfeil")
         content.addView(scaleRow("Trendpfeil", store.trendScalePercent(), palette, store::setTrendScalePercent), params(top = 5))
         val trendStyle = store.trendArrowStyle(selectedMode)
@@ -179,10 +184,6 @@ class CgmAppearanceActivity : CgmSettingsHostActivity() {
 
         content = card("WearOS-Tile · Glukosewert")
         val tileGlucoseCard = content
-        content.addView(
-            scaleRow("Glukosewert", store.tileGlucoseScalePercent(), palette, store::setTileGlucoseScalePercent),
-            params(top = 5),
-        )
         content = card("WearOS-Tile · Trendpfeil")
         val tileTrendStyle = store.tileTrendArrowStyle(selectedMode)
         content.addView(
@@ -257,7 +258,7 @@ class CgmAppearanceActivity : CgmSettingsHostActivity() {
         )
         content = tileGlucoseCard
         CgmAppearanceRole.entries
-            .filter { it.section == CgmAppearanceSection.GLUCOSE && it !in setOf(CgmAppearanceRole.GLUCOSE_TREND, CgmAppearanceRole.METADATA_PILL_BACKGROUND, CgmAppearanceRole.METADATA_PILL_VALUE, CgmAppearanceRole.METADATA_PILL_DIVIDER) }
+            .filter { it.section == CgmAppearanceSection.GLUCOSE && it !in setOf(CgmAppearanceRole.GLUCOSE_TREND, CgmAppearanceRole.GLUCOSE_LOW, CgmAppearanceRole.GLUCOSE_HIGH, CgmAppearanceRole.METADATA_PILL_BACKGROUND, CgmAppearanceRole.METADATA_PILL_VALUE, CgmAppearanceRole.METADATA_PILL_DIVIDER) }
             .forEach { role ->
                 content.addView(
                     simpleColorRow(role.label, store.tileGlucosePalette(selectedMode).argb(role), palette) {
@@ -318,92 +319,14 @@ class CgmAppearanceActivity : CgmSettingsHostActivity() {
             params(top = 5),
         )
         content.addView(
-            toggleRow("Zeitachse · In-App-Graph", store.inAppGraphStyle().timeAxisEnabled, palette) {
+            toggleRow("Zeitachse", store.inAppGraphStyle().timeAxisEnabled, palette) {
                 store.setInAppGraphTimeAxisEnabled(it)
             },
             params(top = 5),
         )
         content.addView(
-            toggleRow("Graphkontur · In-App-Graph", store.inAppGraphStyle().borderEnabled, palette) {
+            toggleRow("Graphkontur", store.inAppGraphStyle().borderEnabled, palette) {
                 store.setInAppGraphBorderEnabled(it)
-            },
-            params(top = 5),
-        )
-
-        val tileStyle = store.tileGraphStyle()
-        content = card("WearOS-Tile · Graph")
-        content.addView(tileHoursRow(palette), params(top = 5))
-        content.addView(
-            scaleRow("Punktgröße", (tileStyle.dotRadiusDp * 100).roundToInt(), palette, {
-                store.saveTileGraphStyle(store.tileGraphStyle().copy(dotRadiusDp = it / 100f))
-            }, min = 150, max = 600, format = { "Punktgröße · ${it / 100f} dp" }),
-            params(top = 5),
-        )
-        content.addView(
-            toggleRow(AppearanceTerminology.GRAPH_HISTORICAL_DOT_OUTLINE, tileStyle.historicalDotOutlineEnabled, palette) {
-                store.saveTileGraphStyle(store.tileGraphStyle().copy(historicalDotOutlineEnabled = it))
-            },
-            params(top = 5),
-        )
-        content.addView(
-            scaleRow(AppearanceTerminology.GRAPH_HISTORICAL_DOT_OUTLINE_WIDTH, (tileStyle.historicalDotOutlineWidthDp * 100).roundToInt(), palette, {
-                store.saveTileGraphStyle(
-                    store.tileGraphStyle().copy(
-                        historicalDotOutlineWidthDp =
-                            AppearanceControlContract.quantizeDotOutlineWidth(it / 100f),
-                    ),
-                )
-            }, min = 25, max = 300, step = 5, format = { "Historisch · ${it / 100f} dp" }),
-            params(top = 5),
-        )
-        content.addView(
-            scaleRow(AppearanceTerminology.GRAPH_CURRENT_DOT_OUTLINE_WIDTH, (tileStyle.currentDotOutlineWidthDp * 100).roundToInt(), palette, {
-                store.saveTileGraphStyle(
-                    store.tileGraphStyle().copy(
-                        currentDotOutlineWidthDp =
-                            AppearanceControlContract.quantizeDotOutlineWidth(it / 100f),
-                    ),
-                )
-            }, min = 25, max = 300, step = 5, format = { "Aktuell · ${it / 100f} dp" }),
-            params(top = 5),
-        )
-        content.addView(
-            toggleRow("Zeitachse", tileStyle.timeAxisEnabled, palette) {
-                store.saveTileGraphStyle(store.tileGraphStyle().copy(timeAxisEnabled = it))
-            },
-            params(top = 5),
-        )
-        content.addView(
-            toggleRow("Graphkontur", tileStyle.borderEnabled, palette) {
-                store.saveTileGraphStyle(store.tileGraphStyle().copy(borderEnabled = it))
-            },
-            params(top = 5),
-        )
-        content.addView(
-            scaleRow("Eckenradius", (tileStyle.cornerRadiusDp * 10).roundToInt(), palette, {
-                store.saveTileGraphStyle(store.tileGraphStyle().copy(cornerRadiusDp = it / 10f))
-            }, min = 0, max = 400, format = { "Eckenradius · ${it / 10f} dp" }),
-            params(top = 5),
-        )
-        content.addView(
-            scaleRow("Skalenbereich-Deckkraft", tileStyle.scaleLaneOpacityPercent, palette, {
-                store.saveTileGraphStyle(store.tileGraphStyle().copy(scaleLaneOpacityPercent = it))
-            }, min = 0, max = 100, format = { "Skalenbereich-Deckkraft · $it %" }),
-            params(top = 5),
-        )
-        CgmAppearanceRole.entries.filter { it.section == CgmAppearanceSection.GRAPH }.forEach { role ->
-            val tilePalette = store.tileGraphPalette(selectedMode)
-            content.addView(
-                simpleColorRow(role.label, tilePalette.argb(role), palette) {
-                    openTileColorEditor(role)
-                },
-                params(top = 5),
-            )
-        }
-        content.addView(
-            pill("TILE-GRAPH RESET", palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE), palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY)) {
-                store.resetTileGraph()
-                render()
             },
             params(top = 5),
         )
@@ -497,19 +420,6 @@ class CgmAppearanceActivity : CgmSettingsHostActivity() {
             },
             palette,
         )
-
-    private fun tileHoursRow(palette: CgmAppearancePalette) =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            CgmAppearanceStore.ALLOWED_GRAPH_HOURS.forEach { hours ->
-                addView(
-                    app.sugarlicious.uishared.WearSettingsUi.choice(this@CgmAppearanceActivity, "${hours}h", store.tileGraphHours() == hours, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)) {
-                        store.setTileGraphHours(hours)
-                        render()
-                    },
-                )
-            }
-        }
 
     private fun colorRow(
         role: CgmAppearanceRole,
@@ -663,26 +573,6 @@ class CgmAppearanceActivity : CgmSettingsHostActivity() {
             onChange = { store.save(selectedMode, role, it) },
             onReset = {
                 store.reset(selectedMode, role)
-                render()
-            },
-            onDismiss = { render() },
-        )
-    }
-
-    private fun openTileColorEditor(role: CgmAppearanceRole) {
-        val palette = store.load(selectedMode)
-        val initial = store.tileGraphPalette(selectedMode).argb(role)
-        SharedColorEditor.show(
-            this,
-            "WearOS-Tile · ${role.label}",
-            initial,
-            palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE),
-            palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
-            palette.settingsArgb(CgmAppearanceRole.MENU_BORDER),
-            palette.argb(role),
-            onChange = { store.saveTileGraphColor(role, it, selectedMode) },
-            onReset = {
-                store.saveTileGraphColor(role, palette.argb(role), selectedMode)
                 render()
             },
             onDismiss = { render() },

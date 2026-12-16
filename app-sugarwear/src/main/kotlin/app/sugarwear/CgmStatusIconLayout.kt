@@ -30,6 +30,7 @@ internal fun cgmStatusIconLayout(resource: Int): CgmStatusIconLayout? =
         R.drawable.ic_status_sensor_error -> CgmStatusIconLayout(RectF(20.03f, 16.49f, 45.98f, 49.51206f))
         R.drawable.ic_status_signal_loss -> CgmStatusIconLayout(RectF(15.03f, 16.5f, 47.17f, 49.52f))
         R.drawable.ic_status_no_active_sensor -> CgmStatusIconLayout(RectF(5.10f, 0f, 45.99f, 48f), viewportSide = 48f)
+        R.drawable.ic_sensor_outline -> CgmStatusIconLayout(RectF(5.91f, 2.19f, 64.09f, 67.74f), viewportSide = 70f)
         R.drawable.ic_sensorend -> CgmStatusIconLayout(RectF(5.10f, 0f, 46.07f, 48f), viewportSide = 48f)
         app.sugarlicious.uishared.R.drawable.ic_alert -> CgmStatusIconLayout(RectF(16.51f, 17.98f, 49.50f, 48.02f))
         else -> null

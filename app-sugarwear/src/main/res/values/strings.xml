@@ -44,4 +44,8 @@
     <string name="cgm_graph_quick_quiet_modes_description">Überschreibt alle Einstellungen des Warnprofils</string>
     <string name="cgm_graph_maximum_title">Diagramm-Höhe</string>
     <string name="cgm_graph_maximum_option">%1$s %2$s</string>
+    <string name="cgm_sugarstyle_mode">Sugarstyle mode</string>
+    <string name="cgm_overview_alarm_resolved">%1$s · beendet</string>
+    <string name="cgm_quiet_activate">Aktivieren</string>
+    <string name="cgm_quiet_duration_zero">0 Min.</string>
 </resources>

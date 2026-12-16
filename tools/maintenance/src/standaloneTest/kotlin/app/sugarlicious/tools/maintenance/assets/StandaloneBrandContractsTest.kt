@@ -77,6 +77,6 @@ class StandaloneBrandContractsTest {
         assertEquals(tile.child("path").getAttributeNS(ANDROID, "pathData"), collector.child("path").getAttributeNS(ANDROID, "pathData"))
         val tileScale = tile.getAttributeNS(ANDROID, "scaleY").toDouble()
         val collectorScale = collector.getAttributeNS(ANDROID, "scaleY").toDouble()
-        assertEquals(1.15, collectorScale / tileScale, 0.000001)
+        assertEquals(1.30, collectorScale / tileScale, 0.000001)
     }
 }

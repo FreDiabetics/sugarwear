@@ -56,6 +56,16 @@ class CgmAppearanceStoreTest {
         )
     }
 
+    @Test fun `graph range fills default to opaque in both appearance modes`() {
+        val store = CgmAppearanceStore(ApplicationProvider.getApplicationContext<Context>())
+        listOf(AppearanceMode.DARK, AppearanceMode.LIGHT).forEach { mode ->
+            val palette = store.load(mode)
+            assertEquals(0xFF5C5C5C.toInt(), palette.argb(CgmAppearanceRole.GRAPH_TARGET_AREA))
+            assertEquals(0xFFFFD040.toInt(), palette.argb(CgmAppearanceRole.GRAPH_HIGH_AREA))
+            assertEquals(0xFFFF5C69.toInt(), palette.argb(CgmAppearanceRole.GRAPH_LOW_AREA))
+        }
+    }
+
     @Test fun `graph period cycles and survives new store instance`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context

@@ -112,28 +112,3 @@ internal fun glucoseTileWarning(scope: ProtoLayoutScope, message: String, widthD
                 )
             }
         }.build()
-
-/** The icon center lies on the upper-right 45 degree radius, with a circular-display safe margin. */
-internal fun graphTileWarning(scope: ProtoLayoutScope, message: String, widthDp: Float, heightDp: Float): LayoutElement {
-    val radius = (minOf(widthDp, heightDp) / 2f - 28f).coerceAtLeast(0f)
-    val offset = radius * .70710677f
-    return Box
-        .Builder()
-        .setWidth(expand())
-        .setHeight(expand())
-        .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_LEFT)
-        .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_TOP)
-        .setModifiers(
-            Modifiers
-                .Builder()
-                .setPadding(
-                    Padding
-                        .Builder()
-                        .setStart(dp(widthDp / 2f + offset - 18f))
-                        .setTop(dp(heightDp / 2f - offset - 18f))
-                        .build(),
-                ).setSemantics(Semantics.Builder().setContentDescription(message).build())
-                .build(),
-        ).addContent(warningIcon(scope, 36f))
-        .build()
-}

@@ -118,12 +118,19 @@ class CgmCollectorGraphViewTest {
     }
 
     @Test
-    fun `high and low excursions leave the plot background neutral`() {
-        for (values in listOf(listOf(166.0), listOf(166.0, 171.0), listOf(68.0), listOf(68.0, 63.0))) {
-            val readings = values.mapIndexed { index, value -> reading("$index", value, now - index * 5 * 60_000L) }
-            val graph = render(readings)
-            assertEquals(background, graph.getPixel(137, 12))
-            assertEquals(background, graph.getPixel(137, 120))
+    fun `only the current excursion area receives its opaque default fill`() {
+        val palette = defaultPalette()
+        val neutral = palette.argb(CgmAppearanceRole.GRAPH_BACKGROUND)
+        val cases =
+            listOf(
+                Triple(166.0, 0xFFFFD040.toInt(), neutral),
+                Triple(68.0, neutral, 0xFFFF5C69.toInt()),
+                Triple(120.0, neutral, neutral),
+            )
+        for ((value, highFill, lowFill) in cases) {
+            val graph = render(listOf(reading("latest", value, now)), 3, now, palette)
+            assertEquals("High area at $value", highFill, graph.getPixel(137, 12))
+            assertEquals("Low area at $value", lowFill, graph.getPixel(137, 120))
         }
     }
 
@@ -209,14 +216,6 @@ class CgmCollectorGraphViewTest {
             assertEquals("Target reading must remove high-area contrast", Color.WHITE, actual)
         }
     }
-
-    private fun render(readings: List<CgmReading>): Bitmap =
-        render(
-            readings = readings,
-            graphHours = 3,
-            nowEpochMs = now,
-            palette = testPalette(),
-        )
 
     private fun render(
         readings: List<CgmReading>,

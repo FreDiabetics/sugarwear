@@ -15,14 +15,11 @@ internal data class CgmAppearanceSettingsSnapshot(
     val historicalDotOutlineEnabled: Boolean,
     val currentDotOutlineEnabled: Boolean,
     val graphHours: Int,
-    val tileGraphHours: Int,
     val inAppGraphStyle: SharedWearCgmGraphStyle,
-    val tileGraphStyle: SharedWearCgmGraphStyle,
     val load: Map<AppearanceMode, CgmAppearancePalette>,
     val trendArrowStyle: Map<AppearanceMode, TrendArrowStyle>,
     val tileTrendArrowStyle: Map<AppearanceMode, TrendArrowStyle>,
     val tileGlucosePalette: Map<AppearanceMode, CgmAppearancePalette>,
-    val tileGraphPalette: Map<AppearanceMode, CgmAppearancePalette>,
 )
 
 @dagger.hilt.android.lifecycle.HiltViewModel
@@ -44,14 +41,11 @@ internal class CgmAppearanceSettingsViewModel(
             historicalDotOutlineEnabled = store.historicalDotOutlineEnabled(),
             currentDotOutlineEnabled = store.currentDotOutlineEnabled(),
             graphHours = store.graphHours(),
-            tileGraphHours = store.tileGraphHours(),
             inAppGraphStyle = store.inAppGraphStyle(),
-            tileGraphStyle = store.tileGraphStyle(),
             load = AppearanceMode.entries.associateWith { store.load(it) },
             trendArrowStyle = AppearanceMode.entries.associateWith { store.trendArrowStyle(it) },
             tileTrendArrowStyle = AppearanceMode.entries.associateWith { store.tileTrendArrowStyle(it) },
             tileGlucosePalette = AppearanceMode.entries.associateWith { store.tileGlucosePalette(it) },
-            tileGraphPalette = AppearanceMode.entries.associateWith { store.tileGraphPalette(it) },
         )
 
     private val worker = CgmSettingsWorker(viewModelScope, read = ::snapshot)
@@ -75,11 +69,7 @@ internal class CgmAppearanceSettingsViewModel(
 
     fun graphHours(): Int = worker.snapshot().graphHours
 
-    fun tileGraphHours(): Int = worker.snapshot().tileGraphHours
-
     fun inAppGraphStyle(): SharedWearCgmGraphStyle = worker.snapshot().inAppGraphStyle
-
-    fun tileGraphStyle(): SharedWearCgmGraphStyle = worker.snapshot().tileGraphStyle
 
     fun load(mode: AppearanceMode = activeMode()): CgmAppearancePalette = worker.snapshot().load.getValue(mode)
 
@@ -88,8 +78,6 @@ internal class CgmAppearanceSettingsViewModel(
     fun tileTrendArrowStyle(mode: AppearanceMode = activeMode()): TrendArrowStyle = worker.snapshot().tileTrendArrowStyle.getValue(mode)
 
     fun tileGlucosePalette(mode: AppearanceMode = activeMode()): CgmAppearancePalette = worker.snapshot().tileGlucosePalette.getValue(mode)
-
-    fun tileGraphPalette(mode: AppearanceMode = activeMode()): CgmAppearancePalette = worker.snapshot().tileGraphPalette.getValue(mode)
 
     fun setActiveMode(mode: AppearanceMode) {
         worker.submit({ store.setActiveMode(mode) })
@@ -196,32 +184,11 @@ internal class CgmAppearanceSettingsViewModel(
         worker.submit({ store.setGraphHours(hours) })
     }
 
-    fun setTileGraphHours(hours: Int) {
-        worker.submit({ store.setTileGraphHours(hours) })
-    }
-
     fun setInAppGraphTimeAxisEnabled(value: Boolean) {
         worker.submit({ store.setInAppGraphTimeAxisEnabled(value) })
     }
 
     fun setInAppGraphBorderEnabled(value: Boolean) {
         worker.submit({ store.setInAppGraphBorderEnabled(value) })
-    }
-
-    fun saveTileGraphStyle(style: SharedWearCgmGraphStyle) {
-        val baseline = tileGraphStyle()
-        worker.submit({ store.saveTileGraphStyle(mergeCgmGraphStyleEdit(baseline, style, store.tileGraphStyle())) })
-    }
-
-    fun saveTileGraphColor(
-        role: CgmAppearanceRole,
-        argb: Int,
-        mode: AppearanceMode = activeMode(),
-    ) {
-        worker.submit({ store.saveTileGraphColor(role, argb, mode) })
-    }
-
-    fun resetTileGraph() {
-        worker.submit({ store.resetTileGraph() })
     }
 }

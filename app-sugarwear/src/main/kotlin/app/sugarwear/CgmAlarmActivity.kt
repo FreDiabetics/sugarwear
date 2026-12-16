@@ -17,6 +17,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.Trend
 import app.sugarlicious.sensor.protocol.CgmReading
 import kotlinx.coroutines.Dispatchers
@@ -36,10 +37,10 @@ internal val SugarWearAlarmInstance.isCalibrationRejectedAlarm: Boolean
 internal fun cgmAlarmHeadline(type: SugarWearAlarmType): String =
     if (type in setOf(SugarWearAlarmType.RAPID_RISE, SugarWearAlarmType.RAPID_FALL, SugarWearAlarmType.TECHNICAL_WARNING)) cgmAlarmTitle(type) else "${cgmAlarmTitle(type)} Alarm!"
 
-internal fun cgmAlarmValue(reading: CgmReading?, now: Long = System.currentTimeMillis()): String {
+internal fun cgmAlarmValue(reading: CgmReading?, now: Long = System.currentTimeMillis(), unit: GlucoseUnit = GlucoseUnit.MG_DL): String {
     if (reading == null) return "Keine aktuellen Daten"
     if (reading.status != app.sugarlicious.sensor.protocol.CgmReadingStatus.VALID || !reading.glucoseMgDl.isFinite()) return "Keine aktuellen Daten"
-    val value = "${kotlin.math.round(reading.glucoseMgDl).toInt()} mg/dL"
+    val value = cgmGlucoseWithUnit(reading.glucoseMgDl, unit)
     return if ((now - reading.timestampEpochMs) in 0 until (15 * 60_000L)) value else "Letzter Wert: $value"
 }
 
@@ -214,17 +215,6 @@ class CgmAlarmViewModel
             preferences.unregisterOnSharedPreferenceChangeListener(listener)
         }
     }
-
-internal fun cgmGlucoseNumberText(reading: CgmReading?): String =
-    reading?.let { "${kotlin.math.round(it.glucoseMgDl).toInt()} mg/dL" } ?: "---"
-
-internal fun cgmGlucoseOnlyNumberText(reading: CgmReading?): String =
-    reading?.let {
-        kotlin.math
-            .round(it.glucoseMgDl)
-            .toInt()
-            .toString()
-    } ?: "---"
 
 internal fun trendDrawableRes(trend: Trend?): Int? =
     when (trend) {

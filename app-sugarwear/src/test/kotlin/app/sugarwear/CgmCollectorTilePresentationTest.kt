@@ -1,7 +1,11 @@
 package app.sugarwear
 
+import android.graphics.Color
+import androidx.core.graphics.ColorUtils
+import app.sugarlicious.model.AppearanceMode
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.DataSourceId
+import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.SugarWearTypography
 import app.sugarlicious.model.SugarWearTypographyRole
 import app.sugarlicious.model.Trend
@@ -15,7 +19,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class CgmCollectorTilePresentationTest {
     private val now = 2_000_000L
 
@@ -35,12 +44,6 @@ class CgmCollectorTilePresentationTest {
             "Datenempfang pausiert",
             cgmWearTileWarning(state, CgmStatusPillState.PAUSED, true, bluetoothOff = true, alarm = active),
         )
-    }
-
-    @Test
-    fun `tile requests registered DeviceVendor system family with portable fallback`() {
-        assertEquals("sec", sugarWearTileFontFamily("Samsung"))
-        assertEquals("sans-serif", sugarWearTileFontFamily("Google"))
     }
 
     @Test
@@ -88,19 +91,50 @@ class CgmCollectorTilePresentationTest {
     }
 
     @Test
-    fun `only the center fill follows the active alarm color`() {
+    fun `high alarm uses black value text while low and normal keep white`() {
         val low = overviewGlucoseCircleData(reading(69.0, delta = -3.0), CgmThresholds.DEFAULT, now, alarm = SugarWearAlarmInstance(SugarWearAlarmType.LOW, SugarWearAlarmState.ACTIVE))
         val normal = overviewGlucoseCircleData(reading(123.0, now - 120_000L, delta = 5.0), CgmThresholds.DEFAULT, now)
         val high = overviewGlucoseCircleData(reading(181.0), CgmThresholds.DEFAULT, now, alarm = SugarWearAlarmInstance(SugarWearAlarmType.HIGH, SugarWearAlarmState.ACTIVE))
 
         assertEquals(CgmAppearanceRole.GLUCOSE_LOW.defaultArgb, low.fillColor)
+        assertEquals(0xFF202020.toInt(), normal.fillColor)
         assertEquals(0xFFFFFFFF.toInt(), normal.valueColor)
         assertEquals(CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb, high.fillColor)
+        assertEquals(0xFFFFFFFF.toInt(), low.valueColor)
+        assertEquals(0xFF000000.toInt(), high.valueColor)
         listOf(low, normal, high).forEach {
-            assertEquals(0xFFFFFFFF.toInt(), it.valueColor)
-            assertEquals(it.valueColor, it.ringColor)
+            val background = checkNotNull(it.fillColor)
+            val ink = overviewGlucoseInkColor(background)
+            assertTrue(ColorUtils.calculateContrast(ink, background) >= 4.5)
+            assertEquals(Color.red(ink), Color.green(ink))
+            assertEquals(Color.red(ink), Color.blue(ink))
+            assertEquals(0xFFFFFFFF.toInt(), it.ringColor)
             assertEquals("mg/dL", it.unit)
         }
+    }
+
+    @Test
+    fun `light tile background keeps the value and unit legible`() {
+        val palette = CgmAppearancePalette(emptyMap(), AppearanceMode.LIGHT)
+        val targetColor = palette.argb(CgmAppearanceRole.MENU_SURFACE)
+        val data = overviewGlucoseCircleData(reading(123.0), CgmThresholds.DEFAULT, now, targetColor = targetColor)
+        assertEquals(0xFFFFFFFF.toInt(), data.fillColor)
+        assertEquals(0xFF000000.toInt(), data.valueColor)
+        assertTrue(ColorUtils.calculateContrast(overviewGlucoseInkColor(targetColor), targetColor) >= 4.5)
+    }
+
+    @Test
+    fun `circle stays gray with both limits disabled and follows enabled limits after acknowledgment`() {
+        val high = SugarWearAlarmDefaults.defaultRule(SugarWearAlarmType.HIGH).copy(enabled = false, thresholdMgDl = 150.0)
+        val low = SugarWearAlarmDefaults.defaultRule(SugarWearAlarmType.LOW).copy(enabled = false)
+        val disabled = SugarWearAlarmSettings(rules = mapOf(high.type to high, low.type to low))
+        val enabled = disabled.copy(rules = mapOf(high.type to high.copy(enabled = true), low.type to low.copy(enabled = true)))
+        val past = SugarWearAlarmInstance(SugarWearAlarmType.HIGH, SugarWearAlarmState.ACKNOWLEDGED)
+        val thresholds = CgmThresholds.DEFAULT
+        assertEquals(CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb, overviewGlucoseCircleData(reading(197.0), thresholds, now, alarmSettings = disabled).fillColor)
+        assertEquals(CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb, overviewGlucoseCircleData(reading(65.0), thresholds, now, alarmSettings = disabled).fillColor)
+        assertEquals(CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb, overviewGlucoseCircleData(reading(197.0), thresholds, now, alarm = past, alarmSettings = enabled).fillColor)
+        assertEquals(CgmAppearanceRole.GLUCOSE_LOW.defaultArgb, overviewGlucoseCircleData(reading(65.0), thresholds, now, alarmSettings = enabled).fillColor)
     }
 
     @Test
@@ -108,10 +142,13 @@ class CgmCollectorTilePresentationTest {
         val low = overviewGlucoseCircleData(reading(40.0), CgmThresholds.DEFAULT, now)
         val high = overviewGlucoseCircleData(reading(400.0), CgmThresholds.DEFAULT, now)
         assertEquals("TIEF", low.value)
-        assertNull(low.fillColor)
+        assertEquals(CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb, low.fillColor)
         assertEquals("HOCH", high.value)
-        assertNull(high.fillColor)
-        listOf(low, high).forEach {
+        assertEquals(CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb, high.fillColor)
+        val activeHigh = overviewGlucoseCircleData(reading(400.0), CgmThresholds.DEFAULT, now, alarm = SugarWearAlarmInstance(SugarWearAlarmType.HIGH, SugarWearAlarmState.ACTIVE))
+        assertEquals(0xFF000000.toInt(), activeHigh.valueColor)
+        assertEquals(CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb, activeHigh.fillColor)
+        listOf(low, high, activeHigh).forEach {
             assertNull(it.unit)
             assertNull(it.trend)
         }
@@ -120,6 +157,20 @@ class CgmCollectorTilePresentationTest {
         val unknownTrend = overviewGlucoseCircleData(reading(123.0, trend = Trend.UNKNOWN), CgmThresholds.DEFAULT, now)
         assertEquals("123", unknownTrend.value)
         assertNull(unknownTrend.trend)
+    }
+
+    @Test
+    fun `mmol circle uses German decimal punctuation and keeps the raw boundaries`() {
+        val unit = GlucoseUnit.MMOL_L
+        val regular = overviewGlucoseCircleData(reading(210.0), CgmThresholds.DEFAULT, now, displayUnit = unit)
+        val high = overviewGlucoseCircleData(reading(400.0), CgmThresholds.DEFAULT, now, displayUnit = unit)
+        val low = overviewGlucoseCircleData(reading(40.0), CgmThresholds.DEFAULT, now, displayUnit = unit)
+        assertEquals("11,7", regular.value)
+        assertEquals("mmol/L", regular.unit)
+        assertEquals("HOCH", high.value)
+        assertEquals("TIEF", low.value)
+        assertNull(high.unit)
+        assertNull(low.unit)
     }
 
     @Test

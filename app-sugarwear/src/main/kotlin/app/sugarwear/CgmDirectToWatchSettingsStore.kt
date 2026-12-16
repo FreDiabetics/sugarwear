@@ -35,7 +35,10 @@ class CgmDirectToWatchSettingsStore(
 
     fun graphHours(): Int = preferences.getInt(KEY_HOURS, 2).takeIf { it in HOUR_OPTIONS } ?: 2
 
-    fun saveGraphHours(value: Int) = update { putInt(KEY_HOURS, value.takeIf { it in HOUR_OPTIONS } ?: 3) }
+    fun saveGraphHours(value: Int) {
+        update { putInt(KEY_HOURS, value.takeIf { it in HOUR_OPTIONS } ?: 3) }
+        CgmCollectorTileService.requestUpdate(context)
+    }
 
     fun graphMaximumMgDl(): Int = DirectToWatchPreferences.graphMaximumMgDl(context)
 
@@ -52,7 +55,11 @@ class CgmDirectToWatchSettingsStore(
 
     fun saveGlucoseUnit(value: GlucoseUnit) {
         update { putString(KEY_GLUCOSE_UNIT, value.name) }
+        SugarWearComplicationUpdates.request(context)
         CgmCollectorTileService.requestUpdate(context)
+        CgmAlarmCoordinator.pendingNotices(context).filter { it.type.usesGlucoseReading }.forEach {
+            CgmAlarmCoordinator.refreshNotification(context, it.type)
+        }
     }
 
     fun glucoseBold(): Boolean = preferences.getBoolean(KEY_GLUCOSE_BOLD, true)

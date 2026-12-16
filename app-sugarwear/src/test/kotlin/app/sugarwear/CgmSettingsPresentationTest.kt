@@ -13,6 +13,7 @@ import app.sugarlicious.model.AppearanceMode
 import app.sugarlicious.uishared.ScrollSafeSwitch
 import app.sugarlicious.uishared.WearSettingsUi
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,9 +37,8 @@ class CgmSettingsPresentationTest {
             awaitReady(activity)
             val labels = descendants(decor).filterIsInstance<TextView>()
             val headingColor = Color.rgb(183, 217, 165)
-            for (heading in listOf("Profil", "ALARME", "DARSTELLUNG", "SYSTEM")) {
-                assertEquals(headingColor, labels.single { it.text == heading }.currentTextColor)
-            }
+            assertEquals(headingColor, labels.single { it.text == "Profil" }.currentTextColor)
+            assertTrue(labels.none { it.text.toString() in setOf("ALARME", "DARSTELLUNG", "SYSTEM") })
             assertEquals(Color.WHITE, labels.single { it.text == "Alarme" }.currentTextColor)
             val active = decor.findViewWithTag<ViewGroup>("nav-profile").getChildAt(0) as ImageView
             val inactive = decor.findViewWithTag<ViewGroup>("nav-overview").getChildAt(0) as ImageView
@@ -67,6 +67,54 @@ class CgmSettingsPresentationTest {
     }
 
     @Test
+    fun `fifteenth version tap reveals and marks both Sugarstyle menus across launches`() {
+        val controller = Robolectric.buildActivity(CgmSettingsActivity::class.java).setup().visible()
+        val activity = controller.get()
+        val decor = activity.window.decorView
+        val tags = listOf("settings-category-in_app", "settings-category-tiles")
+
+        fun appearanceTitles(root: View): List<String> {
+            val group = checkNotNull(root.findViewWithTag<View>("settings-category-vigil")).parent as View
+            val titles = setOf("Diagramm-Höhe", "Einheiten", "In-App", "Tiles", "Vigil")
+            return descendants(group).filterIsInstance<TextView>().map { it.text.toString() }.filter { it in titles }.toList()
+        }
+
+        fun assertSugarstyleRows(root: View) {
+            assertEquals(listOf("Diagramm-Höhe", "Einheiten", "In-App", "Tiles", "Vigil"), appearanceTitles(root))
+            tags.forEach { tag ->
+                val row = checkNotNull(root.findViewWithTag<View>(tag))
+                assertTrue(descendants(row).filterIsInstance<TextView>().any { it.text == "Sugarstyle mode" })
+            }
+        }
+
+        try {
+            awaitReady(activity)
+            tags.forEach { assertNull(decor.findViewWithTag<View>(it)) }
+            assertEquals(listOf("Diagramm-Höhe", "Einheiten", "Vigil"), appearanceTitles(decor))
+            decor.findViewWithTag<View>("settings-category-about").performClick()
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            val version = checkNotNull(decor.findViewWithTag<View>("about-version"))
+            repeat(14) { assertTrue(version.performClick()) }
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            tags.forEach { assertNull(decor.findViewWithTag<View>(it)) }
+
+            assertTrue(version.performClick())
+            awaitReady(activity) { decor.findViewWithTag<View>(tags.first()) != null }
+            assertSugarstyleRows(decor)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+
+        val reopened = Robolectric.buildActivity(CgmSettingsActivity::class.java).setup().visible()
+        try {
+            awaitReady(reopened.get())
+            assertSugarstyleRows(reopened.get().window.decorView)
+        } finally {
+            reopened.pause().stop().destroy()
+        }
+    }
+
+    @Test
     fun `profile owns diagram height and retains the selected scale in the configured unit`() {
         val controller = Robolectric.buildActivity(CgmSettingsActivity::class.java).setup().visible()
         val activity = controller.get()
@@ -81,7 +129,7 @@ class CgmSettingsPresentationTest {
             val decor = checkNotNull(dialog.window).decorView
             descendants(decor)
                 .filterIsInstance<TextView>()
-                .single { it.text == "13.9 mmol/L" }
+                .single { it.text == "13,9 mmol/L" }
                 .performClick()
             assertEquals(250, settings.graphMaximumMgDl())
             row.performClick()
@@ -90,9 +138,36 @@ class CgmSettingsPresentationTest {
             val selected =
                 descendants(reopenedDecor)
                     .filterIsInstance<TextView>()
-                    .single { it.text == "13.9 mmol/L" }
+                    .single { it.text == "13,9 mmol/L" }
             assertTrue(selected.isSelected)
             reopened.dismiss()
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    fun `profile units use the same persistent setting as Vigil`() {
+        val controller = Robolectric.buildActivity(CgmSettingsActivity::class.java).setup().visible()
+        val activity = controller.get()
+        try {
+            awaitReady(activity)
+            activity.window.decorView
+                .findViewWithTag<View>("settings-category-units")
+                .performClick()
+            val dialog = ShadowDialog.getLatestDialog()
+            descendants(checkNotNull(dialog.window).decorView)
+                .filterIsInstance<TextView>()
+                .single { it.text == "mmol/L" }
+                .performClick()
+            val settings = CgmDirectToWatchSettingsStore(activity)
+            val mmol = app.sugarlicious.model.GlucoseUnit.MMOL_L
+            for (attempt in 0 until 200) {
+                if (settings.glucoseUnit() == mmol) break
+                shadowOf(android.os.Looper.getMainLooper()).idle()
+                Thread.sleep(5)
+            }
+            assertEquals(mmol, settings.glucoseUnit())
         } finally {
             controller.pause().stop().destroy()
         }
@@ -207,7 +282,8 @@ class CgmSettingsPresentationTest {
             val labels = descendants(controller.get().window.decorView).filterIsInstance<TextView>().toList()
             assertTrue(labels.any { it.text.toString() == "Glukosewert" })
             assertTrue(labels.any { it.text.toString() == "Trendpfeil" })
-            assertTrue(labels.any { it.text.toString() == "WearOS-Tile · Graph" })
+            assertTrue(labels.any { it.text.toString() == "Graph" })
+            assertTrue(labels.any { it.text.toString() == "Glukosekreis" })
             labels.filter { it.text.toString() in listOf("Hell", "Dunkel") }.forEach {
                 assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, it.layoutParams.height)
             }
@@ -336,7 +412,7 @@ class CgmSettingsPresentationTest {
         }
     }
 
-    private fun awaitReady(activity: android.app.Activity) {
+    private fun awaitReady(activity: android.app.Activity, condition: () -> Boolean = { true }) {
         var attempts = 0
         while (attempts++ < 200) {
             org.robolectric.Shadows
@@ -345,6 +421,7 @@ class CgmSettingsPresentationTest {
             val decor = activity.window.decorView
             decor.measure(View.MeasureSpec.makeMeasureSpec(454, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(454, View.MeasureSpec.EXACTLY))
             decor.layout(0, 0, 454, 454)
+            if (!condition()) continue
             if (descendants(decor).any { it.tag?.toString()?.startsWith("settings-element-") == true || it.tag == "settings-category-alarms" } ||
                 descendants(decor).filterIsInstance<TextView>().any { it.text.toString() == "Ruhemodi" }
             ) {

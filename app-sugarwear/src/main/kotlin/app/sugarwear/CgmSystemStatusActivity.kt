@@ -23,6 +23,7 @@ import java.util.Date
 
 @dagger.hilt.android.AndroidEntryPoint
 class CgmSystemStatusActivity : CgmSettingsHostActivity() {
+    private val directSettings by lazy { CgmDirectToWatchSettingsStore(this) }
     private val status by viewModels<CgmSystemStatusViewModel>()
     private val pairing by viewModels<SensorConnectionViewModel>()
     private val unlinkInFlight get() = pairing.state.value.unlinkInFlight
@@ -124,7 +125,7 @@ class CgmSystemStatusActivity : CgmSettingsHostActivity() {
                             addView(
                                 label(
                                     state.lastReading?.let {
-                                        "Letzter Wert ${it.glucoseMgDl.toInt()} · ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it.timestampEpochMs))}"
+                                        "Letzter Wert ${cgmGlucoseWithUnit(it.glucoseMgDl, directSettings.glucoseUnit())} · ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it.timestampEpochMs))}"
                                     } ?: "Noch kein Sensorwert",
                                     9f,
                                     palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY),
@@ -145,7 +146,7 @@ class CgmSystemStatusActivity : CgmSettingsHostActivity() {
                             addView(
                                 row(
                                     "Letzter gültiger Wert",
-                                    state.lastReading?.let { "${it.glucoseMgDl.toInt()} · ${formatTimestamp(it.timestampEpochMs)}" } ?: "—",
+                                    state.lastReading?.let { "${cgmGlucoseWithUnit(it.glucoseMgDl, directSettings.glucoseUnit())} · ${formatTimestamp(it.timestampEpochMs)}" } ?: "—",
                                     palette,
                                 ),
                             )
@@ -201,7 +202,7 @@ class CgmSystemStatusActivity : CgmSettingsHostActivity() {
                             addView(
                                 row(
                                     "Letzter Wert",
-                                    state.lastReading?.let { "${it.glucoseMgDl.toInt()} · ${formatTimestamp(it.timestampEpochMs)}" } ?: "—",
+                                    state.lastReading?.let { "${cgmGlucoseWithUnit(it.glucoseMgDl, directSettings.glucoseUnit())} · ${formatTimestamp(it.timestampEpochMs)}" } ?: "—",
                                     palette,
                                 ),
                             )
@@ -209,7 +210,7 @@ class CgmSystemStatusActivity : CgmSettingsHostActivity() {
                             addView(
                                 row(
                                     "Trendrate",
-                                    state.lastReading?.trendRateMgDlPerMinute?.let { "%.1f mg/dL/min".format(it) } ?: "—",
+                                    state.lastReading?.trendRateMgDlPerMinute?.let { "${cgmGlucoseRateNumber(it, directSettings.glucoseUnit())} ${directSettings.glucoseUnit().label}/min" } ?: "—",
                                     palette,
                                 ),
                             )

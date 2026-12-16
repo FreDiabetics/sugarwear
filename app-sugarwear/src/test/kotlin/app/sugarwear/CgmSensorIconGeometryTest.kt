@@ -45,7 +45,7 @@ class CgmSensorIconGeometryTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
-    @Test fun `technical icons share the same visible size while keeping their proportions`() {
+    @Test fun `sensor status icons share the same visible size while keeping their proportions`() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
 
         fun bounds(bitmap: android.graphics.Bitmap): RectF {
@@ -57,7 +57,17 @@ class CgmSensorIconGeometryTest {
             }
             return bounds
         }
-        for (id in listOf(R.drawable.ic_status_bluetooth, R.drawable.ic_status_paused, R.drawable.ic_status_sensor_error, R.drawable.ic_status_signal_loss)) {
+        val icons =
+            listOf(
+                R.drawable.ic_status_bluetooth,
+                R.drawable.ic_status_paused,
+                R.drawable.ic_status_sensor_error,
+                R.drawable.ic_status_signal_loss,
+                R.drawable.ic_status_no_active_sensor,
+                R.drawable.ic_sensorend,
+                R.drawable.ic_sensor_outline,
+            )
+        for (id in icons) {
             val original = context.getDrawable(id)!!
             val baseline = android.graphics.Bitmap.createBitmap(660, 660, android.graphics.Bitmap.Config.ARGB_8888)
             original.setBounds(0, 0, 660, 660)

@@ -323,6 +323,7 @@ internal class FingerstickModel(
                     }
                 }
             setStatus(if (saved == true) Status.SAVED else Status.ERROR)
+            if (saved == true) CgmCollectorTileService.requestUpdate(getApplication())
         }
     }
 
@@ -350,7 +351,10 @@ internal class FingerstickModel(
         viewModelScope.launch {
             val removed = storage { FingerstickJournal(getApplication<Application>()).use { it.delete(entry.id) } }
             mutableUiState.update { it.copy(busy = false, historyError = removed != true) }
-            if (removed == true) refreshHistory()
+            if (removed == true) {
+                CgmCollectorTileService.requestUpdate(getApplication())
+                refreshHistory()
+            }
         }
     }
 

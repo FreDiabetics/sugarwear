@@ -479,13 +479,75 @@ class CgmAlarmsTest {
     }
 
     @Test
+    fun `enabling a high alarm fires for the current high and keeps the delay for the next excursion`() {
+        val type = SugarWearAlarmType.HIGH
+        val high = reading("sensor-a", "session-a", 197.0)
+        val store = CgmSensorStateStore(context)
+        store.save(store.read().copy(lastReading = high))
+        val rule = SugarWearAlarmDefaults.defaultRule(type).copy(enabled = false, thresholdMgDl = 150.0, highDelayMinutes = 15)
+        val disabled = SugarWearAlarmSettings(rules = mapOf(type to rule))
+        val enabled = disabled.copy(rules = mapOf(type to rule.copy(enabled = true)))
+        CgmAlarmSettingsStore.write(context, disabled, NOW)
+        CgmAlarmSettingsStore.write(context, enabled, NOW)
+        val alarm = CgmAlarmCoordinator.overviewNotices(context).single { it.type == type }
+        assertEquals(SugarWearAlarmState.ACTIVE, alarm.state)
+        assertEquals(197.0, alarm.triggerGlucoseMgDl)
+        assertEquals(15, CgmAlarmSettingsStore.readActive(context, NOW).ruleFor(type).highDelayMinutes)
+        assertEquals(CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb, overviewGlucoseCircleData(high, CgmGraphColorStore(context).readThresholds(), NOW, alarm = alarm).fillColor)
+        CgmAlarmSettingsStore.write(context, enabled, NOW + 1)
+        assertEquals(cgmAlarmEpisodeKey(alarm), cgmAlarmEpisodeKey(CgmAlarmCoordinator.overviewNotices(context).single { it.type == type }))
+        CgmAlarmCoordinator.onReading(context, reading("sensor-a", "session-a", 100.0, NOW + 300_000), NOW + 300_000)
+        CgmAlarmCoordinator.onReading(context, reading("sensor-a", "session-a", 197.0, NOW + 600_000), NOW + 600_000)
+        val nextEpisode = CgmAlarmCoordinator.read(context).alarms.single { it.type == type }
+        assertEquals(SugarWearAlarmState.PENDING_DELAY, nextEpisode.state)
+    }
+
+    @Test
+    fun `enabling a low alarm ignores an old reading and fires on a fresh existing low`() {
+        val type = SugarWearAlarmType.LOW
+        val low = reading("sensor-a", "session-a", 65.0)
+        val store = CgmSensorStateStore(context)
+        store.save(store.read().copy(lastReading = low))
+        val rule = SugarWearAlarmDefaults.defaultRule(type).copy(enabled = false)
+        val disabled = SugarWearAlarmSettings(rules = mapOf(type to rule))
+        val enabled = disabled.copy(rules = mapOf(type to rule.copy(enabled = true)))
+        val later = NOW + 900_000
+        CgmAlarmSettingsStore.write(context, disabled, later)
+        CgmAlarmSettingsStore.write(context, enabled, later)
+        assertFalse(CgmAlarmCoordinator.isActive(context, type))
+        CgmAlarmSettingsStore.write(context, disabled, later)
+        store.save(store.read().copy(lastReading = reading("sensor-a", "session-a", 65.0, later)))
+        CgmAlarmSettingsStore.write(context, enabled, later)
+        assertTrue(CgmAlarmCoordinator.isActive(context, type))
+    }
+
+    @Test
     fun `unacknowledged notice survives recovery until explicitly acknowledged`() {
-        CgmAlarmCoordinator.onReading(context, reading("sensor-a", "session-a", 65.0), NOW)
-        CgmAlarmCoordinator.onReading(context, reading("sensor-a", "session-a", 120.0), NOW)
+        val low = reading("sensor-a", "session-a", 65.0)
+        val recovered = reading("sensor-a", "session-a", 92.0, NOW + 300_000L)
+        val thresholds = CgmGraphColorStore(context).readThresholds()
+        CgmAlarmCoordinator.onReading(context, low, NOW)
+        val active = CgmAlarmCoordinator.overviewNotices(context).single { it.type == SugarWearAlarmType.LOW }
+        assertEquals(SugarWearAlarmState.ACTIVE, active.state)
+        assertEquals(low.timestampEpochMs, active.measuredAtEpochMs)
+        assertEquals(CgmAppearanceRole.GLUCOSE_LOW.defaultArgb, overviewGlucoseCircleData(low, thresholds, NOW, alarm = active).fillColor)
+
+        assertEquals(CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb, overviewGlucoseCircleData(recovered, thresholds, recovered.timestampEpochMs, alarm = active).fillColor)
+        CgmAlarmCoordinator.onReading(context, recovered, recovered.timestampEpochMs)
         assertFalse(CgmAlarmCoordinator.isActive(context, SugarWearAlarmType.LOW))
         assertTrue(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.LOW))
-        CgmAlarmCoordinator.restore(context, NOW)
-        CgmAlarmCoordinator.repeatActive(context, SugarWearAlarmType.LOW, NOW + 300_000L)
+        val pastNotice = CgmAlarmCoordinator.overviewNotices(context).single { it.type == SugarWearAlarmType.LOW }
+        assertEquals(SugarWearAlarmState.RESOLVED, pastNotice.state)
+        assertEquals(cgmAlarmEpisodeKey(active), cgmAlarmEpisodeKey(pastNotice))
+        assertEquals(low.glucoseMgDl, pastNotice.triggerGlucoseMgDl)
+        val circle = overviewGlucoseCircleData(recovered, thresholds, recovered.timestampEpochMs, alarm = pastNotice)
+        assertEquals("92", circle.value)
+        assertEquals(CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb, circle.fillColor)
+
+        CgmAlarmCoordinator.onReading(context, recovered, recovered.timestampEpochMs + 1)
+        assertEquals(SugarWearAlarmState.RESOLVED, CgmAlarmCoordinator.overviewNotices(context).single { it.type == SugarWearAlarmType.LOW }.state)
+        CgmAlarmCoordinator.restore(context, recovered.timestampEpochMs + 1)
+        CgmAlarmCoordinator.repeatActive(context, SugarWearAlarmType.LOW, recovered.timestampEpochMs + 1)
         assertNull(shadowOf(notificationManager).getNotification(LOW_NOTIFICATION_ID))
         assertTrue(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.LOW))
         CgmAlarmDelivery.perform(context, SugarWearAlarmType.LOW, "ack")

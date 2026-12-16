@@ -22,6 +22,7 @@ internal object SugarWearAlarmEngine {
         settings: SugarWearAlarmSettings,
         nowEpochMs: Long = System.currentTimeMillis(),
         evaluateGlucose: Boolean = true,
+        immediateGlucoseTypes: Set<SugarWearAlarmType> = emptySet(),
     ): SugarWearAlarmEvaluationResult {
         val updated = mutableMapOf<SugarWearAlarmType, SugarWearAlarmInstance>()
         val newlyActive = mutableListOf<SugarWearAlarmType>()
@@ -30,8 +31,10 @@ internal object SugarWearAlarmEngine {
 
         SugarWearAlarmType.entries.forEach { type ->
             if (type.isSensorLifetime) return@forEach
-            val prev = previousState[type]
-            val rule = settings.ruleFor(type)
+            val immediate = type in immediateGlucoseTypes
+            val prev = previousState[type].takeUnless { immediate }
+            val configuredRule = settings.ruleFor(type)
+            val rule = if (immediate && type == SugarWearAlarmType.HIGH) configuredRule.copy(highDelayMinutes = 0) else configuredRule
             val samePendingHighReading =
                 type == SugarWearAlarmType.HIGH &&
                     rule.enabled &&
@@ -39,7 +42,7 @@ internal object SugarWearAlarmEngine {
                     prev?.state == SugarWearAlarmState.PENDING_DELAY &&
                     freshReading != null &&
                     prev.measuredAtEpochMs?.let { freshReading.timestampEpochMs <= it } == true
-            if ((!evaluateGlucose && type.usesGlucoseReading) || samePendingHighReading) {
+            if ((!evaluateGlucose && type.usesGlucoseReading && !immediate) || samePendingHighReading) {
                 prev?.let { updated[type] = it }
                 return@forEach
             }

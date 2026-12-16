@@ -50,6 +50,7 @@ import app.sugarlicious.uishared.WearSettingsUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 private const val OVERVIEW_TOP_PADDING_DP = 16
 private const val OVERVIEW_BOTTOM_PADDING_DP = 30
@@ -244,6 +245,7 @@ class CgmWatchActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        lifecycleScope.launch(Dispatchers.IO) { CgmSignalLossMonitor.refreshFromAppStart(applicationContext) }
         seenAlarmEpisodes.clear()
         CgmAlarmCoordinator.pendingNotices(this).mapTo(seenAlarmEpisodes, ::cgmAlarmEpisodeKey)
         overviewState.snapshot?.pendingAlarms?.mapTo(seenAlarmEpisodes, ::cgmAlarmEpisodeKey)
@@ -555,7 +557,7 @@ class CgmWatchActivity : ComponentActivity() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(18.dp, OVERVIEW_TOP_PADDING_DP.dp, 18.dp, OVERVIEW_BOTTOM_PADDING_DP.dp)
+                setPadding(CGM_OVERVIEW_HORIZONTAL_INSET_DP.dp, OVERVIEW_TOP_PADDING_DP.dp, CGM_OVERVIEW_HORIZONTAL_INSET_DP.dp, OVERVIEW_BOTTOM_PADDING_DP.dp)
                 setBackgroundColor(background)
             }
 
@@ -596,7 +598,7 @@ class CgmWatchActivity : ComponentActivity() {
         scrollView =
             object : CgmEdgeFadeScrollView(this@CgmWatchActivity) {
                 override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                    layoutCenteredGlucoseCircle(this, View.MeasureSpec.getSize(widthMeasureSpec), View.MeasureSpec.getSize(heightMeasureSpec))
+                    layoutOverviewHeader(this, View.MeasureSpec.getSize(widthMeasureSpec), View.MeasureSpec.getSize(heightMeasureSpec))
                     super.onMeasure(widthMeasureSpec, heightMeasureSpec)
                 }
 
@@ -677,6 +679,8 @@ class CgmWatchActivity : ComponentActivity() {
                     "Bluetooth aus"
                 } else if (alarm.type == SugarWearAlarmType.TECHNICAL_WARNING) {
                     cgmAlarmHeadline(alarm.type)
+                } else if (alarm.type.usesGlucoseReading && alarm.state == SugarWearAlarmState.RESOLVED) {
+                    getString(R.string.cgm_overview_alarm_resolved, cgmAlarmTitle(alarm.type))
                 } else {
                     null
                 },
@@ -702,7 +706,7 @@ class CgmWatchActivity : ComponentActivity() {
 
     private fun addPausedValue(tile: LinearLayout, historical: CgmReading?, palette: CgmAppearancePalette) {
         tile.addView(
-            label(historical?.let { "Letzter Messwert: ${kotlin.math.round(it.glucoseMgDl).toInt()} mg/dL" } ?: "Kein letzter Messwert verfügbar", 12f, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY)).apply {
+            label(historical?.let { "Letzter Messwert: ${cgmGlucoseWithUnit(it.glucoseMgDl, directSettings.glucoseUnit())}" } ?: "Kein letzter Messwert verfügbar", 12f, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY)).apply {
                 gravity = Gravity.CENTER
                 tag = "paused-historical-value"
             },
@@ -794,7 +798,7 @@ class CgmWatchActivity : ComponentActivity() {
             }
         }
 
-        val iconSize = CGM_NOTICE_ICON_SIZE_DP.dp
+        val iconSize = if (noActiveSensor) 48.dp else CGM_NOTICE_ICON_SIZE_DP.dp
         tile.addView(
             LinearLayout(this@CgmWatchActivity).apply {
                 orientation = LinearLayout.VERTICAL
@@ -1106,9 +1110,13 @@ class CgmWatchActivity : ComponentActivity() {
 
             if (graphHost.isEmpty()) {
                 graphHost.addView(graphHeader(palette))
-                graphHost.addView(graphTile(snapshot.graphReadings, palette), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 150.dp))
+                graphHost.addView(graphTile(snapshot.graphReadings, palette), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, CGM_OVERVIEW_GRAPH_HEIGHT_DP.dp))
             }
             updateGraphOnly(preserveScroll = false)
+            if (pairingStep == null && intent.getBooleanExtra(EXTRA_OPEN_GRAPH_SETTINGS, false)) {
+                intent.removeExtra(EXTRA_OPEN_GRAPH_SETTINGS)
+                showGraphSettings()
+            }
             if (centerAlarm && alarmCard != null) {
                 val viewport = scrollView
                 val episode = checkNotNull(alarmEpisodeToCenter)
@@ -1227,7 +1235,9 @@ class CgmWatchActivity : ComponentActivity() {
                 lowColor = palette.argb(CgmAppearanceRole.GLUCOSE_LOW),
                 highColor = palette.argb(CgmAppearanceRole.GLUCOSE_HIGH),
                 alarm = alarm,
-            )
+                displayUnit = directSettings.glucoseUnit(),
+                targetColor = palette.argb(CgmAppearanceRole.MENU_SURFACE),
+            )?.copy(valueScalePercent = appearanceStore.tileGlucoseScalePercent())
         if (renderedPairingStep == null && renderedGlucoseData == data && (data != null || glucoseHost.childCount == 1)) return
         if (glucoseHost.childCount > 1) glucoseHost.removeViewAt(1)
         renderedPairingStep = null
@@ -1243,38 +1253,55 @@ class CgmWatchActivity : ComponentActivity() {
         }
     }
 
-    private fun layoutCenteredGlucoseCircle(viewport: ScrollView, width: Int, height: Int) {
+    private fun layoutOverviewHeader(viewport: ScrollView, width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        val page = viewport.getChildAt(0)
+        val wordmark = glucoseHost.getChildAt(0)
         val graphParams = graphHost.layoutParams as LinearLayout.LayoutParams
-        val circle = glucoseHost.findViewWithTag<View>("overview-glucose-circle")
-        if (circle == null) {
+        val header = glucoseHost.getChildAt(1)
+        if (header == null || header.tag == "glucose-tile-pairing") {
+            if (wordmark.visibility != View.VISIBLE) wordmark.visibility = View.VISIBLE
+            if (page.paddingTop != OVERVIEW_TOP_PADDING_DP.dp) page.updatePadding(top = OVERVIEW_TOP_PADDING_DP.dp)
             if (graphParams.topMargin != 0) {
                 graphParams.topMargin = 0
                 graphHost.layoutParams = graphParams
             }
             return
         }
-        if (height <= 0) return
-        val page = viewport.getChildAt(0)
-        val density = resources.displayMetrics.density
-        val side = (centeredGlucoseCircleSideDp(minOf(width, height) / density) * density).toInt().coerceAtLeast(1)
-        val wordmark = glucoseHost.getChildAt(0).layoutParams as LinearLayout.LayoutParams
-        val circleTop = (height - side) / 2
-        val topInset = (circleTop - wordmark.height - wordmark.bottomMargin).coerceAtLeast(0)
+
+        val wordmarkParams = wordmark.layoutParams as LinearLayout.LayoutParams
+        val wordmarkSpace = wordmarkParams.height + wordmarkParams.bottomMargin
+        val headerParams = header.layoutParams as LinearLayout.LayoutParams
+        val headerHeight =
+            if (header.tag == "overview-glucose-circle") {
+                val density = resources.displayMetrics.density
+                val side = (centeredGlucoseCircleSideDp(minOf(width, height) / density) * density).roundToInt().coerceAtLeast(1)
+                if (headerParams.width != side || headerParams.height != side || headerParams.bottomMargin != wordmarkParams.bottomMargin) {
+                    headerParams.width = side
+                    headerParams.height = side
+                    headerParams.bottomMargin = wordmarkParams.bottomMargin
+                    header.layoutParams = headerParams
+                }
+                side
+            } else {
+                val contentWidth = (width - page.paddingLeft - page.paddingRight).coerceAtLeast(0)
+                header.measure(
+                    View.MeasureSpec.makeMeasureSpec(contentWidth, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                )
+                header.measuredHeight
+            }
+        val headerTop = ((height - headerHeight) / 2).coerceAtLeast(0)
+        val visibleWordmarkSpace = if (headerTop >= wordmarkSpace) wordmarkSpace else 0
+        val wordmarkVisibility = if (visibleWordmarkSpace > 0) View.VISIBLE else View.GONE
+        if (wordmark.visibility != wordmarkVisibility) wordmark.visibility = wordmarkVisibility
+        val topInset = headerTop - visibleWordmarkSpace
         if (page.paddingTop != topInset) page.updatePadding(top = topInset)
-        val graphTop = circleTop + side + wordmark.bottomMargin
-        val graphInset = (height - graphTop).coerceAtLeast(0)
+        val graphInset = (height - headerTop - headerHeight - headerParams.bottomMargin).coerceAtLeast(0)
         if (graphParams.topMargin != graphInset) {
             graphParams.topMargin = graphInset
             graphHost.layoutParams = graphParams
         }
-        val params = circle.layoutParams as LinearLayout.LayoutParams
-        val leadingMargin = 0
-        if (params.width == side && params.height == side && params.topMargin == leadingMargin && params.bottomMargin == wordmark.bottomMargin) return
-        params.width = side
-        params.height = side
-        params.topMargin = leadingMargin
-        params.bottomMargin = wordmark.bottomMargin
-        circle.layoutParams = params
     }
 
     private fun showQuietModeBadge(mode: SugarWearQuietMode) {
@@ -1319,7 +1346,7 @@ class CgmWatchActivity : ComponentActivity() {
             lastValidReading = persisted.lastReading?.takeIf { it.status == CgmReadingStatus.VALID && cgmReadingBelongsToSession(persisted, it) },
             transition = CgmCollectorUiTransitionStore.read(this),
             activeHistoryIdentity = null,
-            pendingAlarms = CgmAlarmCoordinator.pendingNotices(this),
+            pendingAlarms = CgmAlarmCoordinator.overviewNotices(this),
             bluetoothPermission = bluetoothPermission,
             bluetoothEnabled = bluetoothEnabled,
         )
@@ -1386,14 +1413,16 @@ class CgmWatchActivity : ComponentActivity() {
             val hours = directSettings.graphHours()
             val now = overviewState.now.takeIf { it > 0L } ?: System.currentTimeMillis()
             val latest = overviewState.snapshot?.let { latestOverviewGlucoseReading(it, now) }
-            val suffix = cgmGraphReadingSuffix(latest, now)
-            graphPeriodPill.text = getString(R.string.cgm_graph_period_hours, hours) + suffix
+            val unit = directSettings.glucoseUnit()
+            val suffix = cgmGraphReadingSuffix(latest, now, unit)
+            graphPeriodPill.text = cgmGraphHeader(this, hours, latest, now, unit)
             graphPeriodPill.contentDescription = resources.getQuantityString(R.plurals.cgm_graph_period_action, hours, hours) + suffix
             val readings = overviewState.snapshot?.graphReadings.orEmpty()
             graphView.bind(
                 readings = readings,
                 palette = palette,
                 graphHours = hours,
+                nowEpochMs = now,
                 activeHistoryIdentity = overviewState.snapshot?.activeHistoryIdentity,
             )
         }
@@ -1569,6 +1598,7 @@ class CgmWatchActivity : ComponentActivity() {
         internal const val EXTRA_SENSOR_UNLINKED = "g7.sensor_unlinked"
         internal const val EXTRA_OPEN_PAIRING = "g7.open_pairing"
         internal const val EXTRA_OPEN_ALARM_EPISODE = "g7.open_alarm_episode"
+        internal const val EXTRA_OPEN_GRAPH_SETTINGS = "g7.open_graph_settings"
         const val PERMISSION_REQUEST = 7
         const val KEY_PAIRING_STEP = "pairing_step"
         const val PAIRING_SUCCESS_DURATION_MS = CGM_PAIRING_SUCCESS_DURATION_MS

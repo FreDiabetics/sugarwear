@@ -137,17 +137,25 @@ private object CgmBootRecovery {
         }
         val exactAlarmGrant = action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
         if (exactAlarmGrant && !context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()) return
-        CgmAlarmCoordinator.restore(context)
-        // Boot removes OS alarms. Recreate the durable wake path before requesting the service:
-        // an asynchronous foreground-start timeout cannot be caught by startForegroundService.
-        CgmReconnectAlarmScheduler.ensureCollectorSchedule(context, state)
-        CgmSignalLossMonitor.scheduleFromState(context, state)
-        if (exactAlarmGrant) return
+        // Restore the durable wake path before requesting the service. A foreground-start
+        // timeout can arrive asynchronously after startForegroundService has returned.
         try {
-            CgmCollectorService.resumeEnabled(context)
+            CgmReconnectAlarmScheduler.ensureCollectorSchedule(context, state)
         } catch (error: RuntimeException) {
-            // The durable reconnect path has already been armed above.
-            android.util.Log.e("CgmBootRecovery", "Collector restart rejected; scheduled reconnect retained", error)
+            android.util.Log.e("CgmBootRecovery", "Could not restore the collector wake", error)
+        }
+        try {
+            // The alarm wake runs independently of the boot broadcast and collector startup.
+            CgmSignalLossMonitor.scheduleStartupRecovery(context)
+        } catch (error: RuntimeException) {
+            android.util.Log.e("CgmBootRecovery", "Could not schedule alarm recovery", error)
+        }
+        if (!exactAlarmGrant) {
+            try {
+                CgmCollectorService.resumeEnabled(context)
+            } catch (error: RuntimeException) {
+                android.util.Log.e("CgmBootRecovery", "Collector restart rejected", error)
+            }
         }
     }
 }

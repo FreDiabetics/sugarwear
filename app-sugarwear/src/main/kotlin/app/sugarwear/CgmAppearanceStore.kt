@@ -87,9 +87,9 @@ enum class CgmAppearanceRole(
         0xFF202020.toInt(),
         0xFFFFFFFF.toInt(),
     ),
-    GRAPH_TARGET_AREA("graph_target_area", AppearanceTerminology.GRAPH_TARGET_AREA, CgmAppearanceSection.GRAPH, 0x665C5C5C),
-    GRAPH_HIGH_AREA("graph_high_area", AppearanceTerminology.GRAPH_HIGH_AREA, CgmAppearanceSection.GRAPH, 0x45FFD040),
-    GRAPH_LOW_AREA("graph_low_area", AppearanceTerminology.GRAPH_LOW_AREA, CgmAppearanceSection.GRAPH, 0x45FF5C69),
+    GRAPH_TARGET_AREA("graph_target_area", AppearanceTerminology.GRAPH_TARGET_AREA, CgmAppearanceSection.GRAPH, 0xFF5C5C5C.toInt()),
+    GRAPH_HIGH_AREA("graph_high_area", AppearanceTerminology.GRAPH_HIGH_AREA, CgmAppearanceSection.GRAPH, 0xFFFFD040.toInt()),
+    GRAPH_LOW_AREA("graph_low_area", AppearanceTerminology.GRAPH_LOW_AREA, CgmAppearanceSection.GRAPH, 0xFFFF5C69.toInt()),
     GRAPH_HIGH_LINE("graph_high_line", AppearanceTerminology.GRAPH_HIGH_LINE, CgmAppearanceSection.GRAPH, 0xFFFFD040.toInt()),
     GRAPH_LOW_LINE("graph_low_line", AppearanceTerminology.GRAPH_LOW_LINE, CgmAppearanceSection.GRAPH, 0xFFFF5C69.toInt()),
     GRAPH_DOT_HIGH("graph_dot_high", AppearanceTerminology.GRAPH_DOT_HIGH, CgmAppearanceSection.GRAPH, 0xFFFFD040.toInt()),
@@ -376,7 +376,7 @@ class CgmAppearanceStore(
     fun inAppGraphStyle(): SharedWearCgmGraphStyle =
         DirectToWatchGraphDefaults.style().copy(
             scaleEndpointsEnabled = true,
-            rangeBackgroundEnabled = false,
+            rangeBackgroundEnabled = true,
             timeAxisBottomInsetDp = 3f,
             historicalDotOutlineEnabled = historicalDotOutlineEnabled(),
             currentDotOutlineEnabled = true,

@@ -4,6 +4,10 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.text.Layout
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -130,14 +134,17 @@ internal class CgmAlarmFullBleedView(
         when (artwork) {
             CgmAlarmArtwork.HIGH, CgmAlarmArtwork.LOW, CgmAlarmArtwork.LOW_SOON, CgmAlarmArtwork.RAPID_RISE, CgmAlarmArtwork.RAPID_FALL -> {
                 val rapid = artwork == CgmAlarmArtwork.RAPID_RISE || artwork == CgmAlarmArtwork.RAPID_FALL
-                val valueText =
-                    if (frozenGlucoseMgDl != null && frozenGlucoseMgDl.isFinite()) {
-                        kotlin.math
-                            .round(frozenGlucoseMgDl)
-                            .toInt()
-                            .toString()
+                val unit = CgmDirectToWatchSettingsStore(context).glucoseUnit()
+                val glucose = frozenGlucoseMgDl?.takeIf(Double::isFinite) ?: reading?.glucoseMgDl?.takeIf(Double::isFinite)
+                val valueText = glucose?.let { cgmGlucoseNumber(it, unit) } ?: "---"
+                val fractionStart = valueText.indexOf(',') + 1
+                val valueLabel =
+                    if (fractionStart in 1 until valueText.length) {
+                        SpannableString(valueText).apply {
+                            setSpan(RelativeSizeSpan(CGM_GLUCOSE_FRACTION_TEXT_SCALE), fractionStart, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        }
                     } else {
-                        cgmGlucoseOnlyNumberText(reading)
+                        valueText
                     }
                 val triggerTrend = if (frozenGlucoseMgDl != null) frozenTrend else reading?.trend
                 val arrowTrend =
@@ -172,7 +179,7 @@ internal class CgmAlarmFullBleedView(
                 val rowArrowWidth = if (rapid) rapidArrowSize * 2f + rapidGap else rapidArrowSize * arrowAspect
                 val rapidRowStart = (CgmAlarmDesignTokens.SIZE - rapidNumberWidth - rapidGap - rowArrowWidth) / 2f
                 text(
-                    valueText,
+                    valueLabel,
                     if (dynamicRow && hasTrend) {
                         rapidRowStart
                     } else if (hasTrend) {
@@ -221,7 +228,7 @@ internal class CgmAlarmFullBleedView(
                         )
                     }
                 }
-                text("mg/dL", 100f, 284.8f, 250f, 36f, CgmAlarmDesignTokens.SECONDARY, false)
+                text(unit.label, 100f, 284.8f, 250f, 36f, CgmAlarmDesignTokens.SECONDARY, false)
                 val title =
                     when (artwork) {
                         CgmAlarmArtwork.HIGH -> "Hoch"
@@ -230,7 +237,9 @@ internal class CgmAlarmFullBleedView(
                         CgmAlarmArtwork.RAPID_FALL -> "Schnell fallend"
                         else -> "Bald Tief"
                     }
-                if (longTitle) {
+                if (titleOverride != null) {
+                    text(titleOverride, 35f, 369.4f, 380f, 38f, CgmAlarmDesignTokens.SECONDARY, true)
+                } else if (longTitle) {
                     text(title, 70f, 369.4f, 310f, 50f, glucoseColor, true)
                 } else {
                     text(title, 35f, 369.4f, 380f, 64f, glucoseColor, true)
@@ -299,7 +308,7 @@ internal class CgmAlarmFullBleedView(
 
     private fun description(lines: List<String>, firstBaseline: Float) = lines.forEachIndexed { i, line -> text(line, 40f, firstBaseline + i * 40f, 370f, 34f, CgmAlarmDesignTokens.SECONDARY, false) }
 
-    private fun text(value: String, x: Float, baseline: Float, width: Float, size: Float, color: Int, bold: Boolean) {
+    private fun text(value: CharSequence, x: Float, baseline: Float, width: Float, size: Float, color: Int, bold: Boolean) {
         val view =
             TextView(context).apply {
                 text = value
@@ -331,7 +340,12 @@ internal class CgmAlarmFullBleedView(
                 val size = it.textSize * scale * resources.configuration.fontScale
                 it.child.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
                 // Honor system scaling while keeping a single-line reference inside its container.
-                val measured = it.child.paint.measureText(it.child.text.toString())
+                val measured =
+                    if (it.child.text is Spanned) {
+                        Layout.getDesiredWidth(it.child.text, it.child.paint)
+                    } else {
+                        it.child.paint.measureText(it.child.text.toString())
+                    }
                 // Layout uses integer pixels; reserve two pixels so rounding cannot wrap the final glyph.
                 val available = ((it.w * scale).roundToInt() - 2).coerceAtLeast(1)
                 if (measured > available) it.child.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * available / measured)

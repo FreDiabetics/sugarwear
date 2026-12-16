@@ -5,6 +5,7 @@ internal sealed interface CgmAlarmSettingsEdit {
     data class SetQuietMode(
         val mode: SugarWearQuietMode,
         val enabled: Boolean,
+        val duration: SugarWearQuietDuration = SugarWearQuietDuration.HALF_HOUR,
     ) : CgmAlarmSettingsEdit
 
     data class QuietModeDuration(
@@ -105,7 +106,7 @@ internal fun applyCgmAlarmSettingsEdit(
             )
         is CgmAlarmSettingsEdit.SetQuietMode ->
             when {
-                edit.enabled -> current.withQuietMode(edit.mode, SugarWearQuietDuration.HALF_HOUR, now)
+                edit.enabled -> current.withQuietMode(edit.mode, edit.duration, now)
                 current.quietModeAt(now) == edit.mode -> current.withQuietMode(null, SugarWearQuietDuration.UNTIL_DISABLED, now)
                 else -> current.expireQuietMode(now)
             }

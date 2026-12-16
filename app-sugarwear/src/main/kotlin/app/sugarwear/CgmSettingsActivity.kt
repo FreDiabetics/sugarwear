@@ -1,6 +1,7 @@
 package app.sugarwear
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -13,25 +14,38 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.viewModels
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
+import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.uishared.AppReleaseInfo
 import app.sugarlicious.uishared.WearCgmGraphScale
 import app.sugarlicious.uishared.WearSettingsUi
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 import javax.inject.Inject
 
 /** The profile is the in-app navigation home, not a second set of settings. */
 internal enum class CgmSettingsSection(
     val title: String,
     val summary: String,
+    val requiresSugarstyleMode: Boolean = false,
 ) {
     ALARMS("Alarme", "Glukosealarme, Ruhemodi und Wiederholung"),
-    IN_APP("In-App", "Glukose, Trend, Graph und Darstellung"),
-    TILES("Tiles", "Glukose- und Graph-Tiles"),
+    UNITS("Einheiten", "Glukoseeinheit"),
+    IN_APP("In-App", "Glukose, Trend, Graph und Darstellung", requiresSugarstyleMode = true),
+    TILES("Tiles", "Glukose- und Graph-Tiles", requiresSugarstyleMode = true),
     VIGIL("Vigil", "Watchface und dessen Unterkategorien"),
     PERMISSIONS("Berechtigungen", "Bluetooth, Benachrichtigungen und Systemzugriff"),
     ABOUT("Über", "SugarWear"),
 }
+
+internal data class CgmProfileAppearance(
+    val palette: CgmAppearancePalette,
+    val sugarstyleModeEnabled: Boolean,
+)
 
 @HiltViewModel
 internal class CgmProfileAppearanceViewModel
@@ -39,10 +53,35 @@ internal class CgmProfileAppearanceViewModel
     constructor(
         app: Application,
     ) : ViewModel() {
-        private val worker = CgmSettingsWorker(viewModelScope, read = { CgmAppearanceStore(app).load() })
+        private val preferences by lazy { app.getSharedPreferences("sugarstyle", Context.MODE_PRIVATE) }
+        private val worker =
+            CgmSettingsWorker(viewModelScope) {
+                CgmProfileAppearance(CgmAppearanceStore(app).load(), preferences.getBoolean(SUGARSTYLE_MODE_ENABLED, false))
+            }
         val state = worker.state
+        private var versionTaps = 0
 
         fun refresh() = worker.refresh()
+
+        fun tapVersion() {
+            if (state.value.snapshot?.sugarstyleModeEnabled != false || versionTaps == SUGARSTYLE_UNLOCK_TAPS) return
+            versionTaps++
+            if (versionTaps == SUGARSTYLE_UNLOCK_TAPS) {
+                worker.submit(
+                    action = {
+                        if (!preferences.edit().putBoolean(SUGARSTYLE_MODE_ENABLED, true).commit()) {
+                            throw IOException("Could not save Sugarstyle mode")
+                        }
+                    },
+                    failed = { versionTaps = 0 },
+                )
+            }
+        }
+
+        private companion object {
+            const val SUGARSTYLE_MODE_ENABLED = "enabled"
+            const val SUGARSTYLE_UNLOCK_TAPS = 15
+        }
     }
 
 @dagger.hilt.android.AndroidEntryPoint
@@ -52,18 +91,19 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
     private val navigation by viewModels<CgmSettingsNavigationViewModel>()
     private val aboutExpanded get() = navigation.state.value.aboutExpanded
     private var scrollView: ScrollView? = null
-    private var renderedState: Pair<CgmAppearancePalette, Boolean>? = null
+    private var renderedState: Triple<CgmProfileAppearance, Boolean, GlucoseUnit>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         bindSettingsState(navigation.state, render = ::render)
-        bindSettingsState(appearance.state, { old, new -> old.snapshot != new.snapshot || old.error != new.error }, waitForIdleBeforeClosing = false, render = ::render)
+        bindSettingsState(appearance.state, { old, new -> old.snapshot != new.snapshot || old.error != new.error }, render = ::render)
         render()
     }
 
     override fun onResume() {
         super.onResume()
         appearance.refresh()
+        render()
     }
 
     private fun render() {
@@ -72,8 +112,10 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
             renderedState = null
             return
         }
-        val palette = checkNotNull(state.snapshot)
-        val presentation = palette to aboutExpanded
+        val snapshot = checkNotNull(state.snapshot)
+        val palette = snapshot.palette
+        val unit = directSettings.glucoseUnit()
+        val presentation = Triple(snapshot, aboutExpanded, unit)
         if (renderedState == presentation) return
         renderedState = presentation
         val background = palette.settingsArgb(CgmAppearanceRole.MENU_BACKGROUND)
@@ -91,41 +133,45 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
 
         val groups =
             listOf(
-                "ALARME" to listOf(CgmSettingsSection.ALARMS),
-                "DARSTELLUNG" to listOf(CgmSettingsSection.IN_APP, CgmSettingsSection.TILES, CgmSettingsSection.VIGIL),
-                "SYSTEM" to listOf(CgmSettingsSection.PERMISSIONS, CgmSettingsSection.ABOUT),
+                listOf(CgmSettingsSection.ALARMS),
+                listOf(CgmSettingsSection.UNITS, CgmSettingsSection.IN_APP, CgmSettingsSection.TILES, CgmSettingsSection.VIGIL),
+                listOf(CgmSettingsSection.PERMISSIONS, CgmSettingsSection.ABOUT),
             )
-        groups.forEach { (title, sections) ->
-            root.addView(
-                text(title, 9f, palette.settingsHeadingArgb, true),
-                cardParams(13),
-            )
+        groups.forEach { sections ->
             val rows =
-                sections.map { section ->
-                    app.sugarlicious.uishared.WearSettingsUi
-                        .navigationRow(
-                            this,
-                            section.title,
-                            null,
-                            palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
-                            palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY),
-                        ) {
-                            if (section == CgmSettingsSection.ABOUT) {
-                                navigation.toggleAbout()
-                            } else {
-                                openSection(section)
+                sections
+                    .filter { snapshot.sugarstyleModeEnabled || !it.requiresSugarstyleMode }
+                    .map { section ->
+                        WearSettingsUi
+                            .navigationRow(
+                                this,
+                                section.title,
+                                when {
+                                    section.requiresSugarstyleMode -> getString(R.string.cgm_sugarstyle_mode)
+                                    section == CgmSettingsSection.UNITS -> unit.label
+                                    else -> null
+                                },
+                                palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
+                                palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY),
+                            ) {
+                                when (section) {
+                                    CgmSettingsSection.ABOUT -> navigation.toggleAbout()
+                                    CgmSettingsSection.UNITS -> showUnits(palette)
+                                    else -> openSection(section)
+                                }
+                            }.apply {
+                                tag = "settings-category-" + section.name.lowercase()
                             }
-                        }.apply {
-                            tag = "settings-category-" + section.name.lowercase()
-                        }
-                } + if (CgmSettingsSection.IN_APP in sections) listOf(diagramHeightRow(palette)) else emptyList()
+                    }
+            val groupRows = if (CgmSettingsSection.UNITS in sections) listOf(diagramHeightRow(palette)) + rows else rows
+            groupRows.forEach { row -> row.setPaddingRelative(row.paddingStart, 8.dp, row.paddingEnd, 8.dp) }
             root.addView(
-                app.sugarlicious.uishared.WearSettingsUi.navigationGroup(
+                WearSettingsUi.navigationGroup(
                     this,
-                    rows,
+                    groupRows,
                     palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE),
                 ),
-                cardParams(5),
+                cardParams(4),
             )
         }
         if (aboutExpanded) {
@@ -158,6 +204,10 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
                         ).apply {
                             tag = "about-version"
                             gravity = Gravity.CENTER
+                            if (!snapshot.sugarstyleModeEnabled) {
+                                setOnClickListener { appearance.tapVersion() }
+                                isFocusable = true
+                            }
                         },
                         cardParams(10),
                     )
@@ -166,7 +216,7 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
                         addView(text(changes.joinToString("\n", prefix = "Neu\n") { "• $it" }, 9f, secondary), cardParams(12))
                     }
                 },
-                cardParams(6),
+                cardParams(4),
             )
         }
         scrollView =
@@ -224,12 +274,35 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
                         .putExtra(CgmAppearanceActivity.EXTRA_SCOPE, CgmAppearanceActivity.SCOPE_TILES)
                 CgmSettingsSection.VIGIL -> Intent(this, CgmDirectToWatchSettingsActivity::class.java)
                 CgmSettingsSection.PERMISSIONS -> Intent(this, CgmPermissionsActivity::class.java)
-                CgmSettingsSection.ABOUT -> return
+                CgmSettingsSection.ABOUT, CgmSettingsSection.UNITS -> return
             }
         startActivity(intent)
     }
 
-    private fun text(value: String, size: Float, color: Int, bold: Boolean = false): TextView =
+    private fun showUnits(palette: CgmAppearancePalette) {
+        val selected = directSettings.glucoseUnit()
+        val options = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val dialog = showCgmSettingsDialog(CgmSettingsSection.UNITS.title, options)
+        val accent = palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY)
+        val surface = palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)
+        val primary = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)
+        GlucoseUnit.entries.forEach { unit ->
+            options.addView(
+                WearSettingsUi
+                    .choice(this, unit.label, unit == selected, accent, surface) {
+                        if (unit != selected) {
+                            lifecycleScope.launch {
+                                withContext(Dispatchers.IO) { directSettings.saveGlucoseUnit(unit) }
+                                render()
+                            }
+                        }
+                        dialog.dismiss()
+                    }.apply { setTextColor(primary) },
+            )
+        }
+    }
+
+    private fun text(value: String, size: Float, color: Int): TextView =
         TextView(this).apply {
             text = value
             includeFontPadding = false
@@ -238,7 +311,7 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
                     .textSize(size)
             setTextColor(color)
             app.sugarlicious.uishared.SystemTypography
-                .apply(this, bold)
+                .apply(this, false)
         }
 
     private fun fullWidth() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)

@@ -10,9 +10,7 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewOutlineProvider
-import app.sugarlicious.model.CgmGraphSensorIdentity
 import app.sugarlicious.model.CgmThresholds
-import app.sugarlicious.model.DataSourceId
 import app.sugarlicious.model.GraphTimeWindow
 import app.sugarlicious.model.RelativeGraphTimeAxis
 import app.sugarlicious.sensor.protocol.CgmReading
@@ -54,12 +52,7 @@ internal class CgmCollectorGraphView
             }
 
         fun setFingersticks(entries: List<FingerstickEntry>) {
-            bloodGlucoseMarkers =
-                entries.mapNotNull { entry ->
-                    val value = entry.value.toDoubleOrNull() ?: return@mapNotNull null
-                    val valueMgDl = if (entry.unit.equals("mmol/l", ignoreCase = true)) value * 18.0 else value
-                    GraphBloodGlucoseMarker(entry.measuredAt, valueMgDl)
-                }
+            bloodGlucoseMarkers = cgmGraphFingerstickMarkers(entries)
             boundInput = boundInput?.copy(bloodGlucoseMarkers = bloodGlucoseMarkers)
             invalidate()
         }
@@ -117,25 +110,8 @@ internal class CgmCollectorGraphView
             historical: Boolean = false,
         ) {
             val now = nowEpochMs ?: System.currentTimeMillis()
-            val alarms = CgmAlarmSettingsStore.readActive(context, now)
-            val defaults = CgmThresholds.DEFAULT
-            val low = alarms.ruleFor(SugarWearAlarmType.LOW).thresholdMgDl
-            val high = alarms.ruleFor(SugarWearAlarmType.HIGH).thresholdMgDl
-            val guides =
-                defaults
-                    .copy(
-                        lowMgDl = low,
-                        highMgDl = high,
-                        veryLowMgDl = minOf(defaults.veryLowMgDl, low - 1),
-                        veryHighMgDl = maxOf(defaults.veryHighMgDl, high + 1),
-                    ).takeIf { it.isValid } ?: defaults
             val cornerRadiusDp = directSettings.graphStyle().cornerRadiusDp
-            val latestLive =
-                readings
-                    .asSequence()
-                    .filter { it.origin == app.sugarlicious.sensor.protocol.CgmReadingOrigin.LIVE }
-                    .maxByOrNull { it.receivedAtEpochMs }
-            outlineReading = latestLive.takeUnless { historical }
+            outlineReading = cgmGraphLatestLive(readings).takeUnless { historical }
             val graphStyle = appearanceStore.inAppGraphStyle()
             val hideCurrentOutline = calibrationState.hideOutline(outlineReading)
             val input =
@@ -146,13 +122,10 @@ internal class CgmCollectorGraphView
                     graphHours,
                     now,
                     styleOverride = graphStyle.copy(suppressCurrentDotOutline = hideCurrentOutline),
-                    activeIdentity = activeHistoryIdentity?.let { CgmGraphSensorIdentity(DataSourceId.DEXCOM_G7_WATCH, it.first, it.second) },
-                ).copy(
-                    compactLowRange = true,
-                    guideThresholds = guides,
+                    activeIdentity = cgmGraphHistoryIdentity(activeHistoryIdentity),
+                    guideThresholds = cgmGraphAlarmGuides(CgmAlarmSettingsStore.readActive(context, now)),
                     bloodGlucoseMarkers = bloodGlucoseMarkers,
-                    absoluteTimeAxis = historical,
-                    bloodGlucoseMarkerCornerRadiusDp = cornerRadiusDp,
+                    historical = historical,
                 )
             val radius = cornerRadiusDp * density
             if (radius != outlineRadiusPx) {

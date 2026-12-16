@@ -154,14 +154,7 @@ internal class AndroidCgmOverviewRepository(
                 val (graphReadings, latestValidFromDb) =
                     CgmReadingDatabase(app).use { database ->
                         val graph = database.getGraphHistory(nowAnchor)
-                        val valid =
-                            persisted.sensor?.let { sensor ->
-                                database.getLatestValidBefore(
-                                    sensor.sensorId,
-                                    sensor.sessionId ?: persisted.lastReading?.sessionId ?: sensor.sensorId,
-                                    nowAnchor + 1L,
-                                )
-                            }
+                        val valid = database.latestOverviewReading(persisted, nowAnchor)
                         graph to valid
                     }
                 CgmOverviewSnapshot(
@@ -172,7 +165,7 @@ internal class AndroidCgmOverviewRepository(
                     lastValidReading = latestValidFromDb ?: persisted.lastReading?.takeIf { it.status == CgmReadingStatus.VALID && cgmReadingBelongsToSession(persisted, it) },
                     transition = CgmCollectorUiTransitionStore.read(app),
                     activeHistoryIdentity = persisted.sensor?.let { CgmHistoryIdentityStore(app).canonical(it.sensorId, it.sessionId ?: it.sensorId) },
-                    pendingAlarms = CgmAlarmCoordinator.pendingNotices(app),
+                    pendingAlarms = CgmAlarmCoordinator.overviewNotices(app),
                     bluetoothPermission = bluetoothPermission,
                     bluetoothEnabled = bluetoothEnabled,
                     alarmSettings = CgmAlarmSettingsStore.read(app, nowAnchor),

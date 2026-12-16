@@ -2,13 +2,17 @@ package app.sugarwear
 
 import android.content.Context
 import app.sugarlicious.model.CanonicalCgmHistory
+import app.sugarlicious.model.CgmGraphSensorIdentity
 import app.sugarlicious.model.CgmQuality
+import app.sugarlicious.model.CgmThresholds
+import app.sugarlicious.model.DataSourceId
 import app.sugarlicious.model.GlucoseSample
 import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.TherapyDisplayFormatter
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingOrigin
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
+import app.sugarlicious.uishared.GraphBloodGlucoseMarker
 import app.sugarlicious.uishared.SharedWearCgmGraphInput
 import app.sugarlicious.uishared.SharedWearCgmGraphPalette
 import app.sugarlicious.uishared.SharedWearCgmGraphStyle
@@ -22,11 +26,48 @@ internal object CgmGraphOverlayStyle {
     const val MIN_HEIGHT_DP = 36
 }
 
+internal const val CGM_OVERVIEW_GRAPH_HEIGHT_DP = 150
+internal const val CGM_OVERVIEW_HORIZONTAL_INSET_DP = 18
+
+internal fun cgmGraphAlarmGuides(alarms: SugarWearAlarmSettings): CgmThresholds {
+    val defaults = CgmThresholds.DEFAULT
+    val low = alarms.ruleFor(SugarWearAlarmType.LOW).thresholdMgDl
+    val high = alarms.ruleFor(SugarWearAlarmType.HIGH).thresholdMgDl
+    return defaults
+        .copy(
+            lowMgDl = low,
+            highMgDl = high,
+            veryLowMgDl = minOf(defaults.veryLowMgDl, low - 1),
+            veryHighMgDl = maxOf(defaults.veryHighMgDl, high + 1),
+        ).takeIf(CgmThresholds::isValid) ?: defaults
+}
+
+internal fun cgmGraphLatestLive(readings: List<CgmReading>): CgmReading? =
+    readings.asSequence().filter { it.origin == CgmReadingOrigin.LIVE }.maxByOrNull { it.receivedAtEpochMs }
+
+internal fun cgmGraphFingerstickMarkers(entries: List<FingerstickEntry>): List<GraphBloodGlucoseMarker> =
+    entries.mapNotNull { entry ->
+        val value = entry.value.toDoubleOrNull() ?: return@mapNotNull null
+        val valueMgDl = if (entry.unit.equals("mmol/l", ignoreCase = true)) value * 18.0 else value
+        GraphBloodGlucoseMarker(entry.measuredAt, valueMgDl)
+    }
+
+internal fun cgmGraphHistoryIdentity(identity: Pair<String, String>?): CgmGraphSensorIdentity? =
+    identity?.let { CgmGraphSensorIdentity(DataSourceId.DEXCOM_G7_WATCH, it.first, it.second) }
+
+internal fun cgmGraphHeader(
+    context: Context,
+    graphHours: Int,
+    latest: CgmReading?,
+    now: Long,
+    unit: GlucoseUnit = GlucoseUnit.MG_DL,
+): String = context.getString(R.string.cgm_graph_period_hours, graphHours) + cgmGraphReadingSuffix(latest, now, unit)
+
 internal fun cgmGraphGlucoseLabel(context: Context, valueMgDl: Int, unit: GlucoseUnit): String =
     context.getString(
         R.string.cgm_graph_maximum_option,
-        TherapyDisplayFormatter.glucose(valueMgDl.toDouble(), unit),
-        if (unit == GlucoseUnit.MMOL_L) "mmol/L" else "mg/dL",
+        cgmGlucoseNumber(valueMgDl.toDouble(), unit),
+        unit.label,
     )
 
 /** Shared SugarWear adapter. Both the in-app Canvas and Graph Tile use this exact input. */
@@ -44,6 +85,9 @@ internal fun cgmSharedGraphInput(
     maximumMgDl: Int = settings.graphMaximumMgDl(),
     displayUnit: app.sugarlicious.model.GlucoseUnit = settings.glucoseUnit(),
     thresholds: app.sugarlicious.model.CgmThresholds = settings.thresholds(),
+    guideThresholds: CgmThresholds = thresholds,
+    bloodGlucoseMarkers: List<GraphBloodGlucoseMarker> = emptyList(),
+    historical: Boolean = false,
 ): SharedWearCgmGraphInput {
     val colors =
         settings.graphColors().copy(
@@ -108,16 +152,22 @@ internal fun cgmSharedGraphInput(
             ),
         maximumMgDl = maximumMgDl,
         displayUnit = displayUnit,
+        decimalSeparator = ',',
         emptyLabel = emptyLabel,
         topLeftLabel = topLeftLabel,
         outsideClipColor = outsideClipColor ?: colors.graphBackground,
+        compactLowRange = true,
+        guideThresholds = guideThresholds,
+        bloodGlucoseMarkers = bloodGlucoseMarkers,
+        absoluteTimeAxis = historical,
+        bloodGlucoseMarkerCornerRadiusDp = settings.graphStyle().cornerRadiusDp,
     )
 }
 
-internal fun cgmGraphReadingSuffix(reading: CgmReading?, now: Long): String {
+internal fun cgmGraphReadingSuffix(reading: CgmReading?, now: Long, unit: GlucoseUnit): String {
     if (reading == null || reading.status != CgmReadingStatus.VALID || reading.displayOnly || reading.timestampEpochMs > now) return ""
     val age = TherapyDisplayFormatter.ageMinutes(reading.timestampEpochMs, now)
-    val delta = TherapyDisplayFormatter.signedDelta(reading.deltaMgDl?.takeIf(Double::isFinite), GlucoseUnit.MG_DL)
+    val delta = TherapyDisplayFormatter.signedDelta(reading.deltaMgDl?.takeIf(Double::isFinite), unit).replace('.', ',')
     return listOf(age, delta).filter(String::isNotBlank).joinToString(separator = " · ", prefix = " · ")
 }
 

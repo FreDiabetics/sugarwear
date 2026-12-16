@@ -18,6 +18,7 @@ import app.sugarlicious.model.CgmQuality
 import app.sugarlicious.model.ComplicationPresentationFormatter
 import app.sugarlicious.model.Freshness
 import app.sugarlicious.model.FreshnessPolicy
+import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.TherapyDisplayFormatter
 import app.sugarlicious.model.TherapyDisplayState
 import app.sugarlicious.sensor.protocol.CgmReconnectScheduler
@@ -122,23 +123,30 @@ internal fun cgmDeltaForState(context: Context, state: TherapyDisplayState?, now
     if (reading == null || reading.measuredAtEpochMs !in 1..nowMs || !TherapyDisplayFormatter.isGlucoseDisplayable(state, nowMs)) {
         return cgmDeltaProgress(context, null)
     }
-    return cgmDeltaProgress(context, reading.deltaMgDl, TherapyDisplayFormatter.freshness(state, nowMs))
+    return cgmDeltaProgress(context, reading.deltaMgDl, TherapyDisplayFormatter.freshness(state, nowMs), reading.displayUnit)
 }
 
 internal fun cgmDeltaProgress(
     context: Context,
     deltaMgDl: Double?,
     freshness: Freshness = Freshness.CURRENT,
+    unit: GlucoseUnit = GlucoseUnit.MG_DL,
 ): ComplicationData {
-    val rounded = deltaMgDl?.takeIf { it.isFinite() && freshness != Freshness.SIGNAL_LOSS }?.roundToInt()
-    val signed = rounded?.let { if (it > 0) "+$it" else it.toString() }
+    val delta = deltaMgDl?.takeIf { it.isFinite() && freshness != Freshness.SIGNAL_LOSS }
+    val rounded = delta?.roundToInt()
+    val signed =
+        if (unit == GlucoseUnit.MMOL_L) {
+            delta?.let { TherapyDisplayFormatter.signedDelta(it, unit).replace('.', ',') }
+        } else {
+            rounded?.let { if (it > 0) "+$it" else it.toString() }
+        }
     val text = ComplicationPresentationFormatter.deltaText(signed, freshness)
     val status = TherapyDisplayFormatter.freshnessLabel(freshness)
     val description =
         when {
             freshness == Freshness.SIGNAL_LOSS -> text
             signed == null -> "Glukose-Delta nicht verfügbar"
-            else -> "Glukose-Delta $signed mg/dL – $status"
+            else -> "Glukose-Delta $signed ${if (unit == GlucoseUnit.MMOL_L) "mmol/L" else "mg/dL"} – $status"
         }
     return RangedValueComplicationData
         .Builder(

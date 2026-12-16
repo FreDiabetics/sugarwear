@@ -11,12 +11,14 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.viewModels
+import app.sugarlicious.model.GlucoseUnit
 import java.util.Locale
 
 @dagger.hilt.android.AndroidEntryPoint
 class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
     private lateinit var root: LinearLayout
     private lateinit var scrollView: ScrollView
+    private val directSettings by lazy { CgmDirectToWatchSettingsStore(this) }
     private val access by viewModels<CgmSettingsAccessViewModel>()
     private var selectedAlarm: SugarWearAlarmType?
         get() = access.navigation.value.selectedAlarm
@@ -149,7 +151,7 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                         val rule = settings.ruleFor(type)
                         val statusText =
                             if (type == SugarWearAlarmType.URGENT_LOW) {
-                                "55 mg/dL (Aktiv)"
+                                "${cgmGlucoseWithUnit(55.0, directSettings.glucoseUnit())} (Aktiv)"
                             } else if (rule.enabled) {
                                 "Aktiv"
                             } else {
@@ -257,19 +259,19 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                 SugarWearAlarmType.SENSOR_END_24H, SugarWearAlarmType.SENSOR_GRACE_START ->
                     addView(label(requireNotNull(type.lifetimeDescription), 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
                 SugarWearAlarmType.URGENT_LOW -> {
-                    addView(label("Feste Warnstufe: 55 mg/dL", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
+                    addView(label("Feste Warnstufe: ${cgmGlucoseWithUnit(55.0, directSettings.glucoseUnit())}", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
                     addView(label("Schlummerzeit: 30 Min. (nicht änderbar)", 10f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
                 }
                 SugarWearAlarmType.URGENT_LOW_SOON -> {
-                    addView(label("Warnt, wenn 55 mg/dL in weniger als 20 Min. erreicht wird.", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
+                    addView(label("Warnt, wenn ${cgmGlucoseWithUnit(55.0, directSettings.glucoseUnit())} in weniger als 20 Min. erreicht wird.", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
                     addView(label("Schlummerzeit: 30 Min.", 10f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
                 }
                 SugarWearAlarmType.LOW -> {
-                    addView(label("Grenzwert: ${rule.thresholdMgDl.toInt()} mg/dL", 12f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
+                    addView(label("Grenzwert: ${cgmGlucoseWithUnit(rule.thresholdMgDl, directSettings.glucoseUnit())}", 12f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
                     addView(
                         actionButton("Grenzwert bearbeiten", palette) {
-                            showNumberEditor("Niedrig-Grenzwert", rule.thresholdMgDl.toInt().toString(), InputType.TYPE_CLASS_NUMBER) { value ->
-                                value.toDoubleOrNull()?.let { edit(CgmAlarmSettingsEdit.Threshold(type, it)) }
+                            showGlucoseEditor("Niedrig-Grenzwert", rule.thresholdMgDl) { value ->
+                                edit(CgmAlarmSettingsEdit.Threshold(type, value))
                             }
                         },
                     )
@@ -285,11 +287,11 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                     }
                 }
                 SugarWearAlarmType.HIGH -> {
-                    addView(label("Grenzwert: ${rule.thresholdMgDl.toInt()} mg/dL", 12f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
+                    addView(label("Grenzwert: ${cgmGlucoseWithUnit(rule.thresholdMgDl, directSettings.glucoseUnit())}", 12f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
                     addView(
                         actionButton("Grenzwert bearbeiten", palette) {
-                            showNumberEditor("Hoch-Grenzwert", rule.thresholdMgDl.toInt().toString(), InputType.TYPE_CLASS_NUMBER) { value ->
-                                value.toDoubleOrNull()?.let { edit(CgmAlarmSettingsEdit.Threshold(type, it)) }
+                            showGlucoseEditor("Hoch-Grenzwert", rule.thresholdMgDl) { value ->
+                                edit(CgmAlarmSettingsEdit.Threshold(type, value))
                             }
                         },
                     )
@@ -328,7 +330,7 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                     }
                 }
                 SugarWearAlarmType.RAPID_RISE -> {
-                    val stepText = if (rule.rateStep == 1) "Stufe 1: 2 bis <3 mg/dL/min (↑)" else "Stufe 2: ≥3 mg/dL/min (↑↑)"
+                    val stepText = rateStepText(rule.rateStep, "↑", "↑↑")
                     addView(label("Ratenstufe: $stepText", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
                     addView(
                         actionButton("Ratenstufe umschalten", palette) {
@@ -336,17 +338,17 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                             edit(CgmAlarmSettingsEdit.RateStep(type, nextStep))
                         },
                     )
-                    addView(label("Zusatzgrenze: > ${rule.additionalGlucoseThresholdMgDl.toInt()} mg/dL", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
+                    addView(label("Zusatzgrenze: > ${cgmGlucoseWithUnit(rule.additionalGlucoseThresholdMgDl, directSettings.glucoseUnit())}", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
                     addView(
                         actionButton("Zusatzgrenze bearbeiten", palette) {
-                            showNumberEditor("Zusatzgrenze (steigend)", rule.additionalGlucoseThresholdMgDl.toInt().toString(), InputType.TYPE_CLASS_NUMBER) { value ->
-                                value.toDoubleOrNull()?.let { edit(CgmAlarmSettingsEdit.AdditionalGlucoseThreshold(type, it)) }
+                            showGlucoseEditor("Zusatzgrenze (steigend)", rule.additionalGlucoseThresholdMgDl) { value ->
+                                edit(CgmAlarmSettingsEdit.AdditionalGlucoseThreshold(type, value))
                             }
                         },
                     )
                 }
                 SugarWearAlarmType.RAPID_FALL -> {
-                    val stepText = if (rule.rateStep == 1) "Stufe 1: 2 bis <3 mg/dL/min (↓)" else "Stufe 2: ≥3 mg/dL/min (↓↓)"
+                    val stepText = rateStepText(rule.rateStep, "↓", "↓↓")
                     addView(label("Ratenstufe: $stepText", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
                     addView(
                         actionButton("Ratenstufe umschalten", palette) {
@@ -354,11 +356,11 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                             edit(CgmAlarmSettingsEdit.RateStep(type, nextStep))
                         },
                     )
-                    addView(label("Zusatzgrenze: < ${rule.additionalGlucoseThresholdMgDl.toInt()} mg/dL", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
+                    addView(label("Zusatzgrenze: < ${cgmGlucoseWithUnit(rule.additionalGlucoseThresholdMgDl, directSettings.glucoseUnit())}", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
                     addView(
                         actionButton("Zusatzgrenze bearbeiten", palette) {
-                            showNumberEditor("Zusatzgrenze (fallend)", rule.additionalGlucoseThresholdMgDl.toInt().toString(), InputType.TYPE_CLASS_NUMBER) { value ->
-                                value.toDoubleOrNull()?.let { edit(CgmAlarmSettingsEdit.AdditionalGlucoseThreshold(type, it)) }
+                            showGlucoseEditor("Zusatzgrenze (fallend)", rule.additionalGlucoseThresholdMgDl) { value ->
+                                edit(CgmAlarmSettingsEdit.AdditionalGlucoseThreshold(type, value))
                             }
                         },
                     )
@@ -535,6 +537,26 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
             alarmPage = null
             scrollView.scrollTo(0, 0)
             render()
+        }
+    }
+
+    private fun rateStepText(step: Int, singleArrow: String, doubleArrow: String): String {
+        val unit = directSettings.glucoseUnit()
+        val second = cgmGlucoseRateNumber(3.0, unit)
+        return if (step == 1) {
+            "Stufe 1: ${cgmGlucoseRateNumber(2.0, unit)} bis <$second ${unit.label}/min ($singleArrow)"
+        } else {
+            "Stufe 2: ≥$second ${unit.label}/min ($doubleArrow)"
+        }
+    }
+
+    private fun showGlucoseEditor(title: String, valueMgDl: Double, onValue: (Double) -> Unit) {
+        val unit = directSettings.glucoseUnit()
+        val current = cgmGlucoseNumber(valueMgDl, unit)
+        val inputType = InputType.TYPE_CLASS_NUMBER or if (unit == GlucoseUnit.MMOL_L) InputType.TYPE_NUMBER_FLAG_DECIMAL else 0
+        showNumberEditor("$title · ${unit.label}", current, inputType) { text ->
+            val converted = cgmGlucoseInputMgDl(text, unit)
+            if (converted != null && converted != cgmGlucoseInputMgDl(current, unit)) onValue(converted)
         }
     }
 

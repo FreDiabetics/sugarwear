@@ -13,7 +13,6 @@ import app.sugarlicious.model.CgmRangeClass
 import app.sugarlicious.model.GlucoseSample
 import app.sugarlicious.model.GraphTimeWindow
 import app.sugarlicious.model.RangeExcursion
-import app.sugarlicious.model.TherapyDisplayFormatter
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmSensor
 import app.sugarlicious.uishared.WearCgmGraphScale
@@ -112,10 +111,10 @@ internal class CgmGlucoseChart
             val left = 16f * density
             val displayUnit = DirectToWatchPreferences.glucoseUnit(context)
             paint.textSize = 12f * density
-            val highLabel = TherapyDisplayFormatter.glucose(thresholds.highMgDl, displayUnit)
-            val lowLabel = TherapyDisplayFormatter.glucose(thresholds.lowMgDl, displayUnit)
+            val highLabel = cgmGlucoseNumber(thresholds.highMgDl, displayUnit)
+            val lowLabel = cgmGlucoseNumber(thresholds.lowMgDl, displayUnit)
             val labelRight = width - left
-            val maximumLabel = TherapyDisplayFormatter.glucose(maximumMgDl.toDouble(), displayUnit)
+            val maximumLabel = cgmGlucoseNumber(maximumMgDl.toDouble(), displayUnit)
             val column = labelRight - maxOf(paint.measureText(highLabel), paint.measureText(lowLabel), paint.measureText(maximumLabel))
             val right = column - 6f * density
             val labelHeight = paint.descent() - paint.ascent() + 4f * density

@@ -8,7 +8,6 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -128,13 +127,11 @@ class CgmConnectionsActivity : CgmSettingsHostActivity() {
                     gravity = Gravity.CENTER_VERTICAL
                     addView(details, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                     addView(
-                        ImageView(context).apply {
-                            setImageResource(sensor.icon)
-                            if (sensor.icon == R.drawable.ic_sensor_outline) {
-                                setColorFilter(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY))
-                            }
-                            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                        },
+                        cgmNoticeIcon(
+                            context,
+                            sensor.icon,
+                            tint = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY).takeIf { sensor.icon == R.drawable.ic_sensor_outline },
+                        ),
                         LinearLayout.LayoutParams(32.dp, 32.dp).apply { marginStart = 8.dp },
                     )
                 },

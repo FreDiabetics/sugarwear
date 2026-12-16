@@ -21,7 +21,7 @@ For SugarWear brand import pass `--product sugarwear --repository-root PATH`.
 Tile selector vector from the saved foreground and background masters. Pass
 `--product sugarwear --repository-root PATH` for SugarWear to also regenerate
 the collector's notification icon. The painted height is 80 on a 108-unit
-canvas for the Tile and README, and 92 for the collector notification.
+canvas for the Tile and README, and 104 for the collector notification.
 The same presentation refresh runs after a subsequent adaptive-brand import.
 
 | Former Python file stem | Kotlin command |
