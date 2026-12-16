@@ -76,7 +76,11 @@ class CgmSettingsPresentationTest {
         fun appearanceTitles(root: View): List<String> {
             val group = checkNotNull(root.findViewWithTag<View>("settings-category-vigil")).parent as View
             val titles = setOf("Diagramm-Höhe", "Einheiten", "In-App", "Tiles", "Vigil")
-            return descendants(group).filterIsInstance<TextView>().map { it.text.toString() }.filter { it in titles }.toList()
+            return descendants(group)
+                .filterIsInstance<TextView>()
+                .map { it.text.toString() }
+                .filter { it in titles }
+                .toList()
         }
 
         fun assertSugarstyleRows(root: View) {
