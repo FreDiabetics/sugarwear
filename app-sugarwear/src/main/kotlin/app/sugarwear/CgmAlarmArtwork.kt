@@ -79,6 +79,7 @@ internal class CgmAlarmFullBleedView(
     frozenGlucoseMgDl: Double? = null,
     frozenTrend: app.sugarlicious.model.Trend? = null,
     calibrationFailure: Boolean = false,
+    signalLossInk: Int? = null,
 ) : ViewGroup(context) {
     private data class Placement(
         val child: View,
@@ -129,7 +130,8 @@ internal class CgmAlarmFullBleedView(
                 CgmAlarmArtwork.HIGH, CgmAlarmArtwork.LOW, CgmAlarmArtwork.LOW_SOON, CgmAlarmArtwork.RAPID_RISE, CgmAlarmArtwork.RAPID_FALL -> true
                 else -> false
             }
-        noticeIcon = cgmNoticeIcon(context, icon, tint = glucoseColor.takeIf { isGlucoseAlarm }).apply { tag = "original-alarm-artwork" }
+        val iconTint = glucoseColor.takeIf { isGlucoseAlarm } ?: signalLossInk.takeIf { artwork == CgmAlarmArtwork.SIGNAL_LOSS }
+        noticeIcon = cgmNoticeIcon(context, icon, tint = iconTint).apply { tag = "original-alarm-artwork" }
         addView(noticeIcon)
         when (artwork) {
             CgmAlarmArtwork.HIGH, CgmAlarmArtwork.LOW, CgmAlarmArtwork.LOW_SOON, CgmAlarmArtwork.RAPID_RISE, CgmAlarmArtwork.RAPID_FALL -> {
@@ -258,8 +260,8 @@ internal class CgmAlarmFullBleedView(
                 if (titleOverride == null) description(listOf("Diese Phase kann", "bis zu 3h dauern."), 299f)
             }
             CgmAlarmArtwork.SIGNAL_LOSS -> {
-                text("Signalverlust", 20f, 247.2f, 410f, 60f, Color.WHITE, true)
-                description(listOf("Bleiben Sie in", "Reichweite des", "Sensors"), 301f)
+                text("Signalverlust", 20f, 247.2f, 410f, 60f, signalLossInk ?: Color.WHITE, true)
+                description(listOf("Bleiben Sie in", "Reichweite des", "Sensors"), 301f, signalLossInk ?: CgmAlarmDesignTokens.SECONDARY)
             }
             CgmAlarmArtwork.BLUETOOTH -> {
                 text("Bluetooth", 30f, 207f, 390f, 60f, Color.WHITE, true)
@@ -306,7 +308,8 @@ internal class CgmAlarmFullBleedView(
         }
     }
 
-    private fun description(lines: List<String>, firstBaseline: Float) = lines.forEachIndexed { i, line -> text(line, 40f, firstBaseline + i * 40f, 370f, 34f, CgmAlarmDesignTokens.SECONDARY, false) }
+    private fun description(lines: List<String>, firstBaseline: Float, color: Int = CgmAlarmDesignTokens.SECONDARY) =
+        lines.forEachIndexed { i, line -> text(line, 40f, firstBaseline + i * 40f, 370f, 34f, color, false) }
 
     private fun text(value: CharSequence, x: Float, baseline: Float, width: Float, size: Float, color: Int, bold: Boolean) {
         val view =

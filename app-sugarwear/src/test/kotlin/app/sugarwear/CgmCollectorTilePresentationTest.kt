@@ -148,6 +148,33 @@ class CgmCollectorTilePresentationTest {
     }
 
     @Test
+    fun `range fill survives delayed readings and clears on a new in-range value`() {
+        val high = SugarWearAlarmDefaults.defaultRule(SugarWearAlarmType.HIGH).copy(enabled = true, thresholdMgDl = 150.0)
+        val low = SugarWearAlarmDefaults.defaultRule(SugarWearAlarmType.LOW).copy(enabled = true, thresholdMgDl = 70.0)
+        val settings = SugarWearAlarmSettings(rules = mapOf(high.type to high, low.type to low))
+        val palette = CgmAppearancePalette(emptyMap())
+        val thresholds = CgmThresholds.DEFAULT
+        val oldReadingAt = now - CGM_SIGNAL_LOSS_AFTER_MS
+
+        for ((value, role) in listOf(197.0 to CgmAppearanceRole.GLUCOSE_HIGH, 65.0 to CgmAppearanceRole.GLUCOSE_LOW)) {
+            val color = palette.argb(role)
+            for (age in listOf(7 * 60_000L, 13 * 60_000L, CGM_SIGNAL_LOSS_AFTER_MS)) {
+                val stale = reading(value, now - age)
+                assertEquals(role.defaultArgb, overviewGlucoseCircleData(stale, thresholds, now, alarmSettings = settings).fillColor)
+                assertEquals(color, overviewGlucoseRangeFill(stale, settings, palette))
+            }
+        }
+
+        val oldHigh = reading(197.0, oldReadingAt)
+        val inRange = reading(123.0)
+        val sameSession = CgmPersistedState(sensor = CgmSensor(oldHigh.sensorId, oldHigh.sessionId), lastReading = inRange)
+        assertNull(overviewGlucoseRangeFill(latestOverviewGlucoseReading(sameSession, oldHigh, now), settings, palette))
+        assertNull(overviewGlucoseRangeFill(oldHigh.copy(status = CgmReadingStatus.INVALID), settings, palette))
+        val newSession = sameSession.copy(sensor = CgmSensor(oldHigh.sensorId, "new-session"), lastReading = null)
+        assertNull(overviewGlucoseRangeFill(latestOverviewGlucoseReading(newSession, oldHigh, now), settings, palette))
+    }
+
+    @Test
     fun `boundary readings show their labels and hide trend and unit`() {
         val low = overviewGlucoseCircleData(reading(40.0), CgmThresholds.DEFAULT, now)
         val high = overviewGlucoseCircleData(reading(400.0), CgmThresholds.DEFAULT, now)

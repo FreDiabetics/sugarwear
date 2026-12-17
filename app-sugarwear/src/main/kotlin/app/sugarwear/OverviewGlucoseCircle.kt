@@ -97,6 +97,28 @@ internal data class OverviewGlucoseCircleData(
     val valueScalePercent: Int = GlucoseTrendSizing.DEFAULT_SCALE_PERCENT,
 )
 
+private fun overviewGlucoseRangeAlarm(value: Double?, settings: SugarWearAlarmSettings?): SugarWearAlarmType? {
+    if (value == null || !value.isFinite()) return null
+    val low = settings?.ruleFor(SugarWearAlarmType.LOW)
+    val high = settings?.ruleFor(SugarWearAlarmType.HIGH)
+    return when {
+        low?.enabled == true && value <= low.thresholdMgDl -> SugarWearAlarmType.LOW
+        high?.enabled == true && value >= high.thresholdMgDl -> SugarWearAlarmType.HIGH
+        else -> null
+    }
+}
+
+internal fun overviewGlucoseRangeFill(
+    reading: CgmReading?,
+    settings: SugarWearAlarmSettings?,
+    palette: CgmAppearancePalette,
+): Int? =
+    when (overviewGlucoseRangeAlarm(reading?.takeIf { it.status == CgmReadingStatus.VALID && !it.displayOnly }?.glucoseMgDl, settings)) {
+        SugarWearAlarmType.LOW -> palette.argb(CgmAppearanceRole.GLUCOSE_LOW)
+        SugarWearAlarmType.HIGH -> palette.argb(CgmAppearanceRole.GLUCOSE_HIGH)
+        else -> null
+    }
+
 internal fun overviewGlucoseCircleData(
     reading: CgmReading?,
     thresholds: CgmThresholds,
@@ -137,16 +159,7 @@ internal fun overviewGlucoseCircleData(
                 // The overview can see a newly stored reading before its alarm evaluation completes.
                 alarm.measuredAtEpochMs?.let { it == valid?.timestampEpochMs } != false
         }
-    val rangeAlarm =
-        value?.takeIf { presentation.freshness == Freshness.CURRENT }?.let { current ->
-            val low = alarmSettings?.ruleFor(SugarWearAlarmType.LOW)
-            val high = alarmSettings?.ruleFor(SugarWearAlarmType.HIGH)
-            when {
-                low?.enabled == true && current <= low.thresholdMgDl -> SugarWearAlarmType.LOW
-                high?.enabled == true && current >= high.thresholdMgDl -> SugarWearAlarmType.HIGH
-                else -> null
-            }
-        }
+    val rangeAlarm = overviewGlucoseRangeAlarm(value, alarmSettings)
     val colorAlarm = activeAlarm ?: rangeAlarm
     val isHighAlarm = colorAlarm == SugarWearAlarmType.HIGH || colorAlarm == SugarWearAlarmType.RAPID_RISE
     val fillColor =

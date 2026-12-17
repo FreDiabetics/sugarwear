@@ -663,7 +663,7 @@ class CgmWatchActivity : ComponentActivity() {
             )
         }
 
-    private fun buildAlarmCard(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette): ViewGroup {
+    private fun buildAlarmCard(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette, signalLossFill: Int? = null): ViewGroup {
         val trigger = alarm.triggerGlucoseMgDl?.takeIf(Double::isFinite)
         val thresholds = CgmGraphColorStore(this).readThresholds()
         val role = cgmAlarmColorRole(alarm.type, trigger?.let(thresholds::classify))
@@ -686,6 +686,7 @@ class CgmWatchActivity : ComponentActivity() {
                     null
                 },
             calibrationFailure = alarm.isCalibrationRejectedAlarm,
+            signalLossInk = signalLossFill?.let(::overviewGlucoseInkColor),
             onAcknowledge = {
                 CgmAlarmCoordinator.acknowledgeEpisode(this, alarm)
                 overviewModel.retry()
@@ -693,7 +694,7 @@ class CgmWatchActivity : ComponentActivity() {
         ).apply {
             tag = "glucose-tile-alarm"
             minimumHeight = WearGlucoseCardStyle.CARD_HEIGHT_DP.dp
-            background = rounded(palette.argb(CgmAppearanceRole.MENU_SURFACE), Color.TRANSPARENT, WearGlucoseCardStyle.CARD_RADIUS_DP)
+            background = rounded(signalLossFill ?: palette.argb(CgmAppearanceRole.MENU_SURFACE), Color.TRANSPARENT, WearGlucoseCardStyle.CARD_RADIUS_DP)
             clipToOutline = true
         }
     }
@@ -720,7 +721,11 @@ class CgmWatchActivity : ComponentActivity() {
         now: Long,
         warningText: String?,
         palette: CgmAppearancePalette,
+        signalLossFill: Int? = null,
     ): LinearLayout {
+        val signalLossInk = signalLossFill?.let(::overviewGlucoseInkColor)
+        val titleColor = signalLossInk ?: palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY)
+        val detailColor = signalLossInk ?: palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY)
         val tile =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -734,7 +739,7 @@ class CgmWatchActivity : ComponentActivity() {
                 )
                 background =
                     rounded(
-                        palette.argb(CgmAppearanceRole.MENU_SURFACE),
+                        signalLossFill ?: palette.argb(CgmAppearanceRole.MENU_SURFACE),
                         palette.argb(CgmAppearanceRole.MENU_BORDER),
                         WearGlucoseCardStyle.CARD_RADIUS_DP,
                     )
@@ -773,7 +778,7 @@ class CgmWatchActivity : ComponentActivity() {
             }
             isSignalLoss -> {
                 iconRes = R.drawable.ic_status_signal_loss
-                iconTint = null
+                iconTint = signalLossInk
                 titleText = "Signalverlust"
                 subtitleText = "Bleiben Sie in Reichweite des Sensors"
             }
@@ -815,13 +820,13 @@ class CgmWatchActivity : ComponentActivity() {
                     },
                 )
                 addView(
-                    label(titleText, 16f, palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true).apply {
+                    label(titleText, 16f, titleColor, true).apply {
                         gravity = Gravity.CENTER
                     },
                 )
                 if (!subtitleText.isNullOrBlank() && subtitleText != titleText) {
                     addView(
-                        label(subtitleText, 12f, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY)).apply {
+                        label(subtitleText, 12f, detailColor).apply {
                             gravity = Gravity.CENTER
                             setPadding(0, 4.dp, 0, 0)
                         },
@@ -914,7 +919,7 @@ class CgmWatchActivity : ComponentActivity() {
         if (display.mode in setOf(CgmOverviewMode.SENSOR_ERROR, CgmOverviewMode.SIGNAL_LOSS, CgmOverviewMode.BLUETOOTH_OFF, CgmOverviewMode.PERMISSION_REQUIRED)) {
             overviewState.snapshot?.lastValidReading?.takeIf { cgmReadingBelongsToSession(persisted, it) && it.status == CgmReadingStatus.VALID }?.let {
                 tile.addView(
-                    label("Letzter Messwert · ${((now - it.timestampEpochMs).coerceAtLeast(0L) / 60_000L)} Min.", 12f, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY)).apply {
+                    label("Letzter Messwert · ${((now - it.timestampEpochMs).coerceAtLeast(0L) / 60_000L)} Min.", 12f, detailColor).apply {
                         gravity = Gravity.CENTER
                         tag = "glucose-status-age"
                     },
@@ -1030,8 +1035,16 @@ class CgmWatchActivity : ComponentActivity() {
                     snapshot.lastValidReading,
                 )
             val otherAlarm = snapshot.pendingAlarms.firstOrNull { !it.type.usesGlucoseReading && (it.state == SugarWearAlarmState.ACTIVE || it.type.isSensorLifetime) }
+            val signalLossFill =
+                if (display.mode == CgmOverviewMode.SIGNAL_LOSS || otherAlarm?.type == SugarWearAlarmType.SIGNAL_LOSS) {
+                    val settings = snapshot.alarmSettings?.let { it.forProfile(it.activeProfile(now).profile) }
+                    overviewGlucoseRangeFill(latestOverviewGlucoseReading(snapshot, now), settings, palette)
+                } else {
+                    null
+                }
             val replacement =
                 when {
+                    otherAlarm?.type == SugarWearAlarmType.SIGNAL_LOSS -> buildAlarmCard(otherAlarm, palette, signalLossFill)
                     otherAlarm != null -> if (otherAlarm.type.isSensorLifetime) lifetimeAlarmCard(otherAlarm, palette) else buildAlarmCard(otherAlarm, palette)
                     unlinkFailed ->
                         LinearLayout(this).apply {
@@ -1064,7 +1077,7 @@ class CgmWatchActivity : ComponentActivity() {
                         }
                     warmup != CgmWarmupPresentation.NotWarmingUp &&
                         display.mode in setOf(CgmOverviewMode.LIVE, CgmOverviewMode.CONNECTING, CgmOverviewMode.SIGNAL_LOSS) -> warmupTile(warmup, palette)
-                    display.mode != CgmOverviewMode.LIVE || overviewState.failed -> sensorStatusTile(snapshot, display, now, warning, palette)
+                    display.mode != CgmOverviewMode.LIVE || overviewState.failed -> sensorStatusTile(snapshot, display, now, warning, palette, signalLossFill)
                     else -> null
                 }
             val statusKey = replacement?.let { otherAlarm?.let(::cgmAlarmEpisodeKey) ?: "${display.mode}:${display.phase}:$unlinkFailed:$stopRequested" }

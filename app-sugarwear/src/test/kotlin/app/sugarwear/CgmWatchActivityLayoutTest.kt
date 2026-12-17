@@ -568,6 +568,35 @@ class CgmWatchActivityLayoutTest {
     }
 
     @Test
+    @Config(shadows = [PausedOverviewCredentialShadow::class])
+    fun `signal loss card retains the last valid high range background`() {
+        val context =
+            androidx.test.core.app.ApplicationProvider
+                .getApplicationContext<android.content.Context>()
+        val store = CgmSensorStateStore(context)
+        val state = store.read()
+        val measuredAt = System.currentTimeMillis() - CGM_SIGNAL_LOSS_AFTER_MS
+        val lastHigh = checkNotNull(state.lastReading).copy(glucoseMgDl = 197.0, timestampEpochMs = measuredAt, receivedAtEpochMs = measuredAt)
+        store.save(state.copy(lastReading = lastHigh))
+        val high = SugarWearAlarmDefaults.defaultRule(SugarWearAlarmType.HIGH).copy(enabled = true, thresholdMgDl = 150.0)
+        CgmAlarmSettingsStore.write(context, SugarWearAlarmSettings(rules = mapOf(high.type to high)))
+        val activity =
+            Robolectric
+                .buildActivity(CgmWatchActivity::class.java)
+                .also { activeControllers += it }
+                .setup()
+                .visible()
+                .get()
+                .awaitUi()
+
+        awaitCondition(activity) { findTextStartingWith(activity.window.decorView, "Signalverlust") != null }
+        val host = activity.window.decorView.findViewWithTag<ViewGroup>("glucose-host")
+        val card = host.getChildAt(1)
+        val background = card.background as android.graphics.drawable.GradientDrawable
+        assertEquals(CgmAppearanceStore(context).load().argb(CgmAppearanceRole.GLUCOSE_HIGH), background.color?.defaultColor)
+    }
+
+    @Test
     fun `appearance exposes one shared graph settings section`() {
         val activity =
             Robolectric

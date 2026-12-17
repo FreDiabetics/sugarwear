@@ -38,7 +38,6 @@ import androidx.wear.tiles.TileBuilders.Tile
 import androidx.wear.tiles.TileService
 import app.sugarlicious.model.ArgbContrast
 import app.sugarlicious.model.SugarWearTypography
-import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import com.google.common.util.concurrent.SettableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -121,9 +120,11 @@ class CgmCollectorTileService : TileService() {
         val appPalette = appearanceStore.load()
         val logoColor = appPalette.argb(CgmAppearanceRole.MENU_SURFACE)
         val glucoseScalePercent = appearanceStore.tileGlucoseScalePercent()
+        val latestReading = latestOverviewGlucoseReading(persistedState, reading, now)
+        val alarmSettings = CgmAlarmSettingsStore.readActive(this, now)
         val presentation =
             overviewGlucoseCircleData(
-                latestOverviewGlucoseReading(persistedState, reading, now),
+                latestReading,
                 colorStore.readThresholds(),
                 now,
                 lowColor = appPalette.argb(CgmAppearanceRole.GLUCOSE_LOW),
@@ -131,11 +132,13 @@ class CgmCollectorTileService : TileService() {
                 alarm = CgmAlarmCoordinator.overviewNotices(this).firstOrNull { it.type.usesGlucoseReading },
                 displayUnit = CgmDirectToWatchSettingsStore(this).glucoseUnit(),
                 targetColor = appPalette.argb(CgmAppearanceRole.MENU_SURFACE),
-                alarmSettings = CgmAlarmSettingsStore.readActive(this, now),
+                alarmSettings = alarmSettings,
             ).copy(valueScalePercent = glucoseScalePercent)
         val warmup = CgmWarmupPolicy.evaluate(persistedState, reading, now)
         val warmingUp = warmup != CgmWarmupPresentation.NotWarmingUp
-        val warning = cgmWearTileWarning(this, persistedState, pillState, reading?.status == CgmReadingStatus.VALID, includeGlucoseAlarms = false, warmingUp = warmingUp)
+        val warning = cgmWearTileWarning(this, persistedState, pillState, latestReading != null, includeGlucoseAlarms = false, warmingUp = warmingUp)
+        val signalLossFill =
+            if (warning == cgmAlarmTitle(SugarWearAlarmType.SIGNAL_LOSS)) overviewGlucoseRangeFill(latestReading, alarmSettings, appPalette) else null
         val showStatusCard = warning != null || warmingUp
         val device = requestParams.deviceConfiguration
         val square = cgmSquareTileSpec(device.screenWidthDp, device.screenHeightDp)
@@ -159,7 +162,7 @@ class CgmCollectorTileService : TileService() {
                                 setBackground(
                                     Background
                                         .Builder()
-                                        .setColor(argb(palette.argb(CgmAppearanceRole.MENU_SURFACE)))
+                                        .setColor(argb(signalLossFill ?: palette.argb(CgmAppearanceRole.MENU_SURFACE)))
                                         .setCorner(Corner.Builder().setRadius(dp(square.cornerRadiusDp)).build())
                                         .build(),
                                 )
@@ -188,6 +191,7 @@ class CgmCollectorTileService : TileService() {
                             warning,
                             square.sideDp - 2f * square.innerPaddingDp,
                             calibrationFailure = warning.startsWith(getString(R.string.fingerstick_calibration_failure)),
+                            foregroundColor = signalLossFill?.let(::overviewGlucoseInkColor),
                         )
                     } else if (warmingUp) {
                         warmupContent(warmup, palette, square.sideDp - 2f * square.innerPaddingDp)
@@ -247,7 +251,7 @@ class CgmCollectorTileService : TileService() {
                         ).build(),
                 ).addContent(content)
                 .build()
-        val token = listOf(presentation, warning, warmup, logoColor, circleSide, density, CgmAppearanceRole.entries.map { palette.argb(it) }, resources.configuration.fontScale, resources.configuration.densityDpi).hashCode()
+        val token = listOf(presentation, warning, signalLossFill, warmup, logoColor, circleSide, density, CgmAppearanceRole.entries.map { palette.argb(it) }, resources.configuration.fontScale, resources.configuration.densityDpi).hashCode()
         return RenderedTile(root, "$RESOURCES_VERSION-$token")
     }
 

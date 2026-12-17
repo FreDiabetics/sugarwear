@@ -57,7 +57,7 @@ internal fun cgmWearTileWarning(
         else -> cgmSensorWarning(pill, hasValidReading)
     }
 
-private fun warningIcon(scope: ProtoLayoutScope, size: Float, calibrationFailure: Boolean = false): Image =
+private fun warningIcon(scope: ProtoLayoutScope, size: Float, calibrationFailure: Boolean, tint: Int?): Image =
     Image
         .Builder(scope)
         .setImageResource(
@@ -72,15 +72,22 @@ private fun warningIcon(scope: ProtoLayoutScope, size: Float, calibrationFailure
             if (calibrationFailure) "sugarwear_calibration_warning" else "sugarwear_sensor_warning",
         ).setWidth(dp(size))
         .setHeight(dp(size))
+        .apply { if (tint != null) setColorFilter(ColorFilter.Builder().setTint(argb(tint)).build()) }
         .build()
 
-internal fun glucoseTileWarning(scope: ProtoLayoutScope, message: String, widthDp: Float, calibrationFailure: Boolean = false): LayoutElement =
+internal fun glucoseTileWarning(
+    scope: ProtoLayoutScope,
+    message: String,
+    widthDp: Float,
+    calibrationFailure: Boolean = false,
+    foregroundColor: Int? = null,
+): LayoutElement =
     Column
         .Builder()
         .setWidth(dp(widthDp))
         .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
         .setModifiers(Modifiers.Builder().setSemantics(Semantics.Builder().setContentDescription(message).build()).build())
-        .addContent(warningIcon(scope, 36f, calibrationFailure))
+        .addContent(warningIcon(scope, 36f, calibrationFailure, foregroundColor))
         .addContent(Spacer.Builder().setHeight(dp(12f)).build())
         .addContent(
             Text
@@ -92,7 +99,7 @@ internal fun glucoseTileWarning(scope: ProtoLayoutScope, message: String, widthD
                     FontStyle
                         .Builder()
                         .setSize(sp(18f))
-                        .setColor(argb(Color.WHITE))
+                        .setColor(argb(foregroundColor ?: Color.WHITE))
                         .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
                         .build(),
                 ).build(),
