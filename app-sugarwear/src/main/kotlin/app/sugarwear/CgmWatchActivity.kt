@@ -928,6 +928,13 @@ class CgmWatchActivity : ComponentActivity() {
         presentation: CgmWarmupPresentation,
         palette: CgmAppearancePalette,
     ): LinearLayout {
+        fun warmupLabel(text: String, sizeSp: Float, role: CgmAppearanceRole, bold: Boolean): TextView =
+            label(text, sizeSp, palette.argb(role), bold).apply {
+                includeFontPadding = false
+                setPadding(0, 0, 0, 0)
+                maxLines = 2
+            }
+
         val tile =
             LinearLayout(this).apply {
                 tag = CgmWarmupTokens.CARD_TAG
@@ -950,32 +957,32 @@ class CgmWatchActivity : ComponentActivity() {
 
         if (presentation is CgmWarmupPresentation.CountingDown) {
             tile.addView(
-                label(
+                warmupLabel(
                     presentation.remainingMinutes.toString(),
                     CgmWarmupTokens.COUNTDOWN_TEXT_SP,
-                    palette.argb(CgmAppearanceRole.MENU_PRIMARY),
+                    CgmAppearanceRole.MENU_PRIMARY,
                     true,
-                ).apply { gravity = Gravity.CENTER },
+                ),
             )
             tile.addView(
-                label(
+                warmupLabel(
                     getString(R.string.cgm_warmup_minutes),
                     CgmWarmupTokens.DESCRIPTION_TEXT_SP,
-                    palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY),
+                    CgmAppearanceRole.MENU_TEXT_SECONDARY,
                     false,
-                ).apply {
-                    gravity = Gravity.CENTER
-                    setPadding(0, CgmWarmupTokens.TEXT_SPACING_DP.dp, 0, CgmWarmupTokens.SECTION_SPACING_DP.dp)
-                },
+                ),
             )
         }
         tile.addView(
-            label(
+            warmupLabel(
                 getString(R.string.cgm_warmup_title),
                 CgmWarmupTokens.TITLE_TEXT_SP,
-                palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
+                CgmAppearanceRole.MENU_TEXT_PRIMARY,
                 true,
-            ).apply { gravity = Gravity.CENTER },
+            ),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                if (presentation is CgmWarmupPresentation.CountingDown) topMargin = CgmWarmupTokens.TEXT_SPACING_DP.dp
+            },
         )
         return tile
     }

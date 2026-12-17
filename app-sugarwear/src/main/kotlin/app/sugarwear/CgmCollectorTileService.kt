@@ -277,11 +277,11 @@ class CgmCollectorTileService : TileService() {
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
             .apply {
                 if (warmup is CgmWarmupPresentation.CountingDown) {
-                    addContent(label(warmup.remainingMinutes.toString(), 44f, CgmAppearanceRole.MENU_PRIMARY, true))
+                    addContent(label(warmup.remainingMinutes.toString(), CgmWarmupTokens.COUNTDOWN_TEXT_SP, CgmAppearanceRole.MENU_PRIMARY, true))
                     addContent(label(getString(R.string.cgm_warmup_minutes), CgmWarmupTokens.DESCRIPTION_TEXT_SP, CgmAppearanceRole.MENU_TEXT_SECONDARY, false))
                     addContent(Spacer.Builder().setHeight(dp(CgmWarmupTokens.TEXT_SPACING_DP.toFloat())).build())
                 }
-                addContent(label(getString(R.string.cgm_warmup_title), 13f, CgmAppearanceRole.MENU_TEXT_PRIMARY, true))
+                addContent(label(getString(R.string.cgm_warmup_title), CgmWarmupTokens.TITLE_TEXT_SP, CgmAppearanceRole.MENU_TEXT_PRIMARY, true))
             }.build()
     }
 
