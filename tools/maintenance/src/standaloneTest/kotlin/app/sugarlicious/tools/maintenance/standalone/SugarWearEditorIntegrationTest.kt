@@ -31,7 +31,14 @@ class SugarWearEditorIntegrationTest {
             )
         for ((id, choices) in expected) {
             val config = settings.need("ColorConfiguration[@id='$id']")
-            val options = config.all("ColorOption").associate { it.attr("id") to it.attr("colors").substringBefore(' ') }
+            val options =
+                config.all("ColorOption").associate {
+                    val colors = it.attr("colors").split(' ')
+                    if (id == "metallicAccent") {
+                        assertTrue(colors.first() != colors[1])
+                    }
+                    it.attr("id") to if (id == "metallicAccent") colors[1] else colors.first()
+                }
             assertEquals(choices, options)
             assertTrue(config.attr("defaultValue") in options)
         }
@@ -46,7 +53,7 @@ class SugarWearEditorIntegrationTest {
         val reflection = face.need("Scene//PartDraw[@name='apex-metallic-dial-reflection']")
         assertEquals("([CONFIGURATION.complicationColorStyle] == \"metallic\") ? 255 : 0", reflection.need("Transform[@target='alpha']").attr("value"))
         val base = face.need("Scene//PartDraw[@name='apex-metallic-dial-base']")
-        assertEquals("[CONFIGURATION.metallicAccent.0]", base.need("Ellipse/Fill").attr("color"))
+        assertEquals("[CONFIGURATION.metallicAccent.1]", base.need("Ellipse/Fill").attr("color"))
         assertEquals("0", reflection.need("Variant[@mode='AMBIENT']").attr("value"))
         assertEquals("360", reflection.need("Ellipse/Fill/SweepGradient").attr("endAngle"))
         val accent = face.need("Scene/PartDraw[@name='apexEditorAccent']/Transform").attr("value")

@@ -77,7 +77,7 @@ internal data class GraphPopupTarget(
             val high = parameters["high"]
             if ((low == null) != (high == null)) return null
             val ink = if (low != null && high != null) WatchfaceGraphRangeInk(low, Color.WHITE, high) else legacyApexRangeInk
-            return GraphPopupTarget(profile, Color.WHITE, outlineArgb = Color.LTGRAY, rangeInk = ink, inset = inset)
+            return GraphPopupTarget(profile, Color.WHITE, outlineArgb = parameters["outline"] ?: Color.LTGRAY, rangeInk = ink, inset = inset)
         }
     }
 }

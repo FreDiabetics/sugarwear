@@ -8,6 +8,7 @@ internal const val APEX_METALLIC_ACCENT = "metallicAccent"
 internal const val APEX_METALLIC_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"metallic\""
 private const val METALLIC_PREFIX = "ultra_analog_metallic_"
 private const val METALLIC_COLOR = "[CONFIGURATION.$APEX_METALLIC_ACCENT.0]"
+private const val METALLIC_BACKGROUND = "[CONFIGURATION.$APEX_METALLIC_ACCENT.1]"
 
 internal fun configureApexModeColors(face: Element) {
     val settings = face.need("UserConfigurations")
@@ -20,20 +21,21 @@ internal fun configureApexModeColors(face: Element) {
             APEX_METALLIC_ACCENT to metallic,
         )
     for ((id, choices) in palettes) {
-        if (settings.one("ColorConfiguration[@id='$id']") != null) continue
         val config =
-            settings.add(
-                "ColorConfiguration",
-                "id" to id,
-                "displayName" to "apex_${id.lowercase()}",
-                "defaultValue" to choices.first().substringBefore(','),
-            )
-        settings.insertBefore(config, legacy)
+            settings.one("ColorConfiguration[@id='$id']") ?: settings
+                .add(
+                    "ColorConfiguration",
+                    "id" to id,
+                    "displayName" to "apex_${id.lowercase()}",
+                    "defaultValue" to choices.first().substringBefore(','),
+                ).also { settings.insertBefore(it, legacy) }
+        config.all("ColorOption[@id!='individual']").forEach(Element::remove)
         for (row in choices) {
             val label = row.substringBefore(',')
             val tones = row.substringAfter(',').split(' ')
-            val swatch = List(3) { tones[it.coerceAtMost(tones.lastIndex)] }.joinToString(" ")
-            config.add("ColorOption", "id" to label, "displayName" to label, "screenReaderText" to label, "colors" to swatch)
+            val swatch = List(3) { tones[it.coerceAtMost(tones.lastIndex)] }
+            val colors = if (id == APEX_METALLIC_ACCENT) listOf(highlightApexMetallicTone(tones.first())) + swatch else swatch
+            config.add("ColorOption", "id" to label, "displayName" to label, "screenReaderText" to label, "colors" to colors.joinToString(" "))
         }
     }
     val solidPalette = settings.need("ColorConfiguration[@id='$APEX_SOLID_ACCENT']")
@@ -46,6 +48,7 @@ internal fun configureApexModeColors(face: Element) {
             "colors" to "#FF000000 #FFFF5F0D #FF42B9E1",
         )
     }
+    solidPalette.appendChild(solidPalette.need("ColorOption[@id='individual']"))
 
     val scene = face.need("Scene")
     val legacyAccent = "[CONFIGURATION.normalAccent.0]"
@@ -81,6 +84,12 @@ internal fun configureApexModeColors(face: Element) {
     }
 }
 
+private fun highlightApexMetallicTone(color: String): String {
+    val rgb = color.takeLast(6).toInt(16)
+    val highlight = lighterApexIndexInk(lighterApexIndexInk(rgb))
+    return "#FF" + highlight.toString(16).padStart(6, '0').uppercase()
+}
+
 internal fun configureApexMetallicDial(face: Element) {
     val dial = face.need("Scene//Group[@name='background-web']/..")
     dial.all("PartDraw[starts-with(@name,'apex-metallic-dial-')]").forEach(Element::remove)
@@ -90,7 +99,8 @@ internal fun configureApexMetallicDial(face: Element) {
             .need("UserConfigurations/ColorConfiguration[@id='$APEX_METALLIC_ACCENT']/ColorOption[@id='${METALLIC_PREFIX}15']")
             .attr("colors")
             .split(' ')
-    val isSpectrum = "$METALLIC_COLOR == ${spectrum.first()}"
+            .drop(1)
+    val isSpectrum = "$METALLIC_BACKGROUND == ${spectrum.first()}"
 
     fun layer(name: String, condition: String, alpha: Int): Element {
         val part = dial.add("PartDraw", "name" to "apex-metallic-dial-$name", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
@@ -101,7 +111,7 @@ internal fun configureApexMetallicDial(face: Element) {
         return ellipse.add("Fill", "color" to "#FFFFFFFF")
     }
 
-    layer("base", "$APEX_METALLIC_STYLE && !($isSpectrum)", 200).set("color" to METALLIC_COLOR)
+    layer("base", "$APEX_METALLIC_STYLE && !($isSpectrum)", 200).set("color" to METALLIC_BACKGROUND)
     layer("spectrum", "$APEX_METALLIC_STYLE && $isSpectrum", 200).add(
         "SweepGradient",
         "centerX" to 256,

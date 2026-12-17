@@ -11,6 +11,8 @@ import javax.imageio.ImageIO
 import kotlin.math.ceil
 
 private const val GRAPH_SCALE = 1.035
+private const val GRAPH_ACCENT = "($ACCENT_ENABLED ? $EDITOR_ACCENT : [CONFIGURATION.materialAccent.0])"
+private const val GRAPH_BUNT = "($APEX_NORMAL_STYLE && !($ACCENT_ENABLED))"
 
 internal fun configureApexGraphBands(face: Element, drawable: Path) {
     val graph = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='graph-clipped-content']")
@@ -81,14 +83,13 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
     bands.children().forEach { it.remove() }
     bands.appendChild(oldBase.need("PartDraw").copy())
     val colors = listOf(RED, "#FFFFFFFF", YELLOW)
-    val accentOrOriginal = "($ACCENT_ENABLED ? $EDITOR_ACCENT : [CONFIGURATION.materialAccent.0])"
     for ((index, color) in colors.withIndex()) {
         val layer = bands.add("Group", "name" to "graph-band-$index", "x" to x, "y" to y, "width" to width, "height" to height)
         val mask = layer.add("PartDraw", "x" to 0, "y" to 0, "width" to width, "height" to height, "renderMode" to "MASK")
         mask.add("Rectangle", "x" to 0, "y" to 0, "width" to width, "height" to height).add("Fill", "color" to "#FFFFFFFF")
         val image = layer.add("PartImage", "x" to 0, "y" to -index * height, "width" to width, "height" to colors.size * height, "tintColor" to color)
         if (color != "#FFFFFFFF") {
-            image.add("Transform", "target" to "tintColor", "value" to "($APEX_NORMAL_STYLE && !($ACCENT_ENABLED)) ? $color : $accentOrOriginal")
+            image.add("Transform", "target" to "tintColor", "value" to "$GRAPH_BUNT ? $color : $GRAPH_ACCENT")
         }
         image.add("Image", "resource" to "[COMPLICATION.MONOCHROMATIC_IMAGE]")
     }
@@ -96,19 +97,39 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
         legacy.one("Transform[@target='tintColor']")?.remove()
         legacy.set("tintColor" to "#FFFFFFFF")
     }
-    val tap = graph.need("Group[@name='native-graph-popup-tap']")
-    val launch = tap.need(".//PartDraw[Launch]")
-    tap.appendChild(launch)
-    tap.one("Condition")?.remove()
-    val url = "app://sugarwear.watchface-graph/apex?color=FFFFFFFF&low=${RED.drop(1)}&high=${YELLOW.drop(1)}"
-    launch.need("Launch").set("target" to url)
+    configureApexGraphPopup(face, graph.need("Group[@name='native-graph-popup-tap']"))
+}
+
+private fun configureApexGraphPopup(face: Element, tap: Element) {
+    val launch = tap.need(".//PartDraw[Launch]").copy()
+    tap.all("Condition | PartDraw[Launch]").forEach(Element::remove)
     val insetScale = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='inset-complication']/Transform[@target='scaleX']").attr("value")
     val popupLayout = tap.add("Condition")
     popupLayout.add("Expressions").add("Expression", "name" to "apex_graph_popup_inset").textContent = "($insetScale) != 1"
-    val insetLaunch = launch.copy()
-    insetLaunch.need("Launch").set("target" to "$url&inset=1")
-    popupLayout.add("Compare", "expression" to "apex_graph_popup_inset").appendChild(insetLaunch)
-    popupLayout.add("Default").appendChild(launch)
+    val paletteIds = listOf("normalAccent", APEX_SOLID_ACCENT, APEX_METALLIC_ACCENT, "materialAccent")
+    val colors =
+        paletteIds
+            .flatMap { face.all("UserConfigurations/ColorConfiguration[@id='$it']/ColorOption[@id!='individual']") }
+            .map { it.attr("colors").substringBefore(' ') }
+            .distinct()
+    for (inset in listOf(true, false)) {
+        val layout = if (inset) popupLayout.add("Compare", "expression" to "apex_graph_popup_inset") else popupLayout.add("Default")
+        val palette = layout.add("Condition")
+        val expressions = palette.add("Expressions")
+
+        fun target(low: String, high: String, outline: String): Element =
+            launch.copy().apply {
+                val url = "app://sugarwear.watchface-graph/apex?color=FFFFFFFF&low=${low.drop(1)}&high=${high.drop(1)}&outline=${outline.drop(1)}"
+                need("Launch").set("target" to if (inset) "$url&inset=1" else url)
+            }
+
+        for ((index, color) in colors.withIndex()) {
+            val name = "apex_graph_accent_$index"
+            expressions.add("Expression", "name" to name).textContent = "!$GRAPH_BUNT && $GRAPH_ACCENT == $color"
+            palette.add("Compare", "expression" to name).appendChild(target(color, color, color))
+        }
+        palette.add("Default").appendChild(target(RED, YELLOW, "#FFFFFFFF"))
+    }
 }
 
 private fun writeApexGraphPanel(drawable: Path, width: Int, height: Int) {

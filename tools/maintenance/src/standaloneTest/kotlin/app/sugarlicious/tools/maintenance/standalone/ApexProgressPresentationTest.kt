@@ -316,12 +316,32 @@ class ApexProgressPresentationTest {
     }
 
     @Test fun `ApeX popup opens with the same range colors as the small graph`() {
+        val face = face
         val tap = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='native-graph-popup-tap']")
-        val url = "app://sugarwear.watchface-graph/apex?color=FFFFFFFF&low=FFFF4137&high=FFFEBA18"
+        val url = "app://sugarwear.watchface-graph/apex?color=FFFFFFFF"
         val insetScale = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='inset-complication']/Transform[@target='scaleX']").attr("value")
         assertEquals("($insetScale) != 1", tap.need("Condition/Expressions/Expression[@name='apex_graph_popup_inset']").textContent)
-        assertEquals("$url&inset=1", tap.need("Condition/Compare[@expression='apex_graph_popup_inset']/PartDraw/Launch").attr("target"))
-        assertEquals(url, tap.need("Condition/Default/PartDraw/Launch").attr("target"))
+        val paths = mapOf("Condition/Default/Condition" to "", "Condition/Compare[@expression='apex_graph_popup_inset']/Condition" to "&inset=1")
+        val colors =
+            listOf("normalAccent", "solidAccent", "metallicAccent", "materialAccent")
+                .flatMap { face.all("UserConfigurations/ColorConfiguration[@id='$it']/ColorOption[@id!='individual']") }
+                .map { it.attr("colors").substringBefore(' ') }
+                .toSet()
+        for ((path, suffix) in paths) {
+            val palette = tap.need(path)
+            assertEquals("$url&low=FFFF4137&high=FFFEBA18&outline=FFFFFFFF$suffix", palette.need("Default/PartDraw/Launch").attr("target"))
+            val targets =
+                palette.all("Compare").associate { compare ->
+                    val expression = palette.need("Expressions/Expression[@name='${compare.attr("expression")}']").textContent
+                    assertTrue(expression.startsWith("!([CONFIGURATION.complicationColorStyle] == \"normal\" && !("))
+                    expression.substringAfterLast(" == ") to compare.need("PartDraw/Launch").attr("target")
+                }
+            assertEquals(colors, targets.keys)
+            for ((color, target) in targets) {
+                val hex = color.drop(1)
+                assertEquals("$url&low=$hex&high=$hex&outline=$hex$suffix", target)
+            }
+        }
     }
 
     private fun length(tick: Element): Double {

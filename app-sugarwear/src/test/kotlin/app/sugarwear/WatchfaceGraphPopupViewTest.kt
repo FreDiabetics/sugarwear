@@ -29,6 +29,18 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WatchfaceGraphPopupViewTest {
     @Test
+    fun `ApeX popup uses the watchface accent for both out-of-range bands and the outline`() {
+        val green = 0xFF00AA66.toInt()
+        val accent = "app://sugarwear.watchface-graph/apex?color=FFFFFFFF&low=FF00AA66&high=FF00AA66&outline=FF00AA66"
+        val target = requireNotNull(GraphPopupTarget.parse(Uri.parse(accent)))
+        val ink = requireNotNull(target.rangeInk)
+        assertEquals(green, ink.low)
+        assertEquals(green, ink.high)
+        assertEquals(Color.WHITE, ink.target)
+        assertEquals(green, target.outlineArgb)
+    }
+
+    @Test
     fun `normal Orbit uses white points and outline with the selected guide accent`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         assertTrue(CgmDirectToWatchSettingsStore(context).saveThresholds(CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0)))
