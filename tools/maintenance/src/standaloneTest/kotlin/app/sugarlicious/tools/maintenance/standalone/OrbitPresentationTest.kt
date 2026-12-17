@@ -19,7 +19,9 @@ class OrbitPresentationTest {
     private val accentColor = "[CONFIGURATION.normalAccent.0]"
     private val metallicRemainder = "#FF191919"
     private val customMode = "[CONFIGURATION.orbitDisplayMode] != \"normal\""
-    private val customGradient = "$customMode && [CONFIGURATION.progressGradient] == \"TRUE\""
+    private val gradientEnabled = "([CONFIGURATION.progressGradient] == \"TRUE\")"
+    private val customGradient = "$gradientEnabled && !($metallicMode)"
+    private val metallicGradient = "$gradientEnabled && ($metallicMode)"
 
     @Test fun graphAndItsTapAreaEndAboveTheCurvedSlots() {
         val scene = face.need("Scene")
@@ -205,7 +207,7 @@ class OrbitPresentationTest {
         assertTrue(face.all(".//Reference[@name='orbitNormalDarkAccent']").isEmpty())
     }
 
-    @Test fun handSetTwoUsesTheSameMetallicPaletteAndFillInBothFaces() {
+    @Test fun handSetTwoUsesEachFacesAccentAndFill() {
         val palette = face.all("UserConfigurations/ColorConfiguration[@id='normalAccent']/ColorOption").map { it.attr("colors") }
         for ((module, handSetting) in mapOf("orbit" to "apexHands", "apex" to "handStyle")) {
             val document = parseXml(Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces/$module/src/main/res/raw/watchface.xml"))
@@ -215,7 +217,13 @@ class OrbitPresentationTest {
                 settings.all("ListConfiguration[@id='$handSetting']/ListOption").map { it.attr("id") },
             )
             assertEquals("TRUE", settings.need("BooleanConfiguration[@id='hourMinuteColor']").attr("defaultValue"))
-            assertEquals(palette, settings.all("ColorConfiguration[@id='normalAccent']/ColorOption").map { it.attr("colors") })
+            if (module == "apex") {
+                val accent = document.need("Scene/PartDraw[@name='apexEditorHandAccent']/Transform").attr("value")
+                assertTrue(accent.endsWith(": #FFFF5F0D)"))
+                assertTrue("[CONFIGURATION.solidAccent.0]" in accent && "[CONFIGURATION.metallicAccent.0]" in accent)
+            } else {
+                assertEquals(palette, settings.all("ColorConfiguration[@id='normalAccent']/ColorOption").map { it.attr("colors") })
+            }
             val choice = document.need(".//Condition[Expressions/Expression[@name='metallic_hand_fill']]")
             assertEquals(
                 "[CONFIGURATION.$handSetting] == \"15\" && [CONFIGURATION.hourMinuteColor] == \"TRUE\"",
@@ -225,7 +233,7 @@ class OrbitPresentationTest {
                 assertEquals(resource, choice.need("Default/AnalogClock/$tag").attr("resource"))
                 val layers = choice.all("Compare/AnalogClock/$tag")
                 assertEquals(listOf(resource, "${resource}_metallic_fill"), layers.map { it.attr("resource") })
-                val fillColor = if (module == "orbit") "[REFERENCE.orbitPrimary2]" else "[CONFIGURATION.normalAccent.0]"
+                val fillColor = if (module == "orbit") "[REFERENCE.orbitPrimary2]" else "[REFERENCE.apexEditorHandAccent]"
                 assertEquals(fillColor, layers.last().attr("tintColor"))
             }
             assertTrue(choice.all(".//SecondHand").isEmpty())
@@ -442,7 +450,16 @@ class OrbitPresentationTest {
                     assertEquals(rail.need("Arc").attrs(), track.attrs())
                 }
                 for (overlay in art.all(".//Group[contains(@name,'-gap') or contains(@name,'-indicator') or contains(@name,'-ticks')]/PartDraw[contains(@name,'-gradient')]")) {
-                    assertContains(overlay.need("Transform[@target='alpha']").attr("value"), customGradient)
+                    val name = overlay.attr("name")
+                    val alpha = overlay.need("Transform[@target='alpha']").attr("value")
+                    when {
+                        "-tick-" in name || name.startsWith("tick-") -> {
+                            assertContains(alpha, "[CONFIGURATION.progressGradient] == \"TRUE\"")
+                            assertContains(overlay.need("Line/Stroke/Transform[@target='color']").attr("value"), metallicMode)
+                        }
+                        name.endsWith("-metallic-gradient") -> assertContains(alpha, metallicGradient)
+                        else -> assertContains(alpha, customGradient)
+                    }
                 }
             }
         }

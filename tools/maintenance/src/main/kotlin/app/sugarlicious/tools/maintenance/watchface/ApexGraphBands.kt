@@ -22,8 +22,6 @@ private const val GRAPH_PLOT_HEIGHT = 89
 private const val GRAPH_PATTERN_OUTSET = 7
 private const val GRAPH_RASTER_PADDING = 2
 private const val GRAPH_CORNER_RADIUS = 19.0
-private const val GRAPH_ACCENT = "($ACCENT_ENABLED ? $EDITOR_ACCENT : [CONFIGURATION.materialAccent.0])"
-private const val GRAPH_BUNT = "($APEX_NORMAL_STYLE && !($ACCENT_ENABLED))"
 
 internal fun configureApexGraphBands(face: Element, drawable: Path) {
     val graph = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='graph-clipped-content']")
@@ -72,7 +70,7 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
         mask.add("Rectangle", "x" to 0, "y" to 0, "width" to width, "height" to height).add("Fill", "color" to "#FFFFFFFF")
         val image = layer.add("PartImage", "x" to 0, "y" to -index * height, "width" to width, "height" to colors.size * height, "tintColor" to color)
         if (color != "#FFFFFFFF") {
-            image.add("Transform", "target" to "tintColor", "value" to "$GRAPH_BUNT ? $color : $GRAPH_ACCENT")
+            image.add("Transform", "target" to "tintColor", "value" to "$ACCENT_ENABLED ? $EDITOR_ACCENT : $color")
         }
         image.add("Image", "resource" to "[COMPLICATION.MONOCHROMATIC_IMAGE]")
     }
@@ -136,7 +134,7 @@ private fun configureApexGraphPopup(face: Element, tap: Element) {
     val insetScale = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='inset-complication']/Transform[@target='scaleX']").attr("value")
     val popupLayout = tap.add("Condition")
     popupLayout.add("Expressions").add("Expression", "name" to "apex_graph_popup_inset").textContent = "($insetScale) != 1"
-    val paletteIds = listOf("normalAccent", APEX_SOLID_ACCENT, APEX_METALLIC_ACCENT, "materialAccent")
+    val paletteIds = listOf(APEX_SOLID_ACCENT, APEX_METALLIC_ACCENT)
     val colors =
         paletteIds
             .flatMap { face.all("UserConfigurations/ColorConfiguration[@id='$it']/ColorOption[@id!='individual']") }
@@ -155,7 +153,7 @@ private fun configureApexGraphPopup(face: Element, tap: Element) {
 
         for ((index, color) in colors.withIndex()) {
             val name = "apex_graph_accent_$index"
-            expressions.add("Expression", "name" to name).textContent = "!$GRAPH_BUNT && $GRAPH_ACCENT == $color"
+            expressions.add("Expression", "name" to name).textContent = "$ACCENT_ENABLED && $EDITOR_ACCENT == $color"
             palette.add("Compare", "expression" to name).appendChild(target(color, color, color))
         }
         palette.add("Default").appendChild(target(RED, YELLOW, "#FFFFFFFF"))

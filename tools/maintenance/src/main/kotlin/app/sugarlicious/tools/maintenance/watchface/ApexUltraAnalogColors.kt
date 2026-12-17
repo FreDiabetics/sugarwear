@@ -17,7 +17,7 @@ internal fun configureApexModeColors(face: Element) {
     val settings = face.need("UserConfigurations")
     val rows = Files.readAllLines(watchfaceRepositoryRoot().resolve("tools/watchface-assets/ultra_analog_palette.csv")).drop(1)
     val (metallic, solid) = rows.partition { it.startsWith(METALLIC_PREFIX) }
-    val legacy = settings.need("ColorConfiguration[@id='normalAccent']")
+    val paletteAnchor = settings.need("ColorConfiguration[@id='materialAccent']")
     val palettes =
         mapOf(
             APEX_SOLID_ACCENT to solid + "apex_salbei,#FFE1ECE9 #FFCCE4DF #FFBBF6E6",
@@ -31,7 +31,7 @@ internal fun configureApexModeColors(face: Element) {
                     "id" to id,
                     "displayName" to "apex_${id.lowercase()}",
                     "defaultValue" to choices.first().substringBefore(','),
-                ).also { settings.insertBefore(it, legacy) }
+                ).also { settings.insertBefore(it, paletteAnchor) }
         config.all("ColorOption[@id!='individual']").forEach(Element::remove)
         for (row in choices) {
             val label = row.substringBefore(',')
@@ -68,7 +68,8 @@ internal fun configureApexModeColors(face: Element) {
             }
         }
     }
-    for ((reference, fallback) in mapOf("apexEditorAccent" to legacyAccent, "apexEditorHandAccent" to legacyHands)) {
+    settings.one("ColorConfiguration[@id='normalAccent']")?.remove()
+    for ((reference, fallback) in mapOf("apexEditorAccent" to "#FF000000", "apexEditorHandAccent" to "#FFFF5F0D")) {
         // A single reference also supplies color attributes that do not accept expressions.
         val carrier =
             scene.one("PartDraw[@name='$reference']") ?: scene

@@ -12,11 +12,10 @@ class SugarWearProgressGradientTest {
     private val customOnly = "not(ancestor::Compare[@expression='$APEX_PALETTE_EXPRESSION'])"
 
     @Test
-    fun apexAccentKeepsIndividualColorsWhenBlackIsSelected() {
+    fun apexEinfarbigBuntKeepsIndividualColors() {
         val apex = parseXml(root.resolve("watchfaces/apex/src/main/res/raw/watchface.xml"))
-        val palette = apex.need("UserConfigurations/ColorConfiguration[@id='normalAccent']")
+        val palette = apex.need("UserConfigurations/ColorConfiguration[@id='$APEX_SOLID_ACCENT']")
         val colors = palette.need("ColorOption[@id='individual']").attr("colors").split(' ')
-        assertEquals("individual", palette.attr("defaultValue"))
         assertEquals("#FF000000", colors.first())
         assertEquals(3, colors.distinct().size)
         val enabled = ACCENT_ENABLED

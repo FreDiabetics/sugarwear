@@ -1,8 +1,11 @@
 package app.sugarlicious.tools.maintenance.standalone
 
+import app.sugarlicious.tools.maintenance.watchface.ACCENT_ENABLED
+import app.sugarlicious.tools.maintenance.watchface.APEX_BUILT_IN_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_ALPHA
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_THICKNESS
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_TINT
+import app.sugarlicious.tools.maintenance.watchface.EDITOR_ACCENT
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
 import app.sugarlicious.tools.maintenance.watchface.complicationArtwork
@@ -32,9 +35,13 @@ class ApexProgressPresentationTest {
             for (label in listOf("Wetter", "Weather", "°", "°C", "°F")) {
                 assertContains(gate, "\"$label\"")
             }
-            val weatherIcon = weather.need("Compare/PartImage")
+            val weatherAccent = weather.need("Compare/Condition")
+            val weatherIcon = weatherAccent.need("Default/PartImage")
+            val tintedIcon = weatherAccent.need("Compare/PartImage")
             val regularIcon = weather.need("Default/PartImage")
-            for (icon in listOf(weatherIcon, regularIcon)) {
+            assertEquals(ACCENT_ENABLED, weatherAccent.need("Expressions/Expression").textContent)
+            assertEquals(EDITOR_ACCENT, tintedIcon.attr("tintColor"))
+            for (icon in listOf(weatherIcon, tintedIcon, regularIcon)) {
                 assertEquals("[COMPLICATION.MONOCHROMATIC_IMAGE]", icon.need("Image").attr("resource"))
             }
             assertEquals(
@@ -156,13 +163,12 @@ class ApexProgressPresentationTest {
         assertEquals(6.0, lowerStroke, 0.02)
     }
 
-    @Test fun `the graph tints both out-of-range bands except with Einfarbig Bunt`() {
+    @Test fun `the graph tints both out-of-range bands unless the mode uses individual colors`() {
         val graph = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='graph-clipped-content']")
         for ((band, fallback) in listOf(0 to "#FFFF4137", 2 to "#FFFEBA18")) {
             val transform = graph.need(".//Group[@name='graph-band-$band']/PartImage/Transform[@target='tintColor']")
             assertEquals(
-                "([CONFIGURATION.complicationColorStyle] == \"normal\" && !([REFERENCE.apexEditorAccent] != #FF000000)) ? $fallback : " +
-                    "([REFERENCE.apexEditorAccent] != #FF000000 ? [REFERENCE.apexEditorAccent] : [CONFIGURATION.materialAccent.0])",
+                "[REFERENCE.apexEditorAccent] != #FF000000 ? [REFERENCE.apexEditorAccent] : $fallback",
                 transform.attr("value"),
             )
         }
@@ -260,16 +266,27 @@ class ApexProgressPresentationTest {
         val valueFonts = ".//PartText//Font[.//Parameter[contains(@expression,'[COMPLICATION.TEXT]')]]"
         val normalValueFonts = normal.all(valueFonts)
         assertTrue(normalValueFonts.isNotEmpty())
+        val accentPrefix = "$ACCENT_ENABLED ? $EDITOR_ACCENT : "
+        assertTrue(curve.startsWith(accentPrefix))
+        val withoutAccent = Regex("\\(${Regex.escape(accentPrefix)}(#[0-9A-F]{8})\\)")
+        val normalValueFallback =
+            curve
+                .removePrefix(accentPrefix)
+                .removeSurrounding("(", ")")
+                .replace("ApexGlucoseTarget\") ? #FF14DC6F", "ApexGlucoseTarget\") ? #FFFFFFFF")
         for (font in normalValueFonts) {
             val color = font.need("Transform[@target='color']").attr("value")
-            assertEquals(curve.replace("ApexGlucoseTarget\") ? #FF14DC6F", "ApexGlucoseTarget\") ? #FFFFFFFF"), color)
+            assertTrue(withoutAccent.containsMatchIn(color))
+            assertEquals(normalValueFallback, withoutAccent.replace(color, "$1"))
         }
         val customValueFonts = ranged.need(".//Group[@name='apex-user-palette']").all(valueFonts)
         assertEquals(
             listOf("[CONFIGURATION.materialSubTheme.0]", "[COMPLICATION.RANGED_VALUE_COLORS]", "[CONFIGURATION.materialSubTheme.0]"),
             customValueFonts.map { it.attr("color") },
         )
-        assertTrue(customValueFonts.all { it.all("Transform[@target='color']").isEmpty() })
+        for (font in customValueFonts) {
+            assertEquals("($accentPrefix${font.attr("color")})", font.need("Transform[@target='color']").attr("value"))
+        }
     }
 
     @Test fun `the German weekday is red only in the normal date title`() {
@@ -286,13 +303,16 @@ class ApexProgressPresentationTest {
             for (day in listOf("MON", "DIE", "MIT", "DON", "FRE", "SAM", "SON")) {
                 assertTrue("[COMPLICATION.TITLE] == \"$day\"" in color)
             }
-            assertTrue("? #FFFF4137" in color)
+            assertTrue("? ($ACCENT_ENABLED ? $EDITOR_ACCENT : #FFFF4137)" in color)
         }
         val weekdayTransforms = normal.all(".//Transform[@target='color' and contains(@value, 'FRE')]")
         assertEquals(normalTitles.size, weekdayTransforms.size)
         for (font in mode.need("Default/Group").all(titleFonts)) {
             assertEquals("[CONFIGURATION.materialSubTheme.1]", font.attr("color"))
-            assertTrue(font.all("Transform[@target='color']").isEmpty())
+            assertEquals(
+                "($ACCENT_ENABLED ? $EDITOR_ACCENT : [CONFIGURATION.materialSubTheme.1])",
+                font.need("Transform[@target='color']").attr("value"),
+            )
         }
     }
 
@@ -313,7 +333,7 @@ class ApexProgressPresentationTest {
         val face = face
         for (content in face.all("Scene/ComplicationSlot[@isCustomizable='TRUE']/Complication[@type='SHORT_TEXT' or @type='RANGED_VALUE' or @type='GOAL_PROGRESS']")) {
             val mode = content.need("Group[@name='inset-complication']/Group[@name='complication-origin']/Condition[Expressions/Expression[@name='apex_normal_palette']]")
-            assertEquals("[CONFIGURATION.complicationColorStyle] == \"normal\"", mode.need("Expressions/Expression").textContent)
+            assertEquals(APEX_BUILT_IN_PALETTE, mode.need("Expressions/Expression").textContent)
             val normal = mode.need("Compare/Group[@name='apex-normal-palette']")
             val custom = mode.need("Default/Group[@name='apex-user-palette']")
             assertTrue(
@@ -323,6 +343,9 @@ class ApexProgressPresentationTest {
                     }
                 },
             )
+            for (outline in normal.all(".//PartDraw[@name='apex-inner-outline']//Stroke/Transform[@target='color']")) {
+                assertEquals(APEX_OUTLINE_TINT, outline.attr("value"))
+            }
             assertTrue(custom.all(".//Transform[contains(@value, 'ApexGlucoseHigh') and @target='color']").isEmpty())
         }
     }
@@ -367,7 +390,7 @@ class ApexProgressPresentationTest {
         assertEquals("($insetScale) != 1", tap.need("Condition/Expressions/Expression[@name='apex_graph_popup_inset']").textContent)
         val paths = mapOf("Condition/Default/Condition" to "", "Condition/Compare[@expression='apex_graph_popup_inset']/Condition" to "&inset=1")
         val colors =
-            listOf("normalAccent", "solidAccent", "metallicAccent", "materialAccent")
+            listOf("solidAccent", "metallicAccent")
                 .flatMap { face.all("UserConfigurations/ColorConfiguration[@id='$it']/ColorOption[@id!='individual']") }
                 .map { it.attr("colors").substringBefore(' ') }
                 .toSet()
@@ -377,7 +400,7 @@ class ApexProgressPresentationTest {
             val targets =
                 palette.all("Compare").associate { compare ->
                     val expression = palette.need("Expressions/Expression[@name='${compare.attr("expression")}']").textContent
-                    assertTrue(expression.startsWith("!([CONFIGURATION.complicationColorStyle] == \"normal\" && !("))
+                    assertTrue(expression.startsWith("[REFERENCE.apexEditorAccent] != #FF000000 && [REFERENCE.apexEditorAccent] == "))
                     expression.substringAfterLast(" == ") to compare.need("PartDraw/Launch").attr("target")
                 }
             assertEquals(colors, targets.keys)

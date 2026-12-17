@@ -7,6 +7,7 @@ import kotlin.math.sin
 
 internal const val APEX_COLOR_STYLE = "complicationColorStyle"
 internal const val APEX_NORMAL_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"normal\""
+internal const val APEX_BUILT_IN_PALETTE = "!($APEX_METALLIC_STYLE)"
 internal const val APEX_PALETTE_EXPRESSION = "apex_normal_palette"
 internal const val APEX_CUSTOM_ARTWORK = "apex-user-palette"
 private const val NORMAL_ARTWORK = "apex-normal-palette"
@@ -30,8 +31,7 @@ internal const val ACCENT_ENABLED = "$EDITOR_ACCENT != #FF000000"
 internal const val APEX_OUTLINE_THICKNESS = 3
 internal const val APEX_OUTLINE_ALPHA = 90
 internal const val APEX_OUTLINE_DIAMETER_INSET = 6
-internal const val APEX_OUTLINE_TINT =
-    "$ACCENT_ENABLED ? $EDITOR_ACCENT : ($APEX_NORMAL_STYLE ? #FFFFFFFF : [CONFIGURATION.materialSubTheme.1])"
+internal const val APEX_OUTLINE_TINT = "$ACCENT_ENABLED ? $EDITOR_ACCENT : #FFFFFFFF"
 private val accentableColor = Regex("#[0-9A-Fa-f]{8}\\b|\\[(?:CONFIGURATION\\.material(?:Accent|SubTheme)\\.[0-9]+|COMPLICATION\\.RANGED_VALUE_COLORS)\\]")
 private val neutralColor = Regex("#[0-9a-f]{2}([0-9a-f]{2})\\1\\1", RegexOption.IGNORE_CASE)
 
@@ -109,9 +109,9 @@ private fun configureInactiveApexScales(scene: Element) {
         )
     for ((name, color) in scales) {
         for (stroke in scene.all("Group/Group[@name='$name']//Stroke")) {
-            if (stroke.one("Transform[@target='color']") == null) {
-                stroke.add("Transform", "target" to "color", "value" to "$APEX_NORMAL_STYLE ? $color : ${stroke.attr("color")}")
-            }
+            val transform = stroke.one("Transform[@target='color']") ?: stroke.add("Transform", "target" to "color")
+            stroke.set("color" to color)
+            transform.set("value" to "$ACCENT_ENABLED ? $EDITOR_ACCENT : $color")
         }
     }
 }
@@ -133,13 +133,8 @@ internal fun rebuildApexCustomProgress(face: Element, rebuild: () -> Unit) {
 
 private fun configureApexEditorAccent(face: Element) {
     configureApexModeColors(face)
-    val palette = face.need("UserConfigurations/ColorConfiguration[@id='normalAccent']")
-    palette.set("defaultValue" to "individual")
-    if (palette.one("ColorOption[@id='individual']") == null) {
-        val option = palette.add("ColorOption", "id" to "individual", "displayName" to "apex_individual_accent", "screenReaderText" to "apex_individual_accent")
-        palette.insertBefore(option, palette.firstChild)
-    }
-    palette.need("ColorOption[@id='individual']").set("colors" to "#FF000000 #FFFF5F0D #FF42B9E1")
+    val scene = face.need("Scene")
+    scene.all(".//Expression[@name='$APEX_PALETTE_EXPRESSION']").forEach { it.textContent = APEX_BUILT_IN_PALETTE }
     val accentNodes = face.all("Scene//PartText//Font[@color] | Scene//PartImage[@tintColor and not(ancestor::ComplicationSlot[@slotId='7'])]")
     accentNodes.forEach { it.applyEditorAccent(if (it.tagName == "Font") "color" else "tintColor") }
     val progressPaint =
@@ -150,12 +145,11 @@ private fun configureApexEditorAccent(face: Element) {
     face.one("Scene//Group[@name='battery-graph']")?.all(".//Stroke[@color and not(SweepGradient)]")?.forEach {
         it.applyEditorAccent("color", wholePaint = true)
     }
-    val secondsFallback = "($APEX_NORMAL_STYLE ? #FFFF4137 : [CONFIGURATION.materialAccent.1])"
     for (variant in face.all("Scene//Group[starts-with(@name,'seconds-color-') or starts-with(@name,'orbit-custom-seconds-')]")) {
         val color =
             when (variant.attr("name").substringAfterLast('-')) {
                 "0" -> "#FFFFFFFF"
-                "1" -> "$ACCENT_ENABLED ? $EDITOR_ACCENT : $secondsFallback"
+                "1" -> "$ACCENT_ENABLED ? $EDITOR_ACCENT : $RED"
                 else -> "#FFFF4040"
             }
         variant.one("Transform[@target='tintColor']")?.set("value" to color)
@@ -236,7 +230,7 @@ private fun applyApexPalettes(face: Element, hideStatusTitles: Boolean) {
             artwork.one("PartDraw[@name='apex-inner-outline']")?.remove()
             val children = artwork.children().filterNot { it.tagName == "Variant" || it.tagName == "Transform" }
             val choice = artwork.add("Condition")
-            choice.add("Expressions").add("Expression", "name" to APEX_PALETTE_EXPRESSION).textContent = APEX_NORMAL_STYLE
+            choice.add("Expressions").add("Expression", "name" to APEX_PALETTE_EXPRESSION).textContent = APEX_BUILT_IN_PALETTE
             val normal = paletteGroup(choice.add("Compare", "expression" to APEX_PALETTE_EXPRESSION), artwork, NORMAL_ARTWORK)
             val custom = paletteGroup(choice.add("Default"), artwork, APEX_CUSTOM_ARTWORK)
             for (child in children) {
@@ -305,7 +299,7 @@ private fun configureApexDialColors(scene: Element) {
     }
     for (node in scene.all("Group//SecondHand[@tintColor]")) {
         val group = node.parentNode.parentNode as Element
-        val transform = group.add("Transform", "target" to "tintColor", "value" to "$APEX_NORMAL_STYLE ? $RED : ${node.attr("tintColor")}")
+        val transform = group.add("Transform", "target" to "tintColor", "value" to "$APEX_BUILT_IN_PALETTE ? $RED : ${node.attr("tintColor")}")
         group.insertBefore(transform, group.firstChild)
         node.set("tintColor" to "#FFFFFFFF")
     }

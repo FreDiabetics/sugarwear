@@ -116,7 +116,10 @@ class StandaloneBuildTest {
                 val fullBar = indicator.need("PartDraw[@name='full-progress-bar']")
                 assertEquals("255", fullBar.attr("alpha"))
                 assertNull(fullBar.one(".//Transform[@target!='color']"))
-                assertEquals(2, indicator.all("PartDraw[not(contains(@name,'-local-gradient'))]").size)
+                assertEquals(
+                    listOf("full-progress-bar", "cgm-value-indicator"),
+                    indicator.all("PartDraw[not(contains(@name,'-gradient'))]").map { it.attr("name") },
+                )
                 assertNotNull(indicator.one("PartDraw[@name='full-progress-bar-local-gradient']/Arc/Stroke/SweepGradient"))
                 val marker = indicator.need("PartDraw[@name='cgm-value-indicator']/Ellipse/Transform[@target='x']")
                 val ticks = ranged.need(".//Group[@name='outer-$position-cgm-ticks']")
@@ -349,7 +352,21 @@ class StandaloneBuildTest {
             val apex = name == "apex"
             val first =
                 if (apex) {
-                    listOf("handStyle", "secondStyle", "hourMinuteColor", "complicationColorStyle", "normalAccent", "materialAccent", "materialSubTheme", "indexColorAreas", "indexInk", "indexStyle", "outerIndexRing")
+                    listOf(
+                        "complicationColorStyle",
+                        "solidAccent",
+                        "metallicAccent",
+                        "materialAccent",
+                        "materialSubTheme",
+                        "indexInk",
+                        "indexColorAreas",
+                        "indexStyle",
+                        "outerIndexRing",
+                        "backgroundPattern",
+                        "handStyle",
+                        "secondStyle",
+                        "hourMinuteColor",
+                    )
                 } else {
                     listOf("orbitDisplayMode", "apexHands", "secondSweep", "hourMinuteColor", "normalAccent", "metallicBackground", "primary", "secondary", "tertiary", "dialInk")
                 }

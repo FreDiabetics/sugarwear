@@ -43,7 +43,7 @@ class SugarWearEditorIntegrationTest {
             assertTrue(config.attr("defaultValue") in options)
         }
         assertEquals(15, metallic.size)
-        assertEquals(13, settings.all("ColorConfiguration[@id='normalAccent']/ColorOption").size)
+        assertTrue(settings.all("ColorConfiguration[@id='normalAccent']").isEmpty())
         for (id in listOf("materialAccent", "materialSubTheme", "indexInk")) {
             val options = settings.all("ColorConfiguration[@id='$id']/ColorOption").map { it.attr("id") }
             assertEquals(78, options.size)
@@ -73,7 +73,7 @@ class SugarWearEditorIntegrationTest {
         val accent = face.need("Scene/PartDraw[@name='apexEditorAccent']/Transform").attr("value")
         assertEquals(
             "[CONFIGURATION.complicationColorStyle] == \"metallic\" ? [CONFIGURATION.metallicAccent.0] : " +
-                "([CONFIGURATION.complicationColorStyle] == \"normal\" ? [CONFIGURATION.solidAccent.0] : [CONFIGURATION.normalAccent.0])",
+                "([CONFIGURATION.complicationColorStyle] == \"normal\" ? [CONFIGURATION.solidAccent.0] : #FF000000)",
             accent,
         )
     }
@@ -82,8 +82,19 @@ class SugarWearEditorIntegrationTest {
         val apex = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml")).all("UserConfigurations/*[@id]").map { it.attr("id") }
         val orbit = parseXml(watchfaces.resolve("orbit/src/main/res/raw/watchface.xml")).all("UserConfigurations/*[@id]").map { it.attr("id") }
         assertEquals(
-            listOf("materialSubTheme", "indexColorAreas", "indexInk", "indexStyle", "outerIndexRing", "outer_progress_upper_left"),
-            apex.subList(apex.indexOf("materialSubTheme"), apex.indexOf("outer_progress_upper_left") + 1),
+            listOf(
+                "complicationColorStyle",
+                "solidAccent",
+                "metallicAccent",
+                "materialAccent",
+                "materialSubTheme",
+                "indexInk",
+                "indexColorAreas",
+                "indexStyle",
+                "outerIndexRing",
+                "backgroundPattern",
+            ),
+            apex.takeWhile { it != "handStyle" },
         )
         assertEquals(
             listOf("tertiary", "dialInk", "outer_progress_upper_left"),

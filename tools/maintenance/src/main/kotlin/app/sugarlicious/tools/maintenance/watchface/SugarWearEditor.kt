@@ -39,7 +39,7 @@ internal fun generateSugarWearEditor(root: Path) {
         if (module == "vigil") writeXml(face, source)
         if (module == "apex" || module == "orbit") {
             if (module == "apex") alignOuterProgressTicks(face, APEX_SHORT_TICK) else alignOrbitProgressTicks(face)
-            groupDialIndexSettings(face, module)
+            orderDialSettings(face, module)
             configureDeltaSignalLossTicker(face)
         }
         val resources = if (module == "vigil") root.resolve("watchfaces/vigil/src/wff4/res") else source.parent.parent
@@ -62,7 +62,10 @@ internal fun generateSugarWearEditor(root: Path) {
                     "${name}_highlight"
                 }
             config.set("highlight" to highlight, "screenReaderText" to config.attr("displayName"))
-            if (!config.hasAttribute("icon")) config.set("icon" to "${name}_icon")
+            val refreshedApexIcon = module == "apex" && (config.tagName == "ColorConfiguration" || config.attr("id") == APEX_COLOR_STYLE)
+            if (!config.hasAttribute("icon") || refreshedApexIcon) {
+                config.set("icon" to "${name}_icon")
+            }
             config.children().filter { it.hasAttribute("displayName") && !it.hasAttribute("screenReaderText") }.forEach {
                 it.set("screenReaderText" to it.attr("displayName"))
             }
@@ -102,14 +105,31 @@ private fun configureDeltaSignalLossTicker(face: Element) {
     }
 }
 
-private fun groupDialIndexSettings(
+private fun orderDialSettings(
     face: Element,
     module: String,
 ) {
     val settings = face.need("UserConfigurations")
+    if (module == "apex") {
+        val hands = settings.need("*[@id='handStyle']")
+        val appearance =
+            listOf(
+                APEX_COLOR_STYLE,
+                APEX_SOLID_ACCENT,
+                APEX_METALLIC_ACCENT,
+                "materialAccent",
+                "materialSubTheme",
+                "indexInk",
+                APEX_INDEX_AREAS,
+                "indexStyle",
+                "outerIndexRing",
+                "backgroundPattern",
+            )
+        for (id in appearance) settings.insertBefore(settings.need("*[@id='$id']"), hands)
+        return
+    }
     val beforeProgress = settings.need("*[@id='outer_progress_upper_left']")
-    val dialSettings = if (module == "apex") listOf("indexStyle", "outerIndexRing") else listOf("dialInk")
-    for (id in dialSettings) settings.insertBefore(settings.need("*[@id='$id']"), beforeProgress)
+    settings.insertBefore(settings.need("*[@id='dialInk']"), beforeProgress)
 }
 
 private fun completeApexOuterIndices(face: Element) {
@@ -212,9 +232,8 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
                 "handStyle" to EditorArea("hands", listOf(handSweep, secondSweep)),
                 "secondStyle" to EditorArea("seconds", listOf(secondSweep)),
                 "hourMinuteColor" to EditorArea("hands", listOf(handSweep, secondSweep)),
-                "normalAccent" to EditorArea("hands", listOf(handSweep, secondSweep)),
-                APEX_SOLID_ACCENT to EditorArea("accent", slots.take(6) + listOf(graph, secondSweep, indices)),
-                APEX_METALLIC_ACCENT to EditorArea("background", listOf(background)),
+                APEX_SOLID_ACCENT to EditorArea("solid_accent", slots + listOf(graph, secondSweep, indices)),
+                APEX_METALLIC_ACCENT to EditorArea("metallic_theme", listOf(background, graph, secondSweep)),
                 "materialAccent" to EditorArea("accent", slots.take(6) + listOf(graph, secondSweep, indices)),
                 "materialSubTheme" to EditorArea("detail_color", slots.drop(4) + graph),
                 "indexInk" to EditorArea("indices", listOf(indices)),
@@ -227,7 +246,7 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
                 "indexStyle" to EditorArea("indices", listOf(indices)),
                 "backgroundPattern" to EditorArea("background", listOf(background)),
                 "outerIndexRing" to EditorArea("outer_indices", listOf(band(213.0, 250.0), handSweep, graph) + slots),
-                APEX_COLOR_STYLE to EditorArea("progress", slots),
+                APEX_COLOR_STYLE to EditorArea("color_mode", slots + graph),
             )
         }
         "orbit" -> {

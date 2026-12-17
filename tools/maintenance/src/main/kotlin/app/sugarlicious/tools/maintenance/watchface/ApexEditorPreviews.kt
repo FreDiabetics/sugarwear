@@ -4,8 +4,8 @@ import org.w3c.dom.Element
 import java.awt.AlphaComposite
 import java.awt.BasicStroke
 import java.awt.Color
+import java.awt.Font
 import java.awt.Graphics2D
-import java.awt.LinearGradientPaint
 import java.awt.RenderingHints
 import java.awt.geom.Arc2D
 import java.awt.geom.Ellipse2D
@@ -13,7 +13,9 @@ import java.awt.geom.Line2D
 import java.awt.image.BufferedImage
 import java.nio.file.Path
 import javax.imageio.ImageIO
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private const val THUMBNAIL_SIZE = 160
@@ -36,11 +38,20 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
     val defaultHands = configs.need("ListConfiguration[@id='$APEX_HOUR_STYLE']").attr("defaultValue")
     val hourLines = face.all("Scene//Group[@name='hour-lines']//Line")
     val minuteDots = face.need("Scene//Group[@name='minute-dots']")
+    val graph = face.need("Scene/Group[@name='inset-graph-panel-backing']/PartImage")
+    val middleBackings = face.all("Scene//PartDraw[@name='erase-baked-circles']/Ellipse")
     val images = mutableMapOf<String, BufferedImage>()
     val written = mutableSetOf<String>()
 
     fun image(name: String): BufferedImage = images.getOrPut(name) { ImageIO.read(drawable.resolve("$name.png").toFile()) }
 
+    val graphBacking = tintedPreviewImage(image("apex_graph_panel"), Color.BLACK)
+    val graphOutline = image("apex_graph_panel_outline")
+    val metallicChoice = configs.need("ColorConfiguration[@id='$APEX_METALLIC_ACCENT']").attr("defaultValue")
+    val metallicGradient = face.need("Scene//PartDraw[@name='apex_dial_$metallicChoice']/Ellipse/Fill/SweepGradient")
+    val metallicPreview = renderMetallicPreview(metallicGradient)
+    val solidAccent = defaultPreviewInk(configs, APEX_SOLID_ACCENT)
+    val metallicAccent = defaultPreviewInk(configs, APEX_METALLIC_ACCENT)
     for (config in configs.all("ListConfiguration")) {
         val setting = config.attr("id")
         val shared = "apex_option_default_dial"
@@ -59,14 +70,21 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
             val isDefaultDial =
                 when (setting) {
                     "backgroundPattern", "indexStyle" -> id == "0"
-                    APEX_HOUR_STYLE -> id == defaultHands
                     "outerIndexRing" -> id == "off"
+                    APEX_HOUR_STYLE -> id == defaultHands
                     "secondStyle" -> id == "2"
                     else -> false
                 }
             val resource = if (isDefaultDial) shared else individual
             option.set("icon" to resource)
             if (!written.add(resource)) continue
+            val mode = if (setting == APEX_COLOR_STYLE) id else "custom"
+            val modeAccent =
+                when (mode) {
+                    "normal" -> solidAccent
+                    "metallic" -> metallicAccent
+                    else -> null
+                }
             val preview = BufferedImage(THUMBNAIL_SIZE, THUMBNAIL_SIZE, BufferedImage.TYPE_INT_ARGB)
             val coloredOuterIndices = setting == APEX_INDEX_AREAS && id in setOf("outer", "both")
             val canvas = preview.createGraphics()
@@ -79,22 +97,12 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                 canvas.clip(dial)
                 canvas.color = Color(14, 15, 17)
                 canvas.fill(dial)
-                if (setting == APEX_COLOR_STYLE && id == "metallic") {
-                    canvas.paint =
-                        LinearGradientPaint(
-                            35f,
-                            35f,
-                            475f,
-                            475f,
-                            floatArrayOf(0f, .32f, .55f, .76f, 1f),
-                            arrayOf(Color(0x42123D), Color(0x914587), Color(0x56214F), Color(0x73326B), Color(0x42123D)),
-                        )
-                    canvas.fill(dial)
-                }
+                if (mode == "metallic") canvas.drawImage(metallicPreview, 0, 0, DIAL_SIZE, DIAL_SIZE, null)
                 if (setting == "backgroundPattern" && id != "0") {
                     val pattern = if (id == "1") "background-web" else "background-target"
                     canvas.drawBackgroundSample(face.need("Scene//Group[@name='$pattern']/PartDraw"))
                 }
+                canvas.drawGraphSample(graph, graphBacking, graphOutline, modeAccent)
                 if (setting == "indexStyle" && id == "1") {
                     canvas.color = Color.WHITE
                     canvas.stroke = roundedStroke(7f)
@@ -121,7 +129,8 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                     val ink = if (coloredOuterIndices) previewIndexLight else Color(0x8A8D94)
                     canvas.drawTintedIndices(image("original_outer_indices"), ink)
                 }
-                if (setting == APEX_COLOR_STYLE) canvas.drawColorStyleSample(id)
+                canvas.drawMiddleSamples(middleBackings, modeAccent ?: Color.WHITE)
+                if (setting == APEX_COLOR_STYLE) canvas.drawColorStyleSample(modeAccent)
                 progressAngles[setting]?.let { angle -> canvas.drawProgressSample(id, angle) }
                 val hands = if (setting == APEX_HOUR_STYLE) id else defaultHands
                 val style = face.need("Scene//Group[@name='hand-style-$hands']")
@@ -147,6 +156,10 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
 }
 
 private fun Graphics2D.drawTintedIndices(source: BufferedImage, ink: Color) {
+    drawImage(tintedPreviewImage(source, ink), 0, 0, DIAL_SIZE, DIAL_SIZE, null)
+}
+
+private fun tintedPreviewImage(source: BufferedImage, ink: Color): BufferedImage {
     val tinted = BufferedImage(source.width, source.height, BufferedImage.TYPE_INT_ARGB)
     val mask = tinted.createGraphics()
     try {
@@ -157,7 +170,88 @@ private fun Graphics2D.drawTintedIndices(source: BufferedImage, ink: Color) {
     } finally {
         mask.dispose()
     }
-    drawImage(tinted, 0, 0, DIAL_SIZE, DIAL_SIZE, null)
+    return tinted
+}
+
+private fun defaultPreviewInk(configs: Element, id: String): Color {
+    val palette = configs.need("ColorConfiguration[@id='$id']")
+    val option = palette.need("ColorOption[@id='${palette.attr("defaultValue")}']")
+    return Color.decode("#${option.attr("colors").substringBefore(' ').takeLast(6)}")
+}
+
+private fun renderMetallicPreview(gradient: Element): BufferedImage {
+    val colors = gradient.attr("colors").split(' ').map { Color.decode("#${it.takeLast(6)}") }
+    val positions = gradient.attr("positions").split(' ').map(String::toDouble)
+    val image = BufferedImage(THUMBNAIL_SIZE, THUMBNAIL_SIZE, BufferedImage.TYPE_INT_RGB)
+    val midpoint = (THUMBNAIL_SIZE - 1) / 2.0
+    for (y in 0 until THUMBNAIL_SIZE) {
+        for (x in 0 until THUMBNAIL_SIZE) {
+            val position = (atan2(y - midpoint, x - midpoint) / (2 * Math.PI) + 1) % 1
+            val end = positions.indexOfFirst { it > position }
+            val start = end - 1
+            val fraction = (position - positions[start]) / (positions[end] - positions[start])
+            val from = colors[start]
+            val to = colors[end]
+
+            fun channel(
+                lower: Int,
+                upper: Int,
+            ) = (lower + (upper - lower) * fraction).roundToInt()
+            image.setRGB(x, y, Color(channel(from.red, to.red), channel(from.green, to.green), channel(from.blue, to.blue)).rgb)
+        }
+    }
+    return image
+}
+
+private fun Graphics2D.drawGraphSample(
+    graph: Element,
+    backing: BufferedImage,
+    outline: BufferedImage,
+    accent: Color?,
+) {
+    val x = graph.attr("x").toInt()
+    val y = graph.attr("y").toInt()
+    val width = graph.attr("width").toInt()
+    val height = graph.attr("height").toInt()
+    drawImage(backing, x, y, width, height, null)
+    stroke = roundedStroke(2f)
+    val high = accent ?: Color(0xFEBA18)
+    val low = accent ?: Color(0xFF4137)
+    for ((line, ink) in listOf(.49 to high, .8 to low)) {
+        color = ink
+        val at = y + height * line
+        draw(Line2D.Double(x + width * .23, at, x + width * .77, at))
+    }
+    for ((index, point) in listOf(.44, .67, .62, .60, .64, .70, .69, .66, .64, .65, .71).withIndex()) {
+        val at = x + width * (.25 + index * .05)
+        color = if (index == 0) high else Color.WHITE
+        fill(Ellipse2D.Double(at - 2, y + height * point - 2, 4.0, 4.0))
+    }
+    val edge = accent ?: Color.WHITE
+    drawImage(tintedPreviewImage(outline, Color(edge.red, edge.green, edge.blue, APEX_OUTLINE_ALPHA)), x, y, width, height, null)
+}
+
+private fun Graphics2D.drawMiddleSamples(
+    backings: List<Element>,
+    accent: Color,
+) {
+    val labels = listOf("17", "5°", "112")
+    font = Font(Font.SANS_SERIF, Font.BOLD, 30)
+    for ((backing, label) in backings.zip(labels)) {
+        val x = backing.attr("x").toDouble()
+        val y = backing.attr("y").toDouble()
+        val size = backing.attr("width").toDouble()
+        color = Color.BLACK
+        fill(Ellipse2D.Double(x, y, size, size))
+        val inset = APEX_OUTLINE_DIAMETER_INSET / 2.0
+        val outlineSize = size - 2 * inset
+        color = Color(accent.red, accent.green, accent.blue, APEX_OUTLINE_ALPHA)
+        stroke = roundedStroke(APEX_OUTLINE_THICKNESS.toFloat())
+        draw(Ellipse2D.Double(x + inset, y + inset, outlineSize, outlineSize))
+        color = accent
+        val metrics = fontMetrics
+        drawString(label, (x + (size - metrics.stringWidth(label)) / 2).toFloat(), (y + (size + metrics.ascent - metrics.descent) / 2).toFloat())
+    }
 }
 
 private fun Graphics2D.drawRotatedHand(image: BufferedImage, angle: Double) {
@@ -167,16 +261,11 @@ private fun Graphics2D.drawRotatedHand(image: BufferedImage, angle: Double) {
     transform = original
 }
 
-private fun Graphics2D.drawColorStyleSample(id: String) {
+private fun Graphics2D.drawColorStyleSample(accent: Color?) {
     val normal = listOf(Color(0xFEBA18), Color(0x14DC6F), Color(0x42B9E1), Color(0xFF4137))
     stroke = roundedStroke(12f)
     for ((index, angle) in progressAngles.values.withIndex()) {
-        color =
-            when (id) {
-                "custom" -> normal[index]
-                "metallic" -> Color(0xC278BA)
-                else -> previewAccent
-            }
+        color = accent ?: normal[index]
         draw(Arc2D.Double(61.0, 61.0, 390.0, 390.0, 90 - angle, -47.0, Arc2D.OPEN))
     }
 }

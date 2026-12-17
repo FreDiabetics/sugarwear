@@ -7,8 +7,8 @@ internal const val APEX_MINUTE_DOT_TINT = "#FF404040"
 private const val INDEX_SELECTION = "[CONFIGURATION.$APEX_INDEX_AREAS]"
 private const val LARGE_COLOR = "[CONFIGURATION.indexInk.2]"
 private const val OUTER_COLOR = "[CONFIGURATION.indexInk.1]"
-private const val CUSTOM_LARGE = "!($APEX_NORMAL_STYLE) && ($INDEX_SELECTION == \"large\" || $INDEX_SELECTION == \"both\")"
-private const val CUSTOM_OUTER = "!($APEX_NORMAL_STYLE) && ($INDEX_SELECTION == \"outer\" || $INDEX_SELECTION == \"both\")"
+private const val CUSTOM_LARGE = "$APEX_METALLIC_STYLE && ($INDEX_SELECTION == \"large\" || $INDEX_SELECTION == \"both\")"
+private const val CUSTOM_OUTER = "$APEX_METALLIC_STYLE && ($INDEX_SELECTION == \"outer\" || $INDEX_SELECTION == \"both\")"
 
 private fun accentIndexInk(color: String) = "($ACCENT_ENABLED && $color != #FFFFFFFF ? $EDITOR_ACCENT : $color)"
 
