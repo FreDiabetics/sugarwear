@@ -101,17 +101,22 @@ private const val GRAPH_WIDTH = 330f
 private const val APEX_GRAPH_HEIGHT = 97f
 private const val ORBIT_GRAPH_HEIGHT = 153f
 private const val APEX_INSET_SCALE = 0.91f
+private const val APEX_GRAPH_SCALE = 1.035f
 
 /** Projects the WFF graph panel into the translucent popup window's coordinates. */
 internal fun graphPopupComplicationBounds(target: GraphPopupTarget, width: Float, height: Float): Rect {
     val scale = if (target.inset) APEX_INSET_SCALE else 1f
     val inset = WATCHFACE_SIDE * (1f - scale) / 2f
-    val graphHeight = if (target.profile == WatchfaceGraphProfile.APEX) APEX_GRAPH_HEIGHT else ORBIT_GRAPH_HEIGHT
+    val apex = target.profile == WatchfaceGraphProfile.APEX
+    val graphHeight = if (apex) APEX_GRAPH_HEIGHT else ORBIT_GRAPH_HEIGHT
+    val panelScale = if (apex) APEX_GRAPH_SCALE else 1f
+    val horizontalOutset = GRAPH_WIDTH * (panelScale - 1f) / 2
+    val verticalOutset = graphHeight * (panelScale - 1f) / 2
     return Rect(
-        left = (GRAPH_START * scale + inset) * (width / WATCHFACE_SIDE),
-        top = (GRAPH_START * scale + inset) * (height / WATCHFACE_SIDE),
-        right = ((GRAPH_START + GRAPH_WIDTH) * scale + inset) * (width / WATCHFACE_SIDE),
-        bottom = ((GRAPH_START + graphHeight) * scale + inset) * (height / WATCHFACE_SIDE),
+        left = ((GRAPH_START - horizontalOutset) * scale + inset) * (width / WATCHFACE_SIDE),
+        top = ((GRAPH_START - verticalOutset) * scale + inset) * (height / WATCHFACE_SIDE),
+        right = ((GRAPH_START + GRAPH_WIDTH + horizontalOutset) * scale + inset) * (width / WATCHFACE_SIDE),
+        bottom = ((GRAPH_START + graphHeight + verticalOutset) * scale + inset) * (height / WATCHFACE_SIDE),
     )
 }
 

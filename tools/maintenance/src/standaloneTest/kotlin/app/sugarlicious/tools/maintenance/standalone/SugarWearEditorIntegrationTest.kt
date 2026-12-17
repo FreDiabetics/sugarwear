@@ -26,7 +26,7 @@ class SugarWearEditorIntegrationTest {
         val metallicColors = metallic.associate { it.toPair() }
         val expected =
             mapOf(
-                "solidAccent" to solid.associate { it.toPair() } + ("apex_salbei" to "#FFE1ECE9"),
+                "solidAccent" to solid.associate { it.toPair() } + mapOf("apex_salbei" to "#FFE1ECE9", "individual" to "#FF000000"),
                 "metallicAccent" to metallicColors,
             )
         for ((id, choices) in expected) {

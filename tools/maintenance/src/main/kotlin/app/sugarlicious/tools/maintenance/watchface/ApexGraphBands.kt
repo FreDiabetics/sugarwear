@@ -8,6 +8,9 @@ import java.awt.geom.Path2D
 import java.awt.image.BufferedImage
 import java.nio.file.Path
 import javax.imageio.ImageIO
+import kotlin.math.ceil
+
+private const val GRAPH_SCALE = 1.035
 
 internal fun configureApexGraphBands(face: Element, drawable: Path) {
     val graph = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='graph-clipped-content']")
@@ -20,6 +23,35 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
     val height = art.attr("height").toInt()
     writeApexGraphPanel(drawable, width, height)
     val origin = graph.parentNode as Element
+    origin.set(
+        "pivotX" to (x + width / 2.0) / origin.attr("width").toDouble(),
+        "pivotY" to (y + height / 2.0) / origin.attr("height").toDouble(),
+        "scaleX" to GRAPH_SCALE,
+        "scaleY" to GRAPH_SCALE,
+    )
+    val horizontalMargin = ceil(width * (GRAPH_SCALE - 1) / 2).toInt()
+    val verticalMargin = ceil(height * (GRAPH_SCALE - 1) / 2).toInt()
+    origin.need("ancestor::ComplicationSlot/BoundingBox").set(
+        "x" to x - horizontalMargin,
+        "y" to y - verticalMargin,
+        "width" to width + 2 * horizontalMargin,
+        "height" to height + 2 * verticalMargin,
+    )
+    val backing =
+        origin.one("PartImage[@name='graph-panel-backing']") ?: origin
+            .add(
+                "PartImage",
+                "name" to "graph-panel-backing",
+                "x" to x,
+                "y" to y,
+                "width" to width,
+                "height" to height,
+                "tintColor" to "#FF000000",
+            ).also {
+                it.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
+                it.add("Image", "resource" to "apex_graph_panel")
+            }
+    origin.insertBefore(backing, graph)
     val outline =
         origin.one("PartImage[@name='graph-panel-outline']") ?: origin.add(
             "PartImage",
@@ -32,7 +64,7 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
             "tintColor" to "#FFFFFFFF",
         )
     if (outline.one("Image") == null) {
-        outline.add("Transform", "target" to "tintColor", "value" to "$ACCENT_ENABLED ? $EDITOR_ACCENT : ($APEX_NORMAL_STYLE ? #FFFFFFFF : [CONFIGURATION.materialSubTheme.1])")
+        outline.add("Transform", "target" to "tintColor", "value" to APEX_OUTLINE_TINT)
         outline.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
         outline.add("Image", "resource" to "apex_graph_panel_outline")
     }
@@ -49,11 +81,15 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
     bands.children().forEach { it.remove() }
     bands.appendChild(oldBase.need("PartDraw").copy())
     val colors = listOf(RED, "#FFFFFFFF", YELLOW)
+    val accentOrOriginal = "($ACCENT_ENABLED ? $EDITOR_ACCENT : [CONFIGURATION.materialAccent.0])"
     for ((index, color) in colors.withIndex()) {
         val layer = bands.add("Group", "name" to "graph-band-$index", "x" to x, "y" to y, "width" to width, "height" to height)
         val mask = layer.add("PartDraw", "x" to 0, "y" to 0, "width" to width, "height" to height, "renderMode" to "MASK")
         mask.add("Rectangle", "x" to 0, "y" to 0, "width" to width, "height" to height).add("Fill", "color" to "#FFFFFFFF")
         val image = layer.add("PartImage", "x" to 0, "y" to -index * height, "width" to width, "height" to colors.size * height, "tintColor" to color)
+        if (color != "#FFFFFFFF") {
+            image.add("Transform", "target" to "tintColor", "value" to "($APEX_NORMAL_STYLE && !($ACCENT_ENABLED)) ? $color : $accentOrOriginal")
+        }
         image.add("Image", "resource" to "[COMPLICATION.MONOCHROMATIC_IMAGE]")
     }
     for (legacy in listOf(oldBase, oldRange)) {
@@ -95,7 +131,8 @@ private fun writeApexGraphPanel(drawable: Path, width: Int, height: Int) {
             canvas.scale(image.width / 660.0, image.height / 194.0)
             canvas.color = Color.WHITE
             if (name.endsWith("_outline")) {
-                canvas.stroke = BasicStroke(4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+                // The bitmap is displayed at half resolution.
+                canvas.stroke = BasicStroke(APEX_OUTLINE_THICKNESS * 2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
                 canvas.draw(outline)
             } else {
                 canvas.fill(outline)

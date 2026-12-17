@@ -205,7 +205,8 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
         }
         "apex" -> {
             val slots = listOf("10", "1", "3", "11", "4", "5", "6").map { id -> slotShape(face, id, highlightSideArtwork = id == "4" || id == "5") }
-            val graph = box(91.0, 91.0, 330.0, 97.0)
+            val bounds = face.need("Scene/ComplicationSlot[@slotId='7']/BoundingBox")
+            val graph = box(bounds.attr("x").toDouble(), bounds.attr("y").toDouble(), bounds.attr("width").toDouble(), bounds.attr("height").toDouble())
             val indices = band(224.0, 247.0)
             mapOf(
                 "handStyle" to EditorArea("hands", listOf(handSweep, secondSweep)),

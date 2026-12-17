@@ -1,5 +1,7 @@
 package app.sugarlicious.tools.maintenance.standalone
 
+import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_THICKNESS
+import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_TINT
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
 import app.sugarlicious.tools.maintenance.watchface.complicationArtwork
@@ -90,6 +92,57 @@ class ApexProgressPresentationTest {
         }
     }
 
+    @Test fun `the three middle contours share color thickness and centering on their backings`() {
+        val face = face
+        val backings = face.all("Scene//PartDraw[@name='erase-baked-circles']/Ellipse")
+        assertEquals(3, backings.size)
+        for ((slotId, backing) in listOf("4", "5", "6").zip(backings)) {
+            val arcs = face.all("Scene/ComplicationSlot[@slotId='$slotId']//PartDraw[@name='apex-inner-outline']/Arc")
+            assertEquals(4, arcs.size)
+            for (arc in arcs) {
+                val origin = arc.need("ancestor::Group[@name='complication-origin']")
+                val diameter = backing.attr("width").toDouble()
+                assertEquals(backing.attr("x").toDouble() + diameter / 2, origin.attr("x").toDouble() + arc.attr("centerX").toDouble(), .001)
+                assertEquals(backing.attr("y").toDouble() + diameter / 2, origin.attr("y").toDouble() + arc.attr("centerY").toDouble(), .001)
+                assertEquals(diameter - 6, arc.attr("width").toDouble())
+                val stroke = arc.need("Stroke")
+                assertEquals(APEX_OUTLINE_THICKNESS, stroke.attr("thickness").toInt())
+                assertEquals(APEX_OUTLINE_TINT, stroke.need("Transform").attr("value"))
+            }
+        }
+    }
+
+    @Test fun `the graph contour stays above the graph and its dark backing`() {
+        val origin = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='graph-clipped-content']/..")
+        val layers = origin.all("*").map { it.attr("name") }
+        val backing = origin.need("PartImage[@name='graph-panel-backing']")
+        val outline = origin.need("PartImage[@name='graph-panel-outline']")
+        assertEquals(1.035, origin.attr("scaleX").toDouble())
+        assertEquals(origin.attr("scaleX"), origin.attr("scaleY"))
+        assertEquals(256.0, origin.attr("pivotX").toDouble() * 512, .001)
+        assertEquals(139.5, origin.attr("pivotY").toDouble() * 512, .001)
+        assertTrue(layers.indexOf(backing.attr("name")) < layers.indexOf("graph-clipped-content"))
+        assertTrue(layers.indexOf("graph-clipped-content") < layers.indexOf(outline.attr("name")))
+        assertEquals("#FF000000", backing.attr("tintColor"))
+        assertEquals("77", outline.attr("alpha"))
+        val image = ImageIO.read(resources.resolve("drawable-nodpi/apex_graph_panel_outline.png").toFile())
+        val upperStroke = (0..10).sumOf { image.getRGB(image.width / 2, it) ushr 24 } / 255.0
+        assertEquals(6.0, upperStroke, 0.02)
+    }
+
+    @Test fun `the graph tints both out-of-range bands except with Einfarbig Bunt`() {
+        val graph = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='graph-clipped-content']")
+        for ((band, fallback) in listOf(0 to "#FFFF4137", 2 to "#FFFEBA18")) {
+            val transform = graph.need(".//Group[@name='graph-band-$band']/PartImage/Transform[@target='tintColor']")
+            assertEquals(
+                "([CONFIGURATION.complicationColorStyle] == \"normal\" && !([REFERENCE.apexEditorAccent] != #FF000000)) ? $fallback : " +
+                    "([REFERENCE.apexEditorAccent] != #FF000000 ? [REFERENCE.apexEditorAccent] : [CONFIGURATION.materialAccent.0])",
+                transform.attr("value"),
+            )
+        }
+        assertTrue(graph.all(".//Group[@name='graph-band-1']/PartImage/Transform").isEmpty())
+    }
+
     @Test fun `delta ticks extend evenly from a short center and highlight signed zero`() {
         val inactive = face.need("Scene//Group[@name='outer-upper_left-delta-scale']")
         val inactiveMarkers = inactive.all("PartDraw[Line]")
@@ -157,12 +210,9 @@ class ApexProgressPresentationTest {
         assertTrue("ApexGlucoseUnavailable\") ? #FF9E9E9E" in curve)
         val normal = ranged.need(".//Compare/Group[@name='apex-normal-palette']")
         val normalOutline = normal.need("PartDraw[@name='apex-inner-outline']/Arc/Stroke/Transform")
-        val glucoseOutline =
-            "(subText([COMPLICATION.TITLE], 0, 11) == \"ApexGlucose\" || " +
-                "([COMPLICATION.RANGED_VALUE_MIN] == 40 && [COMPLICATION.RANGED_VALUE_MAX] >= 200)) ? #FFFFFFFF : ($curve)"
-        assertEquals(glucoseOutline, normalOutline.attr("value"))
+        assertEquals(APEX_OUTLINE_TINT, normalOutline.attr("value"))
         val customOutline = ranged.need(".//Group[@name='apex-user-palette']/PartDraw[@name='apex-inner-outline']/Arc/Stroke/Transform")
-        assertEquals("[CONFIGURATION.materialSubTheme.1]", customOutline.attr("value"))
+        assertEquals(APEX_OUTLINE_TINT, customOutline.attr("value"))
         val valueFonts = ".//PartText//Font[.//Parameter[contains(@expression,'[COMPLICATION.TEXT]')]]"
         val normalValueFonts = normal.all(valueFonts)
         assertTrue(normalValueFonts.isNotEmpty())

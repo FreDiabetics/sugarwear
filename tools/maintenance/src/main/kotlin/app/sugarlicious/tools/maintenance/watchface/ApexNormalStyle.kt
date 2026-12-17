@@ -27,6 +27,9 @@ private const val WHITE = "#FFFAFAFA"
 private const val UNAVAILABLE_COLOR = "#FF9E9E9E"
 internal const val EDITOR_ACCENT = "[REFERENCE.apexEditorAccent]"
 internal const val ACCENT_ENABLED = "$EDITOR_ACCENT != #FF000000"
+internal const val APEX_OUTLINE_THICKNESS = 3
+internal const val APEX_OUTLINE_TINT =
+    "$ACCENT_ENABLED ? $EDITOR_ACCENT : ($APEX_NORMAL_STYLE ? #FFFFFFFF : [CONFIGURATION.materialSubTheme.1])"
 private val accentableColor = Regex("#[0-9A-Fa-f]{8}\\b|\\[(?:CONFIGURATION\\.material(?:Accent|SubTheme)\\.[0-9]+|COMPLICATION\\.RANGED_VALUE_COLORS)\\]")
 private val neutralColor = Regex("#[0-9a-f]{2}([0-9a-f]{2})\\1\\1", RegexOption.IGNORE_CASE)
 
@@ -168,6 +171,7 @@ private fun configureApexEditorAccent(face: Element) {
         circle.add("Fill", "color" to EDITOR_ACCENT)
     }
     configureApexMetallicDial(face)
+    alignApexMiddleOutlines(face)
     val accentIcon = "apex_use_accent_for_icon"
     val weatherIcons = face.all("Scene//Compare[@expression='apex_weather_provider_icon']/PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
     for (icon in weatherIcons) {
@@ -178,6 +182,26 @@ private fun configureApexEditorAccent(face: Element) {
         val tinted = icon.copy().set("tintColor" to EDITOR_ACCENT)
         selection.add("Compare", "expression" to accentIcon).appendChild(tinted)
         selection.add("Default").appendChild(icon)
+    }
+}
+
+private fun alignApexMiddleOutlines(face: Element) {
+    val backings = face.all("Scene//PartDraw[@name='erase-baked-circles']/Ellipse")
+    for ((slotId, backing) in listOf("4", "5", "6").zip(backings)) {
+        val diameter = backing.attr("width").toDouble()
+        val backingX = backing.attr("x").toDouble() + diameter / 2
+        val backingY = backing.attr("y").toDouble() + diameter / 2
+        for (arc in face.all("Scene/ComplicationSlot[@slotId='$slotId']//PartDraw[@name='apex-inner-outline']/Arc")) {
+            val origin = arc.need("ancestor::Group[@name='complication-origin']")
+            arc.set(
+                "centerX" to backingX - origin.attr("x").toDouble(),
+                "centerY" to backingY - origin.attr("y").toDouble(),
+                "width" to diameter - 6,
+                "height" to diameter - 6,
+            )
+            val stroke = arc.need("Stroke").set("thickness" to APEX_OUTLINE_THICKNESS)
+            stroke.need("Transform[@target='color']").set("value" to APEX_OUTLINE_TINT)
+        }
     }
 }
 

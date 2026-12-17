@@ -36,6 +36,16 @@ internal fun configureApexModeColors(face: Element) {
             config.add("ColorOption", "id" to label, "displayName" to label, "screenReaderText" to label, "colors" to swatch)
         }
     }
+    val solidPalette = settings.need("ColorConfiguration[@id='$APEX_SOLID_ACCENT']")
+    if (solidPalette.one("ColorOption[@id='individual']") == null) {
+        solidPalette.add(
+            "ColorOption",
+            "id" to "individual",
+            "displayName" to "apex_individual_accent",
+            "screenReaderText" to "apex_individual_accent",
+            "colors" to "#FF000000 #FFFF5F0D #FF42B9E1",
+        )
+    }
 
     val scene = face.need("Scene")
     val legacyAccent = "[CONFIGURATION.normalAccent.0]"
@@ -53,17 +63,21 @@ internal fun configureApexModeColors(face: Element) {
         }
     }
     for ((reference, fallback) in mapOf("apexEditorAccent" to legacyAccent, "apexEditorHandAccent" to legacyHands)) {
-        if (scene.one("PartDraw[@name='$reference']") != null) continue
         // A single reference also supplies color attributes that do not accept expressions.
-        val carrier = scene.add("PartDraw", "name" to reference, "x" to 0, "y" to 0, "width" to 1, "height" to 1, "tintColor" to "#FF000000")
-        scene.insertBefore(carrier, scene.firstChild)
-        carrier.add(
-            "Transform",
-            "target" to "tintColor",
-            "value" to "$APEX_METALLIC_STYLE ? $METALLIC_COLOR : ($APEX_NORMAL_STYLE ? [CONFIGURATION.$APEX_SOLID_ACCENT.0] : $fallback)",
+        val carrier =
+            scene.one("PartDraw[@name='$reference']") ?: scene
+                .add("PartDraw", "name" to reference, "x" to 0, "y" to 0, "width" to 1, "height" to 1, "tintColor" to "#FF000000")
+                .also {
+                    scene.insertBefore(it, scene.firstChild)
+                    it.add("Transform", "target" to "tintColor")
+                    it.add("Reference", "name" to reference, "source" to "tintColor", "defaultValue" to "#FF000000")
+                    it.add("Rectangle", "x" to 0, "y" to 0, "width" to 1, "height" to 1).add("Fill", "color" to "#01000000")
+                }
+        val solid = "[CONFIGURATION.$APEX_SOLID_ACCENT.0]"
+        val solidColor = if (reference == "apexEditorHandAccent") "($solid == #FF000000 ? [CONFIGURATION.$APEX_SOLID_ACCENT.1] : $solid)" else solid
+        carrier.need("Transform[@target='tintColor']").set(
+            "value" to "$APEX_METALLIC_STYLE ? $METALLIC_COLOR : ($APEX_NORMAL_STYLE ? $solidColor : $fallback)",
         )
-        carrier.add("Reference", "name" to reference, "source" to "tintColor", "defaultValue" to "#FF000000")
-        carrier.add("Rectangle", "x" to 0, "y" to 0, "width" to 1, "height" to 1).add("Fill", "color" to "#01000000")
     }
 }
 
