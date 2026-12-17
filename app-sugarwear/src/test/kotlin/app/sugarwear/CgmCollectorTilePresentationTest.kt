@@ -47,6 +47,16 @@ class CgmCollectorTilePresentationTest {
     }
 
     @Test
+    fun `warmup replaces missing glucose on the tile while radio warnings keep priority`() {
+        val state = CgmPersistedState(collectorEnabled = true)
+        assertNull(cgmWearTileWarning(state, CgmStatusPillState.SIGNAL_LOSS, false, bluetoothOff = false, alarm = null, warmingUp = true))
+        assertEquals(
+            "Bluetooth deaktiviert",
+            cgmWearTileWarning(state, CgmStatusPillState.SIGNAL_LOSS, false, bluetoothOff = true, alarm = null, warmingUp = true),
+        )
+    }
+
+    @Test
     fun `tile emphasis is calibrated to match the in app system font`() {
         assertEquals(700, sugarWearTileWeight(true))
         assertEquals(400, sugarWearTileWeight(false))

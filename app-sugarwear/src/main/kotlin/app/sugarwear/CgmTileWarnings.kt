@@ -15,6 +15,7 @@ internal fun cgmWearTileWarning(
     pill: CgmStatusPillState,
     hasValidReading: Boolean,
     includeGlucoseAlarms: Boolean = true,
+    warmingUp: Boolean = false,
 ): String? {
     val bluetoothOff =
         state.collectorEnabled &&
@@ -32,7 +33,7 @@ internal fun cgmWearTileWarning(
         CgmAlarmCoordinator.pendingNotices(context).firstOrNull {
             (includeGlucoseAlarms || !it.type.usesGlucoseReading) && it.type in activeTypes && (bluetoothOff || !it.isBluetoothOffAlarm)
         }
-    return cgmWearTileWarning(state, pill, hasValidReading, bluetoothOff, pending)
+    return cgmWearTileWarning(state, pill, hasValidReading, bluetoothOff, pending, warmingUp)
 }
 
 internal fun cgmWearTileWarning(
@@ -41,6 +42,7 @@ internal fun cgmWearTileWarning(
     hasValidReading: Boolean,
     bluetoothOff: Boolean,
     alarm: SugarWearAlarmInstance?,
+    warmingUp: Boolean = false,
 ): String? =
     when {
         pill == CgmStatusPillState.PAUSED -> "Datenempfang pausiert"
@@ -51,6 +53,7 @@ internal fun cgmWearTileWarning(
         alarm != null -> cgmAlarmTitle(alarm.type)
         pill == CgmStatusPillState.SENSOR_ERROR -> "Sensorfehler"
         state.lastError?.let { it.code != CGM_BLUETOOTH_OFF_CODE && shouldPostImmediateCollectorAlert(true, it, state.sessionState) } == true -> "Technisches Problem"
+        warmingUp -> null
         else -> cgmSensorWarning(pill, hasValidReading)
     }
 

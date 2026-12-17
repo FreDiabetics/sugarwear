@@ -72,6 +72,12 @@ class CgmDeviceScenarioInstrumentation : Instrumentation() {
             captureOverview("signal-loss", snapshot(base.copy(lastReading = reading(age = 25 * 60_000L))))
             captureOverview("resume", snapshot(base.copy(lastReading = reading(age = 5 * 60_000L), protocolState = CgmProtocolState.SCANNING), transition = CgmUiSensorTransition(CgmUiSensorAction.RESUME, now - 1_000L, sensor.sensorId, sensor.sessionId)))
             captureOverview("waiting-first-value", snapshot(base.copy(lastReading = null, protocolState = CgmProtocolState.AUTHENTICATED, lastSuccessfulConnectionEpochMs = now), transition = CgmUiSensorTransition(CgmUiSensorAction.PAIR, now - 1_000L, sensor.sensorId, sensor.sessionId, connectedAt = now)))
+            val warmingUp = sensor.copy(state = CgmSensorState.WARMUP, sensorStartEpochMs = now - 6 * 60_000L)
+            captureOverview(
+                "sensor-warmup",
+                snapshot(base.copy(sensor = warmingUp, lastReading = null, pairingStartedAtEpochMs = now - 1_000L)),
+                CgmPairingUiState(step = CgmPairingScreenStep.CONNECTING, draft = "0123", startedAt = now - 1_000L),
+            )
             captureOverview("pairing-code", snapshot(CgmPersistedState()), CgmPairingUiState(step = CgmPairingScreenStep.ENTER_CODE, draft = "0123"))
             captureOverview("pairing-connecting", snapshot(base.copy(lastReading = null, protocolState = CgmProtocolState.SCANNING)), CgmPairingUiState(step = CgmPairingScreenStep.CONNECTING, draft = "0123", startedAt = now - 1_000L))
             captureOverview("pairing-error", snapshot(base.copy(lastReading = null)), CgmPairingUiState(step = CgmPairingScreenStep.ENTER_CODE, failureMessage = "Test: Sensor nicht gefunden"))
@@ -547,7 +553,11 @@ class CgmDeviceScenarioInstrumentation : Instrumentation() {
         }
         capture(name)
         onUi {
-            if (pairing.step != null) {
+            if (name == "sensor-warmup") {
+                val card = checkNotNull(activity.window.decorView.findViewWithTag<ViewGroup>(CgmWarmupTokens.CARD_TAG))
+                check((card.getChildAt(0) as TextView).text.toString() == "25") { "Wrong sensor warmup time" }
+                check((card.getChildAt(1) as TextView).text.toString() == targetContext.getString(R.string.cgm_warmup_minutes))
+            } else if (pairing.step != null) {
                 val card = activity.window.decorView.findViewWithTag<View>("glucose-tile-pairing")
                 pairingHeight?.let { check(card.height == it) { "Pairing tile changed height: $name" } }
                 pairingHeight = card.height

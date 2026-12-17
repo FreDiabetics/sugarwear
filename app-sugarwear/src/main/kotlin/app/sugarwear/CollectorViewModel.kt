@@ -244,7 +244,9 @@ internal fun nextCgmOverviewRefresh(snapshot: CgmOverviewSnapshot, now: Long): L
             ?.let { it.startedAt + CGM_PAUSED_VALUE_DURATION_MS }
             ?.takeIf { it > now }
     val quietExpiry = snapshot.alarmSettings?.quietModeUntilEpochMs?.takeIf { it > now }
-    val expiry = listOfNotNull(collectorAttemptPresentation(snapshot.persisted, snapshot.transition, now)?.expiresAt, pauseExpiry, quietExpiry).minOrNull()
+    val warmupExpiry =
+        (CgmWarmupPolicy.evaluate(snapshot.persisted, snapshot.lastValidReading, now) as? CgmWarmupPresentation.CountingDown)?.nextUpdateEpochMs
+    val expiry = listOfNotNull(collectorAttemptPresentation(snapshot.persisted, snapshot.transition, now)?.expiresAt, pauseExpiry, quietExpiry, warmupExpiry).minOrNull()
     val target = minOf(minute, expiry ?: Long.MAX_VALUE)
     val remaining = target - now
     return if (remaining > 0L) remaining else 1_000L

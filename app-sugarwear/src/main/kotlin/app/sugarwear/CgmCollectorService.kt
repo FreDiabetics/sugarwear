@@ -22,6 +22,7 @@ import app.sugarlicious.sensor.protocol.CgmProtocolState
 import app.sugarlicious.sensor.protocol.CgmReadingOrigin
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import app.sugarlicious.sensor.protocol.CgmReconnectScheduler
+import app.sugarlicious.sensor.protocol.CgmSensorState
 import app.sugarlicious.sensor.protocol.CgmSessionManager
 import app.sugarlicious.sensor.protocol.CgmSessionState
 import app.sugarlicious.sensor.protocol.CollectorCycleClassification
@@ -593,7 +594,7 @@ class CgmCollectorService : Service() {
                 store
                     .read()
                     .takeIf { !hasEstablishedCgmSensorSession(it) }
-                    ?.pairingDeadlineEpochMs
+                    ?.let(::cgmInitialPairingDeadline)
                     ?.minus(System.currentTimeMillis())
             if (pairingRemainingMs != null && pairingRemainingMs <= 0L) {
                 throw CgmBleException("G7-PAIRING-TIMEOUT", "Verbindung zum Sensor fehlgeschlagen", false)
@@ -1063,9 +1064,15 @@ class CgmCollectorService : Service() {
                 }
             val manager = CgmSessionManager(currentState.copy(sensor = sensorToAdopt))
             manager.authenticationSucceeded()
+            val sessionAfterReading = manager.readingReceived(reading, fresh = publishCurrent, nowEpochMs = storedAt)
+            val warmupStart =
+                sensorToAdopt.sensorStartEpochMs
+                    ?.takeIf { isMatchingSensor && reportedState == CgmSensorState.WARMUP && it in 1L..storedAt }
+            val nextReconnect = warmupStart?.let { CgmReconnectScheduler.afterExpectedWindowMiss(storedAt, it).nextReconnectEpochMs }
             val candidateState =
-                clearCgmScanRuntime(manager.readingReceived(reading, fresh = publishCurrent, nowEpochMs = storedAt)).copy(
+                clearCgmScanRuntime(sessionAfterReading).copy(
                     sensor = sensorToAdopt.copy(state = adoptedState),
+                    nextReconnectEpochMs = nextReconnect ?: sessionAfterReading.nextReconnectEpochMs,
                     connectionState = CgmConnectionState.DISCONNECTED,
                     protocolState = CgmProtocolState.WAITING_FOR_NEXT_READING,
                     lastSuccessfulConnectionEpochMs =
@@ -1159,6 +1166,11 @@ class CgmCollectorService : Service() {
             )
 
             try {
+                if (currentState.sensor?.state != adoptedState &&
+                    (currentState.sensor?.state == CgmSensorState.WARMUP || adoptedState == CgmSensorState.WARMUP)
+                ) {
+                    CgmCollectorTileService.requestUpdate(this)
+                }
                 applicationContext.recordCgmDiagnostic(
                     "G7-DATA-200",
                     when {

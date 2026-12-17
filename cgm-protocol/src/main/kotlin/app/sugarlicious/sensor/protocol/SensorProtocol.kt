@@ -39,9 +39,10 @@ class CgmGlucosePacketParser : CgmPacketParser {
         val glucose = glucoseField and 0x0fff
         val displayOnly = glucoseField and 0xf000 != 0
         val stateCode = data.get().toInt() and 0xff
+        val sensorState = stateCode.toSensorState()
         val trendRaw = data.get().toInt()
         val predictedRaw = data.short.toInt() and 0x03ff
-        require(glucose in 14..1000) { "G7 packet does not contain a usable glucose value" }
+        require(sensorState == CgmSensorState.WARMUP || glucose in 14..1000) { "G7 packet does not contain a usable glucose value" }
         require(ageSeconds <= MAX_READING_AGE_SECONDS) { "G7 packet reading age is invalid" }
         val measuredAt = receivedAtEpochMs - ageSeconds * 1_000L
         val sensorStart = receivedAtEpochMs - sensorClockSeconds * 1_000L
@@ -55,7 +56,7 @@ class CgmGlucosePacketParser : CgmPacketParser {
             trendRateMgDlPerMinute = trendRaw.takeUnless { it == 127 }?.div(10.0),
             predictedMgDl = predictedRaw.takeUnless { it == 0x03ff }?.toDouble(),
             sensorAgeSeconds = ageSeconds,
-            sensorState = stateCode.toSensorState(),
+            sensorState = sensorState,
             displayOnly = displayOnly,
             sensorClockSeconds = sensorClockSeconds,
             sensorStartEpochMs = sensorStart,

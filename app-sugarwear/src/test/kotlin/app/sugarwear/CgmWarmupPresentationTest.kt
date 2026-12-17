@@ -23,20 +23,23 @@ class CgmWarmupPresentationTest {
     }
 
     @Test
-    fun `counts down warmup minutes correctly when start time is known`() {
-        val now = 1_800_000_000_000L
-        val start = now - 10 * 60_000L // 10 minutes elapsed of 30 min warmup -> 20 min remaining
+    fun `uses sensor start to count down in five minute steps and holds the last step`() {
+        val start = 1_800_000_000_000L
         val sensor = CgmSensor("s1", "ss1", sensorStartEpochMs = start, state = CgmSensorState.WARMUP)
 
-        val warmup = CgmWarmupPolicy.evaluate(sensor = sensor, reading = null, collectorEnabled = true, nowEpochMs = now)
-        assertTrue(warmup is CgmWarmupPresentation.CountingDown)
-        assertEquals(20L, (warmup as CgmWarmupPresentation.CountingDown).remainingMinutes)
+        val steps = mapOf(0L to 30L, 4L to 30L, 5L to 25L, 10L to 20L, 15L to 15L, 20L to 10L, 25L to 5L, 30L to 5L, 34L to 5L)
+        for ((elapsed, remaining) in steps) {
+            val now = start + elapsed * 60_000L
+            val nextUpdate = start + (if (remaining == 5L) 35L else (elapsed / 5 + 1) * 5) * 60_000L
+            val warmup = CgmWarmupPolicy.evaluate(sensor, reading = null, collectorEnabled = true, nowEpochMs = now)
+            assertEquals(CgmWarmupPresentation.CountingDown(remaining, nextUpdate), warmup)
+        }
     }
 
     @Test
     fun `returns AwaitingFirstReading when warmup timer has elapsed but no reading received`() {
         val now = 1_800_000_000_000L
-        val start = now - 35 * 60_000L // 35 minutes elapsed -> 0 remaining
+        val start = now - 35 * 60_000L
         val sensor = CgmSensor("s1", "ss1", sensorStartEpochMs = start, state = CgmSensorState.WARMUP)
 
         val warmup = CgmWarmupPolicy.evaluate(sensor = sensor, reading = null, collectorEnabled = true, nowEpochMs = now)
@@ -52,5 +55,13 @@ class CgmWarmupPresentationTest {
 
         val warmup = CgmWarmupPolicy.evaluate(sensor = sensor, reading = reading, collectorEnabled = true, nowEpochMs = now)
         assertEquals(CgmWarmupPresentation.NotWarmingUp, warmup)
+        assertTrue(CgmWarmupPolicy.evaluate(sensor, reading.copy(sessionId = "previous"), true, now) is CgmWarmupPresentation.CountingDown)
+        assertTrue(CgmWarmupPolicy.evaluate(sensor, reading.copy(displayOnly = true), true, now) is CgmWarmupPresentation.CountingDown)
+    }
+
+    @Test
+    fun `unknown sensor start shows status without a time estimate`() {
+        val sensor = CgmSensor("s1", "ss1", state = CgmSensorState.WARMUP)
+        assertEquals(CgmWarmupPresentation.UnknownRemainingTime, CgmWarmupPolicy.evaluate(sensor, null, true, 1_800_000_000_000L))
     }
 }

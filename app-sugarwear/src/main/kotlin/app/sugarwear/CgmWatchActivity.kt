@@ -316,6 +316,7 @@ class CgmWatchActivity : ComponentActivity() {
             when (pairing.step) {
                 CgmPairingScreenStep.CONNECTING ->
                     pairing.bondFailure == null &&
+                        sensor.sensor?.state != CgmSensorState.WARMUP &&
                         !isTerminalCgmPairingFailure(sensor, pairing.startedAt, overviewState.now)
                 // CONNECTED is the success screen shown after receiving the first live reading.
                 CgmPairingScreenStep.CONNECTED -> true
@@ -929,6 +930,7 @@ class CgmWatchActivity : ComponentActivity() {
     ): LinearLayout {
         val tile =
             LinearLayout(this).apply {
+                tag = CgmWarmupTokens.CARD_TAG
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 minimumHeight = WearGlucoseCardStyle.CARD_HEIGHT_DP.dp
@@ -946,69 +948,35 @@ class CgmWatchActivity : ComponentActivity() {
                     )
             }
 
-        when (presentation) {
-            is CgmWarmupPresentation.CountingDown -> {
-                tile.addView(
-                    label(
-                        presentation.remainingMinutes.toString(),
-                        CgmWarmupTokens.COUNTDOWN_TEXT_SP,
-                        palette.argb(CgmAppearanceRole.MENU_PRIMARY),
-                        true,
-                    ).apply { gravity = Gravity.CENTER },
-                )
-                tile.addView(
-                    label(
-                        "Minuten verbleibend",
-                        CgmWarmupTokens.DESCRIPTION_TEXT_SP,
-                        palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY),
-                        false,
-                    ).apply {
-                        gravity = Gravity.CENTER
-                        setPadding(0, CgmWarmupTokens.TEXT_SPACING_DP.dp, 0, CgmWarmupTokens.SECTION_SPACING_DP.dp)
-                    },
-                )
-                tile.addView(
-                    label(
-                        "Sensoraufwärmphase",
-                        CgmWarmupTokens.TITLE_TEXT_SP,
-                        palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
-                        true,
-                    ).apply { gravity = Gravity.CENTER },
-                )
-            }
-            is CgmWarmupPresentation.UnknownRemainingTime -> {
-                tile.addView(
-                    label(
-                        "Sensor wird aufgewärmt",
-                        16f,
-                        palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
-                        false,
-                    ).apply {
-                        gravity = Gravity.CENTER
-                        setPadding(0, 0, 0, CgmWarmupTokens.SECTION_SPACING_DP.dp)
-                    },
-                )
-                tile.addView(
-                    label(
-                        "Sensoraufwärmphase",
-                        CgmWarmupTokens.TITLE_TEXT_SP,
-                        palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
-                        true,
-                    ).apply { gravity = Gravity.CENTER },
-                )
-            }
-            is CgmWarmupPresentation.AwaitingFirstReading -> {
-                tile.addView(
-                    label(
-                        "Warte auf erste Messung",
-                        18f,
-                        palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
-                        true,
-                    ).apply { gravity = Gravity.CENTER },
-                )
-            }
-            is CgmWarmupPresentation.NotWarmingUp -> Unit
+        if (presentation is CgmWarmupPresentation.CountingDown) {
+            tile.addView(
+                label(
+                    presentation.remainingMinutes.toString(),
+                    CgmWarmupTokens.COUNTDOWN_TEXT_SP,
+                    palette.argb(CgmAppearanceRole.MENU_PRIMARY),
+                    true,
+                ).apply { gravity = Gravity.CENTER },
+            )
+            tile.addView(
+                label(
+                    getString(R.string.cgm_warmup_minutes),
+                    CgmWarmupTokens.DESCRIPTION_TEXT_SP,
+                    palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY),
+                    false,
+                ).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, CgmWarmupTokens.TEXT_SPACING_DP.dp, 0, CgmWarmupTokens.SECTION_SPACING_DP.dp)
+                },
+            )
         }
+        tile.addView(
+            label(
+                presentation.title(this),
+                CgmWarmupTokens.TITLE_TEXT_SP,
+                palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
+                true,
+            ).apply { gravity = Gravity.CENTER },
+        )
         return tile
     }
 
@@ -1022,8 +990,11 @@ class CgmWatchActivity : ComponentActivity() {
             buildScreen(palette)
             return
         }
-        val revealPairing = pairingStep != null && renderedPairingStep == null
         val snapshot = overviewState.snapshot ?: fallbackOverviewSnapshot()
+        val revealPairing =
+            pairingStep != null &&
+                renderedPairingStep == null &&
+                !(pairingStep == CgmPairingScreenStep.CONNECTING && snapshot.persisted.sensor?.state == CgmSensorState.WARMUP)
         val tileAlarm = selectOverviewAlarm(snapshot.pendingAlarms.filter { it.type.usesGlucoseReading })
         val centerAlarm = alarmEpisodeToCenter != null
         var revealOverviewStatus = false
@@ -1039,15 +1010,8 @@ class CgmWatchActivity : ComponentActivity() {
                 } else {
                     cgmSensorWarning(pillState, state.lastReading?.status == CgmReadingStatus.VALID)
                 }
-            val warmup =
-                CgmWarmupPolicy.evaluate(
-                    sensor = state.sensor,
-                    reading = state.lastReading,
-                    collectorEnabled = state.collectorEnabled,
-                    nowEpochMs = overviewState.now,
-                )
-
             val now = overviewState.now.takeIf { it > 0L } ?: System.currentTimeMillis()
+            val warmup = CgmWarmupPolicy.evaluate(state, snapshot.lastValidReading, now)
             val display =
                 cgmOverviewPresentation(
                     state,
@@ -1091,7 +1055,8 @@ class CgmWatchActivity : ComponentActivity() {
                                 },
                             )
                         }
-                    warmup !is CgmWarmupPresentation.NotWarmingUp && display.mode in setOf(CgmOverviewMode.LIVE, CgmOverviewMode.CONNECTING) -> warmupTile(warmup, palette)
+                    warmup != CgmWarmupPresentation.NotWarmingUp &&
+                        display.mode in setOf(CgmOverviewMode.LIVE, CgmOverviewMode.CONNECTING, CgmOverviewMode.SIGNAL_LOSS) -> warmupTile(warmup, palette)
                     display.mode != CgmOverviewMode.LIVE || overviewState.failed -> sensorStatusTile(snapshot, display, now, warning, palette)
                     else -> null
                 }
@@ -1196,7 +1161,7 @@ class CgmWatchActivity : ComponentActivity() {
         replacement: View?,
     ) {
         val step = pairingStep
-        if (step != null) {
+        if (step != null && !(step == CgmPairingScreenStep.CONNECTING && replacement?.tag == CgmWarmupTokens.CARD_TAG)) {
             val progress =
                 cgmPairingProgress(
                     snapshot.persisted,

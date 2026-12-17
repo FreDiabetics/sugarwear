@@ -13,12 +13,14 @@ import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ColorBuilders.argb
 import androidx.wear.protolayout.DimensionBuilders.dp
 import androidx.wear.protolayout.DimensionBuilders.expand
+import androidx.wear.protolayout.DimensionBuilders.sp
 import androidx.wear.protolayout.LayoutElementBuilders
 import androidx.wear.protolayout.LayoutElementBuilders.Box
 import androidx.wear.protolayout.LayoutElementBuilders.ColorFilter
 import androidx.wear.protolayout.LayoutElementBuilders.Column
 import androidx.wear.protolayout.LayoutElementBuilders.Image
 import androidx.wear.protolayout.LayoutElementBuilders.Spacer
+import androidx.wear.protolayout.LayoutElementBuilders.Text
 import androidx.wear.protolayout.ModifiersBuilders.Background
 import androidx.wear.protolayout.ModifiersBuilders.Border
 import androidx.wear.protolayout.ModifiersBuilders.Clickable
@@ -131,12 +133,15 @@ class CgmCollectorTileService : TileService() {
                 targetColor = appPalette.argb(CgmAppearanceRole.MENU_SURFACE),
                 alarmSettings = CgmAlarmSettingsStore.readActive(this, now),
             ).copy(valueScalePercent = glucoseScalePercent)
-        val warning = cgmWearTileWarning(this, persistedState, pillState, reading?.status == CgmReadingStatus.VALID, includeGlucoseAlarms = false)
+        val warmup = CgmWarmupPolicy.evaluate(persistedState, reading, now)
+        val warmingUp = warmup != CgmWarmupPresentation.NotWarmingUp
+        val warning = cgmWearTileWarning(this, persistedState, pillState, reading?.status == CgmReadingStatus.VALID, includeGlucoseAlarms = false, warmingUp = warmingUp)
+        val showStatusCard = warning != null || warmingUp
         val device = requestParams.deviceConfiguration
         val square = cgmSquareTileSpec(device.screenWidthDp, device.screenHeightDp)
         val screenSide = minOf(device.screenWidthDp, device.screenHeightDp).takeIf { it > 0 } ?: 192
         val circleSide = centeredGlucoseCircleSideDp(screenSide.toFloat())
-        val cardHeight = if (warning == null) circleSide else square.sideDp
+        val cardHeight = if (showStatusCard) square.sideDp else circleSide
         val density = device.screenDensity.takeIf { it > 0f } ?: resources.displayMetrics.density
 
         val valueCard =
@@ -150,7 +155,7 @@ class CgmCollectorTileService : TileService() {
                     Modifiers
                         .Builder()
                         .apply {
-                            if (warning != null) {
+                            if (showStatusCard) {
                                 setBackground(
                                     Background
                                         .Builder()
@@ -184,13 +189,15 @@ class CgmCollectorTileService : TileService() {
                             square.sideDp - 2f * square.innerPaddingDp,
                             calibrationFailure = warning.startsWith(getString(R.string.fingerstick_calibration_failure)),
                         )
+                    } else if (warmingUp) {
+                        warmupContent(warmup, palette, square.sideDp - 2f * square.innerPaddingDp)
                     } else {
                         glucoseCircle(requestParams.scope, presentation, circleSide, density)
                     },
                 ).build()
 
         val content =
-            if (warning != null) {
+            if (showStatusCard) {
                 valueCard
             } else {
                 val logo =
@@ -240,8 +247,42 @@ class CgmCollectorTileService : TileService() {
                         ).build(),
                 ).addContent(content)
                 .build()
-        val token = listOf(presentation, warning, logoColor, circleSide, density, CgmAppearanceRole.entries.map { palette.argb(it) }, resources.configuration.fontScale, resources.configuration.densityDpi).hashCode()
+        val token = listOf(presentation, warning, warmup, logoColor, circleSide, density, CgmAppearanceRole.entries.map { palette.argb(it) }, resources.configuration.fontScale, resources.configuration.densityDpi).hashCode()
         return RenderedTile(root, "$RESOURCES_VERSION-$token")
+    }
+
+    private fun warmupContent(
+        warmup: CgmWarmupPresentation,
+        palette: CgmAppearancePalette,
+        widthDp: Float,
+    ): Column {
+        fun label(value: String, sizeSp: Float, role: CgmAppearanceRole, emphasized: Boolean): Text =
+            Text
+                .Builder()
+                .setText(value)
+                .setMaxLines(2)
+                .setMultilineAlignment(LayoutElementBuilders.TEXT_ALIGN_CENTER)
+                .setFontStyle(
+                    LayoutElementBuilders.FontStyle
+                        .Builder()
+                        .setSize(sp(sizeSp))
+                        .setColor(argb(palette.argb(role)))
+                        .setWeight(sugarWearTileWeight(emphasized))
+                        .build(),
+                ).build()
+
+        return Column
+            .Builder()
+            .setWidth(dp(widthDp))
+            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+            .apply {
+                if (warmup is CgmWarmupPresentation.CountingDown) {
+                    addContent(label(warmup.remainingMinutes.toString(), 44f, CgmAppearanceRole.MENU_PRIMARY, true))
+                    addContent(label(getString(R.string.cgm_warmup_minutes), CgmWarmupTokens.DESCRIPTION_TEXT_SP, CgmAppearanceRole.MENU_TEXT_SECONDARY, false))
+                    addContent(Spacer.Builder().setHeight(dp(CgmWarmupTokens.TEXT_SPACING_DP.toFloat())).build())
+                }
+                addContent(label(warmup.title(this@CgmCollectorTileService), 13f, CgmAppearanceRole.MENU_TEXT_PRIMARY, true))
+            }.build()
     }
 
     private fun glucoseCircle(
