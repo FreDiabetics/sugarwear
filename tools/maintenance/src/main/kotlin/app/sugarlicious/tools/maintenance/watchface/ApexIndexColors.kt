@@ -9,6 +9,8 @@ private const val OUTER_COLOR = "[CONFIGURATION.indexInk.1]"
 private const val CUSTOM_LARGE = "!($APEX_NORMAL_STYLE) && ($INDEX_SELECTION == \"large\" || $INDEX_SELECTION == \"both\")"
 private const val CUSTOM_OUTER = "!($APEX_NORMAL_STYLE) && ($INDEX_SELECTION == \"outer\" || $INDEX_SELECTION == \"both\")"
 
+private fun accentIndexInk(color: String) = "($ACCENT_ENABLED && $color != #FFFFFFFF ? $EDITOR_ACCENT : $color)"
+
 internal fun configureApexIndexColors(face: Element) {
     val settings = face.need("UserConfigurations")
     val palette = settings.need("ColorConfiguration[@id='indexInk']")
@@ -30,16 +32,19 @@ internal fun configureApexIndexColors(face: Element) {
     val scene = face.need("Scene")
     val decoration = scene.need("Group[@name='inset-dial-decoration']")
     val large = decoration.all(".//PartImage[@name='numeric-dial' or @name='numeric-dial-background'] | .//Group[@name='hour-lines']")
-    for (part in large) part.setApexIndexTint("tintColor", "#FFFFFFFF", "$CUSTOM_LARGE ? $LARGE_COLOR : #FFFFFFFF")
+    val largeInk = accentIndexInk(LARGE_COLOR)
+    val outerInk = accentIndexInk(OUTER_COLOR)
+    val normalAccent = "$APEX_NORMAL_STYLE && $ACCENT_ENABLED"
+    for (part in large) part.setApexIndexTint("tintColor", "#FFFFFFFF", "$CUSTOM_LARGE ? $largeInk : #FFFFFFFF")
 
     val outer = scene.need("Group[@name='fixed-outer-indices']")
-    outer.setApexIndexTint("tintColor", "#FF8A8D94", "$CUSTOM_OUTER ? $OUTER_COLOR : #FF8A8D94")
+    outer.setApexIndexTint("tintColor", "#FF8A8D94", "$normalAccent ? $EDITOR_ACCENT : ($CUSTOM_OUTER ? $outerInk : #FF8A8D94)")
     for (font in scene.all("Group[@name='compass-indices']//Font")) {
-        font.setApexIndexTint("color", "#FFFFFFFF", "$CUSTOM_OUTER ? $OUTER_COLOR : #FFFFFFFF")
+        font.setApexIndexTint("color", "#FFFFFFFF", "$normalAccent ? $EDITOR_ACCENT : ($CUSTOM_OUTER ? $outerInk : #FFFFFFFF)")
     }
 
     val dots = decoration.need(".//Group[@name='minute-dots']")
-    dots.setApexIndexTint("tintColor", "#FF61646A", "$CUSTOM_OUTER ? $OUTER_COLOR : #FF61646A")
+    dots.setApexIndexTint("tintColor", "#FF61646A", "$normalAccent ? $EDITOR_ACCENT : ($CUSTOM_OUTER ? $outerInk : #FF61646A)")
 }
 
 internal fun lighterApexIndexInk(rgb: Int): Int {

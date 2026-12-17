@@ -153,7 +153,7 @@
   <string name="vivid_fire">Vivid · Feuer</string>
   <string name="progress_gap">TrennlÃ¼cke</string>
   <string name="seconds_white">Weiß</string>
-  <string name="seconds_theme">Themefarbe</string>
+<string name="seconds_theme">Akzent</string>
   <string name="seconds_red">Rot</string>
   <string name="curated_palette_70">Neon Orange</string>
   <string name="curated_palette_3">Watermelon</string>

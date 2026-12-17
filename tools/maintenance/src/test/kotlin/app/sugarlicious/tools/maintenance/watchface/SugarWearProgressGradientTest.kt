@@ -25,6 +25,14 @@ class SugarWearProgressGradientTest {
             assertTrue(artwork.any { it.one(".//Font/Transform[contains(@value,'$enabled')]") != null })
             assertTrue(artwork.any { it.one(".//PartImage/Transform[contains(@value,'$enabled')]") != null })
         }
+        val indexFonts = apex.all("Scene//PartText//Font/Transform[contains(@value,'[CONFIGURATION.indexInk.1]')]")
+        val indexImages = apex.all("Scene//PartImage/Transform[contains(@value,'[CONFIGURATION.indexInk.2]')]")
+        assertTrue(indexFonts.isNotEmpty() && indexImages.isNotEmpty())
+        assertTrue((indexFonts + indexImages).all { enabled in it.attr("value") })
+        val progress = apex.all("Scene/ComplicationSlot/Complication[@type='RANGED_VALUE' or @type='GOAL_PROGRESS']")
+        assertTrue(progress.isNotEmpty())
+        assertTrue(progress.all { it.one(".//Stroke/Transform[@target='color' and contains(@value,'$enabled')]") != null })
+        assertTrue(apex.all("Scene//Stroke[SweepGradient]/Transform[@target='color' and contains(@value,'$enabled')]").isEmpty())
     }
 
     @Test
@@ -40,9 +48,43 @@ class SugarWearProgressGradientTest {
         val orbitGradients = orbit.all("Scene//PartDraw[contains(@name,'-local-gradient')]/Transform[@target='alpha']")
         assertTrue(orbitGradients.isNotEmpty())
         for (alpha in orbitGradients) {
-            assertTrue("[CONFIGURATION.progressGradient]" in alpha.attr("value"))
-            assertFalse("[CONFIGURATION.orbitDisplayMode]" in alpha.attr("value"))
+            val parentControlsGradient = alpha.one("../../Transform[@target='alpha' and contains(@value,'[CONFIGURATION.progressGradient]')]") != null
+            assertTrue("[CONFIGURATION.progressGradient]" in alpha.attr("value") || parentControlsGradient)
         }
+    }
+
+    @Test
+    fun orbitMetallicUsesTheOppositeHighlightWithoutChangingProgressGeometry() {
+        val orbit = parseXml(root.resolve("watchfaces/orbit/src/main/res/raw/watchface.xml"))
+        val metallic = orbit.all("Scene//PartDraw[contains(@name,'-metallic-gradient')]")
+        assertTrue(metallic.isNotEmpty())
+        for (overlay in metallic) {
+            val name = overlay.attr("name").replace("-metallic-gradient", "-local-gradient")
+            val standard = overlay.need("../PartDraw[@name='$name']")
+            assertEquals(standard.need("Arc").attrs(), overlay.need("Arc").attrs(), name)
+            val standardSweep = standard.need("Arc/Stroke/SweepGradient")
+            val metallicSweep = overlay.need("Arc/Stroke/SweepGradient")
+            assertEquals(standardSweep.attr("positions"), metallicSweep.attr("positions"), name)
+            val shades = standardSweep.attr("colors").split(' ').map(::shade)
+            assertEquals(shades.map { 178 - it }, metallicSweep.attr("colors").split(' ').map(::shade), name)
+            assertTrue("!([CONFIGURATION.orbitDisplayMode]" in standard.need("Transform[@target='alpha']").attr("value"), name)
+            assertFalse("!([CONFIGURATION.orbitDisplayMode]" in overlay.need("Transform[@target='alpha']").attr("value"), name)
+        }
+        assertTrue(orbit.all("Scene//PartDraw[contains(@name,'-local-gradient')]/Line/Stroke/Transform[@target='color']").isNotEmpty())
+    }
+
+    @Test
+    fun apexNormalLightensTheStartAndUsesTheSelectedAccent() {
+        val apex = parseXml(root.resolve("watchfaces/apex/src/main/res/raw/watchface.xml"))
+        val normal = apex.need("Scene//Compare[@expression='$APEX_PALETTE_EXPRESSION']//Group[@name='outer-upper_right-gap']")
+        val sweep = normal.need("PartDraw[@name='filled-progress-local-gradient']/Arc/Stroke/SweepGradient")
+        assertTrue(shade(sweep.attr("colors").substringBefore(' ')) > shade(sweep.attr("colors").substringAfterLast(' ')))
+        val background = apex.need("Scene//PartDraw[@name='apex-pattern-accent-fill']")
+        assertEquals(EDITOR_ACCENT, background.need("Ellipse/Fill").attr("color"))
+        assertTrue(background.need("Transform[@target='alpha']").attr("value").contains("? 77 : 0"))
+        assertTrue(APEX_NORMAL_STYLE in apex.need("Scene//Group[@name='minute-dots']/Transform[@target='tintColor']").attr("value"))
+        val seconds = apex.all("Scene//Group[@name='seconds-color-1' or @name='orbit-custom-seconds-1']/Transform[@target='tintColor']")
+        assertTrue(seconds.isNotEmpty() && seconds.all { it.attr("value").startsWith("$ACCENT_ENABLED ? $EDITOR_ACCENT") })
     }
 
     @Test
@@ -106,7 +148,8 @@ class SugarWearProgressGradientTest {
                 val clockwise = gradientArc.attr("direction") == "CLOCKWISE"
                 assertTrue(sweep.all("Transform").isEmpty())
                 val stops = sweep.attr("colors").split(" ").map(::shade)
-                assertTrue(if (clockwise) stops.first() < stops.last() else stops.first() > stops.last())
+                val reverse = group.one("ancestor::Compare[@expression='$APEX_PALETTE_EXPRESSION']") != null
+                assertTrue(if (clockwise != reverse) stops.first() < stops.last() else stops.first() > stops.last())
             }
         }
     }
@@ -189,7 +232,7 @@ class SugarWearProgressGradientTest {
             val xml = parseXml(root.resolve("watchfaces/$face/src/main/res/raw/watchface.xml"))
             val tickPattern = Regex("(?:delta-tick|age-tick|tick)-[0-9]+")
             var tickGroups = 0
-            for (group in xml.all("Scene//Group")) {
+            for (group in xml.all("Scene//Group[$customOnly]")) {
                 val ticks = group.all("PartDraw").filter { tickPattern.matches(it.attr("name")) }
                 if (ticks.isEmpty()) continue
                 val overlays =

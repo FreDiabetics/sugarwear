@@ -25,8 +25,8 @@ internal const val RED = "#FFFF4137"
 internal const val PINK = "#FFFF3174"
 private const val WHITE = "#FFFAFAFA"
 private const val UNAVAILABLE_COLOR = "#FF9E9E9E"
-private const val EDITOR_ACCENT = "[CONFIGURATION.normalAccent.0]"
-private const val ACCENT_ENABLED = "$EDITOR_ACCENT != #FF000000"
+internal const val EDITOR_ACCENT = "[CONFIGURATION.normalAccent.0]"
+internal const val ACCENT_ENABLED = "$EDITOR_ACCENT != #FF000000"
 private val accentableColor = Regex("#[0-9A-Fa-f]{8}\\b|\\[(?:CONFIGURATION\\.material(?:Accent|SubTheme)\\.[0-9]+|COMPLICATION\\.RANGED_VALUE_COLORS)\\]")
 private val neutralColor = Regex("#[0-9a-f]{2}([0-9a-f]{2})\\1\\1", RegexOption.IGNORE_CASE)
 
@@ -120,6 +120,7 @@ internal fun rebuildApexCustomProgress(face: Element, rebuild: () -> Unit) {
     configureApexWeatherIcons(scene)
     configureApexSlotText(scene)
     configureApexEditorAccent(face)
+    configureApexIndexColors(face)
 }
 
 private fun configureApexEditorAccent(face: Element) {
@@ -135,22 +136,39 @@ private fun configureApexEditorAccent(face: Element) {
         option.set("colors" to "$color $color $color")
     }
     val accentNodes = face.all("Scene//PartText//Font[@color] | Scene//PartImage[@tintColor and not(ancestor::ComplicationSlot[@slotId='7'])]")
-    for (node in accentNodes) {
-        val attribute = if (node.tagName == "Font") "color" else "tintColor"
-        val transform = node.one("Transform[@target='$attribute']")
-        val prior = transform?.attr("value") ?: node.attr(attribute)
-        if (ACCENT_ENABLED in prior) continue
-        val value =
-            accentableColor.replace(prior) { match ->
-                val color = match.value
-                if (neutralColor.matches(color)) color else "($ACCENT_ENABLED ? $EDITOR_ACCENT : $color)"
-            }
-        if (value == prior) continue
-        val tint = transform ?: node.add("Transform", "target" to attribute).also { node.insertBefore(it, node.firstChild) }
-        tint.set("value" to value)
+    accentNodes.forEach { it.applyEditorAccent(if (it.tagName == "Font") "color" else "tintColor") }
+    val progressPaint =
+        face.all("Scene//Complication[@type='RANGED_VALUE' or @type='GOAL_PROGRESS']//*[self::Stroke or self::Fill][@color and not(ancestor::PartDraw[contains(@name,'-local-gradient')]) and not(SweepGradient)]")
+    progressPaint.forEach { it.applyEditorAccent("color", wholePaint = true) }
+    val emptyTracks = face.all("Scene//Group[contains(@name,'-available-track') or contains(@name,'-delta-scale') or contains(@name,'-age-scale')]//Stroke[@color]")
+    emptyTracks.forEach { it.applyEditorAccent("color", wholePaint = true) }
+    face.one("Scene//Group[@name='battery-graph']")?.all(".//Stroke[@color and not(SweepGradient)]")?.forEach {
+        it.applyEditorAccent("color", wholePaint = true)
     }
     for (hand in face.all("Scene//HourHand[@tintColor='$EDITOR_ACCENT'] | Scene//MinuteHand[@tintColor='$EDITOR_ACCENT']")) {
         hand.set("tintColor" to "[CONFIGURATION.normalAccent.1]")
+    }
+    val secondsFallback = "($APEX_NORMAL_STYLE ? #FFFF4137 : [CONFIGURATION.materialAccent.1])"
+    for (variant in face.all("Scene//Group[starts-with(@name,'seconds-color-') or starts-with(@name,'orbit-custom-seconds-')]")) {
+        val color =
+            when (variant.attr("name").substringAfterLast('-')) {
+                "0" -> "#FFFFFFFF"
+                "1" -> "$ACCENT_ENABLED ? $EDITOR_ACCENT : $secondsFallback"
+                else -> "#FFFF4040"
+            }
+        variant.one("Transform[@target='tintColor']")?.set("value" to color)
+    }
+    val pattern = face.need("Scene//Group[@name='background-web']")
+    val dial = pattern.parentNode as Element
+    val fill = dial.one("PartDraw[@name='apex-pattern-accent-fill']")
+    if (fill == null) {
+        val background = dial.add("PartDraw", "name" to "apex-pattern-accent-fill", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+        dial.insertBefore(background, pattern)
+        background.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
+        background.add("Transform", "target" to "alpha", "value" to "($APEX_NORMAL_STYLE && $ACCENT_ENABLED && [CONFIGURATION.backgroundPattern] != \"0\") ? 77 : 0")
+        val area = pattern.need("PartDraw/Ellipse[last()]")
+        val circle = background.add("Ellipse", *area.attrs().map { it.key to it.value }.toTypedArray())
+        circle.add("Fill", "color" to EDITOR_ACCENT)
     }
     val accentIcon = "apex_use_accent_for_icon"
     val weatherIcons = face.all("Scene//Compare[@expression='apex_weather_provider_icon']/PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
@@ -163,6 +181,25 @@ private fun configureApexEditorAccent(face: Element) {
         selection.add("Compare", "expression" to accentIcon).appendChild(tinted)
         selection.add("Default").appendChild(icon)
     }
+}
+
+private fun Element.applyEditorAccent(attribute: String, wholePaint: Boolean = false) {
+    val transform = one("Transform[@target='$attribute']")
+    val prior = transform?.attr("value") ?: attr(attribute)
+    if (ACCENT_ENABLED in prior) return
+    val value =
+        if (wholePaint) {
+            if (accentableColor.findAll(prior).none { !neutralColor.matches(it.value) }) return
+            "$ACCENT_ENABLED ? $EDITOR_ACCENT : ($prior)"
+        } else {
+            accentableColor.replace(prior) { match ->
+                val color = match.value
+                if (neutralColor.matches(color)) color else "($ACCENT_ENABLED ? $EDITOR_ACCENT : $color)"
+            }
+        }
+    if (value == prior) return
+    val tint = transform ?: add("Transform", "target" to attribute).also { insertBefore(it, firstChild) }
+    tint.set("value" to value)
 }
 
 private fun applyApexPalettes(face: Element, hideStatusTitles: Boolean) {
@@ -195,6 +232,7 @@ private fun paletteGroup(parent: Element, artwork: Element, name: String) =
     parent.add("Group", "name" to name, "x" to 0, "y" to 0, "width" to artwork.attr("width"), "height" to artwork.attr("height"))
 
 private fun applyNormalColors(content: Element, slotId: String, type: String) {
+    reverseApexNormalProgress(content)
     for (node in content.all(".//*[(@color or @tintColor) and not(ancestor::Group[@name='apex-uv-ticks'])]")) {
         val attribute = if (node.hasAttribute("color")) "color" else "tintColor"
         val existing = node.one("Transform[@target='$attribute']")
