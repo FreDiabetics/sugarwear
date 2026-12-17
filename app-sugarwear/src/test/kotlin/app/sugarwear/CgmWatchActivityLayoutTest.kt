@@ -199,7 +199,7 @@ class CgmWatchActivityLayoutTest {
 
     @Test
     @Config(qualifiers = "w192dp-h192dp-round-night-xhdpi", shadows = [PausedOverviewCredentialShadow::class])
-    fun `new alarm opens once and can be reopened from Now Bar`() {
+    fun `new alarm stays open across back and overview refresh until OK`() {
         val context =
             androidx.test.core.app.ApplicationProvider
                 .getApplicationContext<android.content.Context>()
@@ -227,8 +227,7 @@ class CgmWatchActivityLayoutTest {
 
         measureAndLayout(root)
         activity.handleSystemBack()
-        assertTrue(root.findViewWithTag<CgmAlarmDrawer>("overview-alarm-drawer").isClosing)
-        awaitCondition(activity) { root.findViewWithTag<View>("overview-alarm-drawer") == null }
+        assertFalse(root.findViewWithTag<CgmAlarmDrawer>("overview-alarm-drawer").isClosing)
         assertTrue(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.LOW))
 
         val scroll = checkNotNull(findScrollView(root))
@@ -238,11 +237,14 @@ class CgmWatchActivityLayoutTest {
         measureAndLayout(root)
         scroll.viewTreeObserver.dispatchOnPreDraw()
         assertEquals(0, scroll.scrollY)
-        assertNull(root.findViewWithTag<View>("overview-alarm-drawer"))
+        assertNotNull(root.findViewWithTag<View>("overview-alarm-drawer"))
 
         val episode = CgmAlarmCoordinator.pendingNotices(context).single { it.type == SugarWearAlarmType.LOW }
         controller.newIntent(Intent(context, CgmWatchActivity::class.java).putExtra(CgmWatchActivity.EXTRA_OPEN_ALARM_EPISODE, cgmAlarmEpisodeKey(episode)))
         awaitCondition(activity) { root.findViewWithTag<View>("overview-alarm-drawer") != null }
+        root.findViewWithTag<View>("alarm-acknowledge").performClick()
+        awaitCondition(activity) { root.findViewWithTag<View>("overview-alarm-drawer") == null }
+        assertFalse(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.LOW))
     }
 
     @Test
@@ -932,7 +934,6 @@ class CgmWatchActivityLayoutTest {
                 .visible()
         try {
             val activity = controller.get()
-            val appearance = CgmAppearanceStore(activity)
             val root =
                 activity
                     .awaitUi()
@@ -948,17 +949,12 @@ class CgmWatchActivityLayoutTest {
             val host = wordmark.parent as ViewGroup
             val page = host.parent as ViewGroup
             val density = activity.resources.displayMetrics.density
-            assertEquals(appearance.load().argb(CgmAppearanceRole.MENU_SURFACE), wordmark.imageTintList?.defaultColor)
+            assertEquals(0x66FFFFFF, wordmark.imageTintList?.defaultColor)
             measureAndLayout(root)
             assertTrue(wordmark.width < host.width)
             assertTrue(wordmark.height <= (18 * density).roundToInt())
             assertTrue(kotlin.math.abs((wordmark.left + wordmark.right) - host.width) <= 2)
             assertTrue(page.paddingTop >= 0)
-            val newColor = 0xFF41464D.toInt()
-            controller.pause()
-            appearance.save(CgmAppearanceRole.GRAPH_BACKGROUND, newColor)
-            controller.resume()
-            awaitCondition(activity) { root.findViewWithTag<ImageView>("glucose-wordmark")?.imageTintList?.defaultColor == newColor }
         } finally {
             controller.pause().stop().destroy()
         }

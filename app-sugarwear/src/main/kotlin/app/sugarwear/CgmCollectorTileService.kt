@@ -118,7 +118,7 @@ class CgmCollectorTileService : TileService() {
         val appearanceStore = CgmAppearanceStore(this)
         val palette = appearanceStore.tileGlucosePalette()
         val appPalette = appearanceStore.load()
-        val logoColor = appPalette.argb(CgmAppearanceRole.MENU_SURFACE)
+        val logoColor = GLUCOSE_WORDMARK_TINT
         val glucoseScalePercent = appearanceStore.tileGlucoseScalePercent()
         val latestReading = latestOverviewGlucoseReading(persistedState, reading, now)
         val alarmSettings = CgmAlarmSettingsStore.readActive(this, now)

@@ -13,7 +13,6 @@
     <string name="cgm_warmup_minutes">Minuten verbleiben</string>
     <string name="cgm_warmup_card_title">Sensor Aufwärmphase</string>
     <string name="cgm_warmup_card_explanation">Ihr Sensor befindet sich in der Aufwärmphase, keine Werte oder Alarme in dieser Zeit.</string>
-    <string name="cgm_alarm_drawer_close">Alarm schließen</string>
     <string name="tile_graph_label">SugarWear Verlauf</string>
     <string name="tile_graph_description">Gewebeglukose-Verlauf als Full-Bleed-Graph</string>
     <string name="settings_retry">Erneut versuchen</string>

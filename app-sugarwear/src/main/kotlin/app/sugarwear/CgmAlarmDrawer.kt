@@ -23,7 +23,6 @@ internal class CgmAlarmDrawer(
     surface: Int,
     dividerColor: Int,
     animateOpening: Boolean,
-    onDismiss: () -> Unit,
 ) : FrameLayout(context) {
     private val entries = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val scrim = View(context)
@@ -70,8 +69,7 @@ internal class CgmAlarmDrawer(
         addView(
             scrim.apply {
                 setBackgroundColor(0x99000000.toInt())
-                contentDescription = context.getString(R.string.cgm_alarm_drawer_close)
-                setOnClickListener { onDismiss() }
+                isClickable = true
             },
             LayoutParams(MATCH_PARENT, MATCH_PARENT),
         )

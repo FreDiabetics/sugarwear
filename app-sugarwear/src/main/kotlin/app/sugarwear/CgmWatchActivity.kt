@@ -166,6 +166,7 @@ class CgmWatchActivity : ComponentActivity() {
     private val seenAlarmEpisodes = mutableSetOf<String>()
     private var requestedAlarmEpisode: String? = null
     private var alarmDrawer: CgmAlarmDrawer? = null
+    private val confirmedAlarmEpisodes = mutableMapOf<SugarWearAlarmType, String>()
     private var openAlarms = emptyList<SugarWearAlarmInstance>()
     private var openAlarmPalette: CgmAppearancePalette? = null
 
@@ -573,7 +574,7 @@ class CgmWatchActivity : ComponentActivity() {
             ImageView(this).apply {
                 tag = "glucose-wordmark"
                 setImageResource(R.drawable.sugarwear_wordmark)
-                imageTintList = ColorStateList.valueOf(palette.argb(CgmAppearanceRole.MENU_SURFACE))
+                imageTintList = ColorStateList.valueOf(GLUCOSE_WORDMARK_TINT)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },
@@ -641,8 +642,7 @@ class CgmWatchActivity : ComponentActivity() {
             )
             addView(
                 pill("OK") {
-                    CgmAlarmCoordinator.acknowledgeEpisode(this@CgmWatchActivity, alarm)
-                    overviewModel.retry()
+                    confirmOverviewAlarm(alarm)
                 }.apply { tag = "alarm-acknowledge" },
             )
         }
@@ -699,8 +699,7 @@ class CgmWatchActivity : ComponentActivity() {
             )
             addView(
                 pill("OK") {
-                    CgmAlarmCoordinator.acknowledgeEpisode(this@CgmWatchActivity, alarm)
-                    overviewModel.retry()
+                    confirmOverviewAlarm(alarm)
                 }.apply { tag = "alarm-acknowledge" },
             )
         }
@@ -735,8 +734,7 @@ class CgmWatchActivity : ComponentActivity() {
             calibrationFailure = alarm.isCalibrationRejectedAlarm,
             redAccent = palette.argb(CgmAppearanceRole.GLUCOSE_LOW),
             onAcknowledge = {
-                CgmAlarmCoordinator.acknowledgeEpisode(this, alarm)
-                overviewModel.retry()
+                confirmOverviewAlarm(alarm)
             },
         ).apply {
             tag = "glucose-tile-alarm"
@@ -1148,7 +1146,7 @@ class CgmWatchActivity : ComponentActivity() {
                 graphHost.addView(graphTile(snapshot.graphReadings, palette), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, CGM_OVERVIEW_GRAPH_HEIGHT_DP.dp))
             }
             updateGraphOnly(preserveScroll = false)
-            renderOverviewAlarms(snapshot, palette)
+            renderOverviewAlarms(snapshot.pendingAlarms, palette)
             if (pairingStep == null && intent.getBooleanExtra(EXTRA_OPEN_GRAPH_SETTINGS, false)) {
                 intent.removeExtra(EXTRA_OPEN_GRAPH_SETTINGS)
                 showGraphSettings()
@@ -1162,10 +1160,24 @@ class CgmWatchActivity : ComponentActivity() {
         return overviewGlucoseRangeFill(latestOverviewGlucoseReading(snapshot, now), settings, palette)
     }
 
-    private fun renderOverviewAlarms(snapshot: CgmOverviewSnapshot, palette: CgmAppearancePalette) {
+    private fun confirmOverviewAlarm(alarm: SugarWearAlarmInstance) {
+        confirmedAlarmEpisodes[alarm.type] = cgmAlarmEpisodeKey(alarm)
+        CgmAlarmCoordinator.acknowledgeEpisode(this, alarm)
+        renderOverviewAlarms(CgmAlarmCoordinator.overviewNotices(this), appearanceStore.load())
+        overviewModel.retry()
+    }
+
+    private fun renderOverviewAlarms(pending: List<SugarWearAlarmInstance>, palette: CgmAppearancePalette) {
         if (!overviewResumed) return
 
-        val notices = snapshot.pendingAlarms.associateBy(::cgmAlarmEpisodeKey)
+        val current = pending.filterNot { confirmedAlarmEpisodes[it.type] == cgmAlarmEpisodeKey(it) }
+        // A refresh without notices must not dismiss an alarm that is already on screen.
+        val retained =
+            openAlarms.filterNot { previous ->
+                confirmedAlarmEpisodes[previous.type] == cgmAlarmEpisodeKey(previous) ||
+                    current.any { it.type == previous.type || (it.type.usesGlucoseReading && previous.type.usesGlucoseReading) }
+            }
+        val notices = (current + retained).associateBy(::cgmAlarmEpisodeKey)
         seenAlarmEpisodes.retainAll(notices.keys)
         val requested = requestedAlarmEpisode?.let(notices::get)
         if (requested != null) requestedAlarmEpisode = null
@@ -1201,7 +1213,6 @@ class CgmWatchActivity : ComponentActivity() {
                 palette.argb(CgmAppearanceRole.MENU_SURFACE),
                 palette.argb(CgmAppearanceRole.MENU_BORDER),
                 animateOpening = previousEpisode == null || requested != null,
-                onDismiss = ::closeAlarmDrawer,
             )
         alarmDrawer = drawer
         drawer.restoreScroll(scrollPosition)
@@ -1465,9 +1476,8 @@ class CgmWatchActivity : ComponentActivity() {
     }
 
     internal fun handleSystemBack() {
-        if (alarmDrawer?.parent === screenHost) {
-            closeAlarmDrawer()
-        } else if (stopRequested || pairingModel.state.value.offerStop) {
+        if (alarmDrawer?.parent === screenHost) return
+        if (stopRequested || pairingModel.state.value.offerStop) {
             stopRequested = false
             pairingModel.dismissStop()
             refreshLiveContent()
