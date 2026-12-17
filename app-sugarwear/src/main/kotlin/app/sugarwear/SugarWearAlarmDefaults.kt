@@ -72,14 +72,14 @@ internal object SugarWearAlarmDefaults {
             SugarWearAlarmType.SIGNAL_LOSS ->
                 SugarWearAlarmRule(
                     type = type,
-                    enabled = false,
+                    enabled = true,
                     durationMinutes = SIGNAL_LOSS_DEFAULT_MINUTES,
                     snoozeMinutes = 60,
                 )
             SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM ->
                 SugarWearAlarmRule(
                     type = type,
-                    enabled = false,
+                    enabled = true,
                     durationMinutes = TEMPORARY_SENSOR_PROBLEM_DEFAULT_MINUTES,
                     snoozeMinutes = 60,
                 )

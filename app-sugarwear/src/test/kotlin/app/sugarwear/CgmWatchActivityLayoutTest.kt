@@ -102,7 +102,7 @@ class CgmWatchActivityLayoutTest {
 
     @Test
     @Config(shadows = [PausedOverviewCredentialShadow::class])
-    fun `Now Bar opens the centered alarm until acknowledgement`() {
+    fun `Now Bar opens the bottom alarm drawer and acknowledgement clears the row`() {
         val context =
             androidx.test.core.app.ApplicationProvider
                 .getApplicationContext<android.content.Context>()
@@ -125,15 +125,11 @@ class CgmWatchActivityLayoutTest {
                 .get()
                 .awaitUi()
 
-        fun hasAlarm(): Boolean {
-            val labels = mutableListOf<String>()
-            collectText(activity.window.decorView, labels)
-            return activity.window.decorView.findViewWithTag<View>("glucose-tile-alarm") != null
-        }
-        awaitCondition(activity) { hasCenteredAlarmContent(activity) }
-        val alarmView = activity.window.decorView.findViewWithTag<View>("glucose-tile-alarm")
-        val status = alarmView.parent as ViewGroup
-        assertEquals("overview-status-host", status.tag)
+        val root = activity.window.decorView
+        awaitCondition(activity) { root.findViewWithTag<View>("overview-alarm-drawer") != null }
+        val drawer = root.findViewWithTag<ViewGroup>("overview-alarm-drawer")
+        val alarmView = drawer.findViewWithTag<View>("glucose-tile-alarm")
+        val status = root.findViewWithTag<ViewGroup>("overview-status-host")
         val page = status.parent as ViewGroup
         val graph = page.findViewWithTag<View>("overview-graph-host")
         val navigation = page.findViewWithTag<View>("sugarwear-nav-pill")
@@ -142,14 +138,19 @@ class CgmWatchActivityLayoutTest {
         assertTrue(alarmView.background is android.graphics.drawable.GradientDrawable)
         assertTrue(alarmView.clipToOutline)
         assertTrue(alarmView.width <= (alarmView.parent as View).width)
-        assertEquals(1, (alarmView.parent as ViewGroup).childCount)
+        assertEquals(1, status.childCount)
+        val frame = alarmView.layoutParams as android.widget.FrameLayout.LayoutParams
+        assertEquals(android.view.Gravity.BOTTOM, frame.gravity)
+        assertTrue(alarmView.top > 0)
         alarmView.findViewWithTag<View>("alarm-acknowledge").performClick()
-        awaitCondition(activity) { !hasAlarm() }
+        awaitCondition(activity) {
+            root.findViewWithTag<View>("overview-alarm-drawer") == null && status.childCount == 0
+        }
     }
 
     @Test
     @Config(qualifiers = "w192dp-h192dp-round-night-xhdpi", shadows = [PausedOverviewCredentialShadow::class])
-    fun `new alarm centers in the visible overview and Now Bar centers it again`() {
+    fun `new alarm opens once and can be reopened below the graph or from Now Bar`() {
         val context =
             androidx.test.core.app.ApplicationProvider
                 .getApplicationContext<android.content.Context>()
@@ -173,7 +174,11 @@ class CgmWatchActivityLayoutTest {
         val low = reading.copy(id = "layout-alarm-low", glucoseMgDl = 65.0, timestampEpochMs = triggerTime, receivedAtEpochMs = triggerTime)
         store.save(store.read().copy(lastReading = low))
         CgmAlarmCoordinator.onReading(context, low, triggerTime)
-        awaitCondition(activity) { hasCenteredAlarmContent(activity) }
+        awaitCondition(activity) { root.findViewWithTag<View>("overview-alarm-drawer") != null }
+
+        activity.handleSystemBack()
+        assertNull(root.findViewWithTag<View>("overview-alarm-drawer"))
+        assertTrue(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.LOW))
 
         val scroll = checkNotNull(findScrollView(root))
         scroll.scrollTo(0, 0)
@@ -182,26 +187,58 @@ class CgmWatchActivityLayoutTest {
         measureAndLayout(root)
         scroll.viewTreeObserver.dispatchOnPreDraw()
         assertEquals(0, scroll.scrollY)
+        assertNull(root.findViewWithTag<View>("overview-alarm-drawer"))
+
+        root.findViewWithTag<View>("overview-alarm-low").performClick()
+        awaitCondition(activity) { root.findViewWithTag<View>("overview-alarm-drawer") != null }
+        activity.handleSystemBack()
 
         val episode = CgmAlarmCoordinator.pendingNotices(context).single { it.type == SugarWearAlarmType.LOW }
         controller.newIntent(Intent(context, CgmWatchActivity::class.java).putExtra(CgmWatchActivity.EXTRA_OPEN_ALARM_EPISODE, cgmAlarmEpisodeKey(episode)))
-        awaitCondition(activity) { hasCenteredAlarmContent(activity) }
+        awaitCondition(activity) { root.findViewWithTag<View>("overview-alarm-drawer") != null }
     }
 
-    private fun hasCenteredAlarmContent(activity: CgmWatchActivity): Boolean {
+    @Test
+    @Config(shadows = [PausedOverviewCredentialShadow::class])
+    fun `signal loss and sensor error appear under the graph and open the drawer one at a time`() {
+        val context =
+            androidx.test.core.app.ApplicationProvider
+                .getApplicationContext<android.content.Context>()
+        val state = CgmSensorStateStore(context).read()
+        val sensor = checkNotNull(state.sensor)
+        val now = System.currentTimeMillis()
+        val types = listOf(SugarWearAlarmType.SIGNAL_LOSS, SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM)
+        val notices = types.map { SugarWearAlarmInstance(it, SugarWearAlarmState.ACTIVE, sensor.sensorId, sensor.sessionId, triggeredAtEpochMs = now) }
+        val json = kotlinx.serialization.json.Json
+        CgmAlarmSettingsStore.read(context)
+        context
+            .getSharedPreferences(CgmAlarmCoordinator.PREFERENCES, android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putString("pending_notices_v2", json.encodeToString(kotlinx.serialization.builtins.ListSerializer(SugarWearAlarmInstance.serializer()), notices))
+            .commit()
+        CgmAlertPolicyStore.setLocalEnabled(context, true)
+        val activity =
+            Robolectric
+                .buildActivity(CgmWatchActivity::class.java)
+                .also { activeControllers += it }
+                .setup()
+                .visible()
+                .get()
+                .awaitUi()
         val root = activity.window.decorView
-        measureAndLayout(root)
-        val scroll = findScrollView(root) ?: return false
-        scroll.viewTreeObserver.dispatchOnPreDraw()
-        val icon = root.findViewWithTag<View>("original-alarm-artwork") ?: return false
-        val button = root.findViewWithTag<View>("alarm-acknowledge") ?: return false
-        if (icon.height <= 0 || button.height <= 0) return false
-        val iconPosition = IntArray(2).also(icon::getLocationOnScreen)
-        val buttonPosition = IntArray(2).also(button::getLocationOnScreen)
-        val viewportPosition = IntArray(2).also(scroll::getLocationOnScreen)
-        val contentsCenter = (iconPosition[1] + buttonPosition[1] + button.height) / 2
-        val viewportCenter = viewportPosition[1] + scroll.height / 2
-        return kotlin.math.abs(contentsCenter - viewportCenter) <= 1
+        val rows = root.findViewWithTag<ViewGroup>("overview-status-host")
+        val glucose = root.findViewWithTag<ViewGroup>("glucose-host")
+
+        fun drawerShows(label: String): Boolean =
+            root.findViewWithTag<View>("overview-alarm-drawer")?.let { findTextStartingWith(it, label) != null } == true
+
+        awaitCondition(activity) { rows.childCount == 2 && drawerShows("Signalverlust") }
+        assertNull(glucose.findViewWithTag<View>("glucose-tile-alarm"))
+        root.findViewWithTag<View>("alarm-acknowledge").performClick()
+        awaitCondition(activity) { rows.childCount == 1 && drawerShows("Sensorfehler") }
+        assertTrue(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM))
+        root.findViewWithTag<View>("alarm-acknowledge").performClick()
+        awaitCondition(activity) { rows.childCount == 0 && root.findViewWithTag<View>("overview-alarm-drawer") == null }
     }
 
     @Test

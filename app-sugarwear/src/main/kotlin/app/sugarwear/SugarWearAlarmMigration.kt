@@ -27,7 +27,7 @@ internal object SugarWearAlarmMigration {
         val lowEnabled = oldPrefs.getBoolean("low_enabled", true)
         val rapidRiseEnabled = oldPrefs.getBoolean("rapid_rise_enabled", false)
         val rapidFallEnabled = oldPrefs.getBoolean("rapid_fall_enabled", true)
-        val signalLossEnabled = oldPrefs.getBoolean("signal_loss_enabled", false)
+        val signalLossEnabled = oldPrefs.getBoolean("signal_loss_enabled", defaults.ruleFor(SugarWearAlarmType.SIGNAL_LOSS).enabled)
         val vibrationEnabled = oldPrefs.getBoolean("vibration_enabled", true)
 
         val updatedRules = defaults.rules.toMutableMap()

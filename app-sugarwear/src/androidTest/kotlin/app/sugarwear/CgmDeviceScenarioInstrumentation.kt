@@ -364,15 +364,20 @@ class CgmDeviceScenarioInstrumentation : Instrumentation() {
                         val snapshot = CgmOverviewSnapshot(state, true, emptyList(), null, pendingAlarms = listOf(alarm), bluetoothEnabled = !bluetooth)
 
                         fun render(viewState: CgmOverviewSnapshot) {
-                            field("overviewResumed").setBoolean(activity, false)
+                            field("overviewResumed").setBoolean(activity, true)
                             field("overviewState").set(activity, CgmOverviewState(viewState, now))
                             field("screenBuilt").setBoolean(activity, false)
-                            method("refreshScreen").invoke(activity)
+                            try {
+                                method("refreshScreen").invoke(activity)
+                            } finally {
+                                field("overviewResumed").setBoolean(activity, false)
+                            }
                         }
 
                         onUi {
                             render(snapshot)
-                            val tile = checkNotNull(activity.window.decorView.findViewWithTag<View>("glucose-tile-alarm")) { "$name: alarm tile missing" }
+                            val drawer = checkNotNull(activity.window.decorView.findViewWithTag<View>("overview-alarm-drawer")) { "$name: alarm drawer missing" }
+                            val tile = checkNotNull(drawer.findViewWithTag<View>("glucose-tile-alarm")) { "$name: alarm tile missing" }
                             val button = checkNotNull(ok(tile)) { "$name: OK missing" }
                             synchronized(CgmSensorStateStore.lifecycleLock) {
                                 check(CgmAlarmCoordinator.read(context).alarms.none { it.state == SugarWearAlarmState.ACTIVE || it.state == SugarWearAlarmState.SNOOZED }) { "$name: real alarm appeared during test" }
@@ -397,7 +402,7 @@ class CgmDeviceScenarioInstrumentation : Instrumentation() {
                                 }
                             }
                             render(snapshot.copy(pendingAlarms = emptyList()))
-                            check(activity.window.decorView.findViewWithTag<View>("glucose-tile-alarm") == null) { "$name: alarm tile persisted after OK" }
+                            check(activity.window.decorView.findViewWithTag<View>("overview-alarm-drawer") == null) { "$name: alarm drawer persisted after OK" }
                         }
                         val problem =
                             when {
