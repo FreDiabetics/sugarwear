@@ -219,7 +219,7 @@ internal class SensorConnectionViewModel(
     }
 
     private fun finishUnlink(detached: Boolean) {
-        mutableState.update { it.copy(unlinkCompleted = detached, offerStop = false, unlinkInFlight = false, unlinkFailed = !detached, effect = null, unlinkFailureReason = if (detached) null else commands.unlinkWarning ?: it.unlinkFailureReason) }
+        mutableState.update { it.copy(unlinkCompleted = detached, offerStop = false, unlinkInFlight = false, unlinkFailed = !detached, effect = null, unlinkFailureReason = commands.unlinkWarning ?: it.unlinkFailureReason) }
         if (editAfterUnlink && detached) {
             editAfterUnlink = false
             val retryCode = retryCodeAfterUnlink

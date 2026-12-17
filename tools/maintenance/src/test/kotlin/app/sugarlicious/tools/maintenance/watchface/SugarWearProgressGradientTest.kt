@@ -12,6 +12,24 @@ class SugarWearProgressGradientTest {
     private val customOnly = "not(ancestor::Compare[@expression='$APEX_PALETTE_EXPRESSION'])"
 
     @Test
+    fun normalAndCustomPalettesUseTheSameProgressGradientToggle() {
+        val apex = parseXml(root.resolve("watchfaces/apex/src/main/res/raw/watchface.xml"))
+        val apexNormal = apex.all("Scene//Compare[@expression='$APEX_PALETTE_EXPRESSION']")
+        val normalProgress = apexNormal.flatMap { it.all(".//Group[PartDraw[contains(@name,'-local-gradient')]]") }
+        for (style in listOf("gap", "indicator", "ticks")) {
+            assertTrue(normalProgress.any { it.attr("name").endsWith("-$style") }, style)
+        }
+        assertTrue(apexNormal.any { it.one(".//Group[starts-with(@name,'progress-gradient-')]") != null })
+        val orbit = parseXml(root.resolve("watchfaces/orbit/src/main/res/raw/watchface.xml"))
+        val orbitGradients = orbit.all("Scene//PartDraw[contains(@name,'-local-gradient')]/Transform[@target='alpha']")
+        assertTrue(orbitGradients.isNotEmpty())
+        for (alpha in orbitGradients) {
+            assertTrue("[CONFIGURATION.progressGradient]" in alpha.attr("value"))
+            assertFalse("[CONFIGURATION.orbitDisplayMode]" in alpha.attr("value"))
+        }
+    }
+
+    @Test
     fun sweepStaysAnchoredToTheFullTrack() {
         for (face in listOf("apex", "orbit")) {
             val xml = parseXml(root.resolve("watchfaces/$face/src/main/res/raw/watchface.xml"))
@@ -51,7 +69,7 @@ class SugarWearProgressGradientTest {
                 xml.all("Scene//Group").filter {
                     it.attr("name").matches(Regex("progress-gradient-[456]|(inner-[45]|round(-goal)?)-gradient"))
                 }
-            assertEquals(if (face == "apex") 3 else 4, groups.size, face)
+            assertEquals(if (face == "apex") 6 else 4, groups.size, face)
             for (group in groups) {
                 assertFalse(group.all(".//Ellipse").isNotEmpty(), group.attr("name"))
                 val base = group.need("PartDraw[not(@name)]")
@@ -100,7 +118,8 @@ class SugarWearProgressGradientTest {
                 val original = group.need("PartDraw[@name='$originalName']")
                 assertEquals("", overlay.attr("tintColor"))
                 val stroke = original.need("Arc/Stroke | Line/Stroke")
-                if (face == "apex") {
+                val apexNormal = face == "apex" && overlay.one("ancestor::Compare[@expression='$APEX_PALETTE_EXPRESSION']") != null
+                if (face == "apex" && !apexNormal) {
                     assertTrue(stroke.attr("color").endsWith(".0]") || stroke.attr("color").endsWith(".2]"))
                 }
                 assertTrue(overlay.need("Transform[@target='alpha']").attr("value").contains("[CONFIGURATION.progressGradient]"))
@@ -125,7 +144,7 @@ class SugarWearProgressGradientTest {
                     assertEquals(original.need("Line").attrs(), overlay.need("Line").attrs())
                     val baseColor = original.need("Line/Stroke/Transform[@target='color']").attr("value")
                     val darkShade = if (face == "apex") ".2]" else "[REFERENCE.orbitSecondary2]"
-                    assertTrue(darkShade in baseColor && "== 255" in baseColor)
+                    if (!apexNormal) assertTrue(darkShade in baseColor && "== 255" in baseColor)
                     if (face == "orbit") {
                         assertTrue("[CONFIGURATION.normalAccent.0]" in baseColor)
                         assertEquals(original.all("Line/Transform").map { it.attrs() }, overlay.all("Line/Transform").map { it.attrs() })

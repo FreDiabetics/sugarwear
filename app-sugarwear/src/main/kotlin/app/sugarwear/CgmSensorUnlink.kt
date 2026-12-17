@@ -159,7 +159,13 @@ internal fun unlinkCgmSensor(
     app.contentResolver.notifyChange(CgmReadingProvider.STATE_URI, null)
     app.contentResolver.notifyChange(CgmReadingProvider.CONTENT_URI, null)
     android.util.Log.i("SugarWearUnlink", "Local sensor assignment and alarm state cleared; history retained")
-    return CgmUnlinkResult(bondRemovalStatus, localAssociationCleared = true)
+    val warning =
+        if (bondRemovalStatus == CgmBondRemovalStatus.FAILED) {
+            "Der Empfang wurde beendet und die Sensorzuordnung in SugarWear gelöscht. Android hat das Entfernen der Bluetooth-Kopplung nicht bestätigt. Du kannst einen neuen Sensor verbinden."
+        } else {
+            null
+        }
+    return CgmUnlinkResult(bondRemovalStatus, localAssociationCleared = true, failureReason = warning)
 }
 
 @SuppressLint("MissingPermission")

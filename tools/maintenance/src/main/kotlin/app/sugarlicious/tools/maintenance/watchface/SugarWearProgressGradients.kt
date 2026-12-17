@@ -10,7 +10,6 @@ import kotlin.math.roundToInt
 
 private const val GRADIENT_ENABLED = "[CONFIGURATION.progressGradient] == \"TRUE\""
 private const val ORBIT_METALLIC_MODE = "[CONFIGURATION.orbitDisplayMode] == \"normal\""
-private const val ORBIT_NORMAL_GRADIENT_ENABLED = "([CONFIGURATION.orbitDisplayMode] != \"normal\" && $GRADIENT_ENABLED)"
 private const val OVERLAY_SUFFIX = "-local-gradient"
 
 private const val HIGHLIGHT_ALPHA = 178
@@ -47,11 +46,11 @@ private enum class SweepProfile {
 /** Rebuilds the SugarWear overlays from the actual solid progress geometry. */
 internal fun configureSugarWearProgressGradients(root: Element) {
     val orbitModes = root.one("UserConfigurations/ListConfiguration[@id='orbitDisplayMode']") != null
-    val gradientEnabled = if (orbitModes) ORBIT_NORMAL_GRADIENT_ENABLED else GRADIENT_ENABLED
+    val gradientEnabled = GRADIENT_ENABLED
     val contents = root.all("Scene/ComplicationSlot/Complication[@type='RANGED_VALUE' or @type='GOAL_PROGRESS']")
     for (complication in contents) {
         val content = complication.complicationArtwork()
-        content.all("Group[starts-with(@name,'outer-')]").forEach { configureOuterProgress(it, gradientEnabled, orbitModes) }
+        content.all(".//Group[starts-with(@name,'outer-')]").forEach { configureOuterProgress(it, gradientEnabled, orbitModes) }
         val gradients =
             content.all("Group/Group").filter {
                 it.attr("name").matches(Regex("progress-gradient-[456]|(inner-[45]|round(-goal)?)-gradient"))
@@ -60,11 +59,11 @@ internal fun configureSugarWearProgressGradients(root: Element) {
             val name = gradient.attr("name")
             val solidName = name.replace("gradient", "solid")
             val solid = (gradient.parentNode as Element).need("Group[@name='$solidName']")
+            solid.need("Transform[@target='alpha']").set("value" to "$gradientEnabled ? 0 : 255")
             val copy = solid.copy().set("name" to name)
             copy.need("Transform[@target='alpha']").set("value" to "$gradientEnabled ? 255 : 0")
             val fill = copy.need("PartDraw")
             val arc = fill.need("Arc")
-            if (orbitModes) arc.one("Stroke/Transform[@target='color']")?.remove()
             val clockwise = arc.attr("direction") != "COUNTER_CLOCKWISE"
             val track = content.need("PartDraw/Arc | Group[contains(@name,'-track')]/PartDraw/Arc")
             // Put the entire painted sweep within one turn, with room for both native round caps.
@@ -84,7 +83,8 @@ private fun configureOuterProgress(group: Element, gradientEnabled: String, orbi
     val ticks = group.all("PartDraw[Line]")
     if (groupName.endsWith("-ticks") && ticks.isNotEmpty()) {
         val indicatorName = groupName.removeSuffix("-ticks") + "-indicator"
-        val arc = (group.parentNode as Element).need("Group[@name='$indicatorName']/PartDraw[@name='full-progress-bar']/Arc")
+        val arcPath = "Group[@name='$indicatorName']/PartDraw[@name='full-progress-bar']/Arc"
+        val arc = group.one("../$arcPath") ?: group.need("ancestor::Complication[1]//$arcPath")
         val barColor = arc.need("Stroke").attr("color")
         for (tick in ticks) {
             val line = tick.need("Line")

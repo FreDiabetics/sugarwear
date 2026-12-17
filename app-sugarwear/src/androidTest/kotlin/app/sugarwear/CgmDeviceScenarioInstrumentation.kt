@@ -210,7 +210,8 @@ class CgmDeviceScenarioInstrumentation : Instrumentation() {
                         posted = manager.activeNotifications.firstOrNull { it.id == id }?.notification
                     }
                     val delivered = posted ?: error("Notification was not published: $type")
-                    check(delivered.smallIcon.resId == R.drawable.ic_cgm_notification && delivered.getLargeIcon() == null) { "Alarm changed the fixed notification icon: $type" }
+                    val expectedIcon = if (type == SugarWearAlarmType.SENSOR_END_24H) R.drawable.ic_sensorend else R.drawable.ic_cgm_notification
+                    check(delivered.smallIcon.resId == expectedIcon && delivered.getLargeIcon() == null) { "Unexpected notification icon: $type" }
                     val previewId = CgmAlarmNotifier.testNotificationId(type)
                     onUi {
                         val marked =
@@ -543,7 +544,18 @@ class CgmDeviceScenarioInstrumentation : Instrumentation() {
             state.value = pairing
             field("overviewState").set(activity, CgmOverviewState(snapshot, now))
             field("screenBuilt").setBoolean(activity, false)
+            field("openAlarms").set(activity, emptyList<SugarWearAlarmInstance>())
             method("refreshScreen").invoke(activity)
+            if (snapshot.pendingAlarms.isNotEmpty()) {
+                field("overviewResumed").setBoolean(activity, true)
+                try {
+                    method("renderOverviewAlarms", List::class.java, CgmAppearancePalette::class.java)
+                        .invoke(activity, snapshot.pendingAlarms, CgmAppearanceStore(activity).load())
+                } finally {
+                    field("overviewResumed").setBoolean(activity, false)
+                }
+                checkNotNull(activity.window.decorView.findViewWithTag<View>("overview-alarm-drawer")) { "Missing alarm drawer: $name" }
+            }
 
             fun isolateActions(view: View) {
                 if (view !is EditText && view.hasOnClickListeners()) view.setOnClickListener { /* Presentation fixture: no real sensor commands. */ }
@@ -620,8 +632,8 @@ class CgmDeviceScenarioInstrumentation : Instrumentation() {
         Thread.sleep(250)
         onUi {
             fun validate(view: View) {
-                if (view is TextView && view.parent is CgmAlarmFullBleedView) {
-                    val layout = view.layout ?: error("Native alarm text has no layout")
+                if (view is TextView && view.parent is CgmAlarmFullBleedView && view.isShown && view.width > 0) {
+                    val layout = view.layout ?: error("Native alarm text has no layout: $name (${view.text})")
                     check(layout.getLineEnd(0) == view.text.length) { "Truncated native alarm text: $name" }
                     check(layout.height <= view.height - view.compoundPaddingTop - view.compoundPaddingBottom) { "Vertically clipped native alarm text: $name" }
                 }

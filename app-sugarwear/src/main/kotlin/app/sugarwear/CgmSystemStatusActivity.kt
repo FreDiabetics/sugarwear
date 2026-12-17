@@ -65,11 +65,7 @@ class CgmSystemStatusActivity : CgmSettingsHostActivity() {
                 launch {
                     pairing.state.collect { state ->
                         if (state.unlinkCompleted) {
-                            startActivity(
-                                Intent(this@CgmSystemStatusActivity, CgmWatchActivity::class.java)
-                                    .putExtra(CgmWatchActivity.EXTRA_SENSOR_UNLINKED, true),
-                            )
-                            finish()
+                            finishSensorUnlink(state.unlinkFailureReason)
                         } else {
                             render()
                         }
@@ -78,6 +74,24 @@ class CgmSystemStatusActivity : CgmSettingsHostActivity() {
             }
         }
         render()
+    }
+
+    private var unlinkResultShown = false
+
+    private fun finishSensorUnlink(warning: String?) {
+        if (unlinkResultShown) return
+        unlinkResultShown = true
+        if (warning == null) {
+            returnToOverviewAfterUnlink()
+        } else {
+            showCgmSettingsDialog("Sensor getrennt", message = warning, cancel = getString(android.R.string.ok), centeredConfirmation = true)
+                .setOnDismissListener { if (!isFinishing && !isDestroyed) returnToOverviewAfterUnlink() }
+        }
+    }
+
+    private fun returnToOverviewAfterUnlink() {
+        startActivity(Intent(this, CgmWatchActivity::class.java).putExtra(CgmWatchActivity.EXTRA_SENSOR_UNLINKED, true))
+        finish()
     }
 
     override fun onResume() {

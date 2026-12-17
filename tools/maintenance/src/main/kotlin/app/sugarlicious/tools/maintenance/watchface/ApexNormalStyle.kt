@@ -146,7 +146,6 @@ private fun paletteGroup(parent: Element, artwork: Element, name: String) =
     parent.add("Group", "name" to name, "x" to 0, "y" to 0, "width" to artwork.attr("width"), "height" to artwork.attr("height"))
 
 private fun applyNormalColors(content: Element, slotId: String, type: String) {
-    content.all(".//PartDraw[contains(@name,'-local-gradient')] | .//Group[contains(@name,'progress-gradient')]").forEach { it.remove() }
     for (node in content.all(".//*[(@color or @tintColor) and not(ancestor::Group[@name='apex-uv-ticks'])]")) {
         val attribute = if (node.hasAttribute("color")) "color" else "tintColor"
         val existing = node.one("Transform[@target='$attribute']")
@@ -171,10 +170,6 @@ private fun applyNormalColors(content: Element, slotId: String, type: String) {
             paletteColor
         }
     applyOutlineColor(content, slotId, outlineColor)
-    if (type != "RANGED_VALUE") return
-    for (group in content.all(".//Group[contains(@name,'progress-solid')]")) {
-        group.need("Transform[@target='alpha']").remove()
-    }
 }
 
 private fun configureApexDialColors(scene: Element) {

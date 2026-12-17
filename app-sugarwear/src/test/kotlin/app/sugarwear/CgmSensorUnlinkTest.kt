@@ -182,6 +182,7 @@ class CgmSensorUnlinkTest {
             )
         assertTrue(result.detached)
         assertEquals(CgmBondRemovalStatus.FAILED, result.bondRemovalStatus)
+        assertTrue(result.failureReason.orEmpty().contains("Bluetooth-Kopplung nicht bestätigt"))
         assertNull(CgmSensorStateStore(context).read().sensor)
         assertFalse(CgmSensorStateStore(context).read().collectorEnabled)
         assertFalse(CgmCredentialStore(context).hasSetupMaterial())
