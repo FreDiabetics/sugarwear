@@ -38,7 +38,7 @@ class CgmPairingViewModelTest {
 
                     override suspend fun connect(code: String) = Unit
 
-                    override suspend fun unlink() = false
+                    override suspend fun unlink(removeBond: Boolean) = false
                 }
             val vm = SensorConnectionViewModel(commands, scope = backgroundScope)
             vm.open(CgmPairingScreenStep.CONNECTING)
@@ -65,6 +65,7 @@ class CgmPairingViewModelTest {
             assertNull(vm.state.value.effect)
             runCurrent()
             assertEquals(listOf("release", "unlink"), commands.calls)
+            assertEquals(listOf(false), commands.removeBondRequests)
             assertEquals(CgmPairingScreenStep.ENTER_CODE, vm.state.value.step)
             assertEquals("", vm.state.value.draft)
             assertFalse(vm.state.value.offerStop)
@@ -205,7 +206,7 @@ class CgmPairingViewModelTest {
 
                     override suspend fun connect(code: String) = Unit
 
-                    override suspend fun unlink(): Boolean = false
+                    override suspend fun unlink(removeBond: Boolean): Boolean = false
                 }
             val vm = SensorConnectionViewModel(commands, scope = backgroundScope)
             vm.open()
@@ -226,6 +227,7 @@ class CgmPairingViewModelTest {
             assertNull(vm.state.value.effect)
             assertTrue(vm.state.value.unlinkCompleted)
             assertEquals(listOf("unlink"), commands.calls)
+            assertEquals(listOf(true), commands.removeBondRequests)
             assertFalse(vm.state.value.unlinkInFlight)
             assertFalse(vm.state.value.unlinkFailed)
         }
@@ -243,6 +245,7 @@ class CgmPairingViewModelTest {
             vm.retry()
             runCurrent()
             assertEquals(listOf("release", "connect", "unlink", "release"), commands.calls)
+            assertEquals(listOf(false), commands.removeBondRequests)
             vm.accessReady(checkNotNull(vm.state.value.effect).token)
             runCurrent()
             assertEquals(listOf("release", "connect", "unlink", "release", "connect"), commands.calls)
@@ -275,6 +278,7 @@ class CgmPairingViewModelTest {
 
     private class Commands : CgmPairingCommands {
         val calls = mutableListOf<String>()
+        val removeBondRequests = mutableListOf<Boolean>()
 
         override suspend fun releaseOwnership() {
             calls += "release"
@@ -284,8 +288,9 @@ class CgmPairingViewModelTest {
             calls += "connect"
         }
 
-        override suspend fun unlink(): Boolean {
+        override suspend fun unlink(removeBond: Boolean): Boolean {
             calls += "unlink"
+            removeBondRequests += removeBond
             return true
         }
     }

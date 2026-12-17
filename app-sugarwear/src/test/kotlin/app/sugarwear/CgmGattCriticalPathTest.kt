@@ -119,6 +119,32 @@ class CgmGattCriticalPathTest {
             assertEquals(1, persisted)
         }
 
+    @Test fun `addressless replacement scan waits for a new peer despite advertisements from the previous sensor`() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Application>()
+            shadowOf(context).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+            val adapter = context.getSystemService(BluetoothManager::class.java).adapter
+            shadowOf(adapter).setState(BluetoothAdapter.STATE_ON)
+            val previous = adapter.getRemoteDevice("AA:BB:CC:DD:EE:16")
+            val replacement = adapter.getRemoteDevice("AA:BB:CC:DD:EE:17")
+            CgmHistoryIdentityStore(context).rememberAuthenticated(previous.address, 1_800_000_000_000L, "old", "session")
+            val scanner = SensorScanner(context, CgmDeviceMatcher { _, _, _ -> true })
+            scanner.prepareDiscovery(freshSetup = true, discoveryBudgetMs = CGM_INITIAL_PAIRING_SCAN_TIMEOUT_MS)
+            val result = async(start = CoroutineStart.UNDISPATCHED) { scanner.findKnownSensor(CgmSensor("setup"), 60_000L) }
+            val callback = shadowOf(adapter.bluetoothLeScanner).scanCallbacks.single()
+
+            @Suppress("DEPRECATION")
+            fun advertise(device: android.bluetooth.BluetoothDevice) {
+                callback.onScanResult(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, ScanResult(device, null, -50, 0L))
+            }
+
+            advertise(previous)
+            assertFalse(result.isCompleted)
+            advertise(replacement)
+            assertEquals(replacement.address, result.await()?.deviceAddress)
+            assertTrue(shadowOf(adapter.bluetoothLeScanner).scanCallbacks.isEmpty())
+        }
+
     @Test fun `radio starts before diagnostic persistence and callback returns without persistence`() =
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<Application>()

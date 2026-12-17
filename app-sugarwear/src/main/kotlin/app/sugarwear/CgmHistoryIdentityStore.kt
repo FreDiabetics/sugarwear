@@ -52,6 +52,8 @@ internal class CgmHistoryIdentityStore(
         return if (sensor == reading.sensorId && session == reading.sessionId) reading else reading.copy(sensorId = sensor, sessionId = session)
     }
 
+    fun authenticatedAddressHashes(): Set<String> = bindings().map { it.addressHash }.toSet()
+
     /** Called only after successful sensor authentication and a validated LIVE packet. */
     fun rememberAuthenticated(address: String, sensorStart: Long, sensorId: String, sessionId: String) =
         synchronized(CgmSensorStateStore.lifecycleLock) {

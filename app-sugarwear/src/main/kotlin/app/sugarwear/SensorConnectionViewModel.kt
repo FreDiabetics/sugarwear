@@ -21,7 +21,7 @@ internal interface CgmPairingCommands {
 
     suspend fun connect(code: String)
 
-    suspend fun unlink(): Boolean
+    suspend fun unlink(removeBond: Boolean = true): Boolean
 }
 
 internal enum class CgmPairingOperation { START, UNLINK }
@@ -127,7 +127,7 @@ internal class SensorConnectionViewModel(
         return true
     }
 
-    fun unlink(closePairing: Boolean = false) {
+    fun unlink(closePairing: Boolean = false, removeBond: Boolean = true) {
         if (state.value.unlinkInFlight) return
         closeAfterUnlink = closePairing
         pendingCode = null
@@ -135,7 +135,7 @@ internal class SensorConnectionViewModel(
         val token = ++generation
         workScope.launch {
             try {
-                val detached = commands.unlink()
+                val detached = commands.unlink(removeBond)
                 if (token == generation) finishUnlink(detached)
             } catch (error: Exception) {
                 reportExpected(error)
@@ -215,7 +215,7 @@ internal class SensorConnectionViewModel(
         if (state.value.unlinkInFlight) return
         retryCodeAfterUnlink = null
         editAfterUnlink = true
-        unlink()
+        unlink(removeBond = false)
     }
 
     private fun finishUnlink(detached: Boolean) {
@@ -254,7 +254,7 @@ internal class SensorConnectionViewModel(
             // first detach the failed setup, not merely navigate to code entry.
             retryCodeAfterUnlink = state.value.draft.takeIf(::isValidCgmPairingCode)
             editAfterUnlink = true
-            unlink()
+            unlink(removeBond = false)
         } else if (!hasEstablishedCgmSensorSession(latestSensor)) {
             mutableState.update { it.copy(step = CgmPairingScreenStep.ENTER_CODE, startInFlight = false) }
             updateClock()

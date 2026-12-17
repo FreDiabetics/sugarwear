@@ -210,10 +210,27 @@ internal class SensorScanner(
     private val matcher: CgmDeviceMatcher = KnownCgmDeviceMatcher(),
 ) : CgmScanner {
     private val retiredSensors = CgmRetiredSensors(context)
-    var freshSetup: Boolean = false
+    private var freshSetup: Boolean = false
     private val candidates = CgmDiscoveryCandidates()
 
-    fun clearRejectedCandidates() = candidates.clear()
+    fun prepareDiscovery(freshSetup: Boolean, discoveryBudgetMs: Long) {
+        this.freshSetup = freshSetup
+        if (freshSetup) {
+            // Give an unrecognized sensor a full receive interval before offering an old peer.
+            // A shorter remaining budget still allows a previously used sensor a second chance.
+            val bonded =
+                try {
+                    cgmBondedSensorAddresses(context).map(CgmHistoryIdentityStore::hashAddress)
+                } catch (_: SecurityException) {
+                    android.util.Log.w("G7Discovery", "Existing Bluetooth bonds could not be read")
+                    emptyList()
+                }
+            val previouslyUsed = CgmHistoryIdentityStore(context).authenticatedAddressHashes() + bonded
+            candidates.reset(previouslyUsed, minOf(CGM_SLOT_INTERVAL_MS, discoveryBudgetMs / 2))
+        } else {
+            candidates.reset()
+        }
+    }
 
     fun rejectCandidate(address: String) = candidates.reject(address)
 
@@ -334,9 +351,9 @@ internal class SensorScanner(
                             rejectedByIdentity.incrementAndGet()
                             return
                         }
-                        if (!candidates.accepts(result.device.address) ||
-                            retiredSensors.excludesDiscovery(result.device.address, freshSetup) ||
-                            !matcher.matches(result.device, advertisedName, sensor)
+                        if (!matcher.matches(result.device, advertisedName, sensor) ||
+                            !candidates.accepts(result.device.address, explicitlySelected = effectiveAddress != null) ||
+                            retiredSensors.excludesDiscovery(result.device.address, freshSetup)
                         ) {
                             rejectedByIdentity.incrementAndGet()
                             return
@@ -553,10 +570,12 @@ internal class CgmHardwareCollector(
         if (CgmRetiredSensors(context).contains(sensor.deviceAddress)) {
             throw CgmBleException("G7-SETUP-RETIRED", "Dieser Sensor wurde vollständig getrennt und wird nicht erneut verbunden", false)
         }
-        (scanner as? SensorScanner)?.clearRejectedCandidates()
-        (scanner as? SensorScanner)?.freshSetup =
-            allowsRetiredCgmCandidateForSetup(initialSensor, credentials.sharedKey != null, credentials.sharedKeyAddress)
-        val discoveryDeadline = android.os.SystemClock.elapsedRealtime() + (scanTimeoutMsOverride ?: cgmScanTimeoutMs(initialSensor))
+        val discoveryBudgetMs = scanTimeoutMsOverride ?: cgmScanTimeoutMs(initialSensor)
+        (scanner as? SensorScanner)?.prepareDiscovery(
+            freshSetup = allowsRetiredCgmCandidateForSetup(initialSensor, credentials.sharedKey != null, credentials.sharedKeyAddress),
+            discoveryBudgetMs = discoveryBudgetMs,
+        )
+        val discoveryDeadline = android.os.SystemClock.elapsedRealtime() + discoveryBudgetMs
         var sharedKey =
             credentials.sharedKey?.takeIf {
                 credentials.sharedKeyAddress == null || credentials.sharedKeyAddress.equals(sensor.deviceAddress, true)

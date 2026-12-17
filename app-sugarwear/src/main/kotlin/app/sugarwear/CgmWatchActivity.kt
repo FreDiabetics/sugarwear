@@ -140,7 +140,7 @@ class CgmWatchActivity : ComponentActivity() {
         companionBondAccess.ensureForUnlink(ready, failed)
     }
     internal var unlinkSensor: (android.content.Context) -> CgmUnlinkResult
-        get() = { pairingCommands.unlinkCommand() }
+        get() = { pairingCommands.unlinkCommand(true) }
         set(value) {
             val app = applicationContext
             pairingCommands.unlinkCommand = { value(app) }
