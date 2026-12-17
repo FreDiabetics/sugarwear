@@ -153,7 +153,6 @@ class CgmWatchActivity : ComponentActivity() {
     private var overviewResumed = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var scrollView: ScrollView
-    private lateinit var statusHost: LinearLayout
     private var stopRequested = false
     private var shownOverviewStatus: String? = null
     private var renderedGlucoseData: OverviewGlucoseCircleData? = null
@@ -169,7 +168,6 @@ class CgmWatchActivity : ComponentActivity() {
     private var openAlarm: SugarWearAlarmInstance? = null
     private var openAlarmPalette: CgmAppearancePalette? = null
     private var openAlarmFill: Int? = null
-    private var renderedAlarmNotices = emptyList<SugarWearAlarmInstance>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -589,15 +587,6 @@ class CgmWatchActivity : ComponentActivity() {
                 tag = "overview-graph-host"
             }
         content.addView(graphHost, cardParams(top = 0))
-        statusHost =
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                tag = "overview-status-host"
-                visibility = View.GONE
-            }
-        renderedAlarmNotices = emptyList()
-        content.addView(statusHost, cardParams())
         scrollView =
             object : CgmEdgeFadeScrollView(this@CgmWatchActivity) {
                 override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -1091,23 +1080,9 @@ class CgmWatchActivity : ComponentActivity() {
     }
 
     private fun renderOverviewAlarms(snapshot: CgmOverviewSnapshot, palette: CgmAppearancePalette, now: Long) {
-        val notices = snapshot.pendingAlarms.associateBy(::cgmAlarmEpisodeKey)
-        if (renderedAlarmNotices != snapshot.pendingAlarms) {
-            renderedAlarmNotices = snapshot.pendingAlarms
-            statusHost.removeAllViews()
-            notices.forEach { (episode, alarm) ->
-                val title = if (alarm.type == SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM) "Sensorfehler" else cgmAlarmTitle(alarm.type)
-                statusHost.addView(
-                    pill(title) {
-                        requestedAlarmEpisode = episode
-                        refreshLiveContent()
-                    }.apply { tag = "overview-alarm-${alarm.type.id}" },
-                )
-            }
-            statusHost.visibility = if (notices.isEmpty()) View.GONE else View.VISIBLE
-        }
         if (!overviewResumed) return
 
+        val notices = snapshot.pendingAlarms.associateBy(::cgmAlarmEpisodeKey)
         seenAlarmEpisodes.retainAll(notices.keys)
         val requested = requestedAlarmEpisode?.let(notices::get)
         if (requested != null) requestedAlarmEpisode = null
