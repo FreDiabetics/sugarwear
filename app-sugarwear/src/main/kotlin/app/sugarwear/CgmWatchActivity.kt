@@ -971,7 +971,7 @@ class CgmWatchActivity : ComponentActivity() {
         }
         tile.addView(
             label(
-                presentation.title(this),
+                getString(R.string.cgm_warmup_title),
                 CgmWarmupTokens.TITLE_TEXT_SP,
                 palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
                 true,

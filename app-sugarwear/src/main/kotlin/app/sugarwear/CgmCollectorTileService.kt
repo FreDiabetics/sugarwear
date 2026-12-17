@@ -281,7 +281,7 @@ class CgmCollectorTileService : TileService() {
                     addContent(label(getString(R.string.cgm_warmup_minutes), CgmWarmupTokens.DESCRIPTION_TEXT_SP, CgmAppearanceRole.MENU_TEXT_SECONDARY, false))
                     addContent(Spacer.Builder().setHeight(dp(CgmWarmupTokens.TEXT_SPACING_DP.toFloat())).build())
                 }
-                addContent(label(warmup.title(this@CgmCollectorTileService), 13f, CgmAppearanceRole.MENU_TEXT_PRIMARY, true))
+                addContent(label(getString(R.string.cgm_warmup_title), 13f, CgmAppearanceRole.MENU_TEXT_PRIMARY, true))
             }.build()
     }
 

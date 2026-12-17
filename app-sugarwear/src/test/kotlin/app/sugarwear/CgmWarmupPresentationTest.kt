@@ -30,20 +30,24 @@ class CgmWarmupPresentationTest {
         val steps = mapOf(0L to 30L, 4L to 30L, 5L to 25L, 10L to 20L, 15L to 15L, 20L to 10L, 25L to 5L, 30L to 5L, 34L to 5L)
         for ((elapsed, remaining) in steps) {
             val now = start + elapsed * 60_000L
-            val nextUpdate = start + (if (remaining == 5L) 35L else (elapsed / 5 + 1) * 5) * 60_000L
+            val nextUpdate = if (remaining == 5L) null else start + (elapsed / 5 + 1) * 5 * 60_000L
             val warmup = CgmWarmupPolicy.evaluate(sensor, reading = null, collectorEnabled = true, nowEpochMs = now)
             assertEquals(CgmWarmupPresentation.CountingDown(remaining, nextUpdate), warmup)
         }
     }
 
     @Test
-    fun `returns AwaitingFirstReading when warmup timer has elapsed but no reading received`() {
+    fun `holds five minutes after the expected first reading time until the sensor yields valid glucose`() {
         val now = 1_800_000_000_000L
-        val start = now - 35 * 60_000L
+        val start = now - 39 * 60_000L
         val sensor = CgmSensor("s1", "ss1", sensorStartEpochMs = start, state = CgmSensorState.WARMUP)
+        val reading = CgmReading("r1", DataSourceId.DEXCOM_G7_WATCH, "s1", "ss1", 110.0, now, now, status = CgmReadingStatus.VALID)
 
         val warmup = CgmWarmupPolicy.evaluate(sensor = sensor, reading = null, collectorEnabled = true, nowEpochMs = now)
-        assertEquals(CgmWarmupPresentation.AwaitingFirstReading, warmup)
+        val held = CgmWarmupPresentation.CountingDown(5L, null)
+        assertEquals(held, warmup)
+        assertEquals(held, CgmWarmupPolicy.evaluate(sensor, reading.copy(status = CgmReadingStatus.INVALID), true, now))
+        assertEquals(CgmWarmupPresentation.NotWarmingUp, CgmWarmupPolicy.evaluate(sensor, reading, true, now))
     }
 
     @Test

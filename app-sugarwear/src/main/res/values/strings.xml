@@ -11,7 +11,6 @@
     <string name="tile_cgm_description">Lokaler Sensorwert mit Trend, Delta und Alter</string>
     <string name="cgm_warmup_title">Sensoraufwärmphase</string>
     <string name="cgm_warmup_minutes">Minuten oder weniger</string>
-    <string name="cgm_warmup_awaiting_reading">Warte auf erste Messung</string>
     <string name="tile_graph_label">SugarWear Verlauf</string>
     <string name="tile_graph_description">Gewebeglukose-Verlauf als Full-Bleed-Graph</string>
     <string name="settings_retry">Erneut versuchen</string>
