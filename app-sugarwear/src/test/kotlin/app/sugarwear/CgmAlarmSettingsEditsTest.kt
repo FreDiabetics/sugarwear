@@ -11,6 +11,21 @@ class CgmAlarmSettingsEditsTest {
     private fun baseline() = SugarWearAlarmDefaults.defaultSettings()
 
     @Test
+    fun `deleting the secondary profile clears its data and keeps the primary settings`() {
+        val primary = applyCgmAlarmSettingsEdit(baseline(), CgmAlarmSettingsEdit.Threshold(SugarWearAlarmType.HIGH, 190.0))
+        val enabled = applyCgmAlarmSettingsEdit(primary, CgmAlarmSettingsEdit.Schedule(SugarWearAlarmSchedule(weekdays = setOf(1))))
+        val named = applyCgmAlarmSettingsEdit(enabled, CgmAlarmSettingsEdit.ProfileName(SugarWearAlarmProfile.NIGHT, "Schlaf"))
+        val deleted = applyCgmAlarmSettingsEdit(named, CgmAlarmSettingsEdit.DeleteSecondaryProfile)
+        assertFalse(deleted.secondaryProfileEnabled)
+        assertFalse(deleted.scheduleEnabled)
+        assertEquals(SugarWearAlarmSchedule(), deleted.schedule)
+        assertEquals(SugarWearAlarmProfile.DAY, deleted.manualProfile)
+        assertNull(deleted.nightRules)
+        assertFalse(SugarWearAlarmProfile.NIGHT in deleted.profileNames)
+        assertEquals(primary.rules, deleted.rules)
+    }
+
+    @Test
     fun `profile names and exact quiet durations survive serialization`() {
         val now = 1_000L
         val named = applyCgmAlarmSettingsEdit(baseline(), CgmAlarmSettingsEdit.ProfileName(SugarWearAlarmProfile.NIGHT, "Schlaf"))

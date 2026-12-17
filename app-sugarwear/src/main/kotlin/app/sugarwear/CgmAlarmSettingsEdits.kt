@@ -85,6 +85,14 @@ internal sealed interface CgmAlarmSettingsEdit {
         val schedule: SugarWearAlarmSchedule,
     ) : CgmAlarmSettingsEdit
 
+    data class ScheduleEnabled(
+        val enabled: Boolean,
+    ) : CgmAlarmSettingsEdit
+
+    object DeleteSecondaryProfile : CgmAlarmSettingsEdit
+
+    object AddSecondaryProfile : CgmAlarmSettingsEdit
+
     object ResetAll : CgmAlarmSettingsEdit
 }
 
@@ -102,6 +110,22 @@ internal fun applyCgmAlarmSettingsEdit(
     now: Long = System.currentTimeMillis(),
 ): SugarWearAlarmSettings =
     when (edit) {
+        CgmAlarmSettingsEdit.DeleteSecondaryProfile ->
+            current.copy(
+                secondaryProfileEnabled = false,
+                nightRules = null,
+                profileNames = current.profileNames - SugarWearAlarmProfile.NIGHT,
+                manualProfile = SugarWearAlarmProfile.DAY,
+                schedule = SugarWearAlarmSchedule(),
+                scheduleEnabled = false,
+            )
+        CgmAlarmSettingsEdit.AddSecondaryProfile ->
+            current.copy(secondaryProfileEnabled = true, nightRules = current.nightRules ?: emptyMap())
+        is CgmAlarmSettingsEdit.ScheduleEnabled ->
+            current.copy(
+                scheduleEnabled = edit.enabled && current.secondaryProfileEnabled,
+                nightRules = current.nightRules ?: current.rules.takeIf { edit.enabled && current.secondaryProfileEnabled },
+            )
         is CgmAlarmSettingsEdit.ProfileName ->
             current.copy(profileNames = current.profileNames + (edit.profile to edit.name.trim().take(40)))
         is CgmAlarmSettingsEdit.ManualProfile ->
@@ -142,6 +166,9 @@ private fun editAlarmRules(current: SugarWearAlarmSettings, edit: CgmAlarmSettin
         is CgmAlarmSettingsEdit.ManualProfile,
         is CgmAlarmSettingsEdit.ProfileName,
         is CgmAlarmSettingsEdit.Schedule,
+        is CgmAlarmSettingsEdit.ScheduleEnabled,
+        CgmAlarmSettingsEdit.AddSecondaryProfile,
+        CgmAlarmSettingsEdit.DeleteSecondaryProfile,
         is CgmAlarmSettingsEdit.SetQuietMode,
         is CgmAlarmSettingsEdit.QuietModeDuration,
         -> error("Schedule and quiet modes are applied before editing individual rules")

@@ -80,6 +80,7 @@ internal class CgmAlarmFullBleedView(
     frozenTrend: app.sugarlicious.model.Trend? = null,
     calibrationFailure: Boolean = false,
     signalLossInk: Int? = null,
+    redAccent: Int = CgmAppearanceRole.GLUCOSE_LOW.defaultArgb,
 ) : ViewGroup(context) {
     private data class Placement(
         val child: View,
@@ -131,7 +132,7 @@ internal class CgmAlarmFullBleedView(
                 else -> false
             }
         val iconTint = glucoseColor.takeIf { isGlucoseAlarm } ?: signalLossInk.takeIf { artwork == CgmAlarmArtwork.SIGNAL_LOSS }
-        noticeIcon = cgmNoticeIcon(context, icon, tint = iconTint).apply { tag = "original-alarm-artwork" }
+        noticeIcon = cgmNoticeIcon(context, icon, tint = iconTint, redAccent = redAccent).apply { tag = "original-alarm-artwork" }
         addView(noticeIcon)
         when (artwork) {
             CgmAlarmArtwork.HIGH, CgmAlarmArtwork.LOW, CgmAlarmArtwork.LOW_SOON, CgmAlarmArtwork.RAPID_RISE, CgmAlarmArtwork.RAPID_FALL -> {

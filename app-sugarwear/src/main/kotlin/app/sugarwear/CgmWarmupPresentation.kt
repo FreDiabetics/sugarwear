@@ -9,8 +9,6 @@ import app.sugarlicious.sensor.protocol.CgmSensorState
 internal sealed interface CgmWarmupPresentation {
     data object NotWarmingUp : CgmWarmupPresentation
 
-    data object UnknownRemainingTime : CgmWarmupPresentation
-
     data class CountingDown(
         val remainingMinutes: Long,
         val nextUpdateEpochMs: Long?,
@@ -57,12 +55,12 @@ internal object CgmWarmupPolicy {
 
         val startMs = sensor.sensorStartEpochMs
         if (startMs == null || startMs <= 0L || startMs > nowEpochMs + STEP_MS) {
-            return CgmWarmupPresentation.UnknownRemainingTime
+            return CgmWarmupPresentation.CountingDown(0L, null)
         }
 
         val elapsedSteps = (nowEpochMs - startMs).coerceAtLeast(0L) / STEP_MS
-        val remainingMinutes = (G7_WARMUP_DURATION_MS / MINUTE_MS - elapsedSteps * STEP_MINUTES).coerceAtLeast(STEP_MINUTES)
-        val nextUpdate = if (remainingMinutes == STEP_MINUTES) null else startMs + (elapsedSteps + 1L) * STEP_MS
+        val remainingMinutes = (G7_WARMUP_DURATION_MS / MINUTE_MS - elapsedSteps * STEP_MINUTES).coerceAtLeast(0L)
+        val nextUpdate = if (remainingMinutes == 0L) null else startMs + (elapsedSteps + 1L) * STEP_MS
         return CgmWarmupPresentation.CountingDown(remainingMinutes, nextUpdate)
     }
 }

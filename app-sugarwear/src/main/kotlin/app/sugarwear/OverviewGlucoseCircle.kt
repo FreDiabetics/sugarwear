@@ -95,7 +95,36 @@ internal data class OverviewGlucoseCircleData(
     val isOutdated: Boolean,
     val showRing: Boolean,
     val valueScalePercent: Int = GlucoseTrendSizing.DEFAULT_SCALE_PERCENT,
+    val proportionalRing: Boolean = false,
 )
+
+private fun overviewGlucoseBoundary(value: Double?): CgmBoundaryDisplay? =
+    when {
+        value == null -> null
+        value < OVERVIEW_GLUCOSE_LOW_LIMIT -> CgmBoundaryDisplay.LOW
+        value > OVERVIEW_GLUCOSE_HIGH_LIMIT -> CgmBoundaryDisplay.HIGH
+        else -> null
+    }
+
+internal fun alarmGlucoseCircleData(
+    alarm: SugarWearAlarmInstance,
+    unit: GlucoseUnit,
+    fill: Int,
+    ink: Int,
+): OverviewGlucoseCircleData {
+    val value = alarm.triggerGlucoseMgDl?.takeIf(Double::isFinite)
+    val boundary = overviewGlucoseBoundary(value)
+    return OverviewGlucoseCircleData(
+        value = boundary?.label ?: value?.let { cgmGlucoseNumber(it, unit) } ?: "--",
+        unit = unit.label.takeIf { value != null && boundary == null },
+        valueColor = ink,
+        fillColor = fill,
+        trend = alarm.triggerTrend?.let { name -> Trend.entries.firstOrNull { it.name == name } }.takeIf { boundary == null && value != null },
+        isOutdated = false,
+        showRing = true,
+        proportionalRing = true,
+    )
+}
 
 private fun overviewGlucoseRangeAlarm(value: Double?, settings: SugarWearAlarmSettings?): SugarWearAlarmType? {
     if (value == null || !value.isFinite()) return null
@@ -145,13 +174,7 @@ internal fun overviewGlucoseCircleData(
             now,
         )
     val value = valid?.glucoseMgDl?.takeIf(Double::isFinite)
-    val boundary =
-        when {
-            value == null -> null
-            value < OVERVIEW_GLUCOSE_LOW_LIMIT -> CgmBoundaryDisplay.LOW
-            value > OVERVIEW_GLUCOSE_HIGH_LIMIT -> CgmBoundaryDisplay.HIGH
-            else -> null
-        }
+    val boundary = overviewGlucoseBoundary(value)
     val activeAlarm =
         alarm?.type?.takeIf {
             alarm.state == SugarWearAlarmState.ACTIVE &&
@@ -264,16 +287,19 @@ internal fun OverviewGlucoseCircle(data: OverviewGlucoseCircleData) {
         contentAlignment = Alignment.Center,
         modifier = Modifier.clearAndSetSemantics { contentDescription = data.spokenReading() },
     ) {
-        Canvas(modifier = Modifier.size(maxWidth)) { drawOverviewGlucoseCircle(data) }
+        Canvas(modifier = Modifier.size(minOf(maxWidth, maxHeight))) { drawOverviewGlucoseCircle(data) }
     }
 }
 
 internal fun DrawScope.drawOverviewGlucoseCircle(data: OverviewGlucoseCircleData) {
-    inset(OVERVIEW_GLUCOSE_RING_OUTSET_DP.dp.toPx()) {
+    val outset = OVERVIEW_GLUCOSE_RING_OUTSET_DP.dp.toPx()
+    val referenceSize = OVERVIEW_GLUCOSE_CIRCLE_DP.dp.toPx() + 2 * outset
+    val ringScale = if (data.proportionalRing) size.minDimension / referenceSize else 1f
+    inset(outset * ringScale) {
         val inkColor = overviewGlucoseInkColor(data.fillColor)
-        if (data.showRing) drawOverviewGlucoseRing(data)
+        if (data.showRing) drawOverviewGlucoseRing(data, ringScale)
         val circleScale = size.minDimension / OVERVIEW_GLUCOSE_CIRCLE_DP.dp.toPx()
-        val textRadius = (size.minDimension / 2f - (RingStrokeWidth + InnerRingGap + TextInset).toPx()).coerceAtLeast(0f)
+        val textRadius = (size.minDimension / 2f - (RingStrokeWidth + InnerRingGap + TextInset).toPx() * ringScale).coerceAtLeast(0f)
         if (textRadius <= 0f) return@inset
 
         val valueTypeface =
@@ -404,21 +430,21 @@ internal fun DrawScope.drawOverviewGlucoseCircle(data: OverviewGlucoseCircleData
     }
 }
 
-internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData) {
-    val strokeWidth = RingStrokeWidth.toPx()
+internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, ringScale: Float = 1f) {
+    val strokeWidth = RingStrokeWidth.toPx() * ringScale
     val diameter = size.minDimension - strokeWidth
     if (diameter <= 0f) return
     val arcSize = Size(diameter, diameter)
     val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
     val ringRadius = diameter / 2
-    val ringGap = TrendRingGap.toPx()
+    val ringGap = TrendRingGap.toPx() * ringScale
     drawCircle(
         color = data.fillColor?.let { Color(it) } ?: Color.Black,
-        radius = (ringRadius - strokeWidth / 2f - InnerRingGap.toPx()).coerceAtLeast(0f),
+        radius = (ringRadius - strokeWidth / 2f - InnerRingGap.toPx() * ringScale).coerceAtLeast(0f),
     )
     val ringStroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
     val indicator = data.trend?.toArcIndicator()
-    val trendStrokeWidth = strokeWidth + 2.dp.toPx()
+    val trendStrokeWidth = strokeWidth + 2.dp.toPx() * ringScale
     val arcStart = indicator?.let { it.centerAngle - it.sweepAngle / 2 } ?: 0f
     val gapAngle =
         indicator?.let {

@@ -131,6 +131,7 @@ class CgmConnectionsActivity : CgmSettingsHostActivity() {
                             context,
                             sensor.icon,
                             tint = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY).takeIf { sensor.icon == R.drawable.ic_sensor_outline },
+                            redAccent = palette.argb(CgmAppearanceRole.GLUCOSE_LOW),
                         ),
                         LinearLayout.LayoutParams(32.dp, 32.dp).apply { marginStart = 8.dp },
                     )

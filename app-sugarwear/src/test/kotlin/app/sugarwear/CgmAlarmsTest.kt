@@ -421,7 +421,21 @@ class CgmAlarmsTest {
     }
 
     @Test
-    fun `acknowledging a technical alarm leaves the problem in the glucose tile until recovery`() {
+    fun `Bluetooth permission alarm posts a notification without entering the overview drawer`() {
+        val error =
+            app.sugarlicious.sensor.protocol
+                .CgmCollectorError(CGM_BLUETOOTH_PERMISSION_ERROR, false, NOW, "Bluetooth-Berechtigung fehlt")
+        val type = SugarWearAlarmType.TECHNICAL_WARNING
+        CgmAlarmCoordinator.onTechnicalError(context, error, NOW)
+
+        assertTrue(CgmAlarmCoordinator.pendingNotices(context).single { it.type == type }.isBluetoothPermissionAlarm)
+        assertTrue(CgmAlarmCoordinator.overviewNotices(context).none { it.type == type })
+        val notification = checkNotNull(shadowOf(notificationManager).getNotification(7109))
+        assertEquals(CgmPermissionsActivity::class.java.name, shadowOf(notification.contentIntent).savedIntent.component?.className)
+    }
+
+    @Test
+    fun `technical alarms carry their cause without replacing the live glucose reading`() {
         val store = CgmSensorStateStore(context)
         val current = reading("sensor-a", "session-a", 120.0)
         val error =
@@ -431,11 +445,14 @@ class CgmAlarmsTest {
         CgmAlarmCoordinator.onTechnicalError(context, error, NOW)
         val type = SugarWearAlarmType.TECHNICAL_WARNING
         val alarm = CgmAlarmCoordinator.pendingNotices(context).single { it.type == type }
+        assertEquals("Technischer Testfehler", alarm.technicalProblemDetail)
+        assertEquals(alarm, CgmAlarmCoordinator.overviewNotices(context).single { it.type == type })
+        assertEquals(CgmOverviewMode.LIVE, cgmOverviewPresentation(store.read(), true, null, NOW + 1_000L).mode)
 
         assertTrue(CgmAlarmCoordinator.acknowledgeEpisode(context, alarm))
         CgmAlarmCoordinator.onSignalLoss(context, current, NOW + 1_000L)
         assertFalse(CgmAlarmCoordinator.isVisible(context, type))
-        assertEquals("Technisches Problem", cgmOverviewPresentation(store.read(), true, null, NOW + 1_000L).phase)
+        assertEquals(CgmOverviewMode.LIVE, cgmOverviewPresentation(store.read(), true, null, NOW + 1_000L).mode)
 
         store.save(store.read().copy(lastError = null))
         assertEquals(CgmOverviewMode.LIVE, cgmOverviewPresentation(store.read(), true, null, NOW + 2_000L).mode)

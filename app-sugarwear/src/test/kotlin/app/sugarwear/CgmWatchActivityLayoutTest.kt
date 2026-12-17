@@ -102,6 +102,51 @@ class CgmWatchActivityLayoutTest {
 
     @Test
     @Config(shadows = [PausedOverviewCredentialShadow::class])
+    fun `mandatory lifetime alarms appear together in the drawer and can be acknowledged`() {
+        val context =
+            androidx.test.core.app.ApplicationProvider
+                .getApplicationContext<android.content.Context>()
+        val store = CgmSensorStateStore(context)
+        val now = System.currentTimeMillis() + 2 * 86_400_000L
+        val current = store.read()
+        val sensor =
+            checkNotNull(current.sensor).copy(
+                sensorStartEpochMs = now - 2 * 86_400_000L,
+                sensorEndEpochMs = now - 1_000L,
+                graceEndEpochMs = now - 1_000L + 43_200_000L,
+            )
+        store.save(current.copy(sensor = sensor, collectorEnabled = true))
+        CgmAlertPolicyStore.setLocalEnabled(context, true)
+        CgmAlarmCoordinator.reconcileSensorLifetime(context, now)
+        val warning = SugarWearAlarmType.SENSOR_END_24H
+        val grace = SugarWearAlarmType.SENSOR_GRACE_START
+        assertEquals(setOf(warning, grace), CgmAlarmCoordinator.overviewNotices(context).map { it.type }.toSet())
+        val activity =
+            Robolectric
+                .buildActivity(CgmWatchActivity::class.java)
+                .also { activeControllers += it }
+                .setup()
+                .visible()
+                .get()
+                .awaitUi()
+        val root = activity.window.decorView
+        val drawer = { root.findViewWithTag<View>("overview-alarm-drawer") }
+        awaitCondition(activity) {
+            drawer()?.let { findText(it, warning.titleGerman) != null && findText(it, grace.titleGerman) != null } == true
+        }
+        repeat(2) { index ->
+            drawer()!!.findViewWithTag<View>("alarm-acknowledge").performClick()
+            awaitCondition(activity) { CgmAlarmCoordinator.overviewNotices(context).count { it.type.isSensorLifetime } == 1 - index }
+            if (index == 0) {
+                awaitCondition(activity) {
+                    drawer()?.let { (findText(it, warning.titleGerman) == null) != (findText(it, grace.titleGerman) == null) } == true
+                }
+            }
+        }
+    }
+
+    @Test
+    @Config(shadows = [PausedOverviewCredentialShadow::class])
     fun `Now Bar opens the alarm on a three-quarter bottom overlay`() {
         val context =
             androidx.test.core.app.ApplicationProvider
@@ -135,6 +180,13 @@ class CgmWatchActivityLayoutTest {
         assertEquals(page.indexOfChild(graph) + 1, page.indexOfChild(navigation))
         assertNull(page.findViewWithTag<View>("glucose-tile-alarm"))
         assertNull(alarmView.background)
+        val title = alarmView.findViewWithTag<ViewGroup>("glucose-alarm-title")
+        val circle = alarmView.findViewWithTag<View>("glucose-alarm-circle")
+        val titleText = title.getChildAt(1) as android.widget.TextView
+        assertEquals("Tiefer Glukosewert", titleText.text.toString())
+        assertEquals(android.graphics.Color.WHITE, titleText.currentTextColor)
+        assertTrue(circle.height > 0)
+        assertTrue(title.bottom <= circle.top)
         val panel = drawer.findViewWithTag<View>("overview-alarm-panel")
         val frame = panel.layoutParams as android.widget.FrameLayout.LayoutParams
         assertEquals(android.view.Gravity.BOTTOM, frame.gravity)
@@ -173,8 +225,10 @@ class CgmWatchActivityLayoutTest {
         CgmAlarmCoordinator.onReading(context, low, triggerTime)
         awaitCondition(activity) { root.findViewWithTag<View>("overview-alarm-drawer") != null }
 
+        measureAndLayout(root)
         activity.handleSystemBack()
-        assertNull(root.findViewWithTag<View>("overview-alarm-drawer"))
+        assertTrue(root.findViewWithTag<CgmAlarmDrawer>("overview-alarm-drawer").isClosing)
+        awaitCondition(activity) { root.findViewWithTag<View>("overview-alarm-drawer") == null }
         assertTrue(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.LOW))
 
         val scroll = checkNotNull(findScrollView(root))
@@ -267,7 +321,7 @@ class CgmWatchActivityLayoutTest {
         assertFalse(lastValue.typeface.isBold)
         assertTrue(resume is CgmTileActionButton)
         val title = findText(card, "Datenempfang pausiert")!!
-        assertStatusFillsOpeningViewport(root, card)
+        assertStatusFillsOpeningViewport(root)
         val originalHeight = card.height
         title.text = "Datenempfang pausiert\nZusätzliche lange Statusbeschreibung für große Systemschrift und kleine runde Displays."
         measureAndLayout(root)
@@ -278,7 +332,7 @@ class CgmWatchActivityLayoutTest {
         assertNotNull(findScrollView(root))
         val controls = root.findViewWithTag<View>("graph-scale-control").parent as View
         val graphHost = controls.parent as View
-        val glucoseHost = card.parent as View
+        val glucoseHost = root.findViewWithTag<View>("glucose-host")
         assertEquals("glucose-host", glucoseHost.tag)
         assertTrue(glucoseHost.bottom <= graphHost.top)
         assertNull(glucoseHost.findViewWithTag<View>("overview-glucose-circle"))
@@ -454,7 +508,7 @@ class CgmWatchActivityLayoutTest {
         assertEquals(0f, chevron.rotation)
         decor.findViewWithTag<View>("graph-quick-quiet-modes").performClick()
         assertEquals(180f, chevron.rotation)
-        assertEquals(android.view.Gravity.CENTER, findText(decor, "Überschreibt alle Einstellungen des Warnprofils")?.gravity)
+        assertEquals(android.view.Gravity.CENTER, findText(decor, "Überschreibt alle Einstellungen des Alarmprofils")?.gravity)
         val mute = decor.findViewWithTag<android.widget.Switch>("graph-quick-mute")
         assertTrue(mute.isShown)
         val vibrate = decor.findViewWithTag<android.widget.Switch>("graph-quick-vibrate")
@@ -571,7 +625,11 @@ class CgmWatchActivityLayoutTest {
         button.performClick()
         val reopened = ShadowDialog.getLatestDialog()
         assertTrue(reopened.isShowing)
+        mainLooper.idleFor(java.time.Duration.ofMillis(300))
+        measureAndLayout(checkNotNull(reopened.window).decorView)
         reopened.onBackPressed()
+        assertTrue(reopened.isShowing)
+        mainLooper.idleFor(java.time.Duration.ofMillis(500))
         assertFalse(reopened.isShowing)
     }
 
@@ -595,7 +653,34 @@ class CgmWatchActivityLayoutTest {
         val title = findTextStartingWith(activity.window.decorView, "Sensorfehler")!!
         val icon = (title.parent as ViewGroup).getChildAt(0) as ImageView
         assertEquals(R.drawable.ic_status_sensor_error, Shadows.shadowOf(icon.drawable).createdFromResId)
-        assertStatusFillsOpeningViewport(activity.window.decorView, title.parent.parent as View)
+        assertStatusFillsOpeningViewport(activity.window.decorView)
+    }
+
+    @Test
+    @Config(shadows = [PausedOverviewCredentialShadow::class])
+    fun `missing Bluetooth permission uses a status card with a direct settings action`() {
+        val context =
+            androidx.test.core.app.ApplicationProvider
+                .getApplicationContext<android.app.Application>()
+        Shadows.shadowOf(context).denyPermissions(android.Manifest.permission.BLUETOOTH_SCAN)
+        val activity =
+            Robolectric
+                .buildActivity(CgmWatchActivity::class.java)
+                .also { activeControllers += it }
+                .setup()
+                .visible()
+                .get()
+                .awaitUi()
+        val root = activity.window.decorView
+        awaitCondition(activity) { root.findViewWithTag<View>("overview-bluetooth-permissions") != null }
+        val card = root.findViewWithTag<View>("overview-status-card")
+        assertNotNull(findText(card, "Technisches Problem"))
+        assertNotNull(findText(card, CGM_BLUETOOTH_PERMISSION_HINT))
+        assertNull(root.findViewWithTag<View>("overview-alarm-drawer"))
+        card.findViewWithTag<View>("overview-bluetooth-permissions").performClick()
+        val destination = Shadows.shadowOf(activity).nextStartedActivity
+        assertEquals(CgmPermissionsActivity::class.java.name, destination.component?.className)
+        assertTrue(destination.getBooleanExtra("bluetooth_only", false))
     }
 
     @Test
@@ -611,6 +696,16 @@ class CgmWatchActivityLayoutTest {
         store.save(state.copy(lastReading = lastHigh))
         val high = SugarWearAlarmDefaults.defaultRule(SugarWearAlarmType.HIGH).copy(enabled = true, thresholdMgDl = 150.0)
         CgmAlarmSettingsStore.write(context, SugarWearAlarmSettings(rules = mapOf(high.type to high)))
+        val now = System.currentTimeMillis()
+        val notice = SugarWearAlarmInstance(SugarWearAlarmType.SIGNAL_LOSS, SugarWearAlarmState.ACTIVE, lastHigh.sensorId, lastHigh.sessionId, triggeredAtEpochMs = now)
+        context
+            .getSharedPreferences(CgmAlarmCoordinator.PREFERENCES, android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putString(
+                "pending_notices_v2",
+                kotlinx.serialization.json.Json
+                    .encodeToString(kotlinx.serialization.builtins.ListSerializer(SugarWearAlarmInstance.serializer()), listOf(notice)),
+            ).commit()
         val activity =
             Robolectric
                 .buildActivity(CgmWatchActivity::class.java)
@@ -621,10 +716,16 @@ class CgmWatchActivityLayoutTest {
                 .awaitUi()
 
         awaitCondition(activity) { findTextStartingWith(activity.window.decorView, "Signalverlust") != null }
-        val host = activity.window.decorView.findViewWithTag<ViewGroup>("glucose-host")
-        val card = host.getChildAt(1)
+        val root = activity.window.decorView
+        val card = root.findViewWithTag<View>("overview-status-card")
         val background = card.background as android.graphics.drawable.GradientDrawable
         assertEquals(CgmAppearanceStore(context).load().argb(CgmAppearanceRole.GLUCOSE_HIGH), background.color?.defaultColor)
+        awaitCondition(activity) { root.findViewWithTag<View>("alarm-acknowledge") != null }
+        root.findViewWithTag<View>("alarm-acknowledge").performClick()
+        awaitCondition(activity) { root.findViewWithTag<View>("overview-alarm-drawer") == null }
+        assertNotNull(findText(root.findViewWithTag<View>("overview-status-card"), "Signalverlust"))
+        assertNotNull(findText(root, "Keine Alarme"))
+        assertEquals(View.GONE, root.findViewWithTag<View>("glucose-wordmark").visibility)
     }
 
     @Test
@@ -765,6 +866,7 @@ class CgmWatchActivityLayoutTest {
         assertNull(findEditor(root))
         assertNull(findText(root, "Verbinden"))
         assertNotNull(findText(root, "Sensor verbinden"))
+        assertNotNull(findText(root.findViewWithTag<View>("overview-status-card"), "Kein Sensor\nverbunden"))
         activity.intent = android.content.Intent(context, CgmWatchActivity::class.java).putExtra(CgmWatchActivity.EXTRA_OPEN_PAIRING, true)
         CgmWatchActivity::class.java
             .getDeclaredMethod("onNewIntent", android.content.Intent::class.java)
@@ -774,6 +876,7 @@ class CgmWatchActivityLayoutTest {
         assertNotNull(findScrollView(codeRoot))
         assertNotNull(findText(codeRoot, "Sensorcode eingeben"))
         assertNull(findText(codeRoot, "Sensor verbinden"))
+        assertNull(findText(codeRoot, "Kein Sensor\nverbunden"))
         assertNull(findText(codeRoot, "Vierstelligen Sensorcode eingeben"))
         assertNotNull(findText(codeRoot, "Verbinden"))
         val editor = findEditor(codeRoot)
@@ -813,8 +916,20 @@ class CgmWatchActivityLayoutTest {
     }
 
     @Test
+    @Config(shadows = [PausedOverviewCredentialShadow::class])
     fun `overview centers the compact wordmark close to the top edge`() {
-        val controller = Robolectric.buildActivity(CgmWatchActivity::class.java).also { activeControllers += it }.setup()
+        val context =
+            androidx.test.core.app.ApplicationProvider
+                .getApplicationContext<android.content.Context>()
+        val store = CgmSensorStateStore(context)
+        val state = store.read()
+        store.save(state.copy(sensor = checkNotNull(state.sensor).copy(deviceAddress = "AA:BB:CC:DD:EE:FF")))
+        val controller =
+            Robolectric
+                .buildActivity(CgmWatchActivity::class.java)
+                .also { activeControllers += it }
+                .setup()
+                .visible()
         try {
             val activity = controller.get()
             val appearance = CgmAppearanceStore(activity)
@@ -822,12 +937,14 @@ class CgmWatchActivityLayoutTest {
                 activity
                     .awaitUi()
                     .window.decorView
+            awaitCondition(activity) { root.findViewWithTag<View>("overview-glucose-circle") != null }
             val texts = mutableListOf<String>()
             collectText(root, texts)
             assertFalse(texts.any { it.contains("VERBUNDEN") || it.contains("SENSOREMPFANG PAUSIERT") })
             assertNull(root.findViewWithTag<View>("signal-loss-warning"))
             assertNull(findText(root, "Glukose"))
             val wordmark = checkNotNull(root.findViewWithTag<ImageView>("glucose-wordmark"))
+            assertEquals(View.VISIBLE, wordmark.visibility)
             val host = wordmark.parent as ViewGroup
             val page = host.parent as ViewGroup
             val density = activity.resources.displayMetrics.density
@@ -2154,17 +2271,31 @@ class CgmWatchActivityLayoutTest {
         return null
     }
 
-    private fun assertStatusFillsOpeningViewport(root: View, card: View) {
+    private fun assertStatusFillsOpeningViewport(root: View) {
         measureAndLayout(root)
         val viewport = checkNotNull(findScrollView(root))
-        val graph = root.findViewWithTag<View>("overview-graph-host")
+        val graph = root.findViewWithTag<ViewGroup>("overview-graph-host")
+        val card = root.findViewWithTag<View>("overview-status-card")
+        val warning = root.findViewWithTag<View>("overview-no-alarms")
+        val status = root.findViewWithTag<View>("overview-status")
+        val logo = root.findViewWithTag<View>("glucose-wordmark")
         val cardBounds = android.graphics.Rect(0, 0, card.width, card.height)
         val graphBounds = android.graphics.Rect(0, 0, graph.width, graph.height)
+        val statusBounds = android.graphics.Rect(0, 0, status.width, status.height)
         viewport.offsetDescendantRectToMyCoords(card, cardBounds)
         viewport.offsetDescendantRectToMyCoords(graph, graphBounds)
-        assertTrue("Status card must fit inside the opening viewport: $cardBounds", cardBounds.top >= 0 && cardBounds.bottom <= viewport.height)
+        viewport.offsetDescendantRectToMyCoords(status, statusBounds)
+        assertEquals(View.GONE, logo.visibility)
+        assertNotNull(findText(warning, "Keine Alarme"))
+        assertTrue(warning.bottom <= card.top)
+        val graphHeight = graph.getChildAt(1).height
+        assertTrue(card.height >= graphHeight)
+        assertFalse(card is ScrollView)
+        assertEquals(graph.getChildAt(1).width, card.width)
+        assertTrue("Status card must start inside the opening viewport: $cardBounds", cardBounds.top in 0 until viewport.height)
         assertTrue("Status card must be horizontally centered: $cardBounds", kotlin.math.abs(cardBounds.centerX() - viewport.width / 2) <= 1)
-        assertTrue("Status card must be vertically centered: $cardBounds", kotlin.math.abs(cardBounds.centerY() - viewport.height / 2) <= 1)
+        val compactCenter = statusBounds.centerY() - (card.height - graphHeight) / 2
+        assertTrue("Larger status cards grow downward: $statusBounds", kotlin.math.abs(compactCenter - viewport.height / 2) <= 1)
         assertTrue("Graph header must start below the opening viewport", graphBounds.top >= viewport.height)
     }
 

@@ -20,6 +20,18 @@ internal data class CgmAcknowledgedError(
 
 internal fun cgmErrorSignature(error: CgmCollectorError): String = "${error.code}|${error.safeMessage}"
 
+internal const val CGM_BLUETOOTH_PERMISSION_ERROR = "G7-PERM-401"
+internal const val CGM_BLUETOOTH_PERMISSION_HINT = "Bluetooth-Berechtigung fehlt. Bitte „Geräte in der Nähe“ für SugarWear erlauben."
+
+internal fun isCgmBluetoothPermissionError(code: String?): Boolean =
+    code == CGM_BLUETOOTH_PERMISSION_ERROR || code == "G7-BLE-101" || code == "G7-BLE-108"
+
+internal val SugarWearAlarmInstance.isBluetoothPermissionAlarm: Boolean
+    get() = type == SugarWearAlarmType.TECHNICAL_WARNING && isCgmBluetoothPermissionError(technicalErrorSignature?.substringBefore('|'))
+
+internal val SugarWearAlarmInstance.technicalProblemDetail: String?
+    get() = technicalErrorSignature?.substringAfter('|', "")?.takeIf(String::isNotBlank)
+
 /** High-priority surface reserved for an actually actionable direct-Watch problem. */
 internal object CgmErrorNotifier {
     private const val CHANNEL_ID = "direct_watch_collector_errors_v6"

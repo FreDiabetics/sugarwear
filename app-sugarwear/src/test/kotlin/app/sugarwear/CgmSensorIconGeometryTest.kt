@@ -15,6 +15,23 @@ import org.xmlpull.v1.XmlPullParser
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CgmSensorIconGeometryTest {
+    @Test fun `sensor warning accent uses the low color without changing the white sensor`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val color = 0xFFDA4969.toInt()
+        val resources = listOf(R.drawable.ic_status_sensor_error, R.drawable.ic_status_signal_loss, R.drawable.ic_status_no_active_sensor, R.drawable.ic_sensorend)
+        for (resource in resources) {
+            val drawable = checkNotNull(cgmNoticeIcon(context, resource, redAccent = color).drawable)
+            val bitmap = android.graphics.Bitmap.createBitmap(264, 264, android.graphics.Bitmap.Config.ARGB_8888)
+            drawable.setBounds(0, 0, bitmap.width, bitmap.height)
+            drawable.draw(android.graphics.Canvas(bitmap))
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            assertTrue(context.resources.getResourceEntryName(resource), color in pixels)
+            assertTrue(context.resources.getResourceEntryName(resource), android.graphics.Color.WHITE in pixels)
+            bitmap.recycle()
+        }
+    }
+
     @Test fun `status vectors render at forty dp of visible height`() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val failures = mutableListOf<String>()

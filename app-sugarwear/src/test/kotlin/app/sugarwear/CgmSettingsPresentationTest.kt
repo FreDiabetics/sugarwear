@@ -435,7 +435,13 @@ class CgmSettingsPresentationTest {
                 val dialog =
                     org.robolectric.shadows.ShadowDialog
                         .getLatestDialog()
-                val views = descendants(checkNotNull(dialog.window).decorView).toList()
+                shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(300))
+                val decor = checkNotNull(dialog.window).decorView
+                val width = View.MeasureSpec.makeMeasureSpec(384, View.MeasureSpec.EXACTLY)
+                val height = View.MeasureSpec.makeMeasureSpec(384, View.MeasureSpec.AT_MOST)
+                decor.measure(width, height)
+                decor.layout(0, 0, decor.measuredWidth, decor.measuredHeight)
+                val views = descendants(decor).toList()
                 val slider = views.filterIsInstance<android.widget.SeekBar>().single()
                 val activate = views.filterIsInstance<TextView>().single { it.text.toString() == "Aktivieren" }
                 assertFalse(activate.isEnabled)
@@ -449,6 +455,9 @@ class CgmSettingsPresentationTest {
                 slider.progress = 0
                 assertFalse(activate.isEnabled)
                 views.filterIsInstance<TextView>().single { it.text.toString() == "Abbrechen" }.performClick()
+                assertTrue(dialog.isShowing)
+                shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(500))
+                assertFalse(dialog.isShowing)
                 assertEquals(null, CgmAlarmSettingsStore.read(activity).quietModeAt(System.currentTimeMillis()))
             }
         } finally {
@@ -457,7 +466,57 @@ class CgmSettingsPresentationTest {
     }
 
     @Test
+    @Config(qualifiers = "w192dp-h192dp-round")
+    fun `only the secondary profile exposes a weekday plan`() {
+        val controller = Robolectric.buildActivity(CgmAlarmSettingsActivity::class.java).setup().visible()
+        val activity = controller.get()
+        val mainLooper = shadowOf(android.os.Looper.getMainLooper())
+
+        fun views() = descendants(activity.window.decorView)
+
+        try {
+            awaitReady(activity)
+            assertTrue(views().filterIsInstance<TextView>().none { it.text.toString() == "Planung" })
+            views().single { it.contentDescription == "Primär bearbeiten" }.performClick()
+            assertTrue(views().filterIsInstance<TextView>().none { it.text.toString() == "Planung" })
+            assertTrue(views().filterIsInstance<TextView>().none { it.text.toString() == cgmAlarmTitle(SugarWearAlarmType.SENSOR_END_24H) })
+            assertTrue(views().filterIsInstance<TextView>().none { it.text.toString() == cgmAlarmTitle(SugarWearAlarmType.SENSOR_GRACE_START) })
+            activity.onBackPressedDispatcher.onBackPressed()
+            mainLooper.idle()
+            views().single { it.contentDescription == "Sekundär bearbeiten" }.performClick()
+            views().filterIsInstance<ScrollSafeSwitch>().single { it.text.toString() == "Planung" }.performClick()
+            mainLooper.idle()
+            val days = views().filterIsInstance<TextView>().single { it.text.toString() == "Tage" }
+            (days.parent.parent as View).performClick()
+            val dialog =
+                org.robolectric.shadows.ShadowDialog
+                    .getLatestDialog()
+            val labels =
+                descendants(checkNotNull(dialog.window).decorView)
+                    .filterIsInstance<TextView>()
+                    .toList()
+            val monday = labels.single { it.contentDescription == "Montag" }
+            assertTrue(monday.isSelected)
+            monday.performClick()
+            assertFalse(monday.isSelected)
+            labels.single { it.text.toString() == "Speichern" }.performClick()
+            mainLooper.idle()
+            assertTrue(views().filterIsInstance<TextView>().any { it.text.toString() == "Di Mi Do Fr Sa So" })
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
     fun `alarm list opens each type without triggering or changing an alarm`() {
+        val context =
+            androidx.test.core.app.ApplicationProvider
+                .getApplicationContext<android.content.Context>()
+        context
+            .getSharedPreferences("sugarstyle", android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("enabled", true)
+            .commit()
         val controller = Robolectric.buildActivity(CgmAlarmSettingsActivity::class.java).setup().visible()
         val activity = controller.get()
         try {

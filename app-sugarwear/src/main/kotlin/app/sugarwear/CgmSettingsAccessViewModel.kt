@@ -22,6 +22,7 @@ internal data class CgmSettingsAccessState(
     val requestedPermissions: Set<String>,
     val silentOverride: Boolean = false,
     val localAlarmsEnabled: Boolean = false,
+    val sugarstyleModeEnabled: Boolean = false,
 )
 
 /** Adapts canonical preference and system-access stores; never launches permission UI. */
@@ -40,6 +41,7 @@ internal class CgmSettingsAccessRepository(
             requested(),
             CgmAlarmVolume.silentOverrideEnabled(app),
             CgmAlertPolicyStore.configuredEnabled(app),
+            app.isSugarstyleModeEnabled(),
         )
 
     fun prepareChannels() = CgmAlarmNotifier.prepareCurrentChannels(app)

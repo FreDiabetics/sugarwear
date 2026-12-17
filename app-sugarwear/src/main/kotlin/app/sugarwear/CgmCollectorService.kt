@@ -1332,7 +1332,7 @@ class CgmCollectorService : Service() {
         } catch (_: SecurityException) {
             fail(
                 store.read(),
-                CgmCollectorError("G7-PERM-401", false, System.currentTimeMillis(), "Bluetooth-Berechtigung fehlt"),
+                CgmCollectorError(CGM_BLUETOOTH_PERMISSION_ERROR, false, System.currentTimeMillis(), "Bluetooth-Berechtigung fehlt"),
                 attemptId,
                 startedAt,
             )

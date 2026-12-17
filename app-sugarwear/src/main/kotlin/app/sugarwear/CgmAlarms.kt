@@ -237,7 +237,7 @@ internal object CgmAlarmCoordinator {
                     .alarms
                     .filter { it.type.usesGlucoseReading && it.state == SugarWearAlarmState.ACTIVE }
                     .mapTo(mutableSetOf(), ::cgmAlarmEpisodeKey)
-            pendingNotices(context).map { notice ->
+            pendingNotices(context).filterNot { it.isBluetoothPermissionAlarm }.map { notice ->
                 if (notice.type.usesGlucoseReading && cgmAlarmEpisodeKey(notice) !in activeGlucoseEpisodes) {
                     notice.copy(state = SugarWearAlarmState.RESOLVED)
                 } else {
@@ -352,6 +352,10 @@ internal object CgmAlarmCoordinator {
             clearSuppressed(context)
             return@synchronized
         }
+        val permissionError =
+            CgmCollectorError(CGM_BLUETOOTH_PERMISSION_ERROR, false, now, CGM_BLUETOOTH_PERMISSION_HINT).takeIf {
+                CgmSensorStateStore(context).read().sensor != null && CgmSystemAccess.missingBluetoothPermissions(context).isNotEmpty()
+            }
         val bluetoothOff =
             if (context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) {
                 try {
@@ -365,7 +369,7 @@ internal object CgmAlarmCoordinator {
             } else {
                 null
             }
-        evaluate(context, nowEpochMs = now, bluetoothOff = bluetoothOff)
+        evaluate(context, technicalError = permissionError, nowEpochMs = now, bluetoothOff = if (permissionError != null) false else bluetoothOff)
     }
 
     fun restore(
@@ -514,7 +518,14 @@ internal object CgmAlarmCoordinator {
                 else -> {
                     val collectorError =
                         (technicalError ?: stateStore.lastError)
-                            ?.takeIf {
+                            ?.takeUnless { technicalError == null && isCgmBluetoothPermissionError(it.code) && CgmSystemAccess.missingBluetoothPermissions(context).isEmpty() }
+                            ?.let {
+                                if (isCgmBluetoothPermissionError(it.code)) {
+                                    it.copy(code = CGM_BLUETOOTH_PERMISSION_ERROR, safeMessage = CGM_BLUETOOTH_PERMISSION_HINT)
+                                } else {
+                                    it
+                                }
+                            }?.takeIf {
                                 it.code == G7_CALIBRATION_REJECTED_CODE ||
                                     (it.code != CGM_BLUETOOTH_OFF_CODE && shouldPostImmediateCollectorAlert(true, it, stateStore.sessionState))
                             }?.copy(recoverable = false)
@@ -806,6 +817,8 @@ internal object CgmAlarmCoordinator {
     /** Reconciles persisted episodes and returns the next verified sensor deadline. */
     fun reconcileSensorLifetime(context: Context, now: Long): Long? =
         synchronized(CgmSensorStateStore.lifecycleLock) {
+            // Finish legacy migration before reading or writing runtime episodes.
+            val settings = CgmAlarmSettingsStore.readActive(context, now)
             val state = CgmSensorStateStore(context).read()
             val sensor = state.sensor
             val session = sensor?.sessionId
@@ -838,10 +851,7 @@ internal object CgmAlarmCoordinator {
             if (current != previous || additions.isNotEmpty()) {
                 save(context, snapshot.copy(alarms = snapshot.alarms.filterNot { it.type.isSensorLifetime } + current + additions))
                 previous.filterNot { it in current }.forEach { CgmAlarmNotifier.cancel(context, it.type) }
-                if (additions.isNotEmpty()) {
-                    val settings = CgmAlarmSettingsStore.readActive(context, now)
-                    additions.forEach { CgmAlarmNotifier.show(context, it, settings, onlyAlertOnce = false) }
-                }
+                additions.forEach { CgmAlarmNotifier.show(context, it, settings, onlyAlertOnce = false) }
             }
             deadlines
                 .filter { (type, deadline) -> deadline > now && current.none { it.type == type } }
@@ -998,14 +1008,17 @@ internal object CgmAlarmNotifier {
                 android.util.Log.e("CgmAlarmNotifier", "Cannot prepare alarm channels", error)
                 false
             }
-        val destination = Intent(context, CgmWatchActivity::class.java)
+        val destination =
+            if (alarm.isBluetoothPermissionAlarm) {
+                CgmPermissionsActivity.bluetoothIntent(context)
+            } else {
+                Intent(context, CgmWatchActivity::class.java).putExtra(CgmWatchActivity.EXTRA_OPEN_ALARM_EPISODE, episode)
+            }
         val open =
             PendingIntent.getActivity(
                 context,
                 notificationId(alarm.type),
-                destination
-                    .putExtra(CgmWatchActivity.EXTRA_OPEN_ALARM_EPISODE, episode)
-                    .setData("sugarwear:alarm/${android.net.Uri.encode(episode)}".toUri()),
+                destination.setData("sugarwear:alarm/${android.net.Uri.encode(episode)}".toUri()),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
         if (!onlyAlertOnce) {
@@ -1042,9 +1055,10 @@ internal object CgmAlarmNotifier {
         val body =
             when {
                 alarm.type.isSensorLifetime -> requireNotNull(alarm.type.lifetimeDescription)
+                alarm.isBluetoothPermissionAlarm -> CGM_BLUETOOTH_PERMISSION_HINT
                 alarm.isBluetoothOffAlarm -> "Bitte Bluetooth einschalten."
                 alarm.isCalibrationRejectedAlarm -> context.getString(R.string.fingerstick_calibration_retry_later)
-                alarm.type == SugarWearAlarmType.TECHNICAL_WARNING -> "Bitte den Systemstatus prüfen."
+                alarm.type == SugarWearAlarmType.TECHNICAL_WARNING -> alarm.technicalProblemDetail ?: "Bitte den Systemstatus prüfen."
                 glucose != null -> "$glucose ${unit.label} $arrow".trimEnd()
                 else -> cgmAlarmTitle(alarm.type)
             }

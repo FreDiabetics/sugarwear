@@ -260,7 +260,7 @@ class CgmCollectorTileService : TileService() {
         palette: CgmAppearancePalette,
         widthDp: Float,
     ): Column {
-        fun label(value: String, sizeSp: Float, role: CgmAppearanceRole, emphasized: Boolean): Text =
+        fun label(value: String, sizeSp: Float, color: Int, emphasized: Boolean): Text =
             Text
                 .Builder()
                 .setText(value)
@@ -270,7 +270,7 @@ class CgmCollectorTileService : TileService() {
                     LayoutElementBuilders.FontStyle
                         .Builder()
                         .setSize(sp(sizeSp))
-                        .setColor(argb(palette.argb(role)))
+                        .setColor(argb(color))
                         .setWeight(sugarWearTileWeight(emphasized))
                         .build(),
                 ).build()
@@ -281,11 +281,11 @@ class CgmCollectorTileService : TileService() {
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
             .apply {
                 if (warmup is CgmWarmupPresentation.CountingDown) {
-                    addContent(label(warmup.remainingMinutes.toString(), CgmWarmupTokens.COUNTDOWN_TEXT_SP, CgmAppearanceRole.MENU_PRIMARY, true))
-                    addContent(label(getString(R.string.cgm_warmup_minutes), CgmWarmupTokens.DESCRIPTION_TEXT_SP, CgmAppearanceRole.MENU_TEXT_SECONDARY, false))
+                    addContent(label(warmup.remainingMinutes.toString(), CgmWarmupTokens.COUNTDOWN_TEXT_SP, getColor(R.color.sugarwear_system_accent), true))
+                    addContent(label(getString(R.string.cgm_warmup_minutes), CgmWarmupTokens.DESCRIPTION_TEXT_SP, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY), false))
                     addContent(Spacer.Builder().setHeight(dp(CgmWarmupTokens.TEXT_SPACING_DP.toFloat())).build())
                 }
-                addContent(label(getString(R.string.cgm_warmup_title), CgmWarmupTokens.TITLE_TEXT_SP, CgmAppearanceRole.MENU_TEXT_PRIMARY, true))
+                addContent(label(getString(R.string.cgm_warmup_title), CgmWarmupTokens.TITLE_TEXT_SP, palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
             }.build()
     }
 
@@ -338,7 +338,7 @@ class CgmCollectorTileService : TileService() {
     }
 
     companion object {
-        private const val RESOURCES_VERSION = "g7-collector-55-threshold-fill"
+        private const val RESOURCES_VERSION = "g7-collector-56-warmup-accent"
         private const val OPEN_COLLECTOR_CLICK_ID = "open_g7_watch_collector"
 
         fun requestUpdate(context: Context) {

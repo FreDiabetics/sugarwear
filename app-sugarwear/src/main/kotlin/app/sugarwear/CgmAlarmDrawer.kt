@@ -2,8 +2,10 @@ package app.sugarwear
 
 import android.content.Context
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -24,6 +26,9 @@ internal class CgmAlarmDrawer(
     onDismiss: () -> Unit,
 ) : FrameLayout(context) {
     private val entries = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val scrim = View(context)
+    var isClosing = false
+        private set
     private val bottomInset = WearSettingsUi.dp(context, 14)
     private val panel =
         ScrollView(context).apply {
@@ -37,6 +42,25 @@ internal class CgmAlarmDrawer(
 
     val scrollPosition: Int get() = panel.scrollY
 
+    fun close(onClosed: () -> Unit) {
+        if (isClosing) return
+        isClosing = true
+        if (!isAttachedToWindow || panel.height == 0) {
+            onClosed()
+            return
+        }
+        scrim
+            .animate()
+            .alpha(0f)
+            .setDuration(CGM_DRAWER_CLOSE_MS)
+            .start()
+        panel.slideCgmDrawerOut((height - panel.top).toFloat(), onClosed)
+    }
+
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean = isClosing || super.onInterceptTouchEvent(event)
+
+    override fun onTouchEvent(event: MotionEvent): Boolean = isClosing || super.onTouchEvent(event)
+
     fun restoreScroll(position: Int) {
         if (position > 0) panel.doOnLayout { panel.scrollTo(0, position) }
     }
@@ -44,7 +68,7 @@ internal class CgmAlarmDrawer(
     init {
         tag = "overview-alarm-drawer"
         addView(
-            View(context).apply {
+            scrim.apply {
                 setBackgroundColor(0x99000000.toInt())
                 contentDescription = context.getString(R.string.cgm_alarm_drawer_close)
                 setOnClickListener { onDismiss() }
@@ -62,7 +86,8 @@ internal class CgmAlarmDrawer(
                     },
                 )
             }
-            entries.addView(alarm, LinearLayout.LayoutParams(MATCH_PARENT, 0))
+            val height = if (alarm.layoutParams?.height == WRAP_CONTENT) WRAP_CONTENT else 0
+            entries.addView(alarm, LinearLayout.LayoutParams(MATCH_PARENT, height))
         }
         addView(
             panel,
@@ -71,6 +96,7 @@ internal class CgmAlarmDrawer(
         if (animateOpening) {
             panel.visibility = INVISIBLE
             panel.doOnLayout {
+                if (isClosing) return@doOnLayout
                 panel.translationY = (height - panel.top).toFloat().coerceAtLeast(0f)
                 panel.visibility = VISIBLE
                 panel
@@ -85,7 +111,14 @@ internal class CgmAlarmDrawer(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val height = (MeasureSpec.getSize(heightMeasureSpec) * DRAWER_HEIGHT_FRACTION).roundToInt()
         panel.layoutParams.height = height
-        alarms.forEach { it.layoutParams.height = (height - bottomInset).coerceAtLeast(0) }
+        val contentHeight = (height - bottomInset).coerceAtLeast(0)
+        alarms.forEach {
+            if (it.layoutParams.height == WRAP_CONTENT) {
+                if (it.minimumHeight != contentHeight) it.minimumHeight = contentHeight
+            } else {
+                it.layoutParams.height = contentHeight
+            }
+        }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 }

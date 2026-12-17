@@ -11,6 +11,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
+import android.view.animation.AccelerateInterpolator
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -23,6 +24,48 @@ import androidx.core.view.updatePadding
 import app.sugarlicious.uishared.SystemTypography
 import app.sugarlicious.uishared.WearSettingsUi
 import kotlin.math.abs
+
+internal const val CGM_DRAWER_CLOSE_MS = 220L
+
+internal fun View.slideCgmDrawerOut(distance: Float, onClosed: () -> Unit) {
+    animate().cancel()
+    animate()
+        .translationY(maxOf(distance, translationY))
+        .setInterpolator(AccelerateInterpolator())
+        .setDuration(CGM_DRAWER_CLOSE_MS)
+        .withEndAction(onClosed)
+        .start()
+}
+
+internal class CgmSlidingDrawerDialog(
+    private val activity: Activity,
+) : Dialog(activity) {
+    private var panel: View? = null
+    var isClosing = false
+        private set
+
+    fun setDrawerContent(view: View) {
+        panel = view
+        setContentView(view)
+    }
+
+    override fun dismiss() {
+        if (isClosing) return
+        val view = panel
+        if (!isShowing || activity.isFinishing || activity.isDestroyed || view == null || !view.isAttachedToWindow || view.height == 0) {
+            dismissImmediately()
+            return
+        }
+        isClosing = true
+        view.slideCgmDrawerOut(view.height.toFloat(), ::dismissImmediately)
+    }
+
+    fun dismissImmediately() {
+        panel?.animate()?.cancel()
+        super.dismiss()
+        isClosing = false
+    }
+}
 
 /** Scrolls the title, content and actions together on small round screens and above the IME. */
 internal fun Activity.showCgmSettingsDialog(
@@ -39,7 +82,8 @@ internal fun Activity.showCgmSettingsDialog(
     val palette = CgmAppearanceStore(this).load()
     val foreground = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)
     val surface = palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)
-    val dialog = Dialog(this)
+    val drawer = drawerCloseLabel?.let { CgmSlidingDrawerDialog(this) }
+    val dialog = drawer ?: Dialog(this)
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
     val header = WearSettingsUi.pageHeader(this, title, foreground)
     val page =
@@ -90,13 +134,13 @@ internal fun Activity.showCgmSettingsDialog(
                 isFillViewport = true
                 addView(page)
             }.applyCgmEdgeFade()
-    drawerCloseLabel?.let { label -> header.enableCgmDrawerDismiss(scroll, label, dialog::dismiss) }
+    if (drawer != null && drawerCloseLabel != null) header.enableCgmDrawerDismiss(scroll, drawerCloseLabel, drawer)
     ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
         val safeArea = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
         view.updatePadding(safeArea.left, safeArea.top, safeArea.right, safeArea.bottom)
         WindowInsetsCompat.CONSUMED
     }
-    dialog.setContentView(scroll)
+    if (drawer != null) drawer.setDrawerContent(scroll) else dialog.setContentView(scroll)
     dialog.window?.apply {
         setBackgroundDrawable((if (drawerCloseLabel == null) Color.BLACK else Color.TRANSPARENT).toDrawable())
         WindowCompat.setDecorFitsSystemWindows(this, false)
@@ -108,7 +152,7 @@ internal fun Activity.showCgmSettingsDialog(
 }
 
 @SuppressLint("ClickableViewAccessibility") // Touch dismisses only on a drag; accessibility has its own dismiss action.
-private fun View.enableCgmDrawerDismiss(scroll: ScrollView, label: String, dismiss: () -> Unit) {
+private fun View.enableCgmDrawerDismiss(scroll: ScrollView, label: String, drawer: CgmSlidingDrawerDialog) {
     val context = scroll.context
     val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     val dismissDistance = WearSettingsUi.dp(context, 48)
@@ -120,10 +164,11 @@ private fun View.enableCgmDrawerDismiss(scroll: ScrollView, label: String, dismi
         androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_DISMISS,
         label,
     ) { _, _ ->
-        dismiss()
+        drawer.dismiss()
         true
     }
     setOnTouchListener { _, event ->
+        if (drawer.isClosing) return@setOnTouchListener true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (scroll.scrollY != 0) return@setOnTouchListener false
@@ -150,11 +195,7 @@ private fun View.enableCgmDrawerDismiss(scroll: ScrollView, label: String, dismi
                 if (wasDragging) {
                     val close = event.actionMasked == MotionEvent.ACTION_UP && scroll.translationY >= dismissDistance
                     if (close) {
-                        scroll
-                            .animate()
-                            .translationY(scroll.height.toFloat())
-                            .withEndAction(dismiss)
-                            .start()
+                        drawer.dismiss()
                     } else {
                         scroll.animate().translationY(0f).start()
                     }

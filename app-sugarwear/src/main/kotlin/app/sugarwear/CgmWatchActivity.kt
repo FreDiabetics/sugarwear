@@ -90,9 +90,10 @@ class CgmWatchActivity : ComponentActivity() {
                 if (CgmSystemAccess.missingBluetoothPermissions(this).isEmpty()) {
                     pairingModel.accessReady(token)
                 } else {
-                    pairingModel.accessFailed(token, "Bluetooth-Berechtigung fehlt. Bitte Geräte in der Nähe für SugarWear erlauben.")
+                    pairingModel.accessFailed(token, CGM_BLUETOOTH_PERMISSION_HINT)
                 }
             }
+            overviewModel.retry()
             refreshScreen()
         }
     private val overviewModel by viewModels<CollectorViewModel>()
@@ -250,6 +251,7 @@ class CgmWatchActivity : ComponentActivity() {
         // Rehydrate the separately installed Vigil complication provider as well. This also
         // repairs settings after that package was reinstalled while SugarWear data stayed intact.
         directSettings.sync()
+        overviewModel.retry()
         refreshScreen()
         fingerstickLoad?.cancel()
         fingerstickLoad =
@@ -450,6 +452,7 @@ class CgmWatchActivity : ComponentActivity() {
             )
             pairingFailureMessage?.let { message ->
                 content.addView(label(message, 11f, palette.argb(CgmAppearanceRole.GLUCOSE_ERROR), true).apply { gravity = Gravity.CENTER })
+                if (message == CGM_BLUETOOTH_PERMISSION_HINT) content.addView(bluetoothPermissionsButton())
             }
             val code =
                 EditText(this).apply {
@@ -606,16 +609,22 @@ class CgmWatchActivity : ComponentActivity() {
         }
     }
 
-    private fun lifetimeAlarmContent(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette): ViewGroup =
+    private fun systemAlarmNoticeContent(
+        alarm: SugarWearAlarmInstance,
+        palette: CgmAppearancePalette,
+        description: String,
+        icon: Int?,
+    ): ViewGroup =
         LinearLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             tag = "glucose-tile-alarm"
             minimumHeight = WearGlucoseCardStyle.CARD_HEIGHT_DP.dp
             setPadding(16.dp, 14.dp, 16.dp, 12.dp)
-            if (alarm.type == SugarWearAlarmType.SENSOR_END_24H) {
+            if (icon != null) {
                 addView(
-                    cgmNoticeIcon(this@CgmWatchActivity, R.drawable.ic_sensorend),
+                    cgmNoticeIcon(this@CgmWatchActivity, icon, redAccent = palette.argb(CgmAppearanceRole.GLUCOSE_LOW)),
                     LinearLayout.LayoutParams(CGM_NOTICE_ICON_SIZE_DP.dp, CGM_NOTICE_ICON_SIZE_DP.dp),
                 )
             }
@@ -625,7 +634,7 @@ class CgmWatchActivity : ComponentActivity() {
                 },
             )
             addView(
-                label(requireNotNull(alarm.type.lifetimeDescription), 12f, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY)).apply {
+                label(description, 12f, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY)).apply {
                     gravity = Gravity.CENTER
                     setPadding(0, 4.dp, 0, 6.dp)
                 },
@@ -638,7 +647,73 @@ class CgmWatchActivity : ComponentActivity() {
             )
         }
 
+    private fun glucoseAlarmContent(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette): ViewGroup {
+        val high = alarm.type == SugarWearAlarmType.HIGH || alarm.type == SugarWearAlarmType.RAPID_RISE
+        val fill = palette.argb(if (high) CgmAppearanceRole.GLUCOSE_HIGH else CgmAppearanceRole.GLUCOSE_LOW)
+        val ink = if (high) Color.BLACK else Color.WHITE
+        val name =
+            when (alarm.type) {
+                SugarWearAlarmType.LOW -> "Tiefer Glukosewert"
+                SugarWearAlarmType.HIGH -> "Hoher Glukosewert"
+                else -> cgmAlarmTitle(alarm.type)
+            }
+        val title = if (alarm.state == SugarWearAlarmState.RESOLVED) getString(R.string.cgm_overview_alarm_resolved, name) else name
+        val titleView =
+            label(title, 14f, ink, true).apply {
+                includeFontPadding = false
+                setPadding(0, 0, 0, 0)
+            }
+        val icon =
+            when {
+                high -> R.drawable.ic_artwork_high
+                alarm.type == SugarWearAlarmType.URGENT_LOW_SOON -> R.drawable.ic_artwork_low_soon
+                else -> R.drawable.ic_artwork_low
+            }
+        val data = alarmGlucoseCircleData(alarm, directSettings.glucoseUnit(), fill, ink)
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            tag = "glucose-tile-alarm"
+            setPadding(14.dp, 5.dp, 14.dp, 0)
+            addView(
+                LinearLayout(context).apply {
+                    gravity = Gravity.CENTER
+                    tag = "glucose-alarm-title"
+                    setPadding(8.dp, 4.dp, 8.dp, 4.dp)
+                    background = rounded(fill, Color.TRANSPARENT, 12f)
+                    val iconSize = titleView.textSize.roundToInt()
+                    addView(
+                        cgmNoticeIcon(context, icon, ink).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO },
+                        LinearLayout.LayoutParams(iconSize, iconSize).apply { marginEnd = 5.dp },
+                    )
+                    addView(titleView)
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+            )
+            addView(
+                ComposeView(context).apply {
+                    tag = "glucose-alarm-circle"
+                    setContent { OverviewGlucoseCircle(data) }
+                },
+                LinearLayout.LayoutParams(100.dp, 0, 1f),
+            )
+            addView(
+                pill("OK") {
+                    CgmAlarmCoordinator.acknowledgeEpisode(this@CgmWatchActivity, alarm)
+                    overviewModel.retry()
+                }.apply { tag = "alarm-acknowledge" },
+            )
+        }
+    }
+
     private fun buildAlarmContent(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette): ViewGroup {
+        if (alarm.type.usesGlucoseReading) return glucoseAlarmContent(alarm, palette)
+        if (alarm.type.isSensorLifetime) {
+            return systemAlarmNoticeContent(alarm, palette, requireNotNull(alarm.type.lifetimeDescription), R.drawable.ic_sensorend.takeIf { alarm.type == SugarWearAlarmType.SENSOR_END_24H })
+        }
+        if (alarm.type == SugarWearAlarmType.TECHNICAL_WARNING && !alarm.isBluetoothOffAlarm && !alarm.isCalibrationRejectedAlarm) {
+            return systemAlarmNoticeContent(alarm, palette, alarm.technicalProblemDetail ?: "Bitte den Systemstatus prüfen.", R.drawable.ic_artwork_low)
+        }
         val trigger = alarm.triggerGlucoseMgDl?.takeIf(Double::isFinite)
         val thresholds = CgmGraphColorStore(this).readThresholds()
         val role = cgmAlarmColorRole(alarm.type, trigger?.let(thresholds::classify))
@@ -654,12 +729,11 @@ class CgmWatchActivity : ComponentActivity() {
                     "Bluetooth aus"
                 } else if (alarm.type == SugarWearAlarmType.TECHNICAL_WARNING) {
                     cgmAlarmHeadline(alarm.type)
-                } else if (alarm.type.usesGlucoseReading && alarm.state == SugarWearAlarmState.RESOLVED) {
-                    getString(R.string.cgm_overview_alarm_resolved, cgmAlarmTitle(alarm.type))
                 } else {
                     null
                 },
             calibrationFailure = alarm.isCalibrationRejectedAlarm,
+            redAccent = palette.argb(CgmAppearanceRole.GLUCOSE_LOW),
             onAcknowledge = {
                 CgmAlarmCoordinator.acknowledgeEpisode(this, alarm)
                 overviewModel.retry()
@@ -740,7 +814,8 @@ class CgmWatchActivity : ComponentActivity() {
             display.mode == CgmOverviewMode.PERMISSION_REQUIRED -> {
                 iconRes = R.drawable.ic_status_bluetooth
                 iconTint = palette.argb(CgmAppearanceRole.STATUS_ICON)
-                titleText = "Bluetooth-Berechtigung erforderlich"
+                titleText = cgmAlarmTitle(SugarWearAlarmType.TECHNICAL_WARNING)
+                subtitleText = CGM_BLUETOOTH_PERMISSION_HINT
             }
             isSensorError -> {
                 iconRes = R.drawable.ic_status_sensor_error
@@ -766,7 +841,7 @@ class CgmWatchActivity : ComponentActivity() {
             }
             else -> {
                 iconRes = app.sugarlicious.uishared.R.drawable.ic_alert
-                iconTint = 0xFFFF5C69.toInt()
+                iconTint = palette.argb(CgmAppearanceRole.GLUCOSE_LOW)
                 titleText =
                     if (isResumeInFlight) {
                         "Sensor verbinden"
@@ -783,7 +858,7 @@ class CgmWatchActivity : ComponentActivity() {
                 gravity = Gravity.CENTER
                 setPadding(0, 4.dp, 0, 4.dp)
                 addView(
-                    cgmNoticeIcon(this@CgmWatchActivity, iconRes, iconTint).apply {
+                    cgmNoticeIcon(this@CgmWatchActivity, iconRes, iconTint, redAccent = palette.argb(CgmAppearanceRole.GLUCOSE_LOW)).apply {
                         visibility = if (isResumeInFlight) View.GONE else View.VISIBLE
                     },
                     LinearLayout.LayoutParams(iconSize, iconSize).apply {
@@ -838,6 +913,8 @@ class CgmWatchActivity : ComponentActivity() {
             if (transition?.action != CgmUiSensorAction.RESUME || !cgmResumeMatchesSession(persisted, transition)) {
                 tile.addView(pill("Zurück") { sensorStatusModel.pause() })
             }
+        } else if (display.mode == CgmOverviewMode.PERMISSION_REQUIRED) {
+            tile.addView(bluetoothPermissionsButton())
         } else if (isPaused) {
             addPausedValue(
                 tile,
@@ -901,6 +978,11 @@ class CgmWatchActivity : ComponentActivity() {
         return tile
     }
 
+    private fun bluetoothPermissionsButton(): View =
+        pill("Bluetooth-Berechtigung öffnen") {
+            startActivity(CgmPermissionsActivity.bluetoothIntent(this))
+        }.apply { tag = "overview-bluetooth-permissions" }
+
     private fun warmupTile(
         presentation: CgmWarmupPresentation,
         palette: CgmAppearancePalette,
@@ -909,7 +991,6 @@ class CgmWatchActivity : ComponentActivity() {
             label(text, sizeSp, palette.argb(role), bold).apply {
                 includeFontPadding = false
                 setPadding(0, 0, 0, 0)
-                maxLines = 2
             }
 
         val tile =
@@ -939,7 +1020,7 @@ class CgmWatchActivity : ComponentActivity() {
                     CgmWarmupTokens.COUNTDOWN_TEXT_SP,
                     CgmAppearanceRole.MENU_PRIMARY,
                     true,
-                ),
+                ).apply { setTextColor(WearSettingsUi.accent(context)) },
             )
             tile.addView(
                 warmupLabel(
@@ -952,13 +1033,24 @@ class CgmWatchActivity : ComponentActivity() {
         }
         tile.addView(
             warmupLabel(
-                getString(R.string.cgm_warmup_title),
-                CgmWarmupTokens.TITLE_TEXT_SP,
+                getString(R.string.cgm_warmup_card_title),
+                17f,
                 CgmAppearanceRole.MENU_TEXT_PRIMARY,
                 true,
             ),
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 if (presentation is CgmWarmupPresentation.CountingDown) topMargin = CgmWarmupTokens.TEXT_SPACING_DP.dp
+            },
+        )
+        tile.addView(
+            warmupLabel(
+                getString(R.string.cgm_warmup_card_explanation),
+                CgmWarmupTokens.DESCRIPTION_TEXT_SP,
+                CgmAppearanceRole.MENU_TEXT_SECONDARY,
+                false,
+            ),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = CgmWarmupTokens.TEXT_SPACING_DP.dp
             },
         )
         return tile
@@ -1082,7 +1174,7 @@ class CgmWatchActivity : ComponentActivity() {
             requested
                 ?: previousEpisode?.let(notices::get)
                 ?: notices.entries.firstOrNull { it.key !in seenAlarmEpisodes }?.value
-                ?: notices.values.firstOrNull().takeIf { alarmDrawer != null }
+                ?: notices.values.firstOrNull().takeIf { alarmDrawer?.let { !it.isClosing } == true }
         if (alarm == null) {
             closeAlarmDrawer()
             return
@@ -1101,7 +1193,7 @@ class CgmWatchActivity : ComponentActivity() {
         seenAlarmEpisodes.addAll(notices.keys)
         openAlarms = ordered
         openAlarmPalette = palette
-        val contents = ordered.map { if (it.type.isSensorLifetime) lifetimeAlarmContent(it, palette) else buildAlarmContent(it, palette) }
+        val contents = ordered.map { buildAlarmContent(it, palette) }
         val drawer =
             CgmAlarmDrawer(
                 this,
@@ -1118,10 +1210,15 @@ class CgmWatchActivity : ComponentActivity() {
     }
 
     private fun closeAlarmDrawer() {
-        alarmDrawer?.let(screenHost::removeView)
-        alarmDrawer = null
+        val drawer = alarmDrawer ?: return
         openAlarms = emptyList()
-        if (::scrollView.isInitialized) scrollView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        drawer.close {
+            screenHost.removeView(drawer)
+            if (alarmDrawer === drawer) {
+                alarmDrawer = null
+                if (::scrollView.isInitialized) scrollView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            }
+        }
     }
 
     private fun renderOverviewGlucose(
@@ -1159,7 +1256,13 @@ class CgmWatchActivity : ComponentActivity() {
             if (glucoseHost.childCount > 1) glucoseHost.removeViewAt(1)
             renderedPairingStep = null
             renderedGlucoseData = null
-            glucoseHost.addView(replacement)
+            val content =
+                if (display.mode == CgmOverviewMode.CONNECTING && replacement.tag != CgmWarmupTokens.CARD_TAG) {
+                    replacement
+                } else {
+                    overviewStatusWithHeader(replacement, palette)
+                }
+            glucoseHost.addView(content)
             return
         }
 
@@ -1189,6 +1292,39 @@ class CgmWatchActivity : ComponentActivity() {
             )
         }
     }
+
+    private fun overviewStatusWithHeader(content: View, palette: CgmAppearancePalette): View =
+        LinearLayout(this).apply {
+            tag = "overview-status"
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            val header =
+                LinearLayout(context).apply {
+                    tag = "overview-no-alarms"
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    addView(
+                        cgmNoticeIcon(context, R.drawable.ic_artwork_low, palette.argb(CgmAppearanceRole.GLUCOSE_LOW)).apply {
+                            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                        },
+                        LinearLayout.LayoutParams(16.dp, 16.dp),
+                    )
+                    addView(
+                        label(getString(R.string.cgm_overview_no_alarms), 11f, palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true).apply {
+                            includeFontPadding = false
+                            setPadding(0, 2.dp, 0, 0)
+                        },
+                    )
+                }
+            addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 4.dp })
+            addView(
+                content.apply {
+                    if (tag == null) tag = "overview-status-card"
+                    minimumHeight = CGM_OVERVIEW_GRAPH_HEIGHT_DP.dp
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+            )
+        }
 
     private fun layoutOverviewHeader(viewport: ScrollView, width: Int, height: Int) {
         if (width <= 0 || height <= 0) return
@@ -1228,8 +1364,10 @@ class CgmWatchActivity : ComponentActivity() {
                 )
                 header.measuredHeight
             }
-        val headerTop = ((height - headerHeight) / 2).coerceAtLeast(0)
-        val visibleWordmarkSpace = if (headerTop >= wordmarkSpace) wordmarkSpace else 0
+        val statusCard = (header as? LinearLayout)?.takeIf { it.tag == "overview-status" }?.getChildAt(1)
+        val centeredHeight = if (statusCard == null) headerHeight else headerHeight - statusCard.measuredHeight + CGM_OVERVIEW_GRAPH_HEIGHT_DP.dp
+        val headerTop = ((height - centeredHeight) / 2).coerceAtLeast(0)
+        val visibleWordmarkSpace = if (header.tag != "overview-status" && headerTop >= wordmarkSpace) wordmarkSpace else 0
         val wordmarkVisibility = if (visibleWordmarkSpace > 0) View.VISIBLE else View.GONE
         if (wordmark.visibility != wordmarkVisibility) wordmark.visibility = wordmarkVisibility
         val topInset = headerTop - visibleWordmarkSpace
@@ -1509,7 +1647,7 @@ class CgmWatchActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        graphSettingsDialog?.dismiss()
+        (graphSettingsDialog as? CgmSlidingDrawerDialog)?.dismissImmediately()
         onBackInvokedDispatcher.unregisterOnBackInvokedCallback(systemBackCallback)
         pairingModel.platformDetached()
         companionAccessClosed = true

@@ -91,12 +91,17 @@ data class SugarWearAlarmSettings(
     val quietModeDurationMinutes: Int? = null,
     val globalDeliveryMode: SugarWearAlertDeliveryMode? = null,
     val profileNames: Map<SugarWearAlarmProfile, String> = emptyMap(),
+    val secondaryProfileEnabled: Boolean = true,
 ) {
     fun forProfile(profile: SugarWearAlarmProfile): SugarWearAlarmSettings =
         if (profile == SugarWearAlarmProfile.NIGHT && nightRules != null) copy(rules = nightRules) else this
 
     internal fun activeProfile(now: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): ActiveSugarWearAlarmProfile =
-        if (scheduleEnabled) schedule.activeAt(now, zone) else ActiveSugarWearAlarmProfile(manualProfile)
+        when {
+            !secondaryProfileEnabled -> ActiveSugarWearAlarmProfile(SugarWearAlarmProfile.DAY)
+            scheduleEnabled -> schedule.activeAt(now, zone)
+            else -> ActiveSugarWearAlarmProfile(manualProfile)
+        }
 
     fun ruleFor(type: SugarWearAlarmType): SugarWearAlarmRule {
         val rule = rules[type] ?: SugarWearAlarmDefaults.defaultRule(type)

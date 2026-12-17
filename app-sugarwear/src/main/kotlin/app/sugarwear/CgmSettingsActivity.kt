@@ -46,16 +46,22 @@ internal data class CgmProfileAppearance(
     val sugarstyleModeEnabled: Boolean,
 )
 
+private const val SUGARSTYLE_MODE_ENABLED = "enabled"
+
+private fun Context.sugarstylePreferences() = getSharedPreferences("sugarstyle", Context.MODE_PRIVATE)
+
+internal fun Context.isSugarstyleModeEnabled(): Boolean = sugarstylePreferences().getBoolean(SUGARSTYLE_MODE_ENABLED, false)
+
 @HiltViewModel
 internal class CgmProfileAppearanceViewModel
     @Inject
     constructor(
         app: Application,
     ) : ViewModel() {
-        private val preferences by lazy { app.getSharedPreferences("sugarstyle", Context.MODE_PRIVATE) }
+        private val preferences by lazy { app.sugarstylePreferences() }
         private val worker =
             CgmSettingsWorker(viewModelScope) {
-                CgmProfileAppearance(CgmAppearanceStore(app).load(), preferences.getBoolean(SUGARSTYLE_MODE_ENABLED, false))
+                CgmProfileAppearance(CgmAppearanceStore(app).load(), app.isSugarstyleModeEnabled())
             }
         val state = worker.state
         private var versionTaps = 0
@@ -78,7 +84,6 @@ internal class CgmProfileAppearanceViewModel
         }
 
         private companion object {
-            const val SUGARSTYLE_MODE_ENABLED = "enabled"
             const val SUGARSTYLE_UNLOCK_TAPS = 15
         }
     }
