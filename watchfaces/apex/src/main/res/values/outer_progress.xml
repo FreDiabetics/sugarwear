@@ -20,7 +20,8 @@
     <string name="outer_index_ring_compass">Kompass</string>
     <string name="orbit_hand_set_1_half">Hand set 2</string>
     <string name="orbit_hand_color">Zeiger Farbe</string>
-    <string name="orbit_normal_accent">Akzentfarbe (Metallic)</string>
+    <string name="orbit_normal_accent">Akzent</string>
+    <string name="apex_individual_accent">Bunt · Individuelle Farben</string>
     <string name="hand_metallic_74">Proto Red</string>
     <string name="hand_metallic_70">Neon Orange</string>
     <string name="hand_metallic_7">Limoncello</string>

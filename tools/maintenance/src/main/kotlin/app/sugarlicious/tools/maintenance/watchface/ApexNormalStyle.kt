@@ -25,6 +25,10 @@ internal const val RED = "#FFFF4137"
 internal const val PINK = "#FFFF3174"
 private const val WHITE = "#FFFAFAFA"
 private const val UNAVAILABLE_COLOR = "#FF9E9E9E"
+private const val EDITOR_ACCENT = "[CONFIGURATION.normalAccent.0]"
+private const val ACCENT_ENABLED = "$EDITOR_ACCENT != #FF000000"
+private val accentableColor = Regex("#[0-9A-Fa-f]{8}\\b|\\[(?:CONFIGURATION\\.material(?:Accent|SubTheme)\\.[0-9]+|COMPLICATION\\.RANGED_VALUE_COLORS)\\]")
+private val neutralColor = Regex("#[0-9a-f]{2}([0-9a-f]{2})\\1\\1", RegexOption.IGNORE_CASE)
 
 internal fun configureApexNormalStyle(face: Element) {
     val settings = face.need("UserConfigurations")
@@ -55,6 +59,7 @@ internal fun configureApexNormalStyle(face: Element) {
     allowApexSideOutlinesToFit(scene)
     configureApexWeatherIcons(scene)
     configureApexSlotText(scene)
+    configureApexEditorAccent(face)
 }
 
 private fun allowApexSideOutlinesToFit(scene: Element) {
@@ -114,6 +119,50 @@ internal fun rebuildApexCustomProgress(face: Element, rebuild: () -> Unit) {
     val scene = face.need("Scene")
     configureApexWeatherIcons(scene)
     configureApexSlotText(scene)
+    configureApexEditorAccent(face)
+}
+
+private fun configureApexEditorAccent(face: Element) {
+    val palette = face.need("UserConfigurations/ColorConfiguration[@id='normalAccent']")
+    palette.set("defaultValue" to "individual")
+    if (palette.one("ColorOption[@id='individual']") == null) {
+        val option = palette.add("ColorOption", "id" to "individual", "displayName" to "apex_individual_accent", "screenReaderText" to "apex_individual_accent")
+        palette.insertBefore(option, palette.firstChild)
+    }
+    palette.need("ColorOption[@id='individual']").set("colors" to "#FF000000 #FFFF5F0D #FF42B9E1")
+    for (option in palette.all("ColorOption[@id!='individual']")) {
+        val color = option.attr("colors").substringBefore(' ')
+        option.set("colors" to "$color $color $color")
+    }
+    val accentNodes = face.all("Scene//PartText//Font[@color] | Scene//PartImage[@tintColor and not(ancestor::ComplicationSlot[@slotId='7'])]")
+    for (node in accentNodes) {
+        val attribute = if (node.tagName == "Font") "color" else "tintColor"
+        val transform = node.one("Transform[@target='$attribute']")
+        val prior = transform?.attr("value") ?: node.attr(attribute)
+        if (ACCENT_ENABLED in prior) continue
+        val value =
+            accentableColor.replace(prior) { match ->
+                val color = match.value
+                if (neutralColor.matches(color)) color else "($ACCENT_ENABLED ? $EDITOR_ACCENT : $color)"
+            }
+        if (value == prior) continue
+        val tint = transform ?: node.add("Transform", "target" to attribute).also { node.insertBefore(it, node.firstChild) }
+        tint.set("value" to value)
+    }
+    for (hand in face.all("Scene//HourHand[@tintColor='$EDITOR_ACCENT'] | Scene//MinuteHand[@tintColor='$EDITOR_ACCENT']")) {
+        hand.set("tintColor" to "[CONFIGURATION.normalAccent.1]")
+    }
+    val accentIcon = "apex_use_accent_for_icon"
+    val weatherIcons = face.all("Scene//Compare[@expression='apex_weather_provider_icon']/PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
+    for (icon in weatherIcons) {
+        val parent = icon.parentNode as Element
+        val selection = parent.add("Condition")
+        parent.insertBefore(selection, icon)
+        selection.add("Expressions").add("Expression", "name" to accentIcon).textContent = ACCENT_ENABLED
+        val tinted = icon.copy().set("tintColor" to EDITOR_ACCENT)
+        selection.add("Compare", "expression" to accentIcon).appendChild(tinted)
+        selection.add("Default").appendChild(icon)
+    }
 }
 
 private fun applyApexPalettes(face: Element, hideStatusTitles: Boolean) {
@@ -273,12 +322,12 @@ private fun configureApexWeatherIcons(scene: Element) {
 private fun configureApexSlotText(scene: Element) {
     val date = scene.need("ComplicationSlot[@slotId='4']/Complication[@type='SHORT_TEXT']//Compare/Group[@name='$NORMAL_ARTWORK']")
     val weekday = titleIs("MON", "DIE", "MIT", "DON", "FRE", "SAM", "SON")
-    val prefix = "($weekday) ? $RED : ("
+    val weekdayCase = "($weekday) ? "
     val titleFont = ".//PartText//Font[.//Parameter[contains(@expression,'$TITLE')]]"
     for (font in date.all(titleFont)) {
         val color = font.need("Transform[@target='color']")
         val prior = color.attr("value")
-        if (!prior.startsWith(prefix)) color.set("value" to "$prefix$prior)")
+        if (!prior.startsWith(weekdayCase)) color.set("value" to "$weekdayCase$RED : ($prior)")
     }
 
     val glucose = scene.need("ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']")

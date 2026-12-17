@@ -12,6 +12,22 @@ class SugarWearProgressGradientTest {
     private val customOnly = "not(ancestor::Compare[@expression='$APEX_PALETTE_EXPRESSION'])"
 
     @Test
+    fun apexAccentKeepsIndividualColorsWhenBlackIsSelected() {
+        val apex = parseXml(root.resolve("watchfaces/apex/src/main/res/raw/watchface.xml"))
+        val palette = apex.need("UserConfigurations/ColorConfiguration[@id='normalAccent']")
+        val colors = palette.need("ColorOption[@id='individual']").attr("colors").split(' ')
+        assertEquals("individual", palette.attr("defaultValue"))
+        assertEquals("#FF000000", colors.first())
+        assertEquals(3, colors.distinct().size)
+        val enabled = "[CONFIGURATION.normalAccent.0] != #FF000000"
+        for (name in listOf("apex-normal-palette", APEX_CUSTOM_ARTWORK)) {
+            val artwork = apex.all("Scene//Group[@name='$name']")
+            assertTrue(artwork.any { it.one(".//Font/Transform[contains(@value,'$enabled')]") != null })
+            assertTrue(artwork.any { it.one(".//PartImage/Transform[contains(@value,'$enabled')]") != null })
+        }
+    }
+
+    @Test
     fun normalAndCustomPalettesUseTheSameProgressGradientToggle() {
         val apex = parseXml(root.resolve("watchfaces/apex/src/main/res/raw/watchface.xml"))
         val apexNormal = apex.all("Scene//Compare[@expression='$APEX_PALETTE_EXPRESSION']")
