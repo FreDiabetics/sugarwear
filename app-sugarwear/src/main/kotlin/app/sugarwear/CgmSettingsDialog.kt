@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
 import android.graphics.Color
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -32,6 +33,7 @@ internal fun Activity.showCgmSettingsDialog(
     confirm: String? = null,
     secure: Boolean = false,
     drawerCloseLabel: String? = null,
+    centeredConfirmation: Boolean = false,
     onConfirm: ((Dialog) -> Unit)? = null,
 ): Dialog {
     val palette = CgmAppearanceStore(this).load()
@@ -45,6 +47,7 @@ internal fun Activity.showCgmSettingsDialog(
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.BLACK)
             WearSettingsUi.pagePadding(this)
+            if (centeredConfirmation) gravity = Gravity.CENTER
             addView(header)
             content?.let {
                 it.background = WearSettingsUi.background(context, surface)
@@ -55,6 +58,10 @@ internal fun Activity.showCgmSettingsDialog(
                     TextView(context).apply {
                         text = it
                         textSize = 15f
+                        if (centeredConfirmation) {
+                            gravity = Gravity.CENTER
+                            updatePadding(bottom = WearSettingsUi.dp(context, 12))
+                        }
                         setTextColor(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY))
                         SystemTypography.apply(this, false)
                     },
@@ -67,6 +74,7 @@ internal fun Activity.showCgmSettingsDialog(
             Button(this).apply {
                 text = label
                 WearSettingsUi.actionButton(this, surface, color)
+                if (centeredConfirmation) isAllCaps = false
                 setOnClickListener { click() }
             },
         )

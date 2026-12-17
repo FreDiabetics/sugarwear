@@ -128,12 +128,14 @@ internal fun unlinkCgmSensor(
     }
     // Stop the live BLE owner before touching a bond. Failed removal never resumes it.
     releaseCgmCollectorOwnership(app)
+    android.util.Log.i("SugarWearUnlink", "Collector stopped and live BLE cycle cancelled")
     CgmCollectorDiagnosticStore(app).discardScheduledCycle()
     // OS bond removal is best effort. A disabled radio or ambiguous address
     // must never prevent deletion of this watch's active association.
     val bondRemovalStatus =
         if (addresses.size > 1) CgmBondRemovalStatus.FAILED else bondRemover.remove(app, targetAddress)
 
+    android.util.Log.i("SugarWearUnlink", "Bluetooth bond removal: $bondRemovalStatus")
     if (requireBondRemoval && bondRemovalStatus == CgmBondRemovalStatus.FAILED) {
         if (historical.collectorEnabled) CgmCollectorService.start(app)
         return CgmUnlinkResult(bondRemovalStatus, localAssociationCleared = false)
@@ -156,6 +158,7 @@ internal fun unlinkCgmSensor(
     // A detached sensor's retained readings must not be displayed as current.
     app.contentResolver.notifyChange(CgmReadingProvider.STATE_URI, null)
     app.contentResolver.notifyChange(CgmReadingProvider.CONTENT_URI, null)
+    android.util.Log.i("SugarWearUnlink", "Local sensor assignment and alarm state cleared; history retained")
     return CgmUnlinkResult(bondRemovalStatus, localAssociationCleared = true)
 }
 

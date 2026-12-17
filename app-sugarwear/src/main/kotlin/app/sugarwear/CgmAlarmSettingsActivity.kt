@@ -83,6 +83,14 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
             val selected = selectedAlarm
             if (selected != null) {
                 addView(alarmDetailCard(selected, settings, palette), cardParams(7))
+                addView(
+                    card(palette).apply {
+                        addAlarmToneSwitches(settings, selected, palette)
+                        addDeliveryModeSwitches(settings, selected, palette)
+                        addView(actionButton("Alarm testen", palette) { access.test(selected, editedProfile()) })
+                    },
+                    cardParams(7),
+                )
             } else if (alarmPage == "Ruhemodi") {
                 addView(quietModesCard(settings, palette), cardParams(7))
             } else {
@@ -95,7 +103,10 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                     cardParams(7),
                 )
                 addView(
-                    card(palette).apply { addAlarmToneSwitches(settings, null, palette) },
+                    card(palette).apply {
+                        addAlarmToneSwitches(settings, null, palette)
+                        addDeliveryModeSwitches(settings, null, palette)
+                    },
                     cardParams(7),
                 )
                 if (!alarmAccess.notificationPermissionGranted || !alarmAccess.appNotificationsEnabled) {
@@ -239,20 +250,11 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
     ): LinearLayout =
         card(palette).apply {
             val rule = settings.ruleFor(type)
-            addView(label(cgmAlarmTitle(type).uppercase(Locale.GERMAN), 8f, palette.settingsHeadingArgb, true))
-
-            // Non-disableable check
             if (type.isMandatory) {
-                addView(label("Immer aktiv (nicht deaktivierbar)", 12f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
+                addView(label("Immer aktiv", 14f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
             } else {
                 addView(toggle("Alarm aktiv", rule.enabled, palette) { edit(CgmAlarmSettingsEdit.AlarmEnabled(type, it)) })
             }
-            addAlarmToneSwitches(settings, type, palette)
-            addView(
-                actionButton("Test-Ton abspielen", palette) {
-                    access.test(type, editedProfile())
-                },
-            )
 
             // Specific type rules & controls
             when (type) {
@@ -267,10 +269,9 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                     addView(label("Schlummerzeit: 30 Min.", 10f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
                 }
                 SugarWearAlarmType.LOW -> {
-                    addView(label("Grenzwert: ${cgmGlucoseWithUnit(rule.thresholdMgDl, directSettings.glucoseUnit())}", 12f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
                     addView(
-                        actionButton("Grenzwert bearbeiten", palette) {
-                            showGlucoseEditor("Niedrig-Grenzwert", rule.thresholdMgDl) { value ->
+                        actionButton("< ${cgmGlucoseWithUnit(rule.thresholdMgDl, directSettings.glucoseUnit())}", palette) {
+                            showGlucoseEditor("Tiefalarm", rule.thresholdMgDl) { value ->
                                 edit(CgmAlarmSettingsEdit.Threshold(type, value))
                             }
                         },
@@ -287,10 +288,9 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                     }
                 }
                 SugarWearAlarmType.HIGH -> {
-                    addView(label("Grenzwert: ${cgmGlucoseWithUnit(rule.thresholdMgDl, directSettings.glucoseUnit())}", 12f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
                     addView(
-                        actionButton("Grenzwert bearbeiten", palette) {
-                            showGlucoseEditor("Hoch-Grenzwert", rule.thresholdMgDl) { value ->
+                        actionButton("> ${cgmGlucoseWithUnit(rule.thresholdMgDl, directSettings.glucoseUnit())}", palette) {
+                            showGlucoseEditor("Hochalarm", rule.thresholdMgDl) { value ->
                                 edit(CgmAlarmSettingsEdit.Threshold(type, value))
                             }
                         },
@@ -312,7 +312,7 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                         }),
                     )
                     addView(
-                        actionButton("Verzögerung eingeben (5 min - 4 Std.)", palette) {
+                        actionButton("Minuten eingeben", palette) {
                             showNumberEditor("Verzögerung in Min. (5-240)", rule.highDelayMinutes.toString(), InputType.TYPE_CLASS_NUMBER) { value ->
                                 value.toIntOrNull()?.let { edit(CgmAlarmSettingsEdit.HighDelay(type, it)) }
                             }
@@ -331,16 +331,14 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                 }
                 SugarWearAlarmType.RAPID_RISE -> {
                     val stepText = rateStepText(rule.rateStep, "↑", "↑↑")
-                    addView(label("Ratenstufe: $stepText", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
                     addView(
-                        actionButton("Ratenstufe umschalten", palette) {
+                        actionButton(stepText, palette) {
                             val nextStep = if (rule.rateStep == 1) 2 else 1
                             edit(CgmAlarmSettingsEdit.RateStep(type, nextStep))
                         },
                     )
-                    addView(label("Zusatzgrenze: > ${cgmGlucoseWithUnit(rule.additionalGlucoseThresholdMgDl, directSettings.glucoseUnit())}", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
                     addView(
-                        actionButton("Zusatzgrenze bearbeiten", palette) {
+                        actionButton("> ${cgmGlucoseWithUnit(rule.additionalGlucoseThresholdMgDl, directSettings.glucoseUnit())}", palette) {
                             showGlucoseEditor("Zusatzgrenze (steigend)", rule.additionalGlucoseThresholdMgDl) { value ->
                                 edit(CgmAlarmSettingsEdit.AdditionalGlucoseThreshold(type, value))
                             }
@@ -349,16 +347,14 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                 }
                 SugarWearAlarmType.RAPID_FALL -> {
                     val stepText = rateStepText(rule.rateStep, "↓", "↓↓")
-                    addView(label("Ratenstufe: $stepText", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
                     addView(
-                        actionButton("Ratenstufe umschalten", palette) {
+                        actionButton(stepText, palette) {
                             val nextStep = if (rule.rateStep == 1) 2 else 1
                             edit(CgmAlarmSettingsEdit.RateStep(type, nextStep))
                         },
                     )
-                    addView(label("Zusatzgrenze: < ${cgmGlucoseWithUnit(rule.additionalGlucoseThresholdMgDl, directSettings.glucoseUnit())}", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
                     addView(
-                        actionButton("Zusatzgrenze bearbeiten", palette) {
+                        actionButton("< ${cgmGlucoseWithUnit(rule.additionalGlucoseThresholdMgDl, directSettings.glucoseUnit())}", palette) {
                             showGlucoseEditor("Zusatzgrenze (fallend)", rule.additionalGlucoseThresholdMgDl) { value ->
                                 edit(CgmAlarmSettingsEdit.AdditionalGlucoseThreshold(type, value))
                             }
@@ -366,9 +362,8 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                     )
                 }
                 SugarWearAlarmType.SIGNAL_LOSS -> {
-                    addView(label("Warnung nach: ${rule.durationMinutes} Min. Signalverlust", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
                     addView(
-                        stepper("Signalausfall-Zeit", "${rule.durationMinutes} min", palette, {
+                        stepper("Warnung nach", "${rule.durationMinutes} min", palette, {
                             edit(CgmAlarmSettingsEdit.DurationMinutes(type, rule.durationMinutes - 5))
                         }, {
                             edit(CgmAlarmSettingsEdit.DurationMinutes(type, rule.durationMinutes + 5))
@@ -376,9 +371,8 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                     )
                 }
                 SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM -> {
-                    addView(label("Warnung nach: ${rule.durationMinutes} Min. Messproblem", 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
                     addView(
-                        stepper("Problemzeitraum", "${rule.durationMinutes} min", palette, {
+                        stepper("Warnung nach", "${rule.durationMinutes} min", palette, {
                             edit(CgmAlarmSettingsEdit.DurationMinutes(type, rule.durationMinutes - 5))
                         }, {
                             edit(CgmAlarmSettingsEdit.DurationMinutes(type, rule.durationMinutes + 5))
@@ -389,36 +383,43 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                     addView(label("Warnt bei unbehebbaren Sensorfehlern oder erforderlicher Benutzerintervention.", 10f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
                 }
             }
+        }
 
-            // Delivery Mode Selection
-            addView(label("Ausgabemodus: ${rule.deliveryMode.labelGerman}", 10f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true).apply { setPadding(0, 6.dp, 0, 2.dp) })
-            val modes =
-                listOf(
-                    SugarWearAlertDeliveryMode.MATCH_DEVICE,
-                    SugarWearAlertDeliveryMode.SOUND,
-                    SugarWearAlertDeliveryMode.VIBRATE,
-                )
-            modes.forEach { mode ->
-                addView(
-                    actionButton("${if (rule.deliveryMode == mode) "✓ " else ""}${mode.labelGerman}", palette) {
-                        edit(CgmAlarmSettingsEdit.DeliveryMode(type, mode))
-                    },
-                )
+    private fun LinearLayout.addDeliveryModeSwitches(settings: SugarWearAlarmSettings, type: SugarWearAlarmType?, palette: CgmAppearancePalette) {
+        val global = settings.globalDeliveryMode
+        val selected = if (type == null) global else settings.deliveryModeFor(type)
+        val modes = listOf(SugarWearAlertDeliveryMode.SOUND, SugarWearAlertDeliveryMode.VIBRATE)
+        val choices = if (type == null) modes else modes + SugarWearAlertDeliveryMode.MATCH_DEVICE
+        val primary = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)
+        addView(label(if (type == null) "Ausgabe für alle Alarme" else "Ausgabe", 13f, primary, true).apply { setPadding(0, 10.dp, 0, 0) })
+        val controls = choices.associateWith { mode -> toggle(mode.labelGerman, mode == selected, palette) }
+        controls.forEach { (mode, control) ->
+            addView(control)
+            control.isEnabled = type == null || global == null
+            control.setOnClickListener {
+                if (type != null && !control.isChecked) {
+                    control.isChecked = true
+                    return@setOnClickListener
+                }
+                val next = mode.takeIf { control.isChecked }
+                controls.forEach { (choice, switch) -> switch.isChecked = choice == next }
+                val change =
+                    if (type == null) CgmAlarmSettingsEdit.GlobalDeliveryMode(next) else CgmAlarmSettingsEdit.DeliveryMode(type, mode)
+                access.edit(change, editedProfile())
             }
         }
+    }
 
     private fun LinearLayout.addAlarmToneSwitches(settings: SugarWearAlarmSettings, type: SugarWearAlarmType?, palette: CgmAppearancePalette) {
         val global = settings.globalSoundLevel
-        val selected = if (type == null) global else settings.ruleFor(type).soundLevel
+        val selected = if (type == null) global else settings.soundLevelFor(type)
         val primary = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)
         val secondary = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)
         addView(label(getString(if (type == null) R.string.cgm_alarm_tone_all else R.string.cgm_alarm_tone), 12f, primary, true))
-        if (type != null && global != null) {
-            addView(label(getString(R.string.cgm_alarm_tone_override_description, soundLevelLabel(global)), 10f, secondary))
-        }
         val switches = SugarWearAlarmSoundLevel.entries.associateWith { level -> toggle(soundLevelLabel(level), level == selected, palette) }
         switches.forEach { (level, control) ->
             addView(control)
+            control.isEnabled = type == null || global == null
             control.setOnClickListener {
                 if (type != null && !control.isChecked) {
                     control.isChecked = true
@@ -620,7 +621,7 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         addView(
-            label("$title · $value", 8.5f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)),
+            label("$title · $value", 12f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)),
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
         addView(actionButton("−", palette, minus), LinearLayout.LayoutParams(42.dp, ViewGroup.LayoutParams.WRAP_CONTENT))

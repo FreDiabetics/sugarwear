@@ -13,6 +13,7 @@ import app.sugarlicious.model.AppearanceMode
 import app.sugarlicious.uishared.ScrollSafeSwitch
 import app.sugarlicious.uishared.WearSettingsUi
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -354,6 +355,11 @@ class CgmSettingsPresentationTest {
                 .filter { it.text.toString() in labels }
                 .toList()
 
+        fun vibrateSwitch() =
+            descendants(activity.window.decorView)
+                .filterIsInstance<ScrollSafeSwitch>()
+                .single { it.text.toString() == "Vibrieren" }
+
         fun checkSwitches(vararg selected: String) {
             assertEquals(labels, switches().map { it.text.toString() })
             assertEquals(selected.toList(), switches().filter { it.isChecked }.map { it.text.toString() })
@@ -369,14 +375,22 @@ class CgmSettingsPresentationTest {
         try {
             awaitReady(activity)
             checkSwitches()
-            toggleTone("Normal", "Normal")
-            toggleTone("Laut", "Laut")
-            assertEquals(SugarWearAlarmSoundLevel.LOUD, CgmAlarmSettingsStore.read(activity).globalSoundLevel)
-
             clickRow(cgmAlarmTitle(high))
             checkSwitches("Normal")
             toggleTone("Leise", "Leise")
-            toggleTone("Leise", "Leise")
+            activity.onBackPressedDispatcher.onBackPressed()
+            mainLooper.idle()
+            toggleTone("Normal", "Normal")
+            toggleTone("Laut", "Laut")
+            assertEquals(SugarWearAlarmSoundLevel.LOUD, CgmAlarmSettingsStore.read(activity).globalSoundLevel)
+            vibrateSwitch().performClick()
+            mainLooper.idle()
+
+            clickRow(cgmAlarmTitle(high))
+            checkSwitches("Laut")
+            assertTrue(switches().none { it.isEnabled })
+            assertTrue(vibrateSwitch().isChecked)
+            assertFalse(vibrateSwitch().isEnabled)
             val shared = CgmAlarmSettingsStore.read(activity)
             assertEquals(SugarWearAlarmSoundLevel.SOFT, shared.ruleFor(high).soundLevel)
             assertEquals(SugarWearAlarmSoundLevel.LOUD, shared.soundLevelFor(high))
@@ -386,9 +400,14 @@ class CgmSettingsPresentationTest {
             mainLooper.idle()
             checkSwitches("Laut")
             toggleTone("Laut")
+            vibrateSwitch().performClick()
+            mainLooper.idle()
             assertEquals(SugarWearAlarmSoundLevel.SOFT, CgmAlarmSettingsStore.read(activity).soundLevelFor(high))
             clickRow(cgmAlarmTitle(high))
             checkSwitches("Leise")
+            assertTrue(switches().all { it.isEnabled })
+            assertFalse(vibrateSwitch().isChecked)
+            assertTrue(vibrateSwitch().isEnabled)
         } finally {
             controller.pause().stop().destroy()
         }
@@ -407,7 +426,7 @@ class CgmSettingsPresentationTest {
                 while (!target.isClickable) target = target.parent as View
                 target.performClick()
                 assertTrue(descendants(activity.window.decorView).filterIsInstance<TextView>().any { it.text.toString() == "Alarmton" })
-                assertTrue(descendants(activity.window.decorView).filterIsInstance<TextView>().any { it.text.toString() == "Test-Ton abspielen" })
+                assertTrue(descendants(activity.window.decorView).filterIsInstance<TextView>().any { it.text.toString() == "Alarm testen" })
                 val labels = descendants(activity.window.decorView).filterIsInstance<ScrollSafeSwitch>().map { it.text.toString() }.toList()
                 assertEquals(listOf("Leise", "Normal", "Laut"), labels.filter { it in setOf("Leise", "Normal", "Laut") })
                 activity.onBackPressedDispatcher.onBackPressed()

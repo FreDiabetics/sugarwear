@@ -17,6 +17,10 @@ internal sealed interface CgmAlarmSettingsEdit {
         val level: SugarWearAlarmSoundLevel?,
     ) : CgmAlarmSettingsEdit
 
+    data class GlobalDeliveryMode(
+        val mode: SugarWearAlertDeliveryMode?,
+    ) : CgmAlarmSettingsEdit
+
     data class AlarmEnabled(
         val type: SugarWearAlarmType,
         val enabled: Boolean,
@@ -113,6 +117,7 @@ internal fun applyCgmAlarmSettingsEdit(
         is CgmAlarmSettingsEdit.QuietModeDuration ->
             if (current.quietModeAt(now) == edit.mode) current.withQuietMode(edit.mode, edit.duration, now) else current.expireQuietMode(now)
         is CgmAlarmSettingsEdit.GlobalSoundLevel,
+        is CgmAlarmSettingsEdit.GlobalDeliveryMode,
         CgmAlarmSettingsEdit.ResetAll,
         -> editAlarmRules(current, edit)
         else -> {
@@ -132,6 +137,7 @@ private fun editAlarmRules(current: SugarWearAlarmSettings, edit: CgmAlarmSettin
         is CgmAlarmSettingsEdit.QuietModeDuration,
         -> error("Schedule and quiet modes are applied before editing individual rules")
         is CgmAlarmSettingsEdit.GlobalSoundLevel -> current.copy(globalSoundLevel = edit.level)
+        is CgmAlarmSettingsEdit.GlobalDeliveryMode -> current.copy(globalDeliveryMode = edit.mode)
         is CgmAlarmSettingsEdit.ResetAll -> SugarWearAlarmDefaults.defaultSettings()
         is CgmAlarmSettingsEdit.AlarmEnabled -> {
             // Reject domain-level disable for URGENT_LOW and TECHNICAL_WARNING

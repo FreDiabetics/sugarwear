@@ -1210,11 +1210,11 @@ internal object CgmAlarmNotifier {
 
     private fun playAlarm(context: Context, type: SugarWearAlarmType, settings: SugarWearAlarmSettings, test: Boolean = false) {
         val mode = if (test) null else CgmAlarmDelivery.mode(context, type)
-        val rule = settings.ruleFor(type)
-        val allowSound = !settings.globalMuteAll && !settings.globalVibrateOnly && rule.deliveryMode != SugarWearAlertDeliveryMode.VIBRATE
+        val deliveryMode = settings.deliveryModeFor(type)
+        val allowSound = !settings.globalMuteAll && !settings.globalVibrateOnly && deliveryMode != SugarWearAlertDeliveryMode.VIBRATE
         if (allowSound && mode == null) CgmAlarmAudioService.play(context, type, settings.soundLevelFor(type), test)
         val allowVibration = !settings.globalMuteAll && mode != "mute"
-        if (allowVibration && (settings.globalVibrateOnly || rule.deliveryMode == SugarWearAlertDeliveryMode.VIBRATE || mode == "vibrate")) {
+        if (allowVibration && (settings.globalVibrateOnly || deliveryMode == SugarWearAlertDeliveryMode.VIBRATE || mode == "vibrate")) {
             context.getSystemService(android.os.Vibrator::class.java)?.vibrate(
                 android.os.VibrationEffect.createWaveform(longArrayOf(0, 300, 150, 300), -1),
                 android.os.VibrationAttributes

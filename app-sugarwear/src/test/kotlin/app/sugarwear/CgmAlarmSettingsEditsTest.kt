@@ -15,7 +15,25 @@ class CgmAlarmSettingsEditsTest {
         val settings = Json.decodeFromString<SugarWearAlarmSettings>("""{"rules":{"HIGH":{"type":"HIGH","enabled":true}}}""")
 
         assertNull(settings.globalSoundLevel)
+        assertNull(settings.globalDeliveryMode)
         SugarWearAlarmType.entries.forEach { assertEquals(SugarWearAlarmSoundLevel.NORMAL, settings.soundLevelFor(it)) }
+    }
+
+    @Test
+    fun `shared output applies across profiles and restores individual output when cleared`() {
+        val type = SugarWearAlarmType.HIGH
+        val night = SugarWearAlarmProfile.NIGHT
+        val individual = applyCgmAlarmSettingsEdit(baseline(), CgmAlarmSettingsEdit.DeliveryMode(type, SugarWearAlertDeliveryMode.SOUND), night)
+        val overridden = applyCgmAlarmSettingsEdit(individual, CgmAlarmSettingsEdit.GlobalDeliveryMode(SugarWearAlertDeliveryMode.VIBRATE), night)
+        val restored = Json.decodeFromString<SugarWearAlarmSettings>(Json.encodeToString(overridden))
+        SugarWearAlarmProfile.entries.forEach { profile ->
+            SugarWearAlarmType.entries.forEach { alarm ->
+                assertEquals(SugarWearAlertDeliveryMode.VIBRATE, restored.forProfile(profile).deliveryModeFor(alarm))
+            }
+        }
+        val cleared = applyCgmAlarmSettingsEdit(restored, CgmAlarmSettingsEdit.GlobalDeliveryMode(null))
+        assertEquals(individual, cleared)
+        assertEquals(SugarWearAlertDeliveryMode.SOUND, cleared.forProfile(night).deliveryModeFor(type))
     }
 
     @Test

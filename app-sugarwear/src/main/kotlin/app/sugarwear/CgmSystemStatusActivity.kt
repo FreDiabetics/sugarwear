@@ -594,7 +594,9 @@ class CgmSystemStatusActivity : CgmSettingsHostActivity() {
                 message = "Der Empfang endet und die Sensorzuordnung auf dieser Uhr wird gelöscht. Die Messhistorie bleibt erhalten.",
                 cancel = "Abbrechen",
                 confirm = "Trennen",
+                centeredConfirmation = true,
             ) { dialog ->
+                android.util.Log.i("SugarWearUnlink", "Full disconnect confirmed")
                 dialog.dismiss()
                 pairing.unlink()
             }
