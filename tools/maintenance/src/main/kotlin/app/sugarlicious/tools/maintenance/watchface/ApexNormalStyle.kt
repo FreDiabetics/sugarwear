@@ -131,10 +131,6 @@ private fun configureApexEditorAccent(face: Element) {
         palette.insertBefore(option, palette.firstChild)
     }
     palette.need("ColorOption[@id='individual']").set("colors" to "#FF000000 #FFFF5F0D #FF42B9E1")
-    for (option in palette.all("ColorOption[@id!='individual']")) {
-        val color = option.attr("colors").substringBefore(' ')
-        option.set("colors" to "$color $color $color")
-    }
     val accentNodes = face.all("Scene//PartText//Font[@color] | Scene//PartImage[@tintColor and not(ancestor::ComplicationSlot[@slotId='7'])]")
     accentNodes.forEach { it.applyEditorAccent(if (it.tagName == "Font") "color" else "tintColor") }
     val progressPaint =
@@ -170,6 +166,7 @@ private fun configureApexEditorAccent(face: Element) {
         val circle = background.add("Ellipse", *area.attrs().map { it.key to it.value }.toTypedArray())
         circle.add("Fill", "color" to EDITOR_ACCENT)
     }
+    configureApexUltraAnalogColors(face)
     val accentIcon = "apex_use_accent_for_icon"
     val weatherIcons = face.all("Scene//Compare[@expression='apex_weather_provider_icon']/PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
     for (icon in weatherIcons) {

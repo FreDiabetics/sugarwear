@@ -16,6 +16,29 @@ import kotlin.test.assertTrue
 class SugarWearEditorIntegrationTest {
     private val watchfaces = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces")
 
+    @Test fun `ApeX offers the Ultra Analog colors and Salbei with a metallic dial`() {
+        val source = Files.readAllLines(watchfaces.parent.resolve("tools/watchface-assets/ultra_analog_palette.csv")).drop(1)
+        val originals = source.associate { it.substringBefore(',') to it.substringAfter(',').substringBefore(' ') }
+        assertEquals(63, originals.size)
+        val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
+        val settings = face.need("UserConfigurations")
+        for (id in listOf("normalAccent", "materialAccent", "materialSubTheme", "indexInk")) {
+            val config = settings.need("ColorConfiguration[@id='$id']")
+            val options = config.all("ColorOption").associate { it.attr("id") to it.attr("colors").substringBefore(' ') }
+            val expected = originals + ("69" to "#FFE1ECE9")
+            assertEquals(if (id == "normalAccent") expected + ("individual" to "#FF000000") else expected, options)
+            assertTrue(config.attr("defaultValue") in options)
+            assertTrue(settings.all("Flavors/Flavor/Configuration[@id='$id']").all { it.attr("optionId") in options })
+        }
+        val reflection = face.need("Scene//PartDraw[@name='apex-metallic-dial-reflection']")
+        val condition = reflection.need("Transform[@target='alpha']").attr("value")
+        for (color in originals.filterKeys { "_metallic_" in it }.values) {
+            assertTrue(color in condition)
+        }
+        assertEquals("0", reflection.need("Variant[@mode='AMBIENT']").attr("value"))
+        assertEquals("360", reflection.need("Ellipse/Fill/SweepGradient").attr("endAngle"))
+    }
+
     @Test fun `ApeX and Orbit group dial and index settings between colors and progress`() {
         val apex = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml")).all("UserConfigurations/*[@id]").map { it.attr("id") }
         val orbit = parseXml(watchfaces.resolve("orbit/src/main/res/raw/watchface.xml")).all("UserConfigurations/*[@id]").map { it.attr("id") }
