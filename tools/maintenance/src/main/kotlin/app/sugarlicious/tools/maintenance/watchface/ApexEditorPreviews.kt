@@ -97,7 +97,7 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                     }
                 }
                 val dotPath = if (setting == "indexStyle" && id == "1") "PartDraw/Ellipse" else "PartDraw[not(@name)]/Ellipse"
-                canvas.color = if (coloredOuterIndices) previewIndexLight else Color(97, 100, 106)
+                canvas.color = Color(APEX_MINUTE_DOT_TINT.takeLast(6).toInt(16))
                 for (dot in minuteDots.all(dotPath)) {
                     canvas.fill(Ellipse2D.Double(dot.attr("x").toDouble(), dot.attr("y").toDouble(), dot.attr("width").toDouble(), dot.attr("height").toDouble()))
                 }

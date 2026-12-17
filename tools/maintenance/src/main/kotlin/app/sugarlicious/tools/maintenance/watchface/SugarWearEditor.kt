@@ -34,7 +34,7 @@ internal fun generateSugarWearEditor(root: Path) {
             configureApexCompass(face)
             configureApexNormalStyle(face)
             configureApexIndexColors(face)
-            configureApexGraphBands(face)
+            configureApexGraphBands(face, source.parent.parent.resolve("drawable-nodpi"))
         }
         if (module == "vigil") writeXml(face, source)
         if (module == "apex" || module == "orbit") {

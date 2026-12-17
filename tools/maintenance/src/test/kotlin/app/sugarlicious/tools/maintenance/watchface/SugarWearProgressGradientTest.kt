@@ -82,7 +82,10 @@ class SugarWearProgressGradientTest {
         val background = apex.need("Scene//PartDraw[@name='apex-pattern-accent-fill']")
         assertEquals(EDITOR_ACCENT, background.need("Ellipse/Fill").attr("color"))
         assertTrue(background.need("Transform[@target='alpha']").attr("value").contains("? 77 : 0"))
-        assertTrue(APEX_NORMAL_STYLE in apex.need("Scene//Group[@name='minute-dots']/Transform[@target='tintColor']").attr("value"))
+        assertTrue(APEX_NORMAL_STYLE in apex.need("Scene//Group[@name='fixed-outer-indices']/Transform[@target='tintColor']").attr("value"))
+        val dots = apex.need("Scene//Group[@name='minute-dots']")
+        assertEquals("#FF404040", dots.attr("tintColor"))
+        assertTrue(dots.all("Transform[@target='tintColor']").isEmpty())
         val seconds = apex.all("Scene//Group[@name='seconds-color-1' or @name='orbit-custom-seconds-1']/Transform[@target='tintColor']")
         assertTrue(seconds.isNotEmpty() && seconds.all { it.attr("value").startsWith("$ACCENT_ENABLED ? $EDITOR_ACCENT") })
     }

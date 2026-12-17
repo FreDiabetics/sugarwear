@@ -3,6 +3,7 @@ package app.sugarlicious.tools.maintenance.watchface
 import org.w3c.dom.Element
 
 internal const val APEX_INDEX_AREAS = "indexColorAreas"
+internal const val APEX_MINUTE_DOT_TINT = "#FF404040"
 private const val INDEX_SELECTION = "[CONFIGURATION.$APEX_INDEX_AREAS]"
 private const val LARGE_COLOR = "[CONFIGURATION.indexInk.2]"
 private const val OUTER_COLOR = "[CONFIGURATION.indexInk.1]"
@@ -44,7 +45,8 @@ internal fun configureApexIndexColors(face: Element) {
     }
 
     val dots = decoration.need(".//Group[@name='minute-dots']")
-    dots.setApexIndexTint("tintColor", "#FF61646A", "$normalAccent ? $EDITOR_ACCENT : ($CUSTOM_OUTER ? $outerInk : #FF61646A)")
+    dots.set("tintColor" to APEX_MINUTE_DOT_TINT)
+    dots.one("Transform[@target='tintColor']")?.remove()
 }
 
 internal fun lighterApexIndexInk(rgb: Int): Int {
