@@ -102,7 +102,7 @@ class CgmWatchActivityLayoutTest {
 
     @Test
     @Config(shadows = [PausedOverviewCredentialShadow::class])
-    fun `Now Bar opens the only alarm card in the bottom drawer`() {
+    fun `Now Bar opens the alarm on a three-quarter bottom overlay`() {
         val context =
             androidx.test.core.app.ApplicationProvider
                 .getApplicationContext<android.content.Context>()
@@ -134,12 +134,12 @@ class CgmWatchActivityLayoutTest {
         val navigation = page.findViewWithTag<View>("sugarwear-nav-pill")
         assertEquals(page.indexOfChild(graph) + 1, page.indexOfChild(navigation))
         assertNull(page.findViewWithTag<View>("glucose-tile-alarm"))
-        assertTrue(alarmView.background is android.graphics.drawable.GradientDrawable)
-        assertTrue(alarmView.clipToOutline)
-        assertTrue(alarmView.width <= (alarmView.parent as View).width)
-        val frame = alarmView.layoutParams as android.widget.FrameLayout.LayoutParams
+        assertNull(alarmView.background)
+        val panel = drawer.findViewWithTag<View>("overview-alarm-panel")
+        val frame = panel.layoutParams as android.widget.FrameLayout.LayoutParams
         assertEquals(android.view.Gravity.BOTTOM, frame.gravity)
-        assertTrue(alarmView.top > 0)
+        assertEquals(drawer.height * .75f, panel.height.toFloat(), 1f)
+        assertTrue(panel.top > 0)
         alarmView.findViewWithTag<View>("alarm-acknowledge").performClick()
         awaitCondition(activity) { root.findViewWithTag<View>("overview-alarm-drawer") == null }
         assertFalse(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.LOW))
@@ -193,7 +193,7 @@ class CgmWatchActivityLayoutTest {
 
     @Test
     @Config(shadows = [PausedOverviewCredentialShadow::class])
-    fun `signal loss and sensor error open the drawer one at a time`() {
+    fun `signal loss and sensor error share the drawer and can be acknowledged separately`() {
         val context =
             androidx.test.core.app.ApplicationProvider
                 .getApplicationContext<android.content.Context>()
@@ -225,10 +225,10 @@ class CgmWatchActivityLayoutTest {
         fun drawerShows(label: String): Boolean =
             root.findViewWithTag<View>("overview-alarm-drawer")?.let { findTextStartingWith(it, label) != null } == true
 
-        awaitCondition(activity) { drawerShows("Signalverlust") }
+        awaitCondition(activity) { drawerShows("Signalverlust") && drawerShows("Sensorfehler") }
         assertNull(page.findViewWithTag<View>("glucose-tile-alarm"))
         root.findViewWithTag<View>("alarm-acknowledge").performClick()
-        awaitCondition(activity) { drawerShows("Sensorfehler") }
+        awaitCondition(activity) { !drawerShows("Signalverlust") && drawerShows("Sensorfehler") }
         assertTrue(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM))
         root.findViewWithTag<View>("alarm-acknowledge").performClick()
         awaitCondition(activity) { root.findViewWithTag<View>("overview-alarm-drawer") == null }

@@ -90,6 +90,7 @@ data class SugarWearAlarmSettings(
     val quietModeUntilEpochMs: Long? = null,
     val quietModeDurationMinutes: Int? = null,
     val globalDeliveryMode: SugarWearAlertDeliveryMode? = null,
+    val profileNames: Map<SugarWearAlarmProfile, String> = emptyMap(),
 ) {
     fun forProfile(profile: SugarWearAlarmProfile): SugarWearAlarmSettings =
         if (profile == SugarWearAlarmProfile.NIGHT && nightRules != null) copy(rules = nightRules) else this
@@ -105,6 +106,9 @@ data class SugarWearAlarmSettings(
     fun soundLevelFor(type: SugarWearAlarmType): SugarWearAlarmSoundLevel = globalSoundLevel ?: ruleFor(type).soundLevel
 
     fun deliveryModeFor(type: SugarWearAlarmType): SugarWearAlertDeliveryMode = globalDeliveryMode ?: ruleFor(type).deliveryMode
+
+    fun profileName(profile: SugarWearAlarmProfile): String =
+        profileNames[profile]?.takeIf { it.isNotBlank() } ?: if (profile == SugarWearAlarmProfile.DAY) "Primär" else "Sekundär"
 }
 
 @Serializable

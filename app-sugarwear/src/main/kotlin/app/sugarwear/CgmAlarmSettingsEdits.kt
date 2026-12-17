@@ -6,6 +6,7 @@ internal sealed interface CgmAlarmSettingsEdit {
         val mode: SugarWearQuietMode,
         val enabled: Boolean,
         val duration: SugarWearQuietDuration = SugarWearQuietDuration.HALF_HOUR,
+        val minutes: Int? = duration.minutes,
     ) : CgmAlarmSettingsEdit
 
     data class QuietModeDuration(
@@ -75,6 +76,11 @@ internal sealed interface CgmAlarmSettingsEdit {
         val profile: SugarWearAlarmProfile,
     ) : CgmAlarmSettingsEdit
 
+    data class ProfileName(
+        val profile: SugarWearAlarmProfile,
+        val name: String,
+    ) : CgmAlarmSettingsEdit
+
     data class Schedule(
         val schedule: SugarWearAlarmSchedule,
     ) : CgmAlarmSettingsEdit
@@ -96,6 +102,8 @@ internal fun applyCgmAlarmSettingsEdit(
     now: Long = System.currentTimeMillis(),
 ): SugarWearAlarmSettings =
     when (edit) {
+        is CgmAlarmSettingsEdit.ProfileName ->
+            current.copy(profileNames = current.profileNames + (edit.profile to edit.name.trim().take(40)))
         is CgmAlarmSettingsEdit.ManualProfile ->
             current.copy(
                 manualProfile = edit.profile,
@@ -110,7 +118,7 @@ internal fun applyCgmAlarmSettingsEdit(
             )
         is CgmAlarmSettingsEdit.SetQuietMode ->
             when {
-                edit.enabled -> current.withQuietMode(edit.mode, edit.duration, now)
+                edit.enabled -> current.withQuietMode(edit.mode, edit.minutes, now)
                 current.quietModeAt(now) == edit.mode -> current.withQuietMode(null, SugarWearQuietDuration.UNTIL_DISABLED, now)
                 else -> current.expireQuietMode(now)
             }
@@ -132,6 +140,7 @@ internal fun applyCgmAlarmSettingsEdit(
 private fun editAlarmRules(current: SugarWearAlarmSettings, edit: CgmAlarmSettingsEdit): SugarWearAlarmSettings {
     return when (edit) {
         is CgmAlarmSettingsEdit.ManualProfile,
+        is CgmAlarmSettingsEdit.ProfileName,
         is CgmAlarmSettingsEdit.Schedule,
         is CgmAlarmSettingsEdit.SetQuietMode,
         is CgmAlarmSettingsEdit.QuietModeDuration,

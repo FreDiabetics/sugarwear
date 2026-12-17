@@ -360,6 +360,18 @@ class CgmSettingsPresentationTest {
                 .filterIsInstance<ScrollSafeSwitch>()
                 .single { it.text.toString() == "Vibrieren" }
 
+        fun openHighAlarm() {
+            descendants(activity.window.decorView).single { it.contentDescription == "Primär bearbeiten" }.performClick()
+            clickRow(cgmAlarmTitle(high))
+        }
+
+        fun returnToOverview() {
+            repeat(2) {
+                activity.onBackPressedDispatcher.onBackPressed()
+                mainLooper.idle()
+            }
+        }
+
         fun checkSwitches(vararg selected: String) {
             assertEquals(labels, switches().map { it.text.toString() })
             assertEquals(selected.toList(), switches().filter { it.isChecked }.map { it.text.toString() })
@@ -375,18 +387,17 @@ class CgmSettingsPresentationTest {
         try {
             awaitReady(activity)
             checkSwitches()
-            clickRow(cgmAlarmTitle(high))
+            openHighAlarm()
             checkSwitches("Normal")
             toggleTone("Leise", "Leise")
-            activity.onBackPressedDispatcher.onBackPressed()
-            mainLooper.idle()
+            returnToOverview()
             toggleTone("Normal", "Normal")
             toggleTone("Laut", "Laut")
             assertEquals(SugarWearAlarmSoundLevel.LOUD, CgmAlarmSettingsStore.read(activity).globalSoundLevel)
             vibrateSwitch().performClick()
             mainLooper.idle()
 
-            clickRow(cgmAlarmTitle(high))
+            openHighAlarm()
             checkSwitches("Laut")
             assertTrue(switches().none { it.isEnabled })
             assertTrue(vibrateSwitch().isChecked)
@@ -396,18 +407,50 @@ class CgmSettingsPresentationTest {
             assertEquals(SugarWearAlarmSoundLevel.LOUD, shared.soundLevelFor(high))
             assertEquals(SugarWearAlarmSoundLevel.NORMAL, shared.ruleFor(SugarWearAlarmType.LOW).soundLevel)
 
-            activity.onBackPressedDispatcher.onBackPressed()
-            mainLooper.idle()
+            returnToOverview()
             checkSwitches("Laut")
             toggleTone("Laut")
             vibrateSwitch().performClick()
             mainLooper.idle()
             assertEquals(SugarWearAlarmSoundLevel.SOFT, CgmAlarmSettingsStore.read(activity).soundLevelFor(high))
-            clickRow(cgmAlarmTitle(high))
+            openHighAlarm()
             checkSwitches("Leise")
             assertTrue(switches().all { it.isEnabled })
             assertFalse(vibrateSwitch().isChecked)
             assertTrue(vibrateSwitch().isEnabled)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w192dp-h192dp-round")
+    fun `quiet modes are inline and their drawers require a positive duration`() {
+        val controller = Robolectric.buildActivity(CgmAlarmSettingsActivity::class.java).setup().visible()
+        val activity = controller.get()
+        try {
+            awaitReady(activity)
+            for (tag in listOf("graph-quick-vibrate", "graph-quick-mute")) {
+                descendants(activity.window.decorView).single { it.tag == tag }.performClick()
+                val dialog =
+                    org.robolectric.shadows.ShadowDialog
+                        .getLatestDialog()
+                val views = descendants(checkNotNull(dialog.window).decorView).toList()
+                val slider = views.filterIsInstance<android.widget.SeekBar>().single()
+                val activate = views.filterIsInstance<TextView>().single { it.text.toString() == "Aktivieren" }
+                assertFalse(activate.isEnabled)
+                slider.progress = 59
+                assertTrue(activate.isEnabled)
+                assertTrue(views.filterIsInstance<TextView>().any { it.text.toString() == "59 min" })
+                slider.progress = 60
+                assertTrue(views.filterIsInstance<TextView>().any { it.text.toString() == "1 h" })
+                slider.progress = 65
+                assertTrue(views.filterIsInstance<TextView>().any { it.text.toString() == "Unbegrenzt" })
+                slider.progress = 0
+                assertFalse(activate.isEnabled)
+                views.filterIsInstance<TextView>().single { it.text.toString() == "Abbrechen" }.performClick()
+                assertEquals(null, CgmAlarmSettingsStore.read(activity).quietModeAt(System.currentTimeMillis()))
+            }
         } finally {
             controller.pause().stop().destroy()
         }
@@ -420,7 +463,8 @@ class CgmSettingsPresentationTest {
         try {
             awaitReady(activity)
             val before = CgmAlarmSettingsStore.read(activity)
-            assertTrue(descendants(activity.window.decorView).filterIsInstance<TextView>().any { it.text.toString() == "Alarmton für alle" })
+            assertTrue(descendants(activity.window.decorView).filterIsInstance<TextView>().any { it.text.toString() == "Alarmton Alle" })
+            descendants(activity.window.decorView).single { it.contentDescription == "Primär bearbeiten" }.performClick()
             for (type in SugarWearAlarmType.entries) {
                 var target: View = descendants(activity.window.decorView).filterIsInstance<TextView>().single { it.text.toString() == cgmAlarmTitle(type) }
                 while (!target.isClickable) target = target.parent as View

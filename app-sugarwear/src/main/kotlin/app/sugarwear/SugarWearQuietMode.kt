@@ -29,8 +29,11 @@ internal fun SugarWearAlarmSettings.quietDuration(): SugarWearQuietDuration =
 internal fun SugarWearAlarmSettings.expireQuietMode(now: Long): SugarWearAlarmSettings =
     if (quietModeUntilEpochMs?.let { now >= it } == true) withQuietMode(null, SugarWearQuietDuration.UNTIL_DISABLED, now) else this
 
-internal fun SugarWearAlarmSettings.withQuietMode(mode: SugarWearQuietMode?, duration: SugarWearQuietDuration, now: Long): SugarWearAlarmSettings {
-    val minutes = duration.minutes.takeIf { mode != null }
+internal fun SugarWearAlarmSettings.withQuietMode(mode: SugarWearQuietMode?, duration: SugarWearQuietDuration, now: Long): SugarWearAlarmSettings =
+    withQuietMode(mode, duration.minutes, now)
+
+internal fun SugarWearAlarmSettings.withQuietMode(mode: SugarWearQuietMode?, durationMinutes: Int?, now: Long): SugarWearAlarmSettings {
+    val minutes = durationMinutes.takeIf { mode != null }
     return copy(
         globalMuteAll = mode == SugarWearQuietMode.MUTE,
         globalVibrateOnly = mode == SugarWearQuietMode.VIBRATE,

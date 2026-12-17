@@ -165,9 +165,8 @@ class CgmWatchActivity : ComponentActivity() {
     private val seenAlarmEpisodes = mutableSetOf<String>()
     private var requestedAlarmEpisode: String? = null
     private var alarmDrawer: CgmAlarmDrawer? = null
-    private var openAlarm: SugarWearAlarmInstance? = null
+    private var openAlarms = emptyList<SugarWearAlarmInstance>()
     private var openAlarmPalette: CgmAppearancePalette? = null
-    private var openAlarmFill: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -218,7 +217,7 @@ class CgmWatchActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString(KEY_PAIRING_STEP, pairingStep?.name)
         outState.putBoolean("offer_stop", stopRequested)
-        outState.putString(KEY_OPEN_ALARM_EPISODE, openAlarm?.let(::cgmAlarmEpisodeKey) ?: requestedAlarmEpisode)
+        outState.putString(KEY_OPEN_ALARM_EPISODE, openAlarms.firstOrNull()?.let(::cgmAlarmEpisodeKey) ?: requestedAlarmEpisode)
         outState.putStringArrayList(KEY_SEEN_ALARM_EPISODES, ArrayList(seenAlarmEpisodes))
         super.onSaveInstanceState(outState)
     }
@@ -607,19 +606,13 @@ class CgmWatchActivity : ComponentActivity() {
         }
     }
 
-    private fun lifetimeAlarmCard(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette): ViewGroup =
+    private fun lifetimeAlarmContent(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette): ViewGroup =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             tag = "glucose-tile-alarm"
             minimumHeight = WearGlucoseCardStyle.CARD_HEIGHT_DP.dp
             setPadding(16.dp, 14.dp, 16.dp, 12.dp)
-            background =
-                rounded(
-                    palette.argb(CgmAppearanceRole.MENU_SURFACE),
-                    palette.argb(CgmAppearanceRole.MENU_BORDER),
-                    WearGlucoseCardStyle.CARD_RADIUS_DP,
-                )
             if (alarm.type == SugarWearAlarmType.SENSOR_END_24H) {
                 addView(
                     cgmNoticeIcon(this@CgmWatchActivity, R.drawable.ic_sensorend),
@@ -645,7 +638,7 @@ class CgmWatchActivity : ComponentActivity() {
             )
         }
 
-    private fun buildAlarmCard(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette, signalLossFill: Int? = null): ViewGroup {
+    private fun buildAlarmContent(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette): ViewGroup {
         val trigger = alarm.triggerGlucoseMgDl?.takeIf(Double::isFinite)
         val thresholds = CgmGraphColorStore(this).readThresholds()
         val role = cgmAlarmColorRole(alarm.type, trigger?.let(thresholds::classify))
@@ -667,7 +660,6 @@ class CgmWatchActivity : ComponentActivity() {
                     null
                 },
             calibrationFailure = alarm.isCalibrationRejectedAlarm,
-            signalLossInk = signalLossFill?.let(::overviewGlucoseInkColor),
             onAcknowledge = {
                 CgmAlarmCoordinator.acknowledgeEpisode(this, alarm)
                 overviewModel.retry()
@@ -675,8 +667,7 @@ class CgmWatchActivity : ComponentActivity() {
         ).apply {
             tag = "glucose-tile-alarm"
             minimumHeight = WearGlucoseCardStyle.CARD_HEIGHT_DP.dp
-            background = rounded(signalLossFill ?: palette.argb(CgmAppearanceRole.MENU_SURFACE), Color.TRANSPARENT, WearGlucoseCardStyle.CARD_RADIUS_DP)
-            clipToOutline = true
+            background = null
         }
     }
 
@@ -1065,7 +1056,7 @@ class CgmWatchActivity : ComponentActivity() {
                 graphHost.addView(graphTile(snapshot.graphReadings, palette), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, CGM_OVERVIEW_GRAPH_HEIGHT_DP.dp))
             }
             updateGraphOnly(preserveScroll = false)
-            renderOverviewAlarms(snapshot, palette, now)
+            renderOverviewAlarms(snapshot, palette)
             if (pairingStep == null && intent.getBooleanExtra(EXTRA_OPEN_GRAPH_SETTINGS, false)) {
                 intent.removeExtra(EXTRA_OPEN_GRAPH_SETTINGS)
                 showGraphSettings()
@@ -1079,38 +1070,49 @@ class CgmWatchActivity : ComponentActivity() {
         return overviewGlucoseRangeFill(latestOverviewGlucoseReading(snapshot, now), settings, palette)
     }
 
-    private fun renderOverviewAlarms(snapshot: CgmOverviewSnapshot, palette: CgmAppearancePalette, now: Long) {
+    private fun renderOverviewAlarms(snapshot: CgmOverviewSnapshot, palette: CgmAppearancePalette) {
         if (!overviewResumed) return
 
         val notices = snapshot.pendingAlarms.associateBy(::cgmAlarmEpisodeKey)
         seenAlarmEpisodes.retainAll(notices.keys)
         val requested = requestedAlarmEpisode?.let(notices::get)
         if (requested != null) requestedAlarmEpisode = null
-        val previousEpisode = openAlarm?.let(::cgmAlarmEpisodeKey)
+        val previousEpisode = openAlarms.firstOrNull()?.let(::cgmAlarmEpisodeKey)
         val alarm =
             requested
                 ?: previousEpisode?.let(notices::get)
                 ?: notices.entries.firstOrNull { it.key !in seenAlarmEpisodes }?.value
+                ?: notices.values.firstOrNull().takeIf { alarmDrawer != null }
         if (alarm == null) {
             closeAlarmDrawer()
             return
         }
 
         val episode = cgmAlarmEpisodeKey(alarm)
-        val fill = if (alarm.type == SugarWearAlarmType.SIGNAL_LOSS) signalLossFill(snapshot, now, palette) else null
-        if (alarmDrawer?.parent === screenHost && openAlarm == alarm && openAlarmPalette == palette && openAlarmFill == fill) {
+        val ordered = listOf(alarm) + notices.filterKeys { it != episode }.values
+        if (alarmDrawer?.parent === screenHost && openAlarms == ordered && openAlarmPalette == palette) {
             alarmDrawer?.bringToFront()
             return
         }
         graphSettingsDialog?.dismiss()
+        val sameEpisodes = openAlarms.map(::cgmAlarmEpisodeKey) == ordered.map(::cgmAlarmEpisodeKey)
+        val scrollPosition = alarmDrawer?.scrollPosition?.takeIf { sameEpisodes && requested == null } ?: 0
         alarmDrawer?.let(screenHost::removeView)
-        seenAlarmEpisodes.add(episode)
-        openAlarm = alarm
+        seenAlarmEpisodes.addAll(notices.keys)
+        openAlarms = ordered
         openAlarmPalette = palette
-        openAlarmFill = fill
-        val card = if (alarm.type.isSensorLifetime) lifetimeAlarmCard(alarm, palette) else buildAlarmCard(alarm, palette, fill)
-        val drawer = CgmAlarmDrawer(this, card, animateOpening = previousEpisode != episode, onDismiss = ::closeAlarmDrawer)
+        val contents = ordered.map { if (it.type.isSensorLifetime) lifetimeAlarmContent(it, palette) else buildAlarmContent(it, palette) }
+        val drawer =
+            CgmAlarmDrawer(
+                this,
+                contents,
+                palette.argb(CgmAppearanceRole.MENU_SURFACE),
+                palette.argb(CgmAppearanceRole.MENU_BORDER),
+                animateOpening = previousEpisode == null || requested != null,
+                onDismiss = ::closeAlarmDrawer,
+            )
         alarmDrawer = drawer
+        drawer.restoreScroll(scrollPosition)
         scrollView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         screenHost.addView(drawer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
@@ -1118,7 +1120,7 @@ class CgmWatchActivity : ComponentActivity() {
     private fun closeAlarmDrawer() {
         alarmDrawer?.let(screenHost::removeView)
         alarmDrawer = null
-        openAlarm = null
+        openAlarms = emptyList()
         if (::scrollView.isInitialized) scrollView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }
 

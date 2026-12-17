@@ -11,6 +11,19 @@ class CgmAlarmSettingsEditsTest {
     private fun baseline() = SugarWearAlarmDefaults.defaultSettings()
 
     @Test
+    fun `profile names and exact quiet durations survive serialization`() {
+        val now = 1_000L
+        val named = applyCgmAlarmSettingsEdit(baseline(), CgmAlarmSettingsEdit.ProfileName(SugarWearAlarmProfile.NIGHT, "Schlaf"))
+        val quiet = applyCgmAlarmSettingsEdit(named, CgmAlarmSettingsEdit.SetQuietMode(SugarWearQuietMode.VIBRATE, true, minutes = 59), now = now)
+        val restored = Json.decodeFromString<SugarWearAlarmSettings>(Json.encodeToString(quiet))
+        assertEquals("Primär", restored.profileName(SugarWearAlarmProfile.DAY))
+        assertEquals("Schlaf", restored.profileName(SugarWearAlarmProfile.NIGHT))
+        assertEquals(59, restored.quietModeDurationMinutes)
+        assertEquals(SugarWearQuietMode.VIBRATE, restored.quietModeAt(now + 59 * 60_000L - 1))
+        assertNull(restored.quietModeAt(now + 59 * 60_000L))
+    }
+
+    @Test
     fun `older settings keep normal tones and no shared selection`() {
         val settings = Json.decodeFromString<SugarWearAlarmSettings>("""{"rules":{"HIGH":{"type":"HIGH","enabled":true}}}""")
 

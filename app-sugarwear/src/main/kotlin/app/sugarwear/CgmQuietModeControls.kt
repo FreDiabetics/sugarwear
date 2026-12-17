@@ -21,6 +21,7 @@ internal class CgmQuietModeControls(
     private val context: Context,
     palette: CgmAppearancePalette,
     private val edit: (CgmAlarmSettingsEdit) -> Unit,
+    private val requestDuration: ((SugarWearQuietMode) -> Unit)? = null,
 ) {
     private val primary = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)
     private val secondary = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)
@@ -40,7 +41,7 @@ internal class CgmQuietModeControls(
     fun bind(settings: SugarWearAlarmSettings?) {
         boundSettings = settings
         val active = settings?.quietModeAt(System.currentTimeMillis())
-        val duration = settings?.quietDuration() ?: SugarWearQuietDuration.HALF_HOUR
+        val duration = settings?.quietModeDurationMinutes
         vibrate.bind(settings != null, active, duration)
         mute.bind(settings != null, active, duration)
     }
@@ -76,7 +77,7 @@ internal class CgmQuietModeControls(
                 keyProgressIncrement = 1
                 WearSettingsUi.slider(this, accent, secondary, context.getString(R.string.cgm_quiet_duration, title))
             }
-        private var boundDuration: SugarWearQuietDuration? = null
+        private var boundMinutes: Int? = null
         private var progressBeforeDrag = 0
         private val actions =
             LinearLayout(context).apply {
@@ -119,7 +120,8 @@ internal class CgmQuietModeControls(
                 addView(
                     LinearLayout(context).apply {
                         gravity = Gravity.CENTER_VERTICAL
-                        setPadding(dp(14), 0, dp(14), 0)
+                        val inset = if (requestDuration == null) dp(14) else 0
+                        setPadding(inset, 0, inset, 0)
                         addView(
                             ImageView(context).apply {
                                 setImageResource(drawable)
@@ -165,23 +167,24 @@ internal class CgmQuietModeControls(
             )
         }
 
-        fun bind(enabled: Boolean, active: SugarWearQuietMode?, duration: SugarWearQuietDuration) {
+        fun bind(enabled: Boolean, active: SugarWearQuietMode?, durationMinutes: Int?) {
             toggle.setOnCheckedChangeListener(null)
             toggle.isChecked = active == mode || draftMode == mode
             toggle.isEnabled = enabled
             toggle.setOnCheckedChangeListener { _, checked ->
                 resetDuration()
                 if (checked) {
-                    draftMode = mode
+                    if (requestDuration == null) draftMode = mode
                     this@CgmQuietModeControls.bind(boundSettings)
+                    requestDuration?.invoke(mode)
                 } else {
                     if (draftMode == mode) draftMode = null
                     if (active == mode) edit(CgmAlarmSettingsEdit.SetQuietMode(mode, false))
                     this@CgmQuietModeControls.bind(boundSettings)
                 }
             }
-            boundDuration = duration.takeIf { active == mode }
-            durationRow.isVisible = toggle.isChecked
+            boundMinutes = durationMinutes.takeIf { active == mode }
+            durationRow.isVisible = requestDuration == null && toggle.isChecked
             if (!durationRow.isVisible) resetDuration() else showProgress(slider.progress)
         }
 
@@ -191,11 +194,12 @@ internal class CgmQuietModeControls(
         }
 
         private fun showProgress(progress: Int) {
-            val duration = SugarWearQuietDuration.entries.getOrNull(progress - 1) ?: boundDuration
+            val duration = SugarWearQuietDuration.entries.getOrNull(progress - 1)
+            val minutes = if (duration != null) duration.minutes else boundMinutes
             value.text =
-                when (val minutes = duration?.minutes) {
-                    null -> context.getString(if (duration == null) R.string.cgm_quiet_duration_zero else R.string.cgm_quiet_until_disabled)
-                    30 -> context.getString(R.string.cgm_quiet_minutes, minutes)
+                when {
+                    minutes == null -> context.getString(if (progress == 0 && (!toggle.isChecked || draftMode == mode)) R.string.cgm_quiet_duration_zero else R.string.cgm_quiet_until_disabled)
+                    minutes < 60 -> context.getString(R.string.cgm_quiet_minutes, minutes)
                     else -> context.getString(R.string.cgm_graph_hours_only, minutes / 60)
                 }
             slider.stateDescription = value.text

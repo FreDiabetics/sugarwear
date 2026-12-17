@@ -72,7 +72,7 @@ private class GraphQuickSettings(
     private val alarmsDisabled = caption(context.getString(R.string.cgm_graph_quick_warnings_disabled)).apply { isVisible = false }
     private val high = WarningControl(SugarWearAlarmType.HIGH, R.string.cgm_graph_quick_high_warning)
     private val low = WarningControl(SugarWearAlarmType.LOW, R.string.cgm_graph_quick_low_warning)
-    private val quietControls = CgmQuietModeControls(context, palette) { alarms.edit(it) }
+    private val quietControls = CgmQuietModeControls(context, palette, edit = { alarms.edit(it) })
     private val quietChevron =
         icon(R.drawable.ic_quiet_modes_chevron, accent).apply {
             tag = "graph-quick-quiet-chevron"
