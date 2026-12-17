@@ -5,6 +5,7 @@ import java.awt.AlphaComposite
 import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Graphics2D
+import java.awt.LinearGradientPaint
 import java.awt.RenderingHints
 import java.awt.geom.Arc2D
 import java.awt.geom.Ellipse2D
@@ -78,6 +79,18 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                 canvas.clip(dial)
                 canvas.color = Color(14, 15, 17)
                 canvas.fill(dial)
+                if (setting == APEX_COLOR_STYLE && id == "metallic") {
+                    canvas.paint =
+                        LinearGradientPaint(
+                            35f,
+                            35f,
+                            475f,
+                            475f,
+                            floatArrayOf(0f, .32f, .55f, .76f, 1f),
+                            arrayOf(Color(0x42123D), Color(0x914587), Color(0x56214F), Color(0x73326B), Color(0x42123D)),
+                        )
+                    canvas.fill(dial)
+                }
                 if (setting == "backgroundPattern" && id != "0") {
                     val pattern = if (id == "1") "background-web" else "background-target"
                     canvas.drawBackgroundSample(face.need("Scene//Group[@name='$pattern']/PartDraw"))
@@ -158,7 +171,12 @@ private fun Graphics2D.drawColorStyleSample(id: String) {
     val normal = listOf(Color(0xFEBA18), Color(0x14DC6F), Color(0x42B9E1), Color(0xFF4137))
     stroke = roundedStroke(12f)
     for ((index, angle) in progressAngles.values.withIndex()) {
-        color = if (id == "normal") normal[index] else previewAccent
+        color =
+            when (id) {
+                "custom" -> normal[index]
+                "metallic" -> Color(0xC278BA)
+                else -> previewAccent
+            }
         draw(Arc2D.Double(61.0, 61.0, 390.0, 390.0, 90 - angle, -47.0, Arc2D.OPEN))
     }
 }

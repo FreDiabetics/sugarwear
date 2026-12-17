@@ -16,27 +16,45 @@ import kotlin.test.assertTrue
 class SugarWearEditorIntegrationTest {
     private val watchfaces = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces")
 
-    @Test fun `ApeX offers the Ultra Analog colors and Salbei with a metallic dial`() {
+    @Test fun `ApeX keeps three independent styles with dedicated solid and metallic colors`() {
         val source = Files.readAllLines(watchfaces.parent.resolve("tools/watchface-assets/ultra_analog_palette.csv")).drop(1)
         val originals = source.associate { it.substringBefore(',') to it.substringAfter(',').substringBefore(' ') }
         assertEquals(63, originals.size)
         val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
         val settings = face.need("UserConfigurations")
-        for (id in listOf("normalAccent", "materialAccent", "materialSubTheme", "indexInk")) {
+        val (metallic, solid) = originals.entries.partition { "_metallic_" in it.key }
+        val metallicColors = metallic.associate { it.toPair() }
+        val expected =
+            mapOf(
+                "solidAccent" to solid.associate { it.toPair() } + ("apex_salbei" to "#FFE1ECE9"),
+                "metallicAccent" to metallicColors,
+            )
+        for ((id, choices) in expected) {
             val config = settings.need("ColorConfiguration[@id='$id']")
             val options = config.all("ColorOption").associate { it.attr("id") to it.attr("colors").substringBefore(' ') }
-            val expected = originals + ("69" to "#FFE1ECE9")
-            assertEquals(if (id == "normalAccent") expected + ("individual" to "#FF000000") else expected, options)
+            assertEquals(choices, options)
             assertTrue(config.attr("defaultValue") in options)
+        }
+        assertEquals(15, metallic.size)
+        assertEquals(13, settings.all("ColorConfiguration[@id='normalAccent']/ColorOption").size)
+        for (id in listOf("materialAccent", "materialSubTheme", "indexInk")) {
+            val options = settings.all("ColorConfiguration[@id='$id']/ColorOption").map { it.attr("id") }
+            assertEquals(78, options.size)
+            assertTrue("69" in options)
             assertTrue(settings.all("Flavors/Flavor/Configuration[@id='$id']").all { it.attr("optionId") in options })
         }
         val reflection = face.need("Scene//PartDraw[@name='apex-metallic-dial-reflection']")
-        val condition = reflection.need("Transform[@target='alpha']").attr("value")
-        for (color in originals.filterKeys { "_metallic_" in it }.values) {
-            assertTrue(color in condition)
-        }
+        assertEquals("([CONFIGURATION.complicationColorStyle] == \"metallic\") ? 255 : 0", reflection.need("Transform[@target='alpha']").attr("value"))
+        val base = face.need("Scene//PartDraw[@name='apex-metallic-dial-base']")
+        assertEquals("[CONFIGURATION.metallicAccent.0]", base.need("Ellipse/Fill").attr("color"))
         assertEquals("0", reflection.need("Variant[@mode='AMBIENT']").attr("value"))
         assertEquals("360", reflection.need("Ellipse/Fill/SweepGradient").attr("endAngle"))
+        val accent = face.need("Scene/PartDraw[@name='apexEditorAccent']/Transform").attr("value")
+        assertEquals(
+            "[CONFIGURATION.complicationColorStyle] == \"metallic\" ? [CONFIGURATION.metallicAccent.0] : " +
+                "([CONFIGURATION.complicationColorStyle] == \"normal\" ? [CONFIGURATION.solidAccent.0] : [CONFIGURATION.normalAccent.0])",
+            accent,
+        )
     }
 
     @Test fun `ApeX and Orbit group dial and index settings between colors and progress`() {

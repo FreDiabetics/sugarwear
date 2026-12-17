@@ -146,7 +146,7 @@ class ApexProgressPresentationTest {
         val face = face
         val style = face.need("UserConfigurations/ListConfiguration[@id='complicationColorStyle']")
         assertEquals("custom", style.attr("defaultValue"))
-        assertEquals(listOf("custom", "normal"), style.all("ListOption").map { it.attr("id") })
+        assertEquals(listOf("custom", "normal", "metallic"), style.all("ListOption").map { it.attr("id") })
         val slot = face.need("Scene/ComplicationSlot[@slotId='6']")
         assertTrue(slot.need("DefaultProviderPolicy").attr("primaryProvider").endsWith(".ApexGlucoseRangeComplication"))
         val ranged = slot.need("Complication[@type='RANGED_VALUE']")

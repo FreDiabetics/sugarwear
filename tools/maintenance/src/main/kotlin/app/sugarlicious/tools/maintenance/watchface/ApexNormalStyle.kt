@@ -25,7 +25,7 @@ internal const val RED = "#FFFF4137"
 internal const val PINK = "#FFFF3174"
 private const val WHITE = "#FFFAFAFA"
 private const val UNAVAILABLE_COLOR = "#FF9E9E9E"
-internal const val EDITOR_ACCENT = "[CONFIGURATION.normalAccent.0]"
+internal const val EDITOR_ACCENT = "[REFERENCE.apexEditorAccent]"
 internal const val ACCENT_ENABLED = "$EDITOR_ACCENT != #FF000000"
 private val accentableColor = Regex("#[0-9A-Fa-f]{8}\\b|\\[(?:CONFIGURATION\\.material(?:Accent|SubTheme)\\.[0-9]+|COMPLICATION\\.RANGED_VALUE_COLORS)\\]")
 private val neutralColor = Regex("#[0-9a-f]{2}([0-9a-f]{2})\\1\\1", RegexOption.IGNORE_CASE)
@@ -49,6 +49,9 @@ internal fun configureApexNormalStyle(face: Element) {
     if (previousChoice == null) {
         choice.add("ListOption", "id" to "custom", "displayName" to "apex_complication_color_custom")
         choice.add("ListOption", "id" to "normal", "displayName" to "apex_complication_color_normal")
+    }
+    if (choice.one("ListOption[@id='metallic']") == null) {
+        choice.add("ListOption", "id" to "metallic", "displayName" to "apex_complication_color_metallic")
     }
     settings.insertBefore(choice, settings.one("ColorConfiguration"))
     if (scene.one(".//Expression[@name='$APEX_PALETTE_EXPRESSION']") == null) {
@@ -124,6 +127,7 @@ internal fun rebuildApexCustomProgress(face: Element, rebuild: () -> Unit) {
 }
 
 private fun configureApexEditorAccent(face: Element) {
+    configureApexModeColors(face)
     val palette = face.need("UserConfigurations/ColorConfiguration[@id='normalAccent']")
     palette.set("defaultValue" to "individual")
     if (palette.one("ColorOption[@id='individual']") == null) {
@@ -140,9 +144,6 @@ private fun configureApexEditorAccent(face: Element) {
     emptyTracks.forEach { it.applyEditorAccent("color", wholePaint = true) }
     face.one("Scene//Group[@name='battery-graph']")?.all(".//Stroke[@color and not(SweepGradient)]")?.forEach {
         it.applyEditorAccent("color", wholePaint = true)
-    }
-    for (hand in face.all("Scene//HourHand[@tintColor='$EDITOR_ACCENT'] | Scene//MinuteHand[@tintColor='$EDITOR_ACCENT']")) {
-        hand.set("tintColor" to "[CONFIGURATION.normalAccent.1]")
     }
     val secondsFallback = "($APEX_NORMAL_STYLE ? #FFFF4137 : [CONFIGURATION.materialAccent.1])"
     for (variant in face.all("Scene//Group[starts-with(@name,'seconds-color-') or starts-with(@name,'orbit-custom-seconds-')]")) {
@@ -166,7 +167,7 @@ private fun configureApexEditorAccent(face: Element) {
         val circle = background.add("Ellipse", *area.attrs().map { it.key to it.value }.toTypedArray())
         circle.add("Fill", "color" to EDITOR_ACCENT)
     }
-    configureApexUltraAnalogColors(face)
+    configureApexMetallicDial(face)
     val accentIcon = "apex_use_accent_for_icon"
     val weatherIcons = face.all("Scene//Compare[@expression='apex_weather_provider_icon']/PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
     for (icon in weatherIcons) {

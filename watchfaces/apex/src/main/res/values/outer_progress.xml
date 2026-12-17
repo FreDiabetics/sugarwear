@@ -10,8 +10,11 @@
     <string name="watchface_color_two">Detailfarbe</string>
     <string name="watchface_color_three">Indexfarbe</string>
     <string name="apex_complication_color_style">Modus</string>
-    <string name="apex_complication_color_custom">Benutzer · Eigene Farben</string>
-    <string name="apex_complication_color_normal">Normal · Schwarz</string>
+    <string name="apex_complication_color_custom">Original</string>
+    <string name="apex_complication_color_normal">Einfarbig</string>
+    <string name="apex_complication_color_metallic">Metallic</string>
+    <string name="apex_solidaccent">Akzent · Einfarbig</string>
+    <string name="apex_metallicaccent">Akzent · Metallic</string>
     <string name="apex_index_areas">Indizes</string>
     <string name="apex_index_areas_plain">Einfarbig</string>
     <string name="apex_index_areas_large">Große gefärbt</string>

@@ -19,7 +19,7 @@ class SugarWearProgressGradientTest {
         assertEquals("individual", palette.attr("defaultValue"))
         assertEquals("#FF000000", colors.first())
         assertEquals(3, colors.distinct().size)
-        val enabled = "[CONFIGURATION.normalAccent.0] != #FF000000"
+        val enabled = ACCENT_ENABLED
         for (name in listOf("apex-normal-palette", APEX_CUSTOM_ARTWORK)) {
             val artwork = apex.all("Scene//Group[@name='$name']")
             assertTrue(artwork.any { it.one(".//Font/Transform[contains(@value,'$enabled')]") != null })

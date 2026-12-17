@@ -212,6 +212,8 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
                 "secondStyle" to EditorArea("seconds", listOf(secondSweep)),
                 "hourMinuteColor" to EditorArea("hands", listOf(handSweep, secondSweep)),
                 "normalAccent" to EditorArea("hands", listOf(handSweep, secondSweep)),
+                APEX_SOLID_ACCENT to EditorArea("accent", slots.take(6) + listOf(graph, secondSweep, indices)),
+                APEX_METALLIC_ACCENT to EditorArea("background", listOf(background)),
                 "materialAccent" to EditorArea("accent", slots.take(6) + listOf(graph, secondSweep, indices)),
                 "materialSubTheme" to EditorArea("detail_color", slots.drop(4) + graph),
                 "indexInk" to EditorArea("indices", listOf(indices)),
