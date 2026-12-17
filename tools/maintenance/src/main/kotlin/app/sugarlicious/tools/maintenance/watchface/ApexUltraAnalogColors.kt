@@ -2,6 +2,7 @@ package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
 import java.nio.file.Files
+import kotlin.math.roundToInt
 
 internal const val APEX_SOLID_ACCENT = "solidAccent"
 internal const val APEX_METALLIC_ACCENT = "metallicAccent"
@@ -9,6 +10,8 @@ internal const val APEX_METALLIC_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \
 private const val METALLIC_PREFIX = "ultra_analog_metallic_"
 private const val METALLIC_COLOR = "[CONFIGURATION.$APEX_METALLIC_ACCENT.0]"
 private const val METALLIC_BACKGROUND = "[CONFIGURATION.$APEX_METALLIC_ACCENT.1]"
+private val metallicPositions = listOf(0.0, .08333, .125, .20833, .25, .29167, .375, .41667, .5, .58333, .625, .70833, .75, .79167, .875, .91667, 1.0)
+private val metallicLight = listOf(42, 43, 30, 18, 16, 18, 30, 42, 42, 42, 30, 19, 17, 19, 31, 43, 42)
 
 internal fun configureApexModeColors(face: Element) {
     val settings = face.need("UserConfigurations")
@@ -91,43 +94,57 @@ private fun highlightApexMetallicTone(color: String): String {
 }
 
 internal fun configureApexMetallicDial(face: Element) {
-    val dial = face.need("Scene//Group[@name='background-web']/..")
-    dial.all("PartDraw[starts-with(@name,'apex-metallic-dial-')]").forEach(Element::remove)
-    val dialArtwork = dial.need("PartImage[@name='numeric-dial']")
-    val spectrum =
-        face
-            .need("UserConfigurations/ColorConfiguration[@id='$APEX_METALLIC_ACCENT']/ColorOption[@id='${METALLIC_PREFIX}15']")
-            .attr("colors")
-            .split(' ')
-            .drop(1)
-    val isSpectrum = "$METALLIC_BACKGROUND == ${spectrum.first()}"
-
-    fun layer(name: String, condition: String, alpha: Int): Element {
-        val part = dial.add("PartDraw", "name" to "apex-metallic-dial-$name", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
-        dial.insertBefore(part, dialArtwork)
-        part.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
-        part.add("Transform", "target" to "alpha", "value" to "($condition) ? $alpha : 0")
+    val scene = face.need("Scene")
+    scene.all(".//PartDraw[starts-with(@name,'apex-metallic-dial-')] | Group[@name='apex-metallic-background']").forEach(Element::remove)
+    val metallicDial = scene.add("Group", "name" to "apex-metallic-background", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+    scene.insertBefore(metallicDial, scene.need("Group[@name='fixed-outer-indices']"))
+    val baseDial = scene.need(".//PartImage[@name='numeric-dial-background']")
+    val backgroundOpacity = baseDial.need("Transform[@target='alpha']")
+    backgroundOpacity.set("value" to "$APEX_METALLIC_STYLE ? 0 : ([CONFIGURATION.indexStyle] == \"0\" ? 255 : 0)")
+    val erasedDots = scene.need(".//PartDraw[@name='remove-baked-minute-dots']")
+    val dotOpacity =
+        erasedDots.one("Transform[@target='alpha']") ?: erasedDots
+            .add("Transform", "target" to "alpha")
+            .also { erasedDots.insertBefore(it, erasedDots.firstChild) }
+    dotOpacity.set("value" to "$APEX_METALLIC_STYLE ? 0 : 255")
+    metallicDial.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
+    val mode = metallicDial.add("Condition")
+    val modeExpression = mode.add("Expressions")
+    modeExpression.add("Expression", "name" to "apex_metallic_active").textContent = APEX_METALLIC_STYLE
+    val palette = mode.add("Compare", "expression" to "apex_metallic_active").add("Condition")
+    val colors = palette.add("Expressions")
+    for (option in face.all("UserConfigurations/ColorConfiguration[@id='$APEX_METALLIC_ACCENT']/ColorOption")) {
+        val name = "apex_dial_${option.attr("id")}"
+        val tones = option.attr("colors").split(' ').drop(1)
+        colors.add("Expression", "name" to name).textContent = "$METALLIC_BACKGROUND == ${tones.first()}"
+        val choice = palette.add("Compare", "expression" to name)
+        val part = choice.add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to 512, "height" to 512)
         val ellipse = part.add("Ellipse", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
-        return ellipse.add("Fill", "color" to "#FFFFFFFF")
+        // Keep the entire dark reflection in one paint, including the first frame after ambient.
+        ellipse.add("Fill", "color" to "#FF000000").add(
+            "SweepGradient",
+            "centerX" to 256,
+            "centerY" to 256,
+            "startAngle" to 0,
+            "endAngle" to 360,
+            "colors" to metallicPositions.zip(metallicLight).joinToString(" ") { (position, light) -> metallicStop(tones, position, light) },
+            "positions" to metallicPositions.joinToString(" "),
+        )
     }
+}
 
-    layer("base", "$APEX_METALLIC_STYLE && !($isSpectrum)", 200).set("color" to METALLIC_BACKGROUND)
-    layer("spectrum", "$APEX_METALLIC_STYLE && $isSpectrum", 200).add(
-        "SweepGradient",
-        "centerX" to 256,
-        "centerY" to 256,
-        "startAngle" to 0,
-        "endAngle" to 360,
-        "colors" to (spectrum + spectrum.first()).joinToString(" "),
-        "positions" to "0 .33 .67 1",
-    )
-    layer("reflection", APEX_METALLIC_STYLE, 255).add(
-        "SweepGradient",
-        "centerX" to 256,
-        "centerY" to 256,
-        "startAngle" to 0,
-        "endAngle" to 360,
-        "colors" to "#33000000 #30FFFFFF #44000000 #16FFFFFF #55000000 #29FFFFFF #33000000",
-        "positions" to "0 .12 .29 .44 .59 .82 1",
-    )
+private fun metallicStop(tones: List<String>, position: Double, light: Int): String {
+    val progress = position * tones.size
+    val index = progress.toInt()
+    val fraction = progress - index
+    val from = tones[index % tones.size].takeLast(6).toInt(16)
+    val to = tones[(index + 1) % tones.size].takeLast(6).toInt(16)
+    val rgb =
+        listOf(16, 8, 0).fold(0) { rgb, shift ->
+            val start = (from shr shift) and 255
+            val end = (to shr shift) and 255
+            val channel = ((start + (end - start) * fraction) * light / 255).roundToInt()
+            rgb or (channel shl shift)
+        }
+    return "#FF" + rgb.toString(16).padStart(6, '0').uppercase()
 }

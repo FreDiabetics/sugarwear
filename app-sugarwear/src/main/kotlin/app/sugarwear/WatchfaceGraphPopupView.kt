@@ -98,10 +98,12 @@ internal fun graphPopupGeometry(screenWidthDp: Int, screenHeightDp: Int): GraphP
 private const val WATCHFACE_SIDE = 512f
 private const val GRAPH_START = 91f
 private const val GRAPH_WIDTH = 330f
-private const val APEX_GRAPH_HEIGHT = 97f
+private const val APEX_GRAPH_LEFT = 87f
+private const val APEX_GRAPH_TOP = 79f
+private const val APEX_GRAPH_WIDTH = 338f
+private const val APEX_GRAPH_HEIGHT = 104f
 private const val ORBIT_GRAPH_HEIGHT = 153f
 private const val APEX_INSET_SCALE = 0.91f
-private const val APEX_GRAPH_SCALE = 1.035f
 
 /** Projects the WFF graph panel into the translucent popup window's coordinates. */
 internal fun graphPopupComplicationBounds(target: GraphPopupTarget, width: Float, height: Float): Rect {
@@ -109,14 +111,14 @@ internal fun graphPopupComplicationBounds(target: GraphPopupTarget, width: Float
     val inset = WATCHFACE_SIDE * (1f - scale) / 2f
     val apex = target.profile == WatchfaceGraphProfile.APEX
     val graphHeight = if (apex) APEX_GRAPH_HEIGHT else ORBIT_GRAPH_HEIGHT
-    val panelScale = if (apex) APEX_GRAPH_SCALE else 1f
-    val horizontalOutset = GRAPH_WIDTH * (panelScale - 1f) / 2
-    val verticalOutset = graphHeight * (panelScale - 1f) / 2
+    val left = if (apex) APEX_GRAPH_LEFT else GRAPH_START
+    val top = if (apex) APEX_GRAPH_TOP else GRAPH_START
+    val graphWidth = if (apex) APEX_GRAPH_WIDTH else GRAPH_WIDTH
     return Rect(
-        left = ((GRAPH_START - horizontalOutset) * scale + inset) * (width / WATCHFACE_SIDE),
-        top = ((GRAPH_START - verticalOutset) * scale + inset) * (height / WATCHFACE_SIDE),
-        right = ((GRAPH_START + GRAPH_WIDTH + horizontalOutset) * scale + inset) * (width / WATCHFACE_SIDE),
-        bottom = ((GRAPH_START + graphHeight + verticalOutset) * scale + inset) * (height / WATCHFACE_SIDE),
+        left = (left * scale + inset) * (width / WATCHFACE_SIDE),
+        top = (top * scale + inset) * (height / WATCHFACE_SIDE),
+        right = ((left + graphWidth) * scale + inset) * (width / WATCHFACE_SIDE),
+        bottom = ((top + graphHeight) * scale + inset) * (height / WATCHFACE_SIDE),
     )
 }
 

@@ -32,7 +32,9 @@ internal fun configureApexIndexColors(face: Element) {
 
     val scene = face.need("Scene")
     val decoration = scene.need("Group[@name='inset-dial-decoration']")
-    val large = decoration.all(".//PartImage[@name='numeric-dial' or @name='numeric-dial-background'] | .//Group[@name='hour-lines']")
+    val large =
+        decoration.all(".//PartImage[@name='numeric-dial' or @name='numeric-dial-background'] | .//Group[@name='hour-lines']") +
+            scene.all("Group[@name='inset-dial-background']//PartImage[@name='numeric-dial-background']")
     val largeInk = accentIndexInk(LARGE_COLOR)
     val outerInk = accentIndexInk(OUTER_COLOR)
     val normalAccent = "($APEX_NORMAL_STYLE || $APEX_METALLIC_STYLE) && $ACCENT_ENABLED"

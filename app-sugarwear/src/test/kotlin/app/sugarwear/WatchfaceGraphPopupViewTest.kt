@@ -78,14 +78,14 @@ class WatchfaceGraphPopupViewTest {
         assertEquals(Rect(91f, 91f, 421f, 244f), bounds("orbit?color=FFFFFFFF"))
         val apex = bounds("apex?color=FFFFFFFF")
         assertEquals(256f, apex.center.x, 0.001f)
-        assertEquals(139.5f, apex.center.y, 0.001f)
-        assertEquals(341.55f, apex.width, 0.001f)
-        assertEquals(100.395f, apex.height, 0.001f)
+        assertEquals(131f, apex.center.y, 0.001f)
+        assertEquals(338f, apex.width, 0.001f)
+        assertEquals(104f, apex.height, 0.001f)
         val inset = bounds("apex?color=FFFFFFFF&inset=1")
         assertEquals(256f, inset.center.x, 0.001f)
-        assertEquals(104.305275f, inset.top, 0.001f)
-        assertEquals(310.8105f, inset.width, 0.001f)
-        assertEquals(91.35945f, inset.height, 0.001f)
+        assertEquals(94.93f, inset.top, 0.001f)
+        assertEquals(307.58f, inset.width, 0.001f)
+        assertEquals(94.64f, inset.height, 0.001f)
     }
 
     @Test

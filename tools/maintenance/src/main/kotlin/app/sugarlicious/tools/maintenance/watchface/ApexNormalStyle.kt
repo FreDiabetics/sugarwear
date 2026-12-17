@@ -28,6 +28,8 @@ private const val UNAVAILABLE_COLOR = "#FF9E9E9E"
 internal const val EDITOR_ACCENT = "[REFERENCE.apexEditorAccent]"
 internal const val ACCENT_ENABLED = "$EDITOR_ACCENT != #FF000000"
 internal const val APEX_OUTLINE_THICKNESS = 3
+internal const val APEX_OUTLINE_ALPHA = 90
+internal const val APEX_OUTLINE_DIAMETER_INSET = 6
 internal const val APEX_OUTLINE_TINT =
     "$ACCENT_ENABLED ? $EDITOR_ACCENT : ($APEX_NORMAL_STYLE ? #FFFFFFFF : [CONFIGURATION.materialSubTheme.1])"
 private val accentableColor = Regex("#[0-9A-Fa-f]{8}\\b|\\[(?:CONFIGURATION\\.material(?:Accent|SubTheme)\\.[0-9]+|COMPLICATION\\.RANGED_VALUE_COLORS)\\]")
@@ -196,8 +198,8 @@ private fun alignApexMiddleOutlines(face: Element) {
             arc.set(
                 "centerX" to backingX - origin.attr("x").toDouble(),
                 "centerY" to backingY - origin.attr("y").toDouble(),
-                "width" to diameter - 6,
-                "height" to diameter - 6,
+                "width" to diameter - APEX_OUTLINE_DIAMETER_INSET,
+                "height" to diameter - APEX_OUTLINE_DIAMETER_INSET,
             )
             val stroke = arc.need("Stroke").set("thickness" to APEX_OUTLINE_THICKNESS)
             stroke.need("Transform[@target='color']").set("value" to APEX_OUTLINE_TINT)
@@ -313,7 +315,7 @@ private fun applyOutlineColor(artwork: Element, slotId: String, color: String) {
     val sizes = mapOf("4" to 123, "5" to 123, "6" to 149)
     val size = sizes[slotId] ?: return
     val center = size / 2.0
-    val outline = artwork.add("PartDraw", "name" to "apex-inner-outline", "x" to 0, "y" to 0, "width" to artwork.attr("width"), "height" to artwork.attr("height"), "alpha" to 90)
+    val outline = artwork.add("PartDraw", "name" to "apex-inner-outline", "x" to 0, "y" to 0, "width" to artwork.attr("width"), "height" to artwork.attr("height"), "alpha" to APEX_OUTLINE_ALPHA)
     outline.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
     val arc = outline.add("Arc", "centerX" to center, "centerY" to center, "width" to size - 2, "height" to size - 2, "startAngle" to 0, "endAngle" to 360)
     val stroke = arc.add("Stroke", "color" to WHITE, "thickness" to 2)

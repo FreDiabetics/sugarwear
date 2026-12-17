@@ -1,5 +1,6 @@
 package app.sugarlicious.tools.maintenance.standalone
 
+import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_ALPHA
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_THICKNESS
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_TINT
 import app.sugarlicious.tools.maintenance.watchface.all
@@ -86,9 +87,23 @@ class ApexProgressPresentationTest {
         val image = ImageIO.read(resources.resolve("drawable-nodpi/$asset.png").toFile())
         assertEquals(2 * mask.attr("width").toInt(), image.width)
         assertEquals(2 * mask.attr("height").toInt(), image.height)
-        for (x in listOf(58, image.width - 1 - 58)) {
-            assertEquals(255, image.getRGB(x, 171) ushr 24)
+        for (x in listOf(2, image.width - 3)) {
+            assertEquals(255, image.getRGB(if (x == 2) 84 else image.width - 85, image.height - 20) ushr 24)
             assertEquals(0, image.getRGB(x, image.height - 1) ushr 24)
+        }
+        val pattern = face.need("Scene//Group[@name='background-web']/PartDraw/Ellipse[last()]")
+        val patternRadius = pattern.attr("width").toDouble() / 2
+        val center = pattern.attr("x").toDouble() + patternRadius
+        val firstCenterPixel = (0 until image.height).first { image.getRGB(image.width / 2, it) ushr 24 >= 128 }
+        val visibleTop = mask.attr("y").toDouble() + firstCenterPixel / 2.0
+        val outset = pattern.attr("y").toDouble() - visibleTop
+        val radius = patternRadius + outset
+        assertEquals(7.0, outset)
+        for (x in listOf(80, 190, image.width / 2, image.width - 191, image.width - 81)) {
+            val displayX = mask.attr("x").toDouble() + (x + .5) / 2
+            val expectedY = radius - kotlin.math.sqrt(radius * radius - (displayX - center) * (displayX - center))
+            val firstPixel = (0 until image.height).first { image.getRGB(x, it) ushr 24 >= 128 }
+            assertEquals(expectedY, firstPixel / 2.0 - firstCenterPixel / 2.0, .6)
         }
     }
 
@@ -113,21 +128,32 @@ class ApexProgressPresentationTest {
     }
 
     @Test fun `the graph contour stays above the graph and its dark backing`() {
+        val face = face
         val origin = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='graph-clipped-content']/..")
-        val layers = origin.all("*").map { it.attr("name") }
-        val backing = origin.need("PartImage[@name='graph-panel-backing']")
-        val outline = origin.need("PartImage[@name='graph-panel-outline']")
-        assertEquals(1.035, origin.attr("scaleX").toDouble())
-        assertEquals(origin.attr("scaleX"), origin.attr("scaleY"))
-        assertEquals(256.0, origin.attr("pivotX").toDouble() * 512, .001)
-        assertEquals(139.5, origin.attr("pivotY").toDouble() * 512, .001)
-        assertTrue(layers.indexOf(backing.attr("name")) < layers.indexOf("graph-clipped-content"))
-        assertTrue(layers.indexOf("graph-clipped-content") < layers.indexOf(outline.attr("name")))
+        val backingGroup = face.need("Scene/Group[@name='inset-graph-panel-backing']")
+        val outlineGroup = face.need("Scene/Group[@name='inset-graph-panel-outline']")
+        val backing = backingGroup.need("PartImage[@name='graph-panel-backing']")
+        val outline = outlineGroup.need("PartImage[@name='graph-panel-outline']")
+        assertEquals(256.0, outline.attr("x").toDouble() + outline.attr("width").toDouble() / 2, .001)
+        assertEquals("77", outline.attr("y"))
+        val scene = face.need("Scene").all("*")
+        val graphSlot = origin.need("ancestor::ComplicationSlot")
+        assertTrue(scene.indexOf(face.need("Scene/Group[@name='inset-dial-background']")) < scene.indexOf(backingGroup))
+        assertTrue(scene.indexOf(backingGroup) < scene.indexOf(graphSlot))
+        assertTrue(scene.indexOf(graphSlot) < scene.indexOf(outlineGroup))
+        assertTrue(scene.indexOf(outlineGroup) < scene.indexOf(face.need("Scene/Group[@name='inset-dial-decoration']")))
         assertEquals("#FF000000", backing.attr("tintColor"))
-        assertEquals("77", outline.attr("alpha"))
+        assertEquals(APEX_OUTLINE_ALPHA, outline.attr("alpha").toInt())
         val image = ImageIO.read(resources.resolve("drawable-nodpi/apex_graph_panel_outline.png").toFile())
-        val upperStroke = (0..10).sumOf { image.getRGB(image.width / 2, it) ushr 24 } / 255.0
+        val mask = ImageIO.read(resources.resolve("drawable-nodpi/apex_graph_panel.png").toFile())
+        val x = image.width / 2
+        val firstMask = (0..15).first { mask.getRGB(x, it) ushr 24 >= 128 }
+        val firstStroke = (0..15).first { image.getRGB(x, it) ushr 24 >= 128 }
+        assertEquals(firstMask, firstStroke)
+        val upperStroke = (0..15).sumOf { image.getRGB(x, it) ushr 24 } / 255.0
         assertEquals(6.0, upperStroke, 0.02)
+        val lowerStroke = (image.height - 16 until image.height).sumOf { image.getRGB(x, it) ushr 24 } / 255.0
+        assertEquals(6.0, lowerStroke, 0.02)
     }
 
     @Test fun `the graph tints both out-of-range bands except with Einfarbig Bunt`() {
@@ -141,6 +167,24 @@ class ApexProgressPresentationTest {
             )
         }
         assertTrue(graph.all(".//Group[@name='graph-band-1']/PartImage/Transform").isEmpty())
+    }
+
+    @Test fun `the graph and the bottom complication have the same clearance to the sides`() {
+        val face = face
+        val backings = face.all("Scene//PartDraw[@name='erase-baked-circles']/Ellipse")
+        val lower = backings.last()
+        val lowerRadius = lower.attr("width").toDouble() / 2
+        val lowerX = lower.attr("x").toDouble() + lowerRadius
+        val lowerY = lower.attr("y").toDouble() + lowerRadius
+        val graph = face.need("Scene/ComplicationSlot[@slotId='7']/BoundingBox")
+        val graphBottom = graph.attr("y").toDouble() + graph.attr("height").toDouble()
+        for (side in backings.dropLast(1)) {
+            val radius = side.attr("width").toDouble() / 2
+            val centerX = side.attr("x").toDouble() + radius
+            val top = side.attr("y").toDouble()
+            val toLower = hypot(lowerX - centerX, lowerY - (top + radius)) - lowerRadius - radius
+            assertEquals(toLower, top - graphBottom, .5)
+        }
     }
 
     @Test fun `delta ticks extend evenly from a short center and highlight signed zero`() {
@@ -312,7 +356,7 @@ class ApexProgressPresentationTest {
         val graph = face.need("Scene/ComplicationSlot[@slotId='7']//Compare[@expression='apex_graph_bands']")
         val slices = graph.all("Group/PartImage")
         assertEquals(listOf("#FFFF4137", "#FFFFFFFF", "#FFFEBA18"), slices.map { it.attr("tintColor") })
-        assertEquals(listOf("0", "-97", "-194"), slices.map { it.attr("y") })
+        assertEquals(listOf("0", "-89", "-178"), slices.map { it.attr("y") })
     }
 
     @Test fun `ApeX popup opens with the same range colors as the small graph`() {

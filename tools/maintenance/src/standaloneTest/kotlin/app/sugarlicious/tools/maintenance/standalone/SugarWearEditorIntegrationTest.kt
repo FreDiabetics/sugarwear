@@ -50,12 +50,26 @@ class SugarWearEditorIntegrationTest {
             assertTrue("69" in options)
             assertTrue(settings.all("Flavors/Flavor/Configuration[@id='$id']").all { it.attr("optionId") in options })
         }
-        val reflection = face.need("Scene//PartDraw[@name='apex-metallic-dial-reflection']")
-        assertEquals("([CONFIGURATION.complicationColorStyle] == \"metallic\") ? 255 : 0", reflection.need("Transform[@target='alpha']").attr("value"))
-        val base = face.need("Scene//PartDraw[@name='apex-metallic-dial-base']")
-        assertEquals("[CONFIGURATION.metallicAccent.1]", base.need("Ellipse/Fill").attr("color"))
-        assertEquals("0", reflection.need("Variant[@mode='AMBIENT']").attr("value"))
-        assertEquals("360", reflection.need("Ellipse/Fill/SweepGradient").attr("endAngle"))
+        val scene = face.need("Scene")
+        val background = scene.need("Group[@name='apex-metallic-background']")
+        assertEquals("512", background.attr("width"))
+        assertEquals("512", background.attr("height"))
+        assertTrue(background.all("Transform[@target='scaleX' or @target='scaleY']").isEmpty())
+        val layers = scene.all("*")
+        assertTrue(layers.indexOf(background) < layers.indexOf(scene.need("Group[@name='fixed-outer-indices']")))
+        assertEquals("[CONFIGURATION.complicationColorStyle] == \"metallic\"", background.need("Condition/Expressions/Expression").textContent)
+        assertEquals("0", background.need("Variant[@mode='AMBIENT']").attr("value"))
+        assertTrue(background.all(".//PartDraw[@blendMode]").isEmpty())
+        val gradients = background.all(".//SweepGradient")
+        assertEquals(15, gradients.size)
+        for (gradient in gradients) {
+            assertEquals("360", gradient.attr("endAngle"))
+            assertTrue(
+                gradient.attr("colors").split(' ').all { color ->
+                    color.startsWith("#FF") && color.takeLast(6).chunked(2).all { it.toInt(16) <= 43 }
+                },
+            )
+        }
         val accent = face.need("Scene/PartDraw[@name='apexEditorAccent']/Transform").attr("value")
         assertEquals(
             "[CONFIGURATION.complicationColorStyle] == \"metallic\" ? [CONFIGURATION.metallicAccent.0] : " +
