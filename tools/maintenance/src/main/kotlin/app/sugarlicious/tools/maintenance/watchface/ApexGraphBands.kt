@@ -26,6 +26,7 @@ internal const val GRAPH_USES_PALETTE = "($APEX_REFERENCE_COLORS || ($APEX_AMOLE
 private const val GRAPH_SURFACE = "[REFERENCE.apexGraphSurface]"
 private const val GRAPH_OUT_OF_RANGE = "[REFERENCE.apexGraphRangeInk]"
 private const val BLACK = "#FF000000"
+private const val GRAPH_POPUP_BACKGROUND = "FF252525"
 private const val WHITE = "#FFFFFFFF"
 private const val GRAPH_CORNER_RADIUS = 19.0
 
@@ -233,10 +234,9 @@ private fun configureApexGraphPopup(face: Element, tap: Element, colors: List<Ap
         val palette = layout.add("Condition")
         val expressions = palette.add("Expressions")
 
-        fun target(low: String, high: String, outline: String, background: String = BLACK, texture: String? = null): Element =
+        fun target(low: String, high: String, outline: String): Element =
             launch.copy().apply {
-                val url = "app://sugarwear.watchface-graph/apex?color=FFFFFFFF&low=${low.drop(1)}&high=${high.drop(1)}&outline=${outline.drop(1)}&background=${background.drop(1)}" +
-                    (texture?.let { "&texture=$it" } ?: "")
+                val url = "app://sugarwear.watchface-graph/apex?color=FFFFFFFF&low=${low.drop(1)}&high=${high.drop(1)}&outline=${outline.drop(1)}&background=$GRAPH_POPUP_BACKGROUND"
                 need("Launch").set("target" to if (inset) "$url&inset=1" else url)
             }
 
@@ -244,7 +244,7 @@ private fun configureApexGraphPopup(face: Element, tap: Element, colors: List<Ap
             expressions.add("Expression", "name" to color.id).textContent = color.selection
             val low = if (color.usesCgmRangeColors) RED else color.ink
             val high = if (color.usesCgmRangeColors) YELLOW else color.ink
-            palette.add("Compare", "expression" to color.id).appendChild(target(low, high, color.outline, color.background, color.texture))
+            palette.add("Compare", "expression" to color.id).appendChild(target(low, high, color.outline))
         }
         palette.add("Default").appendChild(target(RED, YELLOW, "#FFFFFFFF"))
     }

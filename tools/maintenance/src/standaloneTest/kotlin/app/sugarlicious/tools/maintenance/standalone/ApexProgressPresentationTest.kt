@@ -476,7 +476,7 @@ class ApexProgressPresentationTest {
         val paths = mapOf("Condition/Default/Condition" to "", "Condition/Compare[@expression='apex_graph_popup_inset']/Condition" to "&inset=1")
         for ((path, suffix) in paths) {
             val palette = tap.need(path)
-            assertEquals("$url&low=FFFF4137&high=FFFEBA18&outline=FFFFFFFF&background=FF000000$suffix", palette.need("Default/PartDraw/Launch").attr("target"))
+            assertEquals("$url&low=FFFF4137&high=FFFEBA18&outline=FFFFFFFF&background=FF252525$suffix", palette.need("Default/PartDraw/Launch").attr("target"))
             val targets = palette.all("Compare").associate { it.attr("expression") to it.need("PartDraw/Launch").attr("target") }
             val themed = targets.filterKeys { !it.endsWith("_individual") }
             assertEquals(67, themed.size)
@@ -492,7 +492,8 @@ class ApexProgressPresentationTest {
                 } else {
                     assertEquals(values["low"], values["high"], name)
                 }
-                assertEquals(name.startsWith("graph_metallic_ultra_analog_metallic_"), "texture" in values, name)
+                assertEquals("FF252525", values["background"], name)
+                assertTrue("texture" !in values, name)
                 assertEquals(suffix.isNotEmpty(), "inset" in values, name)
             }
         }
