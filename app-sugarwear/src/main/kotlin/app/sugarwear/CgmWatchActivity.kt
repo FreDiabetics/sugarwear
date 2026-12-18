@@ -765,11 +765,9 @@ class CgmWatchActivity : ComponentActivity() {
         now: Long,
         warningText: String?,
         palette: CgmAppearancePalette,
-        signalLossFill: Int? = null,
     ): LinearLayout {
-        val signalLossInk = signalLossFill?.let(::overviewGlucoseInkColor)
-        val titleColor = signalLossInk ?: palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY)
-        val detailColor = signalLossInk ?: palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY)
+        val titleColor = CgmAppearanceRole.MENU_TEXT_PRIMARY.defaultArgb
+        val detailColor = CgmAppearanceRole.MENU_TEXT_SECONDARY.defaultArgb
         val tile =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -783,7 +781,7 @@ class CgmWatchActivity : ComponentActivity() {
                 )
                 background =
                     rounded(
-                        signalLossFill ?: palette.argb(CgmAppearanceRole.MENU_SURFACE),
+                        CgmAppearanceRole.MENU_SURFACE.defaultArgb,
                         palette.argb(CgmAppearanceRole.MENU_BORDER),
                         WearGlucoseCardStyle.CARD_RADIUS_DP,
                     )
@@ -823,7 +821,7 @@ class CgmWatchActivity : ComponentActivity() {
             }
             isSignalLoss -> {
                 iconRes = R.drawable.ic_status_signal_loss
-                iconTint = signalLossInk
+                iconTint = null
                 titleText = "Signalverlust"
                 subtitleText = "Bleiben Sie in Reichweite des Sensors"
             }
@@ -976,7 +974,7 @@ class CgmWatchActivity : ComponentActivity() {
         palette: CgmAppearancePalette,
     ): LinearLayout {
         fun warmupLabel(text: String, sizeSp: Float, role: CgmAppearanceRole, bold: Boolean): TextView =
-            label(text, sizeSp, palette.argb(role), bold).apply {
+            label(text, sizeSp, role.defaultArgb, bold).apply {
                 includeFontPadding = false
                 setPadding(0, 0, 0, 0)
             }
@@ -995,7 +993,7 @@ class CgmWatchActivity : ComponentActivity() {
                 )
                 background =
                     rounded(
-                        palette.argb(CgmAppearanceRole.MENU_SURFACE),
+                        CgmAppearanceRole.MENU_SURFACE.defaultArgb,
                         palette.argb(CgmAppearanceRole.MENU_BORDER),
                         WearGlucoseCardStyle.CARD_RADIUS_DP,
                     )
@@ -1085,7 +1083,6 @@ class CgmWatchActivity : ComponentActivity() {
                     snapshot.bluetoothPermission,
                     snapshot.lastValidReading,
                 )
-            val signalLossFill = if (display.mode == CgmOverviewMode.SIGNAL_LOSS) signalLossFill(snapshot, now, palette) else null
             val replacement =
                 when {
                     unlinkFailed ->
@@ -1119,7 +1116,7 @@ class CgmWatchActivity : ComponentActivity() {
                         }
                     warmup != CgmWarmupPresentation.NotWarmingUp &&
                         display.mode in setOf(CgmOverviewMode.LIVE, CgmOverviewMode.CONNECTING, CgmOverviewMode.SIGNAL_LOSS) -> warmupTile(warmup, palette)
-                    display.mode != CgmOverviewMode.LIVE || overviewState.failed -> sensorStatusTile(snapshot, display, now, warning, palette, signalLossFill)
+                    display.mode != CgmOverviewMode.LIVE || overviewState.failed -> sensorStatusTile(snapshot, display, now, warning, palette)
                     else -> null
                 }
             val statusKey = replacement?.let { "${display.mode}:${display.phase}:$unlinkFailed:$stopRequested" }
@@ -1143,11 +1140,6 @@ class CgmWatchActivity : ComponentActivity() {
             }
         }
         if (revealPairing || revealOverviewStatus) scrollView.post { scrollView.scrollTo(0, 0) }
-    }
-
-    private fun signalLossFill(snapshot: CgmOverviewSnapshot, now: Long, palette: CgmAppearancePalette): Int? {
-        val settings = snapshot.alarmSettings?.let { it.forProfile(it.activeProfile(now).profile) }
-        return overviewGlucoseRangeFill(latestOverviewGlucoseReading(snapshot, now), settings, palette)
     }
 
     private fun confirmOverviewAlarm(alarm: SugarWearAlarmInstance) {

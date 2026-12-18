@@ -137,8 +137,6 @@ class CgmCollectorTileService : TileService() {
         val warmup = CgmWarmupPolicy.evaluate(persistedState, reading, now)
         val warmingUp = warmup != CgmWarmupPresentation.NotWarmingUp
         val warning = cgmWearTileWarning(this, persistedState, pillState, latestReading != null, includeGlucoseAlarms = false, warmingUp = warmingUp)
-        val signalLossFill =
-            if (warning == cgmAlarmTitle(SugarWearAlarmType.SIGNAL_LOSS)) overviewGlucoseRangeFill(latestReading, alarmSettings, appPalette) else null
         val showStatusCard = warning != null || warmingUp
         val device = requestParams.deviceConfiguration
         val square = cgmSquareTileSpec(device.screenWidthDp, device.screenHeightDp)
@@ -162,7 +160,7 @@ class CgmCollectorTileService : TileService() {
                                 setBackground(
                                     Background
                                         .Builder()
-                                        .setColor(argb(signalLossFill ?: palette.argb(CgmAppearanceRole.MENU_SURFACE)))
+                                        .setColor(argb(CgmAppearanceRole.MENU_SURFACE.defaultArgb))
                                         .setCorner(Corner.Builder().setRadius(dp(square.cornerRadiusDp)).build())
                                         .build(),
                                 )
@@ -191,10 +189,9 @@ class CgmCollectorTileService : TileService() {
                             warning,
                             square.sideDp - 2f * square.innerPaddingDp,
                             calibrationFailure = warning.startsWith(getString(R.string.fingerstick_calibration_failure)),
-                            foregroundColor = signalLossFill?.let(::overviewGlucoseInkColor),
                         )
                     } else if (warmingUp) {
-                        warmupContent(warmup, palette, square.sideDp - 2f * square.innerPaddingDp)
+                        warmupContent(warmup, square.sideDp - 2f * square.innerPaddingDp)
                     } else {
                         glucoseCircle(requestParams.scope, presentation, circleSide, density)
                     },
@@ -251,13 +248,12 @@ class CgmCollectorTileService : TileService() {
                         ).build(),
                 ).addContent(content)
                 .build()
-        val token = listOf(presentation, warning, signalLossFill, warmup, logoColor, circleSide, density, CgmAppearanceRole.entries.map { palette.argb(it) }, resources.configuration.fontScale, resources.configuration.densityDpi).hashCode()
+        val token = listOf(presentation, warning, warmup, logoColor, circleSide, density, CgmAppearanceRole.entries.map { palette.argb(it) }, resources.configuration.fontScale, resources.configuration.densityDpi).hashCode()
         return RenderedTile(root, "$RESOURCES_VERSION-$token")
     }
 
     private fun warmupContent(
         warmup: CgmWarmupPresentation,
-        palette: CgmAppearancePalette,
         widthDp: Float,
     ): Column {
         fun label(value: String, sizeSp: Float, color: Int, emphasized: Boolean): Text =
@@ -282,10 +278,10 @@ class CgmCollectorTileService : TileService() {
             .apply {
                 if (warmup is CgmWarmupPresentation.CountingDown) {
                     addContent(label(warmup.remainingMinutes.toString(), CgmWarmupTokens.COUNTDOWN_TEXT_SP, getColor(R.color.sugarwear_system_accent), true))
-                    addContent(label(getString(R.string.cgm_warmup_minutes), CgmWarmupTokens.DESCRIPTION_TEXT_SP, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY), false))
+                    addContent(label(getString(R.string.cgm_warmup_minutes), CgmWarmupTokens.DESCRIPTION_TEXT_SP, CgmAppearanceRole.MENU_TEXT_SECONDARY.defaultArgb, false))
                     addContent(Spacer.Builder().setHeight(dp(CgmWarmupTokens.TEXT_SPACING_DP.toFloat())).build())
                 }
-                addContent(label(getString(R.string.cgm_warmup_title), CgmWarmupTokens.TITLE_TEXT_SP, palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true))
+                addContent(label(getString(R.string.cgm_warmup_title), CgmWarmupTokens.TITLE_TEXT_SP, CgmAppearanceRole.MENU_TEXT_PRIMARY.defaultArgb, true))
             }.build()
     }
 

@@ -138,17 +138,6 @@ private fun overviewGlucoseRangeAlarm(value: Double?, settings: SugarWearAlarmSe
     }
 }
 
-internal fun overviewGlucoseRangeFill(
-    reading: CgmReading?,
-    settings: SugarWearAlarmSettings?,
-    palette: CgmAppearancePalette,
-): Int? =
-    when (overviewGlucoseRangeAlarm(reading?.takeIf { it.status == CgmReadingStatus.VALID && !it.displayOnly }?.glucoseMgDl, settings)) {
-        SugarWearAlarmType.LOW -> palette.argb(CgmAppearanceRole.GLUCOSE_LOW)
-        SugarWearAlarmType.HIGH -> palette.argb(CgmAppearanceRole.GLUCOSE_HIGH)
-        else -> null
-    }
-
 internal fun overviewGlucoseCircleData(
     reading: CgmReading?,
     thresholds: CgmThresholds,

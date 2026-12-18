@@ -691,7 +691,7 @@ class CgmWatchActivityLayoutTest {
 
     @Test
     @Config(shadows = [PausedOverviewCredentialShadow::class])
-    fun `signal loss card retains the last valid high range background`() {
+    fun `signal loss card uses solid grey even when the last value was high`() {
         val context =
             androidx.test.core.app.ApplicationProvider
                 .getApplicationContext<android.content.Context>()
@@ -725,7 +725,7 @@ class CgmWatchActivityLayoutTest {
         val root = activity.window.decorView
         val card = root.findViewWithTag<View>("overview-status-card")
         val background = card.background as android.graphics.drawable.GradientDrawable
-        assertEquals(CgmAppearanceStore(context).load().argb(CgmAppearanceRole.GLUCOSE_HIGH), background.color?.defaultColor)
+        assertEquals(CgmAppearanceRole.MENU_SURFACE.defaultArgb, background.color?.defaultColor)
         awaitCondition(activity) { root.findViewWithTag<View>("alarm-acknowledge") != null }
         root.findViewWithTag<View>("alarm-acknowledge").performClick()
         awaitCondition(activity) { root.findViewWithTag<View>("overview-alarm-drawer") == null }
