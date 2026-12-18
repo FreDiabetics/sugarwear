@@ -7,20 +7,17 @@ internal const val APEX_MINUTE_DOT_TINT = "#FF404040"
 private const val INDEX_SELECTION = "[CONFIGURATION.$APEX_INDEX_AREAS]"
 private const val LARGE_COLOR = "[CONFIGURATION.indexInk.2]"
 private const val OUTER_COLOR = "[CONFIGURATION.indexInk.1]"
-private const val CUSTOM_LARGE = "$APEX_METALLIC_STYLE && ($INDEX_SELECTION == \"large\" || $INDEX_SELECTION == \"both\")"
-private const val CUSTOM_OUTER = "$APEX_METALLIC_STYLE && ($INDEX_SELECTION == \"outer\" || $INDEX_SELECTION == \"both\")"
+private const val CUSTOM_LARGE = "($APEX_AMOLED_STYLE || $APEX_METALLIC_STYLE) && ($INDEX_SELECTION == \"large\" || $INDEX_SELECTION == \"both\")"
+private const val CUSTOM_OUTER = "($APEX_AMOLED_STYLE || $APEX_METALLIC_STYLE) && ($INDEX_SELECTION == \"outer\" || $INDEX_SELECTION == \"both\")"
 
 private fun accentIndexInk(color: String) = "($ACCENT_ENABLED && $color != #FFFFFFFF ? $EDITOR_ACCENT : $color)"
 
 internal fun configureApexIndexColors(face: Element) {
     val settings = face.need("UserConfigurations")
     val palette = settings.need("ColorConfiguration[@id='indexInk']")
+    val original = settings.need("ColorConfiguration[@id='materialAccent']")
     for (option in palette.all("ColorOption")) {
-        val colors = option.attr("colors").split(' ').toMutableList()
-        val strong = colors[2]
-        val lighter = lighterApexIndexInk(strong.substring(3).toInt(16))
-        colors[1] = strong.take(3) + lighter.toString(16).padStart(6, '0').uppercase()
-        option.set("colors" to colors.joinToString(" "))
+        original.one("ColorOption[@id='${option.attr("id")}']")?.let { option.set("colors" to it.attr("colors")) }
     }
     if (settings.one("ListConfiguration[@id='$APEX_INDEX_AREAS']") == null) {
         val areas = settings.add("ListConfiguration", "id" to APEX_INDEX_AREAS, "displayName" to "apex_index_areas", "defaultValue" to "both")
@@ -47,7 +44,7 @@ internal fun configureApexIndexColors(face: Element) {
     }
 
     val dots = decoration.need(".//Group[@name='minute-dots']")
-    val blackAccent = "[CONFIGURATION.$APEX_SOLID_ACCENT.0] == #FFE1ECE9 ? #FFE1ECE9 : [CONFIGURATION.$APEX_SOLID_ACCENT.2]"
+    val blackAccent = "[CONFIGURATION.$APEX_BLACK_ACCENT.2]"
     val amoledAccent = "$APEX_AMOLED_SAGE ? #FFE1ECE9 : $APEX_MINUTE_DOT_TINT"
     val minuteInk = "$APEX_BLACK_STYLE ? ($blackAccent) : ($APEX_REFERENCE_COLORS ? $APEX_REFERENCE_INDEX : ($amoledAccent))"
     dots.setApexIndexTint("tintColor", APEX_MINUTE_DOT_TINT, minuteInk)

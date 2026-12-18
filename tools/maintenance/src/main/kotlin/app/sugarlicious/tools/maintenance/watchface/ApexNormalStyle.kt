@@ -69,11 +69,9 @@ internal fun configureApexNormalStyle(face: Element) {
     val amoled = choice.need("ListOption[@id='custom']")
     choice.insertBefore(black, choice.firstChild)
     choice.appendChild(amoled)
-    val modeToggles = mapOf("individualComplicationColors" to "apex_individual_complication_colors", "amoledSage" to "apex_amoled_sage")
-    for ((id, label) in modeToggles) {
-        val toggle = settings.one("BooleanConfiguration[@id='$id']") ?: settings.add("BooleanConfiguration", "id" to id, "defaultValue" to "FALSE")
-        toggle.set("displayName" to label)
-    }
+    val individualColors = settings.one("BooleanConfiguration[@id='individualComplicationColors']")
+        ?: settings.add("BooleanConfiguration", "id" to "individualComplicationColors", "defaultValue" to "FALSE")
+    individualColors.set("displayName" to "apex_individual_complication_colors")
     settings.insertBefore(choice, settings.one("ColorConfiguration"))
     if (scene.one(".//Expression[@name='$APEX_PALETTE_EXPRESSION']") == null) {
         applyApexPalettes(face, hideStatusTitles = true)

@@ -1,6 +1,7 @@
 package app.sugarlicious.tools.maintenance.standalone
 
 import app.sugarlicious.tools.maintenance.watchface.ACCENT_ENABLED
+import app.sugarlicious.tools.maintenance.watchface.APEX_AMOLED_SAGE
 import app.sugarlicious.tools.maintenance.watchface.APEX_INDIVIDUAL_COLORS
 import app.sugarlicious.tools.maintenance.watchface.APEX_LIGHT_MIDDLE_PROGRESS
 import app.sugarlicious.tools.maintenance.watchface.APEX_MIDDLE_WHITE_TEXT
@@ -356,7 +357,7 @@ class ApexProgressPresentationTest {
             assertTrue(
                 normal.all(".//*[@color or @tintColor or @value]").none { node ->
                     listOf("materialAccent", "materialSubTheme", "indexInk").any { id ->
-                        listOf("color", "tintColor", "value").any { node.attr(it).contains("[CONFIGURATION.$id") }
+                        listOf("color", "tintColor", "value").any { node.attr(it).replace(APEX_AMOLED_SAGE, "").contains("[CONFIGURATION.$id") }
                     }
                 },
             )

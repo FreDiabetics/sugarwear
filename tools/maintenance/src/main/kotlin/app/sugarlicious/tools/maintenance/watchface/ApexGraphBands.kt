@@ -164,40 +164,38 @@ private data class ApexGraphColor(
 
 private fun apexGraphPalette(face: Element): List<ApexGraphColor> {
     val samples = apexRenderedColors()
-    return listOf(APEX_SOLID_ACCENT, APEX_METALLIC_ACCENT).flatMap { id ->
-        face.all("UserConfigurations/ColorConfiguration[@id='$id']/ColorOption").flatMap { option ->
+    val modes = mapOf(
+        APEX_SOLID_ACCENT to ("normal" to APEX_NORMAL_STYLE),
+        APEX_BLACK_ACCENT to ("black" to APEX_BLACK_STYLE),
+        APEX_METALLIC_ACCENT to ("metallic" to APEX_METALLIC_STYLE),
+    )
+    return modes.flatMap { (id, modeConfig) ->
+        val (mode, style) = modeConfig
+        face.all("UserConfigurations/ColorConfiguration[@id='$id']/ColorOption").map { option ->
             val name = option.attr("id")
             val colors = option.attr("colors").split(' ')
             val sage = name == "apex_salbei"
-            val modes = when {
-                id == APEX_METALLIC_ACCENT -> listOf("metallic" to APEX_METALLIC_STYLE)
-                sage -> listOf("black" to APEX_BLACK_STYLE, "normal" to APEX_NORMAL_STYLE)
-                "_solid_black_" in name -> listOf("black" to APEX_BLACK_STYLE)
-                else -> listOf("normal" to APEX_NORMAL_STYLE)
+            val texture = if (mode == "metallic" && !sage) name.substringAfterLast('_') else null
+            val background = when (mode) {
+                "normal" -> colors[2]
+                "metallic" -> samples[name]?.get(3) ?: BLACK
+                else -> BLACK
             }
-            modes.map { (mode, style) ->
-                val texture = if (mode == "metallic" && !sage) name.substringAfterLast('_') else null
-                val background = when (mode) {
-                    "normal" -> colors[2]
-                    "metallic" -> samples[name]?.get(3) ?: BLACK
-                    else -> BLACK
-                }
-                val accent = if (mode == "normal") colors[1] else if (sage && mode == "black") colors[0] else colors[2]
-                val swatch = if (mode == "normal") samples[name]?.first() ?: colors[0] else colors[0]
-                val graphInk = when (swatch) {
-                    "#FFFAFAFA", "#FFFFFFFF" -> "#FFB0B0B0"
-                    else -> swatch
-                }
-                val selection = "$style && [CONFIGURATION.$id.0] == ${colors[0]} && [CONFIGURATION.$id.1] == ${colors[1]} && [CONFIGURATION.$id.3] == ${colors[3]}"
-                ApexGraphColor(
-                    "graph_${mode}_$name",
-                    selection,
-                    background,
-                    readableApexInk(graphInk, background, 4.5),
-                    readableApexInk(accent, background, 3.0),
-                    texture,
-                )
+            val accent = if (mode == "normal") colors[1] else if (sage && mode == "black") colors[0] else colors[2]
+            val swatch = if (mode == "normal") samples[name]?.first() ?: colors[0] else colors[0]
+            val graphInk = when (swatch) {
+                "#FFFAFAFA", "#FFFFFFFF" -> "#FFB0B0B0"
+                else -> swatch
             }
+            val selection = "$style && [CONFIGURATION.$id.0] == ${colors[0]} && [CONFIGURATION.$id.1] == ${colors[1]} && [CONFIGURATION.$id.3] == ${colors[3]}"
+            ApexGraphColor(
+                "graph_${mode}_$name",
+                selection,
+                background,
+                readableApexInk(graphInk, background, 4.5),
+                readableApexInk(accent, background, 3.0),
+                texture,
+            )
         }
     } + ApexGraphColor(
         "graph_amoled_sage",

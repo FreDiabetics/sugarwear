@@ -52,6 +52,7 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
     val metallicPreview = metallicTexture?.let { image(it.attr("resource")) }
         ?: renderMetallicPreview(face.need("Scene//PartDraw[@name='apex_dial_$metallicChoice']/Ellipse/Fill/SweepGradient"))
     val solidAccent = defaultPreviewInk(configs, APEX_SOLID_ACCENT)
+    val blackAccent = defaultPreviewInk(configs, APEX_BLACK_ACCENT)
     val metallicAccent = defaultPreviewInk(configs, APEX_METALLIC_ACCENT)
     for (config in configs.all("ListConfiguration")) {
         val setting = config.attr("id")
@@ -82,7 +83,8 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
             val mode = if (setting == APEX_COLOR_STYLE) id else "custom"
             val modeAccent =
                 when (mode) {
-                    "black", "normal" -> solidAccent
+                    "black" -> blackAccent
+                    "normal" -> solidAccent
                     "metallic" -> metallicAccent
                     else -> null
                 }

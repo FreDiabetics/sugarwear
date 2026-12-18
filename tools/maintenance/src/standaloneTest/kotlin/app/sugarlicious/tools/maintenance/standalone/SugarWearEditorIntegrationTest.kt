@@ -25,6 +25,11 @@ class SugarWearEditorIntegrationTest {
         val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
         val settings = face.need("UserConfigurations")
         val (metallic, solid) = originals.entries.partition { "_metallic_" in it.key }
+        val (black, normal) = solid.partition { "_solid_black_" in it.key }
+        assertEquals(15, metallic.size)
+        assertEquals(24, black.size)
+        assertEquals(24, normal.size)
+        val combinations = source.filter { ' ' in it.substringAfter(',') }.map { it.substringBefore(',') }.toSet()
         val metallicColors = metallic.associate { it.toPair() } + ("apex_salbei" to "#FF729789")
         val rendered =
             Files.readAllLines(watchfaces.parent.resolve("tools/watchface-assets/ultra_analog_rendered_colors.csv")).drop(1)
@@ -32,7 +37,8 @@ class SugarWearEditorIntegrationTest {
         assertEquals(originals.keys, rendered.keys)
         val expected =
             mapOf(
-                "solidAccent" to solid.associate { it.toPair() } + ("apex_salbei" to "#FFE1ECE9"),
+                "solidAccent" to normal.associate { it.toPair() } + ("apex_salbei" to "#FFE1ECE9"),
+                "blackAccent" to black.associate { it.toPair() } + ("apex_salbei" to "#FFE1ECE9"),
                 "metallicAccent" to metallicColors,
             )
         for ((id, choices) in expected) {
@@ -57,14 +63,19 @@ class SugarWearEditorIntegrationTest {
                     it.attr("id") to colors.first()
                 }
             assertEquals(choices, options)
+            assertEquals(choices.keys.sortedBy { it in combinations }, options.keys.toList(), id)
             assertTrue(config.attr("defaultValue") in options)
         }
-        assertEquals("FALSE", settings.need("BooleanConfiguration[@id='amoledSage']").attr("defaultValue"))
+        assertTrue(settings.all("*[@id='amoledSage']").isEmpty())
+        assertEquals("#FFE1ECE9", settings.need("ColorConfiguration[@id='materialAccent']/ColorOption[@id='apex_salbei']").attr("colors").substringBefore(' '))
+        assertEquals(20, settings.all("*[@id]").size)
         assertTrue(settings.all("ColorConfiguration[@id='normalAccent']").isEmpty())
         for (id in listOf("materialAccent", "materialSubTheme", "indexInk")) {
-            val options = settings.all("ColorConfiguration[@id='$id']/ColorOption").map { it.attr("id") }
-            assertEquals(78, options.size)
+            val colors = settings.all("ColorConfiguration[@id='$id']/ColorOption")
+            val options = colors.map { it.attr("id") }
+            assertEquals(if (id == "materialAccent") 79 else 78, options.size)
             assertTrue("69" in options)
+            assertEquals(listOf("999", "89"), options.take(2), id)
             assertTrue(settings.all("Flavors/Flavor/Configuration[@id='$id']").all { it.attr("optionId") in options })
         }
         val scene = face.need("Scene")
@@ -91,7 +102,7 @@ class SugarWearEditorIntegrationTest {
             )
         }
         val accent = face.need("Scene/PartDraw[@name='apexEditorAccent']/Transform").attr("value")
-        for (binding in listOf("individualComplicationColors", "metallicAccent.2", "solidAccent.1", "solidAccent.2", "[CONFIGURATION.amoledSage] == \"TRUE\"")) {
+        for (binding in listOf("individualComplicationColors", "metallicAccent.2", "solidAccent.1", "blackAccent.2", "[CONFIGURATION.materialAccent.0] == #FFE1ECE9")) {
             assertTrue(binding in accent, binding)
         }
     }
@@ -105,12 +116,12 @@ class SugarWearEditorIntegrationTest {
                 "secondStyle",
                 "complicationColorStyle",
                 "solidAccent",
+                "blackAccent",
                 "metallicAccent",
-                "individualComplicationColors",
-                "amoledSage",
-                "materialAccent",
-                "materialSubTheme",
                 "indexInk",
+                "materialSubTheme",
+                "materialAccent",
+                "individualComplicationColors",
                 "indexColorAreas",
                 "indexStyle",
                 "outerIndexRing",

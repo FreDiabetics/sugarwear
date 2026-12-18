@@ -220,7 +220,7 @@ class OrbitPresentationTest {
             if (module == "apex") {
                 val accent = document.need("Scene/PartDraw[@name='apexEditorHandAccent']/Transform").attr("value")
                 assertTrue(accent.endsWith(": #FFFF5F0D)"))
-                assertTrue("? #FFFAFAFA :" in accent && "[CONFIGURATION.amoledSage]" in accent)
+                assertTrue("? #FFFAFAFA :" in accent && "[CONFIGURATION.materialAccent.0] == #FFE1ECE9" in accent)
             } else {
                 assertEquals(palette, settings.all("ColorConfiguration[@id='normalAccent']/ColorOption").map { it.attr("colors") })
             }
