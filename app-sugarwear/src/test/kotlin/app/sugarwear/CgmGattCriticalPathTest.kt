@@ -76,8 +76,13 @@ class CgmGattCriticalPathTest {
             failNewestGatt()
             advertise(SystemClock.elapsedRealtimeNanos())
             failNewestGatt()
+            val attemptsBeforeFreshScan = shadowOf(device).bluetoothGatts.size
             advanceTimeBy(1_500L)
             runCurrent()
+            advertise(SystemClock.elapsedRealtimeNanos() - 1L)
+            assertEquals(attemptsBeforeFreshScan, shadowOf(device).bluetoothGatts.size)
+            advertise(SystemClock.elapsedRealtimeNanos())
+            assertEquals(attemptsBeforeFreshScan + 1, shadowOf(device).bluetoothGatts.size)
             failNewestGatt()
             advanceTimeBy(1_500L)
             runCurrent()

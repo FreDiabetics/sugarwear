@@ -696,6 +696,7 @@ internal class CgmHardwareCollector(
             }
 
             val bondStateBeforeAttempt = currentBondState(sensor.deviceAddress)
+            val connectedFromScan = sensorFoundPending
             sharedKey = usableCgmSharedKey(sharedKey, bondStateBeforeAttempt)
             val startedWithoutSharedKey = sharedKey == null
             var lastProtocolState = CgmProtocolState.IDLE
@@ -850,7 +851,19 @@ internal class CgmHardwareCollector(
                     gatt133Retries += 1
                     discoveryRequired = false
                     onState(CgmProtocolState.RECOVERING)
-                    delay(GATT_133_STACK_SETTLE_DELAY_MS)
+                    if (connectedFromScan && sameWindowDeadlineElapsedMs != null && scanner is SensorScanner &&
+                        initialSensor.deviceAddress?.equals(sensor.deviceAddress, ignoreCase = true) == true
+                    ) {
+                        val outcome = probeCgmGatt133SameWindow(sameWindowDeadlineElapsedMs, SystemClock::elapsedRealtime) { timeoutMs ->
+                            onState(CgmProtocolState.SCANNING)
+                            scanner.findFreshKnownSensor(sensor, timeoutMs) != null
+                        }
+                        scanner.flushTelemetry()
+                        if (outcome != CgmGatt133ExtraOutcome.STARTED) throw error
+                        sensorFoundPending = true
+                    } else {
+                        delay(GATT_133_STACK_SETTLE_DELAY_MS)
+                    }
                 } else if (allowFallbackScan &&
                     shouldUseFallbackDiscovery(reconnectStrategy, sensor.deviceAddress, fallbackUsed, error.recoverable)
                 ) {
