@@ -875,6 +875,7 @@ abstract class TherapyComplicationService(
                         showThresholdLabels = !apexBands && inRangeCanvas == null,
                         rangeInk = rangeInk,
                         drawSamples = drawSamples,
+                        alwaysShowThresholdGuides = packageName == "app.sugarwear",
                     )
                 } finally {
                     target.restoreToCount(saved)

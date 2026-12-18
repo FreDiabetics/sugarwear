@@ -316,6 +316,35 @@ class WatchfaceCgmGraphRendererTest {
     }
 
     @Test
+    fun `ApeX and Orbit keep threshold lines as samples move out of the rolling window`() {
+        val samples = listOf(GlucoseSample(64.0, now - 60 * minute), GlucoseSample(120.0, now - 5 * minute), GlucoseSample(210.0, now))
+        val later = now + 91 * minute
+        for (layer in listOf(WatchfaceGraphLayer.ALL, WatchfaceGraphLayer.BELOW_RANGE, WatchfaceGraphLayer.ABOVE_RANGE)) {
+            fun graph(history: List<GlucoseSample>, timestamp: Long): Bitmap {
+                val bitmap = Bitmap.createBitmap(660, 330, Bitmap.Config.ARGB_8888)
+                WatchfaceCgmGraphRenderer.render(
+                    Canvas(bitmap),
+                    bitmap.width,
+                    bitmap.height,
+                    history,
+                    GraphTimeWindow.live(timestamp, 90 * minute),
+                    CgmThresholds(),
+                    semicircle = true,
+                    layer = layer,
+                    dynamicScale = true,
+                    alwaysShowThresholdGuides = true,
+                )
+                return bitmap
+            }
+
+            val empty = graph(emptyList(), later)
+            assertFalse(graph(samples, now).sameAs(graph(samples, now + 5 * minute)))
+            assertTrue(graph(samples, later).sameAs(empty))
+            assertTrue((0 until empty.height).any { Color.alpha(empty.getPixel(empty.width / 2, it)) > 0 })
+        }
+    }
+
+    @Test
     fun `sensor change is not joined even if timestamps are adjacent`() {
         val bitmap = render(listOf(GlucoseSample(120.0, now - 5 * minute, sensorId = "old"), GlucoseSample(120.0, now, sensorId = "new")))
         assertTrue((99..119).all { Color.alpha(bitmap.getPixel(379, it)) < 128 })

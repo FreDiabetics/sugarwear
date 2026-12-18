@@ -82,6 +82,7 @@ object WatchfaceCgmGraphRenderer {
         inRangeCanvas: Canvas? = null,
         rangeInk: WatchfaceGraphRangeInk? = null,
         drawSamples: Boolean = true,
+        alwaysShowThresholdGuides: Boolean = false,
     ) {
         // Native faces composite the monochrome base with a separate, tintable in-range image.
         require(inRangeCanvas == null || (layer == WatchfaceGraphLayer.ALL && semicircle && !showTimeAxis))
@@ -97,7 +98,8 @@ object WatchfaceCgmGraphRenderer {
                 }.sortedBy(GlucoseSample::measuredAtEpochMs)
                 .distinctBy { listOf(it.sensorId, it.sessionId, it.source, it.measuredAtEpochMs) }
         val drawMaximum = showMaximum && !dynamicScale && !semicircle && layer != WatchfaceGraphLayer.IN_RANGE
-        if (samples.isEmpty() && !drawMaximum) return
+        val drawGuides = targetLines && layer != WatchfaceGraphLayer.IN_RANGE && (alwaysShowThresholdGuides || samples.isNotEmpty())
+        if (samples.isEmpty() && !drawMaximum && !drawGuides) return
 
         // The base and tinted layers share bounds from every visible sample before color filtering.
         val yScale =
@@ -269,8 +271,7 @@ object WatchfaceCgmGraphRenderer {
                     canvas.drawText(tick.label, tickX, baseline, axisPaint)
                 }
         }
-        if (samples.isEmpty()) return
-        if (targetLines && layer != WatchfaceGraphLayer.IN_RANGE) {
+        if (drawGuides) {
             // Leave room beyond the outer edge of the newest sample's ring.
             val guideInset = if (semicircle) inset - 5.4f * unit else 0f
             val guideEnd = width - guideInset
@@ -308,7 +309,7 @@ object WatchfaceCgmGraphRenderer {
                 }
             }
         }
-        if (!drawSamples) return
+        if (!drawSamples || samples.isEmpty()) return
         val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
 
         fun pointColor(value: Double): Int {
