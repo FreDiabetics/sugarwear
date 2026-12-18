@@ -64,11 +64,10 @@ internal fun configureApexNormalStyle(face: Element) {
     val amoled = choice.need("ListOption[@id='custom']")
     choice.insertBefore(black, choice.firstChild)
     choice.appendChild(amoled)
-    if (settings.one("BooleanConfiguration[@id='individualComplicationColors']") == null) {
-        settings.add("BooleanConfiguration", "id" to "individualComplicationColors", "displayName" to "apex_individual_accent", "defaultValue" to "FALSE")
-    }
-    if (settings.one("BooleanConfiguration[@id='amoledSage']") == null) {
-        settings.add("BooleanConfiguration", "id" to "amoledSage", "displayName" to "apex_salbei", "defaultValue" to "FALSE")
+    val modeToggles = mapOf("individualComplicationColors" to "apex_individual_complication_colors", "amoledSage" to "apex_amoled_sage")
+    for ((id, label) in modeToggles) {
+        val toggle = settings.one("BooleanConfiguration[@id='$id']") ?: settings.add("BooleanConfiguration", "id" to id, "defaultValue" to "FALSE")
+        toggle.set("displayName" to label)
     }
     settings.insertBefore(choice, settings.one("ColorConfiguration"))
     if (scene.one(".//Expression[@name='$APEX_PALETTE_EXPRESSION']") == null) {
