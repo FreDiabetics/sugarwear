@@ -150,6 +150,17 @@ class SugarWearEditorIntegrationTest {
         assertEquals(sharedProgress, orbit.filter { it in sharedProgress })
     }
 
+    @Test fun `ApeX exposes both background patterns as a global editor setting`() {
+        val res = watchfaces.resolve("apex/src/main/res")
+        val settings = parseXml(res.resolve("raw/watchface.xml")).need("UserConfigurations")
+        val label = parseXml(res.resolve("values/strings.xml")).need("string[@name='background_pattern']")
+        val pattern = settings.need("ListConfiguration[@id='backgroundPattern']")
+        assertEquals("Hintergrundmuster", label.textContent)
+        assertEquals("background_pattern", pattern.attr("displayName"))
+        assertEquals(listOf("0", "1", "2"), pattern.all("ListOption").map { it.attr("id") })
+        assertTrue(settings.all("ListConfiguration[@id='complicationColorStyle']/ListOption[@childSettingIds]").isEmpty())
+    }
+
     @Test fun `each editable setting has a tintable full dial mask and an accessibility label`() {
         for (face in listOf("apex", "orbit", "vigil")) {
             val source = if (face == "vigil") "wff4" else "main"

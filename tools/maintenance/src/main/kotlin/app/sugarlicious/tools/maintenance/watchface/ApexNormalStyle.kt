@@ -78,6 +78,7 @@ internal fun configureApexNormalStyle(face: Element) {
         configureApexDialColors(scene)
         expandApexInnerArtworkBounds(scene)
     }
+    configureApexBackgroundPatterns(scene)
     allowApexMiddleOutlinesToFit(scene)
     configureApexWeatherIcons(scene)
     configureApexSlotText(scene)
@@ -312,13 +313,23 @@ private fun configureApexDialColors(scene: Element) {
             }
         }
         for (stroke in pattern.all(".//Stroke")) stroke.set("color" to "#FFFFFFFF", "thickness" to 1)
-        pattern.need("Transform[@target='alpha']").set("value" to "[CONFIGURATION.backgroundPattern] == \"${if (name == "background-web") 1 else 2}\" ? 55 : 0")
     }
     for (node in scene.all("Group//SecondHand[@tintColor]")) {
         val group = node.parentNode.parentNode as Element
         val transform = group.add("Transform", "target" to "tintColor", "value" to "$APEX_BUILT_IN_PALETTE ? $RED : ${node.attr("tintColor")}")
         group.insertBefore(transform, group.firstChild)
         node.set("tintColor" to "#FFFFFFFF")
+    }
+}
+
+private fun configureApexBackgroundPatterns(scene: Element) {
+    for ((name, option) in listOf("background-web" to "1", "background-target" to "2")) {
+        val pattern = scene.need(".//Group[@name='$name']")
+        pattern.need("Transform[@target='alpha']").set("value" to "[CONFIGURATION.backgroundPattern] == \"$option\" ? 55 : 0")
+        pattern.set("tintColor" to "#FFFFFFFF")
+        val tint = pattern.one("Transform[@target='tintColor']")
+            ?: pattern.add("Transform", "target" to "tintColor").also { pattern.insertBefore(it, pattern.need("PartDraw")) }
+        tint.set("value" to "$APEX_NORMAL_STYLE ? #FF000000 : #FFFFFFFF")
     }
 }
 

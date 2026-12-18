@@ -73,7 +73,7 @@
   <string name="option_off">Aus</string>
   <string name="night_red">Rot</string>
   <string name="night_green">Grün</string>
-  <string name="background_pattern">Einfarbig / AMOLED · Hintergrundmuster</string>
+  <string name="background_pattern">Hintergrundmuster</string>
   <string name="pattern_none">Keines</string>
   <string name="pattern_web">Netz</string>
   <string name="pattern_target">Kreise</string>

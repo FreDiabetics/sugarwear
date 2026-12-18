@@ -5,6 +5,7 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_AMOLED_SAGE
 import app.sugarlicious.tools.maintenance.watchface.APEX_INDIVIDUAL_COLORS
 import app.sugarlicious.tools.maintenance.watchface.APEX_LIGHT_MIDDLE_PROGRESS
 import app.sugarlicious.tools.maintenance.watchface.APEX_MIDDLE_WHITE_TEXT
+import app.sugarlicious.tools.maintenance.watchface.APEX_NORMAL_STYLE
 import app.sugarlicious.tools.maintenance.watchface.GRAPH_OUTLINE
 import app.sugarlicious.tools.maintenance.watchface.GRAPH_USES_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_BUILT_IN_PALETTE
@@ -373,13 +374,20 @@ class ApexProgressPresentationTest {
         }
     }
 
-    @Test fun `Apex background patterns are white inside their original footprint`() {
-        for (name in listOf("background-web", "background-target")) {
-            val pattern = face.need(".//Group[@name='$name']")
+    @Test fun `Apex patterns are selectable in every mode and use dark lines on a solid dial`() {
+        val scene = face.need("Scene")
+        val dial = scene.need("Group[@name='inset-dial-background']")
+        val layers = scene.all("*")
+        assertTrue(layers.indexOf(scene.need("Group[@name='apex-metallic-background']")) < layers.indexOf(dial))
+        assertTrue(layers.indexOf(dial) < layers.indexOf(scene.need("Group[@name='inset-graph-panel-backing']")))
+        for ((name, option) in listOf("background-web" to "1", "background-target" to "2")) {
+            val pattern = dial.need("Group/Group[@name='$name']")
             val extent = pattern.need("PartDraw/Ellipse[@width='340' and @height='340']")
             assertEquals("86", extent.attr("x"))
             assertEquals("86", extent.attr("y"))
             assertTrue(pattern.all(".//Stroke").all { it.attr("color") == "#FFFFFFFF" })
+            assertEquals("[CONFIGURATION.backgroundPattern] == \"$option\" ? 55 : 0", pattern.need("Transform[@target='alpha']").attr("value"))
+            assertEquals("$APEX_NORMAL_STYLE ? #FF000000 : #FFFFFFFF", pattern.need("Transform[@target='tintColor']").attr("value"))
         }
     }
 
