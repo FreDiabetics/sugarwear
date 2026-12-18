@@ -18,7 +18,7 @@ internal const val APEX_AMOLED_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"c
 internal const val APEX_AMOLED_SAGE = "$APEX_AMOLED_STYLE && [CONFIGURATION.materialAccent.0] == $SAGE_ACCENT && [CONFIGURATION.materialAccent.2] == #FF78A597"
 private const val METALLIC_SWATCH = "[CONFIGURATION.$APEX_METALLIC_ACCENT.0]"
 internal const val APEX_REFERENCE_COLORS = "($APEX_SOLID_STYLE || $APEX_METALLIC_STYLE)"
-internal const val APEX_INDIVIDUAL_COLORS = "($APEX_BLACK_STYLE || $APEX_METALLIC_STYLE) && [CONFIGURATION.individualComplicationColors]"
+internal const val APEX_INDIVIDUAL_COLORS = "(($APEX_BLACK_STYLE || $APEX_METALLIC_STYLE) && [CONFIGURATION.individualComplicationColors]) || ($APEX_METALLIC_MULTICOLOR)"
 internal const val APEX_REFERENCE_INDEX = "[REFERENCE.apexReferenceIndex]"
 internal const val APEX_REFERENCE_ICON = "[REFERENCE.apexReferenceIcon]"
 internal const val APEX_REFERENCE_SECONDS = "[REFERENCE.apexReferenceSeconds]"
@@ -146,7 +146,7 @@ internal fun configureApexModeColors(face: Element) {
                 "$APEX_METALLIC_STYLE ? (${ink(APEX_METALLIC_ACCENT, index, fallback)}) : " +
                     "($APEX_BLACK_STYLE ? (${ink(APEX_BLACK_ACCENT, index, fallback)}) : ($APEX_NORMAL_STYLE ? (${ink(APEX_SOLID_ACCENT, solidIndex, fallback)}) : $legacyColor))"
             }
-        val tint = if (reference in setOf("apexEditorAccent", "apexReferenceIcon")) "$APEX_INDIVIDUAL_COLORS ? $fallback : ($modeColor)" else modeColor
+        val tint = if (reference in setOf("apexEditorAccent", "apexReferenceIcon")) "($APEX_INDIVIDUAL_COLORS) ? $fallback : ($modeColor)" else modeColor
         scene.setApexColorReference(reference, tint)
     }
 }

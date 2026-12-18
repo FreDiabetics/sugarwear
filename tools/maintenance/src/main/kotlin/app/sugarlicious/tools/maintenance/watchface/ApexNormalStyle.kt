@@ -9,7 +9,6 @@ internal const val APEX_COLOR_STYLE = "complicationColorStyle"
 internal const val APEX_NORMAL_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"normal\""
 internal const val APEX_BLACK_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"black\""
 internal const val APEX_SOLID_STYLE = "($APEX_NORMAL_STYLE || $APEX_BLACK_STYLE)"
-internal const val APEX_BUILT_IN_PALETTE = "!($APEX_METALLIC_STYLE)"
 internal const val APEX_PALETTE_EXPRESSION = "apex_normal_palette"
 internal const val APEX_CUSTOM_ARTWORK = "apex-user-palette"
 private const val NORMAL_ARTWORK = "apex-normal-palette"
@@ -31,8 +30,9 @@ private const val UNAVAILABLE_COLOR = "#FF9E9E9E"
 internal const val APEX_METALLIC_LIGHT_SURFACE = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FFE3E3E3"
 internal const val APEX_LIGHT_MIDDLE_PROGRESS = "$APEX_NORMAL_STYLE || ($APEX_METALLIC_LIGHT_SURFACE)"
 internal const val APEX_METALLIC_MULTICOLOR = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FFB6C620"
+internal const val APEX_BUILT_IN_PALETTE = "(!($APEX_METALLIC_STYLE) || ($APEX_METALLIC_MULTICOLOR))"
 internal const val APEX_METALLIC_SAGE = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FF729789"
-internal const val APEX_MIDDLE_WHITE_TEXT = "$APEX_NORMAL_STYLE || ($APEX_METALLIC_LIGHT_SURFACE) || ($APEX_METALLIC_MULTICOLOR)"
+internal const val APEX_MIDDLE_WHITE_TEXT = "$APEX_NORMAL_STYLE || ($APEX_METALLIC_LIGHT_SURFACE)"
 internal const val EDITOR_ACCENT = "[REFERENCE.apexEditorAccent]"
 internal const val ACCENT_ENABLED = "$EDITOR_ACCENT != #FF000000"
 internal const val APEX_OUTLINE_THICKNESS = 3
@@ -385,6 +385,7 @@ private fun titleIs(vararg names: String): String = names.joinToString(" || ") {
 private fun shortTextSuffix(length: Int) = "subText($TEXT, clamp(textLength($TEXT) - $length, 0, textLength($TEXT)), textLength($TEXT))"
 
 private fun configureApexCenterProgressContrast(scene: Element) {
+    val legacyIndividual = "($APEX_BLACK_STYLE || $APEX_METALLIC_STYLE) && [CONFIGURATION.individualComplicationColors]"
     val middleSlots = scene.all("ComplicationSlot[@slotId='4' or @slotId='5' or @slotId='6']/Complication[@type='RANGED_VALUE' or @type='GOAL_PROGRESS']")
     for (complication in middleSlots) {
         val trackDraws = complication.all(".//Group[@name='$NORMAL_ARTWORK' or @name='$APEX_CUSTOM_ARTWORK']/PartDraw[Arc/Stroke[@cap='ROUND']] | .//Group[starts-with(@name,'progress-gap-')]")
@@ -395,7 +396,9 @@ private fun configureApexCenterProgressContrast(scene: Element) {
         val paint = complication.all(".//PartDraw[not(@name='apex-inner-outline')]/Arc/Stroke[not(SweepGradient)]")
         for (stroke in paint) {
             val tint = stroke.one("Transform[@target='color']") ?: stroke.add("Transform", "target" to "color")
-            val prior = tint.attr("value").ifBlank { stroke.attr("color") }
+            val original = tint.attr("value").ifBlank { stroke.attr("color") }
+            val prior = original.replace("!($legacyIndividual)", "!($APEX_INDIVIDUAL_COLORS)")
+            if (prior != original) tint.set("value" to prior)
             val progressInk = if (GRAPH_OUTLINE in prior) prior else "$GRAPH_USES_PALETTE && !($APEX_INDIVIDUAL_COLORS) ? $GRAPH_OUTLINE : ($prior)"
             if (APEX_LIGHT_MIDDLE_PROGRESS !in progressInk) {
                 tint.set("value" to "$APEX_LIGHT_MIDDLE_PROGRESS ? #FFFAFAFA : ($progressInk)")
@@ -409,7 +412,8 @@ private fun configureApexMiddleTextContrast(scene: Element) {
     for (font in middleFonts) {
         val tint = font.one("Transform[@target='color']") ?: font.add("Transform", "target" to "color").also { font.insertBefore(it, font.firstChild) }
         val prior = tint.attr("value").ifBlank { font.attr("color") }
-        if (APEX_MIDDLE_WHITE_TEXT !in prior) tint.set("value" to "$APEX_MIDDLE_WHITE_TEXT ? #FFFAFAFA : ($prior)")
+            .replace("$APEX_MIDDLE_WHITE_TEXT || ($APEX_METALLIC_MULTICOLOR)", APEX_MIDDLE_WHITE_TEXT)
+        tint.set("value" to if (APEX_MIDDLE_WHITE_TEXT in prior) prior else "$APEX_MIDDLE_WHITE_TEXT ? #FFFAFAFA : ($prior)")
     }
 }
 
@@ -418,8 +422,8 @@ private fun configureApexMetallicMulticolor(scene: Element) {
     for ((id, color) in outerColors) {
         val slot = scene.need("ComplicationSlot[@slotId='$id']")
         val strokes = slot.all(".//Group[starts-with(@name,'outer-') or @name='apex-uv-ticks']//Stroke[@color and not(SweepGradient) and not(ancestor::PartDraw[contains(@name,'-local-gradient')])]")
-        val labels = slot.all(".//PartText//Font[@color]")
-        for (paint in (strokes + labels).distinct()) paint.setMetallicMulticolorInk("color", color)
+        for (paint in strokes.distinct()) paint.setMetallicMulticolorInk("color", color)
+        slot.all(".//PartText//Font/Transform[@target='color']").forEach(Element::removeMetallicMulticolorOverride)
         val prefix = "$APEX_METALLIC_MULTICOLOR ? $color : ("
         for (transform in slot.all(".//PartDraw[contains(@name,'-local-gradient')]//Transform[@target='color' or @target='tintColor']")) {
             val prior = transform.attr("value")
@@ -435,16 +439,29 @@ private fun configureApexMetallicMulticolor(scene: Element) {
         val strokes = scene.all("Group/Group[starts-with(@name,'outer-$position-') and (contains(@name,'-scale') or contains(@name,'-available-track'))]//Stroke")
         strokes.forEach { it.setMetallicMulticolorInk("color", color) }
     }
-    val middleIcons = mapOf("4" to "#FF4B9EFF", "5" to "#FFFFCF50", "6" to "#FFE73F35")
-    for ((id, color) in middleIcons) {
+    val middleFills = mapOf("4" to "#FF4B9EFF", "5" to "#FFFFCF50", "6" to GREEN)
+    for ((id, color) in middleFills) {
         val slot = scene.need("ComplicationSlot[@slotId='$id']")
-        for (icon in slot.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
-            if (icon.hasAttribute("tintColor")) icon.setMetallicMulticolorInk("tintColor", color)
+        slot.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']/Transform[@target='tintColor']")
+            .forEach(Element::removeMetallicMulticolorOverride)
+        if (id == "6") {
+            for (icon in slot.all("Complication[@type='RANGED_VALUE']//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
+                val tint = icon.one("Transform[@target='tintColor']") ?: icon.add("Transform", "target" to "tintColor").also { icon.insertBefore(it, icon.firstChild) }
+                val prior = tint.attr("value").ifBlank { icon.attr("tintColor", WHITE) }
+                val glucoseIcon = "($APEX_METALLIC_MULTICOLOR) && ($GLUCOSE_STATUS || ($MIN == 40 && $MAX >= 200))"
+                if (glucoseIcon !in prior) tint.set("value" to "$glucoseIcon ? $GREEN : ($prior)")
+            }
         }
         for (stroke in slot.all(".//Group[starts-with(@name,'progress-solid-') or starts-with(@name,'progress-gradient-')]/PartDraw[not(contains(@name,'-local-gradient'))]/Arc/Stroke[not(SweepGradient)]")) {
-            stroke.setMetallicMulticolorInk("color", if (id == "6") GREEN else color)
+            stroke.setMetallicMulticolorInk("color", color)
         }
     }
+}
+
+private fun Element.removeMetallicMulticolorOverride() {
+    val value = attr("value")
+    val prefix = Regex("^${Regex.escape(APEX_METALLIC_MULTICOLOR)} \\? #[0-9A-F]{8} : \\(")
+    if (prefix.containsMatchIn(value)) set("value" to value.replaceFirst(prefix, "").removeSuffix(")"))
 }
 
 private fun configureApexSageProgressTracks(scene: Element) {

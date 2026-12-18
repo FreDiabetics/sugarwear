@@ -321,6 +321,7 @@ class ApexProgressPresentationTest {
         val mode = date.need(".//Condition[Expressions/Expression[@name='apex_normal_palette']]")
         val titleFonts = ".//PartText//Font[.//Parameter[contains(@expression,'[COMPLICATION.TITLE]')]]"
         val normal = mode.need("Compare/Group")
+        assertTrue("metallicAccent.0] == #FFB6C620" in mode.need("Expressions/Expression[@name='apex_normal_palette']").textContent)
         val normalTitles = normal.all(titleFonts)
         assertTrue(normalTitles.isNotEmpty())
         for (font in normalTitles) {
@@ -403,6 +404,9 @@ class ApexProgressPresentationTest {
         assertTrue("#FFB6C620 ? #FFFEBA18" in fill)
         val middle = scene.need("ComplicationSlot[@slotId='6']")
         assertTrue(middle.all(".//Group[@name='progress-solid-6']/PartDraw/Arc/Stroke/Transform[@target='color']").any { "#FFB6C620 ? #FF14DC6F" in it.attr("value") })
+        val glucoseIcons = middle.all("Complication[@type='RANGED_VALUE']//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
+        assertTrue(glucoseIcons.isNotEmpty())
+        assertTrue(glucoseIcons.all { ") ? #FF14DC6F" in it.need("Transform[@target='tintColor']").attr("value") })
         assertTrue(outer.all(".//PartDraw[contains(@name,'-local-gradient')]//Transform").none { "#FFB6C620 ? #FFFEBA18" in it.attr("value") })
         val uv = scene.all("ComplicationSlot[@slotId='1']//Group[@name='apex-uv-ticks']/PartDraw/Line/Stroke")
         assertTrue(uv.isNotEmpty())
@@ -482,7 +486,12 @@ class ApexProgressPresentationTest {
                 val values = java.net.URI(target).rawQuery.split('&').associate { it.substringBefore('=') to it.substringAfter('=') }
                 assertTrue(listOf("color", "low", "high", "outline", "background").all { values[it]?.matches(Regex("FF[0-9A-F]{6}")) == true }, name)
                 assertEquals("FFFFFFFF", values["color"], name)
-                assertEquals(values["low"], values["high"], name)
+                if (name == "graph_metallic_ultra_analog_metallic_15") {
+                    assertEquals("FFFF4137", values["low"])
+                    assertEquals("FFFEBA18", values["high"])
+                } else {
+                    assertEquals(values["low"], values["high"], name)
+                }
                 assertEquals(name.startsWith("graph_metallic_ultra_analog_metallic_"), "texture" in values, name)
                 assertEquals(suffix.isNotEmpty(), "inset" in values, name)
             }

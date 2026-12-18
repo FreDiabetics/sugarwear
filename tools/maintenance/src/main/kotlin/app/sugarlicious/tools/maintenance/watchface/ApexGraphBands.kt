@@ -149,6 +149,7 @@ private data class ApexGraphColor(
     val ink: String,
     val outline: String,
     val texture: String? = null,
+    val usesCgmRangeColors: Boolean = false,
 )
 
 private fun apexGraphPalette(): List<ApexGraphColor> {
@@ -185,6 +186,7 @@ private fun apexGraphPalette(): List<ApexGraphColor> {
                 readableApexInk(graphInk, background, 4.5),
                 readableApexInk(accent, background, 3.0),
                 texture,
+                name == APEX_DEFAULT_METALLIC,
             )
         }
     } + ApexGraphColor(
@@ -206,7 +208,8 @@ private fun configureGraphPaint(scene: Element, palette: List<ApexGraphColor>) {
         scene.one("PartDraw[@name='$name']")?.remove()
         val part = scene.add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to 1, "height" to 1, "tintColor" to fallback)
         scene.insertBefore(part, scene.firstChild)
-        val groups = palette.groupBy(select).filterKeys { it != fallback }
+        val eligible = if (name == "apexGraphRangeInk") palette.filterNot { it.usesCgmRangeColors } else palette
+        val groups = eligible.groupBy(select).filterKeys { it != fallback }
         val expression = groups.entries.toList().foldRight(fallback) { (color, matches), rest ->
             val predicate = matches.joinToString(" || ") { "(${it.selection})" }
             "($predicate) ? $color : ($rest)"
@@ -239,7 +242,9 @@ private fun configureApexGraphPopup(face: Element, tap: Element, colors: List<Ap
 
         for (color in colors) {
             expressions.add("Expression", "name" to color.id).textContent = color.selection
-            palette.add("Compare", "expression" to color.id).appendChild(target(color.ink, color.ink, color.outline, color.background, color.texture))
+            val low = if (color.usesCgmRangeColors) RED else color.ink
+            val high = if (color.usesCgmRangeColors) YELLOW else color.ink
+            palette.add("Compare", "expression" to color.id).appendChild(target(low, high, color.outline, color.background, color.texture))
         }
         palette.add("Default").appendChild(target(RED, YELLOW, "#FFFFFFFF"))
     }
