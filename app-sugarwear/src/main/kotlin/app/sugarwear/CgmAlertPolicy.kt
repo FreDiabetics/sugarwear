@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import androidx.core.content.edit
 import app.sugarlicious.model.CgmPresentationPolicy
 import app.sugarlicious.model.CgmPresentationStatus
@@ -29,6 +30,7 @@ internal object CgmAlertPolicyStore {
         val preferences =
             context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (preferences.contains("local_alarms_enabled")) return preferences.getBoolean("local_alarms_enabled", false)
+        // Retain the saved alarm policy for upgrades until the user chooses the local setting.
         return preferences.getBoolean(KEY_ALARMS_ENABLED, false) ||
             preferences.getLong(KEY_AUTOMATIC_ENABLE_AT, 0L).let { it > 0L && nowEpochMs >= it }
     }
@@ -41,17 +43,6 @@ internal object CgmAlertPolicyStore {
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getLong(KEY_AUTOMATIC_ENABLE_AT, 0L)
             .takeIf { it > nowEpochMs }
-
-    fun setPolicy(
-        context: Context,
-        enabled: Boolean,
-        automaticEnableAtEpochMs: Long? = null,
-    ) {
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
-            putBoolean(KEY_ALARMS_ENABLED, enabled)
-            putLong(KEY_AUTOMATIC_ENABLE_AT, automaticEnableAtEpochMs?.takeIf { it > 0L } ?: 0L)
-        }
-    }
 
     fun setLocalEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("local_alarms_enabled", enabled) }
@@ -90,15 +81,31 @@ internal fun shouldPostImmediateCollectorAlert(
     sessionState: CgmSessionState,
 ): Boolean {
     if (!alarmsEnabled) return false
-    if (!error.recoverable) return true
+    if (!error.recoverable || error.code == CGM_BLUETOOTH_OFF_CODE) return true
     return sessionState == CgmSessionState.USER_INTERVENTION_REQUIRED ||
         sessionState == CgmSessionState.REQUIRES_REBOND ||
         sessionState == CgmSessionState.REQUIRES_FULL_HANDSHAKE
 }
 
 internal object CgmSignalLossMonitor {
+    const val ACTION_STARTUP_ALARM_RECOVERY = "app.sugarwear.action.STARTUP_ALARM_RECOVERY"
     private const val REQUEST_CODE = 7011
     private const val MIN_TRIGGER_LEAD_MS = 1_000L
+
+    fun refreshFromAppStart(
+        context: Context,
+        now: Long = System.currentTimeMillis(),
+    ) = synchronized(CgmSensorStateStore.lifecycleLock) {
+        val state = CgmSensorStateStore(context).read()
+        if (!state.collectorEnabled || state.sensor == null) return@synchronized
+        CgmAlarmCoordinator.reevaluateSavedConditions(context, now)
+        scheduleFromState(context, state, now)
+        CgmAlarmCoordinator.restore(context, now)
+    }
+
+    fun scheduleStartupRecovery(context: Context) {
+        schedule(context, System.currentTimeMillis(), action = ACTION_STARTUP_ALARM_RECOVERY)
+    }
 
     fun scheduleFromState(
         context: Context,
@@ -109,19 +116,14 @@ internal object CgmSignalLossMonitor {
             cancel(context)
             return
         }
-        val lastReading =
-            state.lastReading?.timestampEpochMs ?: run {
-                cancel(context)
-                return
+        val lifetimeCheck = CgmAlarmCoordinator.reconcileSensorLifetime(context, nowEpochMs)
+        val healthCheck =
+            state.correctedLiveContactAt(nowEpochMs)?.let {
+                nextCgmSignalLossMonitorAt(it + CGM_SIGNAL_LOSS_AFTER_MS, nowEpochMs)
             }
-        val now = nowEpochMs
-        val healthCheck = nextCgmSignalLossMonitorAt(lastReading + CGM_SIGNAL_LOSS_AFTER_MS, now)
-        val alarmCheck = CgmAlarmCoordinator.nextTimedEvaluationAt(context, state, now)
-        schedule(
-            context,
-            minOf(healthCheck, alarmCheck ?: Long.MAX_VALUE),
-            now,
-        )
+        val alarmCheck = CgmAlarmCoordinator.nextTimedEvaluationAt(context, state, nowEpochMs)
+        val next = listOfNotNull(healthCheck, alarmCheck, lifetimeCheck).minOrNull()
+        if (next == null) cancel(context) else schedule(context, next, nowEpochMs)
     }
 
     fun cancel(context: Context) {
@@ -148,29 +150,30 @@ internal object CgmSignalLossMonitor {
         context: Context,
         requestedAtEpochMs: Long,
         nowEpochMs: Long = System.currentTimeMillis(),
+        action: String? = null,
     ) = synchronized(CgmSensorStateStore.lifecycleLock) {
         if (!CgmSensorStateStore(context).read().collectorEnabled) return@synchronized
         val app = context.applicationContext
         val alarmManager = app.getSystemService(AlarmManager::class.java)
-        val triggerAt = maxOf(requestedAtEpochMs, nowEpochMs + MIN_TRIGGER_LEAD_MS)
-        val pending = pendingIntent(app)
+        val triggerElapsed = SystemClock.elapsedRealtime() + maxOf(requestedAtEpochMs - nowEpochMs, MIN_TRIGGER_LEAD_MS)
+        val pending = pendingIntent(app, action)
         val exactAllowed = alarmManager.canScheduleExactAlarms()
         if (exactAllowed) {
             runCatching {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerElapsed, pending)
             }.getOrElse {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+                alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerElapsed, pending)
             }
         } else {
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+            alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerElapsed, pending)
         }
     }
 
-    private fun pendingIntent(context: Context): PendingIntent =
+    private fun pendingIntent(context: Context, action: String? = null): PendingIntent =
         PendingIntent.getBroadcast(
             context,
             REQUEST_CODE,
-            Intent(context, CgmSignalLossReceiver::class.java),
+            Intent(context, CgmSignalLossReceiver::class.java).setAction(action),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 }
@@ -186,15 +189,13 @@ class CgmSignalLossReceiver : BroadcastReceiver() {
         // collector process precisely while it is waiting for the next sensor advertisement.
         val pending = goAsync()
         CgmReceiverWork
-            .dispatcher { app, _ ->
+            .dispatcher { app, action ->
                 try {
-                    val state = CgmSensorStateStore(app).read()
-                    if (!state.collectorEnabled) {
+                    val now = System.currentTimeMillis()
+                    if (action == CgmSignalLossMonitor.ACTION_STARTUP_ALARM_RECOVERY) {
+                        CgmSignalLossMonitor.refreshFromAppStart(app, now)
                         return@dispatcher
                     }
-
-                    val lastReadingAt = state.lastReading?.timestampEpochMs
-                    val now = System.currentTimeMillis()
                     // The signal-loss alarm is an independent, already proven wake path. Let it
                     // repair a dead collector chain, but keep it out of the primary collection
                     // cadence: reconciliation only arms the next plausible G7 slot.
@@ -203,11 +204,17 @@ class CgmSignalLossReceiver : BroadcastReceiver() {
                         CgmRuntimeEntryPoint.SIGNAL_LOSS,
                         nowEpochMs = now,
                     )
+                    val updatedState = CgmSensorStateStore(app).read()
+                    if (!updatedState.collectorEnabled || updatedState.sensor == null) {
+                        return@dispatcher
+                    }
+                    val updatedLastReadingAt = updatedState.correctedLiveContactAt(now)
+
                     // Configured alarm deadlines can precede or fall between UI/health checks.
                     // Both technical alarms use the same coordinator/notifier/audio as HIGH.
-                    CgmAlarmCoordinator.onSignalLoss(app, state.lastReading, now)
-                    CgmSignalLossMonitor.scheduleFromState(app, CgmSensorStateStore(app).read(), now)
-                    if (!isCgmSignalLoss(lastReadingAt, now)) {
+                    CgmAlarmCoordinator.onSignalLoss(app, updatedState.lastReading, now)
+                    CgmSignalLossMonitor.scheduleFromState(app, updatedState, now)
+                    if (!isCgmSignalLoss(updatedLastReadingAt, now)) {
                         return@dispatcher
                     }
 
@@ -218,9 +225,9 @@ class CgmSignalLossReceiver : BroadcastReceiver() {
                         runBlocking {
                             app.recordCgmDiagnostic(
                                 code = "G7-SIGNAL-LOSS-SUPPRESSED",
-                                message = "Direct G7 signal loss suppressed because another canonical source is active",
+                                message = "Direct G7 signal loss suppressed by the configured alarm policy",
                                 severity = DiagnosticSeverity.INFO,
-                                metadata = mapOf("lastReadingEpochMs" to lastReadingAt),
+                                metadata = mapOf("lastReadingEpochMs" to updatedLastReadingAt),
                             )
                         }
                         return@dispatcher

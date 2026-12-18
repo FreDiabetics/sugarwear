@@ -110,7 +110,7 @@ class DirectToWatchComplicationsTest {
                 directState(now - 60_000L).copy(glucose = directState(now - 60_000L).glucose?.copy(valueMgDl = value)),
                 now,
             )
-        assertEquals("NIEDRIG", header(39.0).glucose)
+        assertEquals("TIEF", header(39.0).glucose)
         assertEquals(null, header(39.0).trend)
         assertEquals("40", header(40.0).glucose)
         assertEquals("400", header(400.0).glucose)
@@ -265,6 +265,24 @@ class DirectToWatchComplicationsTest {
         assertTrue(samples.none { it.valueMgDl in setOf(110.0, 130.0, 140.0) })
     }
 
+    @Test fun `vigil active and ambient reframe visible history independently of the fixed ceiling`() {
+        val service = Robolectric.buildService(DirectToWatchGraphComplication::class.java).create().get()
+        val state = directState(now - 60_000L)
+        val outlier = GlucoseSample(320.0, now - 15 * 60_000L, source = DataSourceId.DEXCOM_G7_WATCH)
+        val wider = state.copy(glucoseHistory = listOf(outlier))
+        for (ambient in listOf(false, true)) {
+            DirectToWatchPreferences.saveGraphMaximumMgDl(service, 400)
+            val baseline = service.renderGraph(state, now, 3, ambient)
+            val expanded = service.renderGraph(wider, now, 3, ambient)
+            // This column is away from either sample, so only a shift in the target guides or band can change it.
+            assertTrue((20 until 150).any { y -> baseline.getPixel(180, y) != expanded.getPixel(180, y) })
+
+            DirectToWatchPreferences.saveGraphMaximumMgDl(service, 200)
+            assertTrue(baseline.sameAs(service.renderGraph(state, now, 3, ambient)))
+            assertTrue(expanded.sameAs(service.renderGraph(wider, now, 3, ambient)))
+        }
+    }
+
     @Test fun `vigil ambient graph is transparent outside target and grayscale`() {
         val service = Robolectric.buildService(DirectToWatchAmbientGraphComplication::class.java).create().get()
         val bitmap = service.renderGraph(directState(now - 60_000L), now, 3, ambient = true)
@@ -378,6 +396,17 @@ class DirectToWatchComplicationsTest {
         assertFalse(DirectToWatchPreferences.graphStyle(context).borderEnabled)
         assertTrue(DirectToWatchPreferences.graphStyle(context).timeAxisEnabled)
         assertEquals(0xFF010203.toInt(), shared.getInt("graph_color_background", 0))
+    }
+
+    @Test fun `older Vigil snapshots cannot clear or replace the local graph ceiling`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        DirectToWatchPreferences.saveGraphMaximumMgDl(context, 250)
+        val old = Bundle().apply { putInt(DirectToWatchPreferences.KEY_GRAPH_MAXIMUM, 400) }
+        listOf(Bundle(), old).forEach { snapshot ->
+            val intent = Intent(DirectToWatchSettingsContract.ACTION_APPLY).putExtra(DirectToWatchSettingsContract.EXTRA_VALUES, snapshot)
+            DirectToWatchSettingsReceiver().onReceive(context, intent)
+            assertEquals(250, DirectToWatchPreferences.graphMaximumMgDl(context))
+        }
     }
 
     @Test fun `explicit settings handoff is consumed by runtime preferences`() {

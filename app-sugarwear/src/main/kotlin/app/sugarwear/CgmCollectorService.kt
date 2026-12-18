@@ -1,5 +1,6 @@
 package app.sugarwear
 
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -12,13 +13,16 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
+import app.sugarlicious.complications.SugarWearComplicationUpdates
 import app.sugarlicious.model.DiagnosticSeverity
 import app.sugarlicious.sensor.protocol.CgmCollectorError
 import app.sugarlicious.sensor.protocol.CgmConnectionState
 import app.sugarlicious.sensor.protocol.CgmPersistedState
 import app.sugarlicious.sensor.protocol.CgmProtocolState
+import app.sugarlicious.sensor.protocol.CgmReadingOrigin
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import app.sugarlicious.sensor.protocol.CgmReconnectScheduler
+import app.sugarlicious.sensor.protocol.CgmSensorState
 import app.sugarlicious.sensor.protocol.CgmSessionManager
 import app.sugarlicious.sensor.protocol.CgmSessionState
 import app.sugarlicious.sensor.protocol.CollectorCycleClassification
@@ -61,7 +65,12 @@ class CgmCollectorService : Service() {
     @Volatile
     private var cycleToken: Long = 0L
     private var runtimeRecycleRequested = false
-    private val vigilClockUpdates by lazy { CgmVigilClockUpdates(this) }
+    private val vigilClockUpdates by lazy {
+        val timedRefresh = SugarWearComplicationUpdates.TimedRefresh(this)
+        CgmVigilClockUpdates(this, refreshComplications = { scope.launch { timedRefresh.refresh() } })
+    }
+
+    private var startupReadingRecoveryPending = true
 
     override fun onCreate() {
         super.onCreate()
@@ -73,7 +82,6 @@ class CgmCollectorService : Service() {
             stopSelf()
             return
         }
-        serviceRunning = true
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, "SugarWear", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Permanenter direkter Sensor-Collector"
@@ -82,8 +90,9 @@ class CgmCollectorService : Service() {
                 setShowBadge(false)
             },
         )
-        // Promote before opening retained stores or restoring alarms on a cold boot.
-        startForegroundCollector()
+    }
+
+    private fun initializeForegroundRuntime() {
         store = sensorStore.get()
         credentials = credentialStore.get()
         attemptStore = diagnosticStore.get()
@@ -99,8 +108,8 @@ class CgmCollectorService : Service() {
             },
         )
         CgmErrorNotifier.ensureChannel(this)
-        CgmAlarmCoordinator.restore(this)
         vigilClockUpdates.start()
+        serviceRunning = true
     }
 
     override fun onStartCommand(
@@ -123,6 +132,16 @@ class CgmCollectorService : Service() {
             return START_NOT_STICKY
         }
 
+        val wakeToken = intent?.getStringExtra(CgmReconnectAlarmScheduler.EXTRA_WAKE_TOKEN)
+        if (!::store.isInitialized) {
+            // Sticky recreations can reach onStartCommand with a null intent and no FGS allowance.
+            // Promote once, before opening stores or starting BLE work.
+            if (!promoteCgmForeground(::startForegroundCollector) { recoverDeniedForegroundStart(wakeToken, serviceStartAt, it) }) {
+                return START_NOT_STICKY
+            }
+            initializeForegroundRuntime()
+        }
+
         val persisted =
             synchronized(CgmSensorStateStore.lifecycleLock) {
                 enforceCgmCollectorEligibility(this, serviceStartAt, credentials.read() != null)
@@ -135,20 +154,129 @@ class CgmCollectorService : Service() {
             return START_NOT_STICKY
         }
 
-        // Android requires the foreground notification promptly. All persisted-ledger and runtime
-        // recovery work is serialized on Dispatchers.IO after this call.
-        startForegroundCollector()
         val action = intent?.action
         scope.launch {
             startMutex.withLock {
-                prepareAndLaunchCycle(action, serviceStartAt)
+                if (startupReadingRecoveryPending) {
+                    restoreStoredLiveReading()
+                    CgmAlarmCoordinator.restore(this@CgmCollectorService)
+                    startupReadingRecoveryPending = false
+                }
+                prepareAndLaunchCycle(action, wakeToken, serviceStartAt)
             }
         }
         return START_STICKY
     }
 
+    private fun recoverDeniedForegroundStart(
+        wakeToken: String?,
+        now: Long,
+        error: ForegroundServiceStartNotAllowedException,
+    ) {
+        android.util.Log.w("CgmCollectorService", "Foreground start denied; restoring scheduled collector wake", error)
+        try {
+            synchronized(CgmSensorStateStore.lifecycleLock) {
+                val state = sensorStore.get().read()
+                val cycle = wakeToken?.let { diagnosticStore.get().consumeScheduledCycle(it, now) }
+                CgmReconnectAlarmScheduler.ensureCollectorSchedule(this, state, now)
+                cycle?.expectedWindowId?.let { windowId ->
+                    CgmExpectedWindowLedger(this).markFinal(
+                        windowId,
+                        CollectorCycleClassification.SERVICE_START_FAILED,
+                        recoveryRequired = true,
+                        reason = error.javaClass.simpleName,
+                    )
+                }
+            }
+        } finally {
+            CgmWakeHandoff.release()
+            stopSelf()
+        }
+    }
+
+    private suspend fun restoreStoredLiveReading() {
+        val (snapshot, generation) =
+            synchronized(CgmSensorStateStore.lifecycleLock) {
+                store.read() to store.collectorGeneration()
+            }
+
+        val sensor = snapshot.sensor ?: return
+
+        if (
+            !snapshot.collectorEnabled ||
+            collectionJob?.isActive == true
+        ) {
+            return
+        }
+
+        val recovered =
+            try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    CgmReadingDatabase(this@CgmCollectorService).use { database ->
+                        database.getLatestValidLiveForSession(
+                            sensor.sensorId,
+                            sensor.sessionId ?: sensor.sensorId,
+                        )
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                android.util.Log.w(
+                    "CgmCollectorService",
+                    "Stored reading recovery failed",
+                    error,
+                )
+                return
+            } ?: return
+
+        synchronized(CgmSensorStateStore.lifecycleLock) {
+            val current = store.read()
+            val now = System.currentTimeMillis()
+
+            if (
+                current != snapshot ||
+                store.collectorGeneration() != generation ||
+                collectionJob?.isActive == true
+            ) {
+                return@synchronized
+            }
+
+            if (!shouldPublishAsCurrentReading(
+                    recovered,
+                    sensor,
+                    current.lastReading,
+                    now,
+                )
+            ) {
+                return@synchronized
+            }
+
+            if (current.lastReading == recovered) {
+                CgmAlarmCoordinator.onLiveReading(this, recovered, now)
+                return@synchronized
+            }
+            val restored = current.copy(lastReading = recovered, lastReadingClockCorrectionMs = 0L)
+            val restoredHealth =
+                CgmCollectorReliability.rehydrate(restored, now).health
+
+            val next =
+                restored.copy(
+                    health =
+                        current.health.copy(
+                            dataHealth = restoredHealth.dataHealth,
+                            lastFreshReadingAt = restoredHealth.lastFreshReadingAt,
+                        ),
+                )
+            if (store.saveFromCollector(next, generation)) {
+                CgmAlarmCoordinator.onLiveReading(this, recovered, now)
+            }
+        }
+    }
+
     private fun prepareAndLaunchCycle(
         action: String?,
+        wakeToken: String?,
         serviceStartAt: Long,
     ) = synchronized(CgmSensorStateStore.lifecycleLock) {
         if (!store.read().collectorEnabled) {
@@ -181,7 +309,9 @@ class CgmCollectorService : Service() {
             }
         val scheduledCycle =
             if (action == ACTION_RECONNECT) {
-                attemptStore.consumeScheduledCycle(serviceStartAt)
+                wakeToken?.let { attemptStore.consumeScheduledCycle(it, serviceStartAt) } ?: run {
+                    return@synchronized
+                }
             } else {
                 null
             }
@@ -200,7 +330,12 @@ class CgmCollectorService : Service() {
         // already armed real window, including after a signal-loss gap.
         val startupWindow =
             if (request == CycleRequest.AUTOMATIC && scheduledCycle == null && collectionJob?.isActive != true) {
-                cgmStartupSensorWindow(persisted, attemptStore.pendingScheduledCycle(), serviceStartAt)
+                cgmStartupSensorWindow(
+                    persisted,
+                    attemptStore.pendingScheduledCycle(),
+                    serviceStartAt,
+                    restoringAfterBoot = action == ACTION_BOOT_RECOVERY,
+                )
             } else {
                 null
             }
@@ -334,6 +469,7 @@ class CgmCollectorService : Service() {
                 cycle = scheduledCycle,
                 nowEpochMs = startedAt,
                 deadlineEpochMs = startedAt + collectorAttemptDeadlineMs(store.read()),
+                startedAtElapsedMs = SystemClock.elapsedRealtime(),
             )
         val attemptId = attempt.attemptId
         CgmExpectedWindowLedger(
@@ -411,7 +547,10 @@ class CgmCollectorService : Service() {
                                 sessionId = sessionId,
                                 nowEpochMs = System.currentTimeMillis(),
                                 readingNear = { window ->
-                                    database.validReadingNear(collectionSensor.sensorId, sessionId, window.expectedAt)
+                                    database.validReadingNear(collectionSensor.sensorId, sessionId, window.expectedAt, CgmReadingOrigin.LIVE)
+                                },
+                                backfillNear = { window ->
+                                    database.validReadingNear(collectionSensor.sensorId, sessionId, window.expectedAt, CgmReadingOrigin.BACKFILL)
                                 },
                             )
                         if (reconciliation.satisfiedByReading > 0 || reconciliation.recoverableGaps > 0) {
@@ -460,11 +599,12 @@ class CgmCollectorService : Service() {
                 store
                     .read()
                     .takeIf { !hasEstablishedCgmSensorSession(it) }
-                    ?.pairingDeadlineEpochMs
+                    ?.let(::cgmInitialPairingDeadline)
                     ?.minus(System.currentTimeMillis())
             if (pairingRemainingMs != null && pairingRemainingMs <= 0L) {
                 throw CgmBleException("G7-PAIRING-TIMEOUT", "Verbindung zum Sensor fehlgeschlagen", false)
             }
+            val reconnectStrategy = effectiveCgmReconnectStrategy(CgmReconnectStrategyStore.read(this), persisted.health)
             val boundedScanTimeout =
                 when {
                     pairingRemainingMs != null -> pairingRemainingMs
@@ -472,7 +612,7 @@ class CgmCollectorService : Service() {
                     else -> CGM_RECONNECT_SCAN_TIMEOUT_MS
                 }
             var liveCommittedBeforeBackfill = false
-            var backfillRequestedAt: Long? = null
+            var backfillRequest: CgmBackfillRequestTelemetry? = null
             var liveMeasuredAtForRecovery: Long? = null
             val result =
                 withinCgmInitialPairingBudget(store.read(), System.currentTimeMillis()) {
@@ -480,12 +620,12 @@ class CgmCollectorService : Service() {
                     collector.collect(
                         initialSensor = collectionSensor,
                         credentials = storedCredentials,
+                        unconfirmedCandidateAddress = store.read().unconfirmedCandidateAddress,
                         onState = { protocolState ->
                             cycleContext.ensureActive()
                             if (token != cycleToken || !store.read().collectorEnabled) throw CancellationException("Collector paused")
                             val current = store.read()
                             val now = System.currentTimeMillis()
-                            requireCgmInitialPairingBudget(current, now)
                             val health =
                                 when (protocolState) {
                                     CgmProtocolState.SENSOR_FOUND -> CgmCollectorReliability.reachable(current.health, now)
@@ -505,9 +645,9 @@ class CgmCollectorService : Service() {
                                         } else {
                                             current.authenticationState
                                         },
-                                    pairingAttemptId = if (protocolState == CgmProtocolState.AUTHENTICATED || protocolState == CgmProtocolState.REQUESTING_GLUCOSE) null else current.pairingAttemptId,
-                                    pairingStartedAtEpochMs = if (protocolState == CgmProtocolState.AUTHENTICATED || protocolState == CgmProtocolState.REQUESTING_GLUCOSE) null else current.pairingStartedAtEpochMs,
-                                    pairingDeadlineEpochMs = if (protocolState == CgmProtocolState.AUTHENTICATED || protocolState == CgmProtocolState.REQUESTING_GLUCOSE) null else current.pairingDeadlineEpochMs,
+                                    pairingAttemptId = current.pairingAttemptId,
+                                    pairingStartedAtEpochMs = current.pairingStartedAtEpochMs,
+                                    pairingDeadlineEpochMs = current.pairingDeadlineEpochMs,
                                     lastError = if (protocolState == CgmProtocolState.AUTHENTICATED || protocolState == CgmProtocolState.REQUESTING_GLUCOSE) null else current.lastError,
                                     scanStartedAtEpochMs =
                                         if (protocolState == CgmProtocolState.SCANNING) now else current.scanStartedAtEpochMs,
@@ -522,7 +662,7 @@ class CgmCollectorService : Service() {
                                         if (protocolState == CgmProtocolState.SCANNING) now else current.lastScanAtEpochMs,
                                     health = health,
                                 )
-                            if (persist(next) && protocolState == CgmProtocolState.AUTHENTICATED) CgmConnectionCue.confirmed(this@CgmCollectorService, next)
+                            persist(next)
                             updateAttemptCycleForProtocolState(attemptId, protocolState, now)
                             recordAttemptProtocolState(attemptId, protocolState, collectionSensor.sensorId)
                             scope.launch {
@@ -539,7 +679,6 @@ class CgmCollectorService : Service() {
                                 if (token != cycleToken || generation != store.collectorGeneration() || !store.read().collectorEnabled) {
                                     throw CancellationException("Collector paused")
                                 }
-                                requireCgmInitialPairingBudget(store.read(), System.currentTimeMillis())
                                 credentials.saveSharedKey(address, key)
                                 val current = store.read()
                                 if (current.sensor?.deviceAddress.isNullOrBlank()) {
@@ -552,44 +691,35 @@ class CgmCollectorService : Service() {
                                 }
                             }
                         },
+                        onSessionKeyReset = {
+                            synchronized(CgmSensorStateStore.lifecycleLock) {
+                                cycleContext.ensureActive()
+                                if (token != cycleToken || generation != store.collectorGeneration() || !store.read().collectorEnabled) {
+                                    throw CancellationException("Collector association changed")
+                                }
+                                credentials.clearSessionKey()
+                            }
+                        },
                         scanTimeoutMsOverride = boundedScanTimeout,
-                        reconnectStrategy =
-                            effectiveCgmReconnectStrategy(
-                                CgmReconnectStrategyStore.read(this),
-                                store.read().health,
-                            ),
+                        reconnectStrategy = reconnectStrategy,
+                        widenRecoveryScan = reconnectStrategy == CgmReconnectStrategy.BOUNDED_SCAN && shouldWidenCgmRecoveryScan(persisted),
                         onTelemetry = { telemetry ->
                             // Cleanup telemetry runs while the cycle is cancelling; never interrupt
                             // it before AndroidSensorBle has disconnected and closed the GATT client.
-                            if (telemetry is CgmDiscoveryCandidateDeferred || telemetry is CgmDiscoveryCandidateRejected) {
-                                val errorCode =
-                                    when (telemetry) {
-                                        is CgmDiscoveryCandidateDeferred -> telemetry.errorCode
-                                        is CgmDiscoveryCandidateRejected -> telemetry.errorCode
-                                    }
-                                val occurredAt =
-                                    when (telemetry) {
-                                        is CgmDiscoveryCandidateDeferred -> telemetry.timestampEpochMs
-                                        is CgmDiscoveryCandidateRejected -> telemetry.timestampEpochMs
-                                    }
+                            if (telemetry is CgmDiscoveryCandidateRejected) {
+                                val current = store.read()
                                 persist(
-                                    store.read().copy(
+                                    current.copy(
+                                        otherSensorCount = current.otherSensorCount + 1,
                                         lastError =
-                                            CgmCollectorError(
-                                                errorCode,
-                                                true,
-                                                occurredAt,
-                                                if (telemetry is CgmDiscoveryCandidateRejected) {
-                                                    "Ein G7-Kandidat konnte nicht authentifiziert werden; Suche wird fortgesetzt"
-                                                } else {
-                                                    "G7-Kandidat nicht erreichbar · weitere Sensoren werden gesucht"
-                                                },
-                                            ),
+                                            current.lastError?.takeUnless {
+                                                it.code == "G7-AUTH-MISMATCH"
+                                            },
                                     ),
                                 )
                             }
                             if (telemetry is CgmBackfillRequestTelemetry) {
-                                backfillRequestedAt = telemetry.timestampEpochMs
+                                backfillRequest = telemetry
                                 liveMeasuredAtForRecovery?.let { liveMeasuredAt ->
                                     CgmExpectedWindowLedger(this).markRecoveryRequestStarted(
                                         sensorId = collectionSensor.sensorId,
@@ -614,30 +744,50 @@ class CgmCollectorService : Service() {
                             }
                         },
                         allowFallbackScan = CgmCollectorReliability.shouldRunPresenceScan(store.read().health),
+                        sameWindowDeadlineElapsedMs = scheduledCycle?.expectedReadingElapsedMs?.plus(CgmSensorWindowWatchdog.WINDOW_TOLERANCE_MS),
                         onLiveReading = { live ->
                             cycleContext.ensureActive()
                             if (token != cycleToken || !store.read().collectorEnabled) throw CancellationException("Collector paused")
-                            liveMeasuredAtForRecovery = live.sensorTimestampEpochMs
+                            val now = System.currentTimeMillis()
                             CgmReadingDatabase(this).let { database ->
                                 try {
                                     database.coalesceChangeNotifications {
-                                        val previous = database.getLatestValidBefore(live.sensorId, live.sessionId, live.sensorTimestampEpochMs)
+                                        val previous = database.getLatestValidBefore(live.toCgm())
                                         val provisional = live.toCgm(previous)
-                                        if (provisional.status == CgmReadingStatus.VALID) {
-                                            liveCommittedBeforeBackfill = database.insertOrIgnore(provisional)
-                                            val current = store.read()
-                                            // Publish only after both the measurement and sensor state are
-                                            // visible. A first reading must not refresh Vigil with UNKNOWN
-                                            // or the preceding sensor-error state while backfill is running.
-                                            persist(
+                                        val current = store.read()
+
+                                        if (shouldPublishAsCurrentReading(provisional, collectionSensor, current.lastReading, now)) {
+                                            val insertedLive = database.insertOrIgnore(provisional)
+
+                                            if (!insertedLive) {
+                                                return@coalesceChangeNotifications
+                                            }
+
+                                            liveCommittedBeforeBackfill = true
+
+                                            val published =
                                                 current.copy(
                                                     sensor = sensorForCgmLivePublication(collectionSensor, current.sensor, live.sensorState),
                                                     lastReading = provisional,
+                                                    lastReadingClockCorrectionMs = 0L,
                                                     sessionState = app.sugarlicious.sensor.protocol.CgmSessionState.ACTIVE,
                                                     protocolState = CgmProtocolState.BACKFILL,
-                                                    lastSuccessfulConnectionEpochMs = System.currentTimeMillis(),
-                                                ),
-                                            )
+                                                    lastSuccessfulConnectionEpochMs = now,
+                                                )
+
+                                            synchronized(CgmSensorStateStore.lifecycleLock) {
+                                                if (!persist(published)) {
+                                                    throw CancellationException("Collector lifecycle changed")
+                                                }
+                                                CgmAlarmCoordinator.onLiveReading(this@CgmCollectorService, provisional, now)
+                                                ledger.markReading(scheduledCycle?.expectedWindowId, provisional, now)
+                                            }
+
+                                            liveMeasuredAtForRecovery = provisional.timestampEpochMs
+
+                                            if (hasEstablishedCgmSensorSession(published)) {
+                                                CgmConnectionCue.confirmed(this@CgmCollectorService, published)
+                                            }
                                         }
                                     }
                                 } finally {
@@ -654,17 +804,38 @@ class CgmCollectorService : Service() {
                 "GATT-Verbindung sauber geschlossen",
                 sensorId = result.sensor.sensorId,
             )
-            result.sharedKey?.let { key -> result.sensor.deviceAddress?.let { credentials.saveSharedKey(it, key) } }
-
             val now = System.currentTimeMillis()
+            val expectedSessionId = collectionSensor.sessionId ?: collectionSensor.sensorId
+
+            val validResultIdentity =
+                result.sensor.sensorId == collectionSensor.sensorId &&
+                    (result.sensor.sessionId ?: result.sensor.sensorId) == expectedSessionId &&
+                    result.reading.sensorId == collectionSensor.sensorId &&
+                    result.reading.sessionId == expectedSessionId
+
+            val validResultTiming =
+                result.reading.sensorTimestampEpochMs > 0L &&
+                    result.reading.sensorTimestampEpochMs <= now &&
+                    result.reading.receivedAtEpochMs >= result.reading.sensorTimestampEpochMs &&
+                    result.reading.receivedAtEpochMs <= now
+
+            val validResultOrigin =
+                result.reading.origin ==
+                    app.sugarlicious.sensor.protocol.CgmReadingOrigin.LIVE
+
+            if (!validResultIdentity || !validResultTiming || !validResultOrigin) {
+                throw CgmBleException(
+                    "G7-DATA-INVALID-ENVELOPE",
+                    "Collector-Ergebnis enthält eine ungültige Sensoridentität, Zeitangabe oder Herkunft",
+                    true,
+                )
+            }
+
+            result.sharedKey?.let { key -> result.sensor.deviceAddress?.let { credentials.saveSharedKey(it, key) } }
             val previousValid =
                 CgmReadingDatabase(this).let { database ->
                     try {
-                        database.getLatestValidBefore(
-                            sensorId = result.reading.sensorId,
-                            sessionId = result.reading.sessionId,
-                            beforeEpochMs = result.reading.sensorTimestampEpochMs,
-                        )
+                        database.getLatestValidBefore(result.reading.toCgm())
                     } finally {
                         database.close()
                     }
@@ -709,60 +880,93 @@ class CgmCollectorService : Service() {
                 } catch (error: Throwable) {
                     throw CgmBleException("G7-STORE-500", "Lokaler G7-Wert konnte nicht gespeichert werden", true, error)
                 }
-            var backfillProcessedSuccessfully = true
-            val (backfillInserted, committedBackfillMeasurements) =
-                try {
-                    CgmReadingDatabase(this).let { database ->
-                        try {
-                            var predecessor =
-                                database.getLatestValidBefore(
-                                    reading.sensorId,
-                                    reading.sessionId,
-                                    result.backfillReadings.minOfOrNull { it.sensorTimestampEpochMs } ?: reading.timestampEpochMs,
-                                )
-                            var acceptedCount = 0
-                            val committed = mutableListOf<Long>()
-                            database.coalesceChangeNotifications {
-                                result.backfillReadings
-                                    .sortedBy { it.sensorTimestampEpochMs }
-                                    .forEach { historical ->
-                                        val converted = historical.toCgm(predecessor)
-                                        if (database.insertOrIgnore(converted)) acceptedCount += 1
-                                        if (converted.status == CgmReadingStatus.VALID) predecessor = converted
-                                        if (database.validReadingNear(converted.sensorId, converted.sessionId, converted.timestampEpochMs) !=
-                                            null
-                                        ) {
-                                            committed += converted.timestampEpochMs
-                                        }
+            var backfillProcessedSuccessfully = result.backfill.complete
+            var backfillInserted = 0
+            val storedBackfillMeasurements = mutableListOf<Long>()
+            try {
+                CgmReadingDatabase(this).let { database ->
+                    try {
+                        database.coalesceChangeNotifications {
+                            result.backfill.readings
+                                .sortedBy { it.sensorTimestampEpochMs }
+                                .forEach { historical ->
+                                    val validHistoricalEnvelope =
+                                        historical.sensorId == collectionSensor.sensorId &&
+                                            historical.sessionId == expectedSessionId &&
+                                            historical.origin ==
+                                            app.sugarlicious.sensor.protocol.CgmReadingOrigin.BACKFILL &&
+                                            historical.sensorTimestampEpochMs > 0L &&
+                                            historical.sensorTimestampEpochMs < reading.timestampEpochMs &&
+                                            historical.receivedAtEpochMs >= historical.sensorTimestampEpochMs &&
+                                            historical.receivedAtEpochMs <= now
+
+                                    if (!validHistoricalEnvelope) {
+                                        backfillProcessedSuccessfully = false
+                                        return@forEach
                                     }
-                            }
-                            acceptedCount to committed
-                        } finally {
-                            database.close()
+
+                                    val predecessor =
+                                        database.getLatestValidBefore(
+                                            historical.sensorId,
+                                            historical.sessionId,
+                                            historical.sensorTimestampEpochMs,
+                                        )
+
+                                    val converted = historical.toCgm(predecessor)
+
+                                    if (
+                                        converted.status != CgmReadingStatus.VALID ||
+                                        converted.displayOnly ||
+                                        !converted.glucoseMgDl.isFinite() ||
+                                        converted.glucoseMgDl !in 20.0..1_000.0
+                                    ) {
+                                        backfillProcessedSuccessfully = false
+                                        return@forEach
+                                    }
+
+                                    if (database.insertOrIgnore(converted)) {
+                                        backfillInserted += 1
+                                    }
+
+                                    database
+                                        .validReadingNear(
+                                            converted.sensorId,
+                                            converted.sessionId,
+                                            converted.timestampEpochMs,
+                                        )?.let { storedMeasurementAt ->
+                                            storedBackfillMeasurements += storedMeasurementAt
+                                        }
+                                }
                         }
+                    } finally {
+                        database.close()
                     }
-                } catch (error: Throwable) {
-                    backfillProcessedSuccessfully = false
-                    applicationContext.recordCgmDiagnostic(
-                        "G7-BACKFILL-500",
-                        "Collector history could not be stored",
-                        metadata = mapOf("error" to error.javaClass.simpleName),
-                    )
-                    0 to emptyList<Long>()
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                backfillProcessedSuccessfully = false
+                applicationContext.recordCgmDiagnostic(
+                    "G7-BACKFILL-500",
+                    "Collector history could not be stored",
+                    metadata = mapOf("error" to error.javaClass.simpleName),
+                )
+            }
+            val committedBackfillMeasurements = storedBackfillMeasurements.distinct()
             // The live packet arrives before its history stream. After a signal-loss gap the
             // first live value was therefore initially compared with the old pre-gap value and
             // had no valid delta. Re-resolve its immediate predecessor after committing backfill,
             // then update the already stored live row and all observing surfaces atomically.
-            if (result.backfillReadings.isNotEmpty()) {
+            if (
+                inserted &&
+                reading.status == CgmReadingStatus.VALID &&
+                !reading.displayOnly &&
+                result.backfill.readings.isNotEmpty()
+            ) {
                 CgmReadingDatabase(this).let { database ->
                     try {
                         val restoredPrevious =
-                            database.getLatestValidBefore(
-                                reading.sensorId,
-                                reading.sessionId,
-                                reading.timestampEpochMs,
-                            )
+                            database.getLatestValidBefore(reading)
                         reading = result.reading.toCgm(restoredPrevious)
                         database.updateDerivedFields(reading)
                     } finally {
@@ -770,55 +974,42 @@ class CgmCollectorService : Service() {
                     }
                 }
             }
-            val backfillStart =
-                CgmCollectorBackfillProtocol.requestedStart(
-                    lastStoredSensorClock,
-                    result.reading.sensorClockSeconds ?: 0L,
-                )
-            val backfillEnd = CgmCollectorBackfillProtocol.requestedEnd(result.reading.sensorClockSeconds ?: 0L)
-            if (backfillStart != null && backfillEnd != null) {
+            val historyRequest = backfillRequest
+            if (historyRequest != null) {
                 applicationContext.recordCgmDiagnostic(
                     "G7-BACKFILL-200",
-                    "Collector history request completed",
+                    if (backfillProcessedSuccessfully) {
+                        "Collector history request completed"
+                    } else {
+                        "Collector history processing incomplete"
+                    },
                     metadata =
                         mapOf(
-                            "backfillRequestId" to "$attemptId:$backfillStart-$backfillEnd",
+                            "backfillRequestId" to "$attemptId:${historyRequest.startSensorClock}-${historyRequest.endSensorClock}",
                             "triggerReason" to if (lastStoredSensorClock == null) "INITIAL_HISTORY" else "GAP_OR_RECONNECT",
-                            "requestedStartSensorClock" to backfillStart,
-                            "requestedEndSensorClock" to backfillEnd,
-                            "responseReceived" to true,
-                            "parsed" to result.backfillReadings.size,
+                            "requestedStartSensorClock" to historyRequest.startSensorClock,
+                            "requestedEndSensorClock" to historyRequest.endSensorClock,
+                            "responseReceived" to (result.backfill.responseAt != null),
+                            "parsed" to result.backfill.readings.size,
                             "inserted" to backfillInserted,
-                            "duplicateOrRejected" to (result.backfillReadings.size - backfillInserted).coerceAtLeast(0),
-                            "terminalState" to "COMPLETE",
+                            "duplicateOrRejected" to (result.backfill.readings.size - backfillInserted).coerceAtLeast(0),
+                            "terminalState" to if (backfillProcessedSuccessfully) "COMPLETE" else "INCOMPLETE",
+                            "responseProcessedSuccessfully" to backfillProcessedSuccessfully,
                         ),
                 )
             }
-            val storedAt = System.currentTimeMillis()
-            CgmExpectedWindowLedger(this).markNextLiveAndBackfill(
-                sensorId = reading.sensorId,
-                sessionId = reading.sessionId,
-                liveMeasuredAt = reading.timestampEpochMs,
-                liveReceivedAt = reading.receivedAtEpochMs,
-                committedAt = storedAt,
-                requestedAt = backfillRequestedAt,
-                responseAt = if (backfillRequestedAt != null) now else null,
-                inserted = committedBackfillMeasurements,
-                responseProcessedSuccessfully = backfillProcessedSuccessfully,
-            )
-            val ledgerUpdated = CgmExpectedWindowLedger(this).markReading(scheduledCycle?.expectedWindowId, storedAt)
-            if (scheduledCycle?.expectedWindowId != null && !ledgerUpdated) {
-                applicationContext.recordCgmDiagnostic(
-                    "G7-LEDGER-ID-MISMATCH",
-                    "Successful collector cycle could not resolve its expected window",
-                    DiagnosticSeverity.ERROR,
-                    mapOf(
-                        "expectedWindowId" to scheduledCycle.expectedWindowId,
-                        "expectedReadingEpoch" to scheduledCycle.expectedReadingEpoch,
-                        "classification" to CollectorCycleClassification.SUCCESS_FRESH.name,
-                    ),
-                )
+            currentCoroutineContext().ensureActive()
+
+            if (
+                token != cycleToken ||
+                generation != store.collectorGeneration() ||
+                !store.read().collectorEnabled
+            ) {
+                throw CancellationException("Collector lifecycle changed")
             }
+
+            val storedAt = System.currentTimeMillis()
+
             attemptStore.updateCycle(attemptId) { it.copy(storeCompletedAt = storedAt) }
             attemptStore.record(
                 attemptId,
@@ -843,33 +1034,105 @@ class CgmCollectorService : Service() {
                     graceEndEpochMs = result.reading.graceEndEpochMs,
                 )
             val fresh = isFreshCgmCycleReading(reading, storedAt)
-            val manager = CgmSessionManager(store.read().copy(sensor = documentedSensor))
+            val currentState = store.read()
+            val isMatchingSensor =
+                result.sensor.sensorId == collectionSensor.sensorId &&
+                    result.sensor.sessionId == (collectionSensor.sessionId ?: collectionSensor.sensorId)
+            val sensorToAdopt = if (isMatchingSensor) documentedSensor else currentState.sensor ?: collectionSensor
+
+            val publishCurrent =
+                inserted &&
+                    shouldPublishAsCurrentReading(
+                        reading,
+                        collectionSensor,
+                        currentState.lastReading,
+                        storedAt,
+                    )
+            val acceptsSensorError =
+                isMatchingSensor &&
+                    reading.status == CgmReadingStatus.SENSOR_ERROR &&
+                    CgmAlarmCoordinator.acceptsSensorError(
+                        reading,
+                        currentState,
+                        CgmAlarmCoordinator.read(this).technicalSensorState,
+                        storedAt,
+                    )
+            val reportedState = result.reading.sensorState
+            val adoptedState =
+                when {
+                    !isMatchingSensor -> sensorToAdopt.state
+                    reading.status == CgmReadingStatus.SENSOR_ERROR && !acceptsSensorError ->
+                        currentState.sensor?.state ?: collectionSensor.state
+                    else -> reportedState
+                }
+            val manager = CgmSessionManager(currentState.copy(sensor = sensorToAdopt))
             manager.authenticationSucceeded()
-            val next =
-                clearCgmScanRuntime(manager.readingReceived(reading, fresh = fresh, nowEpochMs = storedAt)).copy(
-                    sensor = documentedSensor.copy(state = result.reading.sensorState),
+            val sessionAfterReading = manager.readingReceived(reading, fresh = publishCurrent, nowEpochMs = storedAt)
+            val warmupStart =
+                sensorToAdopt.sensorStartEpochMs
+                    ?.takeIf { isMatchingSensor && reportedState == CgmSensorState.WARMUP && it in 1L..storedAt }
+            val nextReconnect = warmupStart?.let { CgmReconnectScheduler.afterExpectedWindowMiss(storedAt, it).nextReconnectEpochMs }
+            val candidateState =
+                clearCgmScanRuntime(sessionAfterReading).copy(
+                    sensor = sensorToAdopt.copy(state = adoptedState),
+                    nextReconnectEpochMs = nextReconnect ?: sessionAfterReading.nextReconnectEpochMs,
                     connectionState = CgmConnectionState.DISCONNECTED,
                     protocolState = CgmProtocolState.WAITING_FOR_NEXT_READING,
-                    lastSuccessfulConnectionEpochMs = storedAt,
+                    lastSuccessfulConnectionEpochMs =
+                        if (publishCurrent) storedAt else currentState.lastSuccessfulConnectionEpochMs,
+                    lastReadingClockCorrectionMs = if (publishCurrent) 0L else currentState.lastReadingClockCorrectionMs,
                     activeAttemptId = null,
                     lastAttemptCompletedAtEpochMs = storedAt,
-                    pairingAttemptId = null,
-                    pairingStartedAtEpochMs = null,
-                    pairingDeadlineEpochMs = null,
-                    health = CgmCollectorReliability.succeeded(store.read().health, reading.timestampEpochMs, storedAt),
+                    health =
+                        if (publishCurrent) {
+                            CgmCollectorReliability.succeeded(
+                                currentState.health,
+                                reading.timestampEpochMs,
+                                storedAt,
+                            )
+                        } else {
+                            val retainedMeasurementAt =
+                                currentState.lastReading
+                                    ?.takeIf {
+                                        it.sensorId == collectionSensor.sensorId &&
+                                            it.sessionId == expectedSessionId &&
+                                            it.source == app.sugarlicious.model.DataSourceId.DEXCOM_G7_WATCH &&
+                                            it.status == CgmReadingStatus.VALID &&
+                                            it.origin == app.sugarlicious.sensor.protocol.CgmReadingOrigin.LIVE &&
+                                            !it.displayOnly &&
+                                            it.glucoseMgDl.isFinite() &&
+                                            it.glucoseMgDl in 20.0..1_000.0 &&
+                                            it.timestampEpochMs > 0L &&
+                                            it.timestampEpochMs <= storedAt &&
+                                            it.receivedAtEpochMs >= it.timestampEpochMs &&
+                                            it.receivedAtEpochMs <= storedAt
+                                    }?.timestampEpochMs
+
+                            currentState.health.copy(
+                                bleLink = app.sugarlicious.sensor.protocol.CgmBleLinkState.DISCONNECTED,
+                                runtime = app.sugarlicious.sensor.protocol.CgmCollectorRuntimeState.WAITING_FOR_WINDOW,
+                                dataHealth =
+                                    CgmCollectorReliability.dataHealth(
+                                        retainedMeasurementAt,
+                                        storedAt,
+                                    ),
+                                lastFreshReadingAt = retainedMeasurementAt,
+                            )
+                        },
+                )
+            val established = hasEstablishedCgmSensorSession(candidateState)
+            val next =
+                candidateState.copy(
+                    pairingAttemptId = if (established) null else currentState.pairingAttemptId,
+                    pairingStartedAtEpochMs = if (established) null else currentState.pairingStartedAtEpochMs,
+                    pairingDeadlineEpochMs = if (established) null else currentState.pairingDeadlineEpochMs,
                 )
             if (!persist(next)) throw CancellationException("Collector lifecycle changed")
 
             // Persistence is the collector's critical commit point. Finalize the attempt before
             // notifications, alarm presentation or the general diagnostic stream: none of those
             // secondary consumers may leave an already stored glucose packet looking HUNG.
-            val classification =
-                when {
-                    reading.status == CgmReadingStatus.INVALID -> CollectorCycleClassification.INVALID_PACKET
-                    reading.status == CgmReadingStatus.VALID && fresh -> CollectorCycleClassification.SUCCESS_FRESH
-                    reading.status == CgmReadingStatus.VALID -> CollectorCycleClassification.SUCCESS_AGED
-                    else -> CollectorCycleClassification.INVALID_PACKET
-                }
+            val classification = classifyStoredCgmPacket(reading.status, inserted, publishCurrent, acceptsSensorError)
             attemptStore.updateCycle(attemptId) { cycle ->
                 cycle.copy(
                     slotStrategy =
@@ -906,12 +1169,19 @@ class CgmCollectorService : Service() {
             )
 
             try {
+                if (currentState.sensor?.state != adoptedState &&
+                    (currentState.sensor?.state == CgmSensorState.WARMUP || adoptedState == CgmSensorState.WARMUP)
+                ) {
+                    CgmCollectorTileService.requestUpdate(this)
+                }
                 applicationContext.recordCgmDiagnostic(
                     "G7-DATA-200",
                     when {
-                        reading.status == CgmReadingStatus.VALID && fresh -> "Fresh validated G7 reading stored locally on Watch"
-                        reading.status == CgmReadingStatus.VALID -> "Aged validated G7 reading stored locally on Watch"
-                        reading.status == CgmReadingStatus.SENSOR_ERROR -> "Validated G7 sensor-error status stored locally on Watch"
+                        publishCurrent -> "Fresh validated G7 reading stored and published locally on Watch"
+                        !inserted -> "G7 packet not inserted or replaced; current reading not published"
+                        reading.status == CgmReadingStatus.SENSOR_ERROR -> "G7 sensor-error status stored locally on Watch"
+                        reading.status == CgmReadingStatus.VALID && fresh -> "G7 reading stored but not accepted as current"
+                        reading.status == CgmReadingStatus.VALID -> "G7 reading stored without passing current freshness validation"
                         else -> "Invalid G7 glucose stored for diagnostics only"
                     },
                     metadata =
@@ -921,9 +1191,12 @@ class CgmCollectorService : Service() {
                             "sensorClockSeconds" to reading.rawSourceTimestamp,
                             "sensorAgeSeconds" to reading.sensorAgeSeconds,
                             "measurementTimestamp" to reading.timestampEpochMs,
-                            "freshCycle" to fresh,
+                            "freshCycle" to publishCurrent,
+                            "passedFreshnessCheck" to fresh,
+                            "inserted" to inserted,
+                            "classification" to classification.name,
                             "mobileBackfill" to false,
-                            "collectorBackfillReceived" to result.backfillReadings.size,
+                            "collectorBackfillReceived" to result.backfill.readings.size,
                             "collectorBackfillInserted" to backfillInserted,
                         ),
                 )
@@ -933,30 +1206,89 @@ class CgmCollectorService : Service() {
                 // The collector attempt is already durably COMPLETE; diagnostics are best effort.
             }
 
-            synchronized(CgmSensorStateStore.lifecycleLock) {
-                if (token != cycleToken || generation != store.collectorGeneration() || !store.read().collectorEnabled) {
-                    throw CancellationException("Collector lifecycle changed")
+            val expectedWindowMismatch =
+                synchronized(CgmSensorStateStore.lifecycleLock) {
+                    if (token != cycleToken || generation != store.collectorGeneration() || !store.read().collectorEnabled) {
+                        throw CancellationException("Collector lifecycle changed")
+                    }
+                    if (publishCurrent) {
+                        CgmExpectedWindowLedger(this).markNextLiveAndBackfill(
+                            sensorId = reading.sensorId,
+                            sessionId = reading.sessionId,
+                            liveMeasuredAt = reading.timestampEpochMs,
+                            liveReceivedAt = reading.receivedAtEpochMs,
+                            committedAt = storedAt,
+                            requestedAt = historyRequest?.timestampEpochMs,
+                            responseAt = result.backfill.responseAt,
+                            inserted = committedBackfillMeasurements,
+                            responseProcessedSuccessfully = backfillProcessedSuccessfully,
+                        )
+                    }
+
+                    val matchesExpectedWindow =
+                        scheduledCycle?.expectedReadingEpoch?.let { expectedAt ->
+                            expectedAt > 0L &&
+                                kotlin.math.abs(reading.timestampEpochMs - expectedAt) <=
+                                CGM_READING_IDENTITY_TOLERANCE_MS
+                        } == true
+
+                    val eligibleForLedgerSuccess =
+                        publishCurrent && matchesExpectedWindow
+
+                    val ledgerUpdated =
+                        if (eligibleForLedgerSuccess) {
+                            CgmExpectedWindowLedger(this).markReading(
+                                scheduledCycle.expectedWindowId,
+                                reading,
+                                storedAt,
+                            )
+                        } else {
+                            false
+                        }
+
+                    val isMatchingSensor =
+                        reading.sensorId == collectionSensor.sensorId &&
+                            reading.sessionId == (collectionSensor.sessionId ?: collectionSensor.sensorId)
+                    if (isMatchingSensor) {
+                        when {
+                            reading.status == CgmReadingStatus.VALID && publishCurrent -> {
+                                runCatching { CgmErrorNotifier.markRecovered(this) }
+                                runCatching { CgmAlarmCoordinator.onLiveReading(this, reading) }
+                            }
+                            acceptsSensorError -> {
+                                runCatching { CgmAlarmCoordinator.onReading(this, reading) }
+                            }
+                        }
+                    }
+                    if (shouldUpdateCgmForegroundNotification(inserted, classification)) {
+                        updateForegroundForNewReading()
+                    }
+                    // For aged/invalid packets next.lastReading still points to the last fresh value, so
+                    // signal loss remains anchored to real current data rather than receive time.
+                    val scheduledReconnectAt = scheduleReconnect(next) ?: next.nextReconnectEpochMs
+                    CgmSignalLossMonitor.scheduleFromState(this, next)
+                    scheduledReconnectAt?.let { reconnectAt ->
+                        attemptStore.record(
+                            attemptId,
+                            CollectorDiagnosticStage.WAITING_FOR_WINDOW,
+                            CollectorDiagnosticResult.INFO,
+                            "Nächstes Sensorfenster geplant",
+                            durationMs = (reconnectAt - System.currentTimeMillis()).coerceAtLeast(0L),
+                        )
+                    }
+                    eligibleForLedgerSuccess && scheduledCycle.expectedWindowId != null && !ledgerUpdated
                 }
-                if (fresh) {
-                    runCatching { CgmErrorNotifier.markRecovered(this) }
-                    runCatching { CgmAlarmCoordinator.onReading(this, reading) }
-                }
-                if (shouldUpdateCgmForegroundNotification(inserted, classification)) {
-                    updateForegroundForNewReading()
-                }
-                // For aged/invalid packets next.lastReading still points to the last fresh value, so
-                // signal loss remains anchored to real current data rather than receive time.
-                val scheduledReconnectAt = scheduleReconnect(next) ?: next.nextReconnectEpochMs
-                CgmSignalLossMonitor.scheduleFromState(this, next)
-                scheduledReconnectAt?.let { reconnectAt ->
-                    attemptStore.record(
-                        attemptId,
-                        CollectorDiagnosticStage.WAITING_FOR_WINDOW,
-                        CollectorDiagnosticResult.INFO,
-                        "Nächstes Sensorfenster geplant",
-                        durationMs = (reconnectAt - System.currentTimeMillis()).coerceAtLeast(0L),
-                    )
-                }
+            if (expectedWindowMismatch && scheduledCycle != null) {
+                applicationContext.recordCgmDiagnostic(
+                    "G7-LEDGER-ID-MISMATCH",
+                    "Successful collector cycle could not resolve its expected window",
+                    DiagnosticSeverity.ERROR,
+                    mapOf(
+                        "expectedWindowId" to scheduledCycle.expectedWindowId,
+                        "expectedReadingEpoch" to scheduledCycle.expectedReadingEpoch,
+                        "classification" to CollectorCycleClassification.SUCCESS_FRESH.name,
+                    ),
+                )
             }
         } catch (error: CgmBleException) {
             currentCoroutineContext().ensureActive()
@@ -1003,7 +1335,7 @@ class CgmCollectorService : Service() {
         } catch (_: SecurityException) {
             fail(
                 store.read(),
-                CgmCollectorError("G7-PERM-401", false, System.currentTimeMillis(), "Bluetooth-Berechtigung fehlt"),
+                CgmCollectorError(CGM_BLUETOOTH_PERMISSION_ERROR, false, System.currentTimeMillis(), "Bluetooth-Berechtigung fehlt"),
                 attemptId,
                 startedAt,
             )
@@ -1317,6 +1649,17 @@ class CgmCollectorService : Service() {
                     errorCode = "STALE_GATT_CALLBACK",
                     nowEpochMs = telemetry.timestampEpochMs,
                 )
+            is CgmGatt133ExtraTelemetry -> {
+                attemptStore.updateCycle(attemptId) { it.copy(gatt133ExtraAttemptOutcome = telemetry.outcome.name) }
+                val windowId = attemptStore.activeAttempt(attemptId)?.cycle?.expectedWindowId
+                CgmExpectedWindowLedger(this).markGatt133ExtraOutcome(windowId, telemetry.outcome.name)
+                attemptStore.record(
+                    attemptId,
+                    CollectorDiagnosticStage.RECOVERY,
+                    CollectorDiagnosticResult.INFO,
+                    "GATT_133_SAME_WINDOW · ${telemetry.outcome.name}",
+                )
+            }
             is CgmBackfillRequestTelemetry ->
                 attemptStore.record(
                     attemptId,
@@ -1352,8 +1695,8 @@ class CgmCollectorService : Service() {
             )
         return Notification
             .Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_cgm_notification)
-            .setColor(0xFF6DE892.toInt())
+            .setSmallIcon(R.drawable.ic_cgm_collector_notification)
+            .setColor(getColor(R.color.sugarwear_system_accent))
             .setContentTitle("Foreground Channel")
             .setContentIntent(openApp)
             .setCategory(Notification.CATEGORY_SERVICE)
@@ -1477,6 +1820,7 @@ class CgmCollectorService : Service() {
         internal fun isServiceRunning(): Boolean = serviceRunning
 
         const val ACTION_START = "app.aapswear.g7watch.START"
+        private const val ACTION_BOOT_RECOVERY = "app.sugarwear.action.BOOT_RECOVERY"
         const val ACTION_STOP = "app.aapswear.g7watch.STOP"
         const val ACTION_RESTART = "app.aapswear.g7watch.RESTART"
         const val ACTION_MANUAL_SCAN = "app.aapswear.g7watch.MANUAL_SCAN"
@@ -1494,7 +1838,9 @@ class CgmCollectorService : Service() {
                 "G7-BLE-FALLBACK-107",
             )
 
-        fun start(context: Context) =
+        fun start(context: Context) = start(context, ACTION_START)
+
+        private fun start(context: Context, action: String) =
             synchronized(CgmSensorStateStore.lifecycleLock) {
                 val app = context.applicationContext
                 if (ProductMigrationLifecycle
@@ -1514,27 +1860,29 @@ class CgmCollectorService : Service() {
                 }
                 CgmSignalLossMonitor.scheduleFromState(app, stateStore.read())
                 app.startForegroundService(
-                    Intent(app, CgmCollectorService::class.java).setAction(ACTION_START),
+                    Intent(app, CgmCollectorService::class.java).setAction(action),
                 )
                 CgmReadingDatabase(app).use { it.notifyCollectorStateChanged() }
             }
 
-        fun startScheduledReconnect(context: Context) {
+        fun startScheduledReconnect(context: Context, wakeToken: String): Boolean {
             val app = context.applicationContext
             val current = CgmSensorStateStore(app).read()
             if (!current.collectorEnabled || current.sensor == null || CgmCredentialStore(app).read() == null) {
-                CgmWakeHandoff.release()
-                return
+                return false
             }
             app.startForegroundService(
-                Intent(app, CgmCollectorService::class.java).setAction(ACTION_RECONNECT),
+                Intent(app, CgmCollectorService::class.java)
+                    .setAction(ACTION_RECONNECT)
+                    .putExtra(CgmReconnectAlarmScheduler.EXTRA_WAKE_TOKEN, wakeToken),
             )
+            return true
         }
 
-        internal fun resumeEnabled(context: Context) =
+        internal fun resumeEnabled(context: Context, restoringAfterBoot: Boolean) =
             synchronized(CgmSensorStateStore.lifecycleLock) {
                 if (!CgmSensorStateStore(context).read().collectorEnabled) return@synchronized
-                start(context)
+                start(context, if (restoringAfterBoot) ACTION_BOOT_RECOVERY else ACTION_START)
             }
 
         fun stop(context: Context) =
@@ -1649,3 +1997,15 @@ private fun CgmCollectorService.recordAttemptProtocolState(
         else -> Unit
     }
 }
+
+internal fun promoteCgmForeground(
+    promote: () -> Unit,
+    onDenied: (ForegroundServiceStartNotAllowedException) -> Unit,
+): Boolean =
+    try {
+        promote()
+        true
+    } catch (error: ForegroundServiceStartNotAllowedException) {
+        onDenied(error)
+        false
+    }

@@ -11,9 +11,9 @@ class SugarWearAlarmEngineTest {
     fun `active alarm retains original glucose trend and measurement across later values`() {
         val first = reading(65.0).copy(trend = app.sugarlicious.model.Trend.SINGLE_DOWN)
         val settings = SugarWearAlarmDefaults.defaultSettings()
-        val initial = SugarWearAlarmEngine.evaluate(first, null, 0, 0, emptyMap(), settings, 1_000_000L)
+        val initial = SugarWearAlarmEngine.evaluate(reading = first, technicalError = null, signalLossDurationMinutes = 0, sensorErrorDurationMinutes = 0, previousState = emptyMap(), settings = settings, nowEpochMs = 1_000_000L)
         val later = first.copy(id = "second", glucoseMgDl = 60.0, timestampEpochMs = 1_300_000L, trend = app.sugarlicious.model.Trend.SINGLE_UP)
-        val updated = SugarWearAlarmEngine.evaluate(later, null, 0, 0, initial.updatedInstances, settings, 1_300_000L)
+        val updated = SugarWearAlarmEngine.evaluate(reading = later, technicalError = null, signalLossDurationMinutes = 0, sensorErrorDurationMinutes = 0, previousState = initial.updatedInstances, settings = settings, nowEpochMs = 1_300_000L)
         val alarm = updated.updatedInstances.getValue(SugarWearAlarmType.LOW)
         assertEquals(65.0, alarm.triggerGlucoseMgDl!!, 0.0)
         assertEquals("SINGLE_DOWN", alarm.triggerTrend)
@@ -26,7 +26,7 @@ class SugarWearAlarmEngineTest {
         val defaults = SugarWearAlarmDefaults.defaultSettings()
         val settings = defaults.copy(rules = defaults.rules + (type to defaults.ruleFor(type).copy(highDelayMinutes = 5)))
         val first = reading(195.0).copy(trend = app.sugarlicious.model.Trend.SINGLE_UP)
-        val pending = SugarWearAlarmEngine.evaluate(first, null, 0L, 0L, emptyMap(), settings, first.timestampEpochMs)
+        val pending = SugarWearAlarmEngine.evaluate(reading = first, technicalError = null, signalLossDurationMinutes = 0L, sensorErrorDurationMinutes = 0L, previousState = emptyMap(), settings = settings, nowEpochMs = first.timestampEpochMs)
         val triggerTime = first.timestampEpochMs + 5 * 60_000L
         val atTrigger =
             first.copy(
@@ -36,7 +36,7 @@ class SugarWearAlarmEngineTest {
                 timestampEpochMs = triggerTime,
                 receivedAtEpochMs = triggerTime,
             )
-        val activated = SugarWearAlarmEngine.evaluate(atTrigger, null, 0L, 0L, pending.updatedInstances, settings, triggerTime)
+        val activated = SugarWearAlarmEngine.evaluate(reading = atTrigger, technicalError = null, signalLossDurationMinutes = 0L, sensorErrorDurationMinutes = 0L, previousState = pending.updatedInstances, settings = settings, nowEpochMs = triggerTime)
         val alarm = activated.updatedInstances.getValue(type)
         assertEquals(SugarWearAlarmState.ACTIVE, alarm.state)
         assertEquals(207.0, alarm.triggerGlucoseMgDl!!, 0.0)
@@ -44,7 +44,7 @@ class SugarWearAlarmEngineTest {
         assertEquals(triggerTime, alarm.triggeredAtEpochMs)
 
         val later = atTrigger.copy(id = "later", glucoseMgDl = 238.0, trend = app.sugarlicious.model.Trend.DOUBLE_UP, timestampEpochMs = triggerTime + 60_000L)
-        val next = SugarWearAlarmEngine.evaluate(later, null, 0L, 0L, activated.updatedInstances, settings, triggerTime + 60_000L)
+        val next = SugarWearAlarmEngine.evaluate(reading = later, technicalError = null, signalLossDurationMinutes = 0L, sensorErrorDurationMinutes = 0L, previousState = activated.updatedInstances, settings = settings, nowEpochMs = triggerTime + 60_000L)
         assertEquals(207.0, next.updatedInstances.getValue(type).triggerGlucoseMgDl!!, 0.0)
         assertEquals("FORTY_FIVE_UP", next.updatedInstances.getValue(type).triggerTrend)
     }
@@ -55,7 +55,7 @@ class SugarWearAlarmEngineTest {
         val defaults = SugarWearAlarmDefaults.defaultSettings()
         val signal = SugarWearAlarmType.SIGNAL_LOSS
         val settings = defaults.copy(rules = defaults.rules + (signal to defaults.ruleFor(signal).copy(enabled = true)))
-        val result = SugarWearAlarmEngine.evaluate(reading(50.0), null, 20L, 0L, emptyMap(), settings, now)
+        val result = SugarWearAlarmEngine.evaluate(reading = reading(50.0), technicalError = null, signalLossDurationMinutes = 20L, sensorErrorDurationMinutes = 0L, previousState = emptyMap(), settings = settings, nowEpochMs = now)
         assertEquals(listOf(signal), result.newlyActiveTypes)
     }
 
@@ -65,8 +65,8 @@ class SugarWearAlarmEngineTest {
         val high = SugarWearAlarmType.HIGH
         val defaults = SugarWearAlarmDefaults.defaultSettings()
         val settings = defaults.copy(rules = defaults.rules + (high to defaults.ruleFor(high).copy(highDelayMinutes = 5)))
-        val pending = SugarWearAlarmEngine.evaluate(first, null, 0L, 0L, emptyMap(), settings, first.timestampEpochMs)
-        val result = SugarWearAlarmEngine.evaluate(first, null, 5L, 0L, pending.updatedInstances, settings, first.timestampEpochMs + 5 * 60_000L)
+        val pending = SugarWearAlarmEngine.evaluate(reading = first, technicalError = null, signalLossDurationMinutes = 0L, sensorErrorDurationMinutes = 0L, previousState = emptyMap(), settings = settings, nowEpochMs = first.timestampEpochMs)
+        val result = SugarWearAlarmEngine.evaluate(reading = first, technicalError = null, signalLossDurationMinutes = 5L, sensorErrorDurationMinutes = 0L, previousState = pending.updatedInstances, settings = settings, nowEpochMs = first.timestampEpochMs + 5 * 60_000L)
         assertEquals(SugarWearAlarmState.PENDING_DELAY, result.updatedInstances.getValue(high).state)
     }
 
@@ -223,6 +223,7 @@ class SugarWearAlarmEngineTest {
             SugarWearAlarmEngine.evaluate(
                 reading = null,
                 technicalError = null,
+                activeTechnicalSensorFault = false,
                 signalLossDurationMinutes = 19,
                 sensorErrorDurationMinutes = 0,
                 previousState = emptyMap(),
@@ -236,6 +237,7 @@ class SugarWearAlarmEngineTest {
             SugarWearAlarmEngine.evaluate(
                 reading = null,
                 technicalError = null,
+                activeTechnicalSensorFault = false,
                 signalLossDurationMinutes = 20,
                 sensorErrorDurationMinutes = 0,
                 previousState = emptyMap(),
@@ -243,5 +245,19 @@ class SugarWearAlarmEngineTest {
                 nowEpochMs = 1_000_000L,
             )
         assertTrue(res20.newlyActiveTypes.contains(SugarWearAlarmType.SIGNAL_LOSS))
+
+        // 20 min sensor fault -> alarm
+        val resFault =
+            SugarWearAlarmEngine.evaluate(
+                reading = null,
+                technicalError = null,
+                activeTechnicalSensorFault = true,
+                signalLossDurationMinutes = 0,
+                sensorErrorDurationMinutes = 20,
+                previousState = emptyMap(),
+                settings = settings,
+                nowEpochMs = 1_000_000L,
+            )
+        assertTrue(resFault.newlyActiveTypes.contains(SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM))
     }
 }

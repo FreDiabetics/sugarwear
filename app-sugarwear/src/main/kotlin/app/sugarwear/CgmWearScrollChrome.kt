@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
  * SugarWear scroll container with Wear OS rotary-input support.
  * Content geometry stays untouched; the platform owns the transient edge scrollbar.
  */
-internal class CgmEdgeFadeScrollView
+internal open class CgmEdgeFadeScrollView
     @JvmOverloads
     constructor(
         context: Context,

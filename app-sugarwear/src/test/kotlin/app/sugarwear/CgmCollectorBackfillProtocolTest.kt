@@ -1,12 +1,18 @@
 package app.sugarwear
 
+import app.sugarlicious.sensor.protocol.CgmGattProfile
 import app.sugarlicious.sensor.protocol.CgmReadingOrigin
 import app.sugarlicious.sensor.protocol.CgmSensor
 import app.sugarlicious.sensor.protocol.CgmSensorState
 import app.sugarlicious.sensor.protocol.SensorProtocolReading
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -49,28 +55,8 @@ class CgmCollectorBackfillProtocolTest {
 
     @Test
     fun `record is historical and timestamps use sensor clock`() {
-        val packet =
-            ByteBuffer
-                .allocate(9)
-                .order(ByteOrder.LITTLE_ENDIAN)
-                .putInt(7_200)
-                .putShort(145)
-                .put(0x06)
-                .put(0)
-                .put(10)
-                .array()
-        val live =
-            SensorProtocolReading(
-                sensorId = "sensor",
-                sessionId = "session",
-                sequenceNumber = 99,
-                glucoseMgDl = 150.0,
-                sensorTimestampEpochMs = 11_000_000,
-                receivedAtEpochMs = 11_000_000,
-                sensorClockSeconds = 10_000,
-                sensorStartEpochMs = 1_000_000,
-                sensorState = CgmSensorState.ACTIVE,
-            )
+        val packet = historyPacket()
+        val live = livePacket()
         val parsed =
             CgmCollectorBackfillProtocol.parseRecord(
                 packet,
@@ -83,4 +69,97 @@ class CgmCollectorBackfillProtocolTest {
         assertEquals(12_000_000L, parsed.receivedAtEpochMs)
         assertEquals(145.0, parsed.glucoseMgDl, 0.0)
     }
+
+    @Test
+    fun `disconnect preserves decoded history without claiming protocol completion`() =
+        runTest {
+            val disconnect = CgmGattDisconnectSignal()
+            val events = Channel<Pair<java.util.UUID, ByteArray>>(Channel.UNLIMITED)
+            events.send(CgmGattProfile.backfillUuid to historyPacket())
+            var deliveredHistory = false
+            val transfer =
+                receiveCgmBackfillTransfer(
+                    CgmSensor("sensor", "session"),
+                    livePacket(),
+                    totalTimeoutMs = 10_000L,
+                    maxRecords = 10,
+                    receiveEvent = {
+                        if (deliveredHistory) disconnect.disconnect(8, android.bluetooth.BluetoothProfile.STATE_DISCONNECTED)
+                        deliveredHistory = true
+                        disconnect.receive(events)
+                    },
+                    sendRequest = {},
+                )
+
+            assertFalse(transfer.complete)
+            assertNotNull(transfer.responseAt)
+            assertEquals(8_200_000L, transfer.readings.single().sensorTimestampEpochMs)
+        }
+
+    @Test
+    fun `control completion is a complete response even without history records`() =
+        runTest {
+            val transfer =
+                receiveCgmBackfillTransfer(
+                    CgmSensor("sensor", "session"),
+                    livePacket(),
+                    totalTimeoutMs = 10_000L,
+                    maxRecords = 10,
+                    receiveEvent = { CgmGattProfile.controlUuid to byteArrayOf(CgmCollectorBackfillProtocol.REQUEST_OPCODE) },
+                    sendRequest = {},
+                )
+
+            assertTrue(transfer.complete)
+            assertNotNull(transfer.responseAt)
+            assertTrue(transfer.readings.isEmpty())
+        }
+
+    @Test
+    fun `completion after a truncated record does not claim a complete response`() =
+        runTest {
+            val events =
+                ArrayDeque(
+                    listOf(
+                        CgmGattProfile.backfillUuid to historyPacket().copyOf(8),
+                        CgmGattProfile.controlUuid to byteArrayOf(CgmCollectorBackfillProtocol.REQUEST_OPCODE),
+                    ),
+                )
+            val transfer =
+                receiveCgmBackfillTransfer(
+                    CgmSensor("sensor", "session"),
+                    livePacket(),
+                    totalTimeoutMs = 10_000L,
+                    maxRecords = 10,
+                    receiveEvent = { events.removeFirstOrNull() },
+                    sendRequest = {},
+                )
+
+            assertFalse(transfer.complete)
+            assertNotNull(transfer.responseAt)
+            assertTrue(transfer.readings.isEmpty())
+        }
+
+    private fun historyPacket() =
+        ByteBuffer
+            .allocate(9)
+            .order(ByteOrder.LITTLE_ENDIAN)
+            .putInt(7_200)
+            .putShort(145)
+            .put(0x06)
+            .put(0)
+            .put(10)
+            .array()
+
+    private fun livePacket() =
+        SensorProtocolReading(
+            sensorId = "sensor",
+            sessionId = "session",
+            sequenceNumber = 99,
+            glucoseMgDl = 150.0,
+            sensorTimestampEpochMs = 11_000_000,
+            receivedAtEpochMs = 11_000_000,
+            sensorClockSeconds = 10_000,
+            sensorStartEpochMs = 1_000_000,
+            sensorState = CgmSensorState.ACTIVE,
+        )
 }

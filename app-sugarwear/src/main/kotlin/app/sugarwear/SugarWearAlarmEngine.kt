@@ -15,12 +15,14 @@ internal object SugarWearAlarmEngine {
     fun evaluate(
         reading: CgmReading?,
         technicalError: CgmCollectorError?,
+        activeTechnicalSensorFault: Boolean = false,
         signalLossDurationMinutes: Long,
         sensorErrorDurationMinutes: Long,
         previousState: Map<SugarWearAlarmType, SugarWearAlarmInstance>,
         settings: SugarWearAlarmSettings,
         nowEpochMs: Long = System.currentTimeMillis(),
         evaluateGlucose: Boolean = true,
+        immediateGlucoseTypes: Set<SugarWearAlarmType> = emptySet(),
     ): SugarWearAlarmEvaluationResult {
         val updated = mutableMapOf<SugarWearAlarmType, SugarWearAlarmInstance>()
         val newlyActive = mutableListOf<SugarWearAlarmType>()
@@ -28,8 +30,11 @@ internal object SugarWearAlarmEngine {
         val freshReading = reading?.takeIf { it.isFreshAlarmReading(nowEpochMs) }
 
         SugarWearAlarmType.entries.forEach { type ->
-            val prev = previousState[type]
-            val rule = settings.ruleFor(type)
+            if (type.isSensorLifetime) return@forEach
+            val immediate = type in immediateGlucoseTypes
+            val prev = previousState[type].takeUnless { immediate }
+            val configuredRule = settings.ruleFor(type)
+            val rule = if (immediate && type == SugarWearAlarmType.HIGH) configuredRule.copy(highDelayMinutes = 0) else configuredRule
             val samePendingHighReading =
                 type == SugarWearAlarmType.HIGH &&
                     rule.enabled &&
@@ -37,7 +42,7 @@ internal object SugarWearAlarmEngine {
                     prev?.state == SugarWearAlarmState.PENDING_DELAY &&
                     freshReading != null &&
                     prev.measuredAtEpochMs?.let { freshReading.timestampEpochMs <= it } == true
-            if ((!evaluateGlucose && type.usesGlucoseReading) || samePendingHighReading) {
+            if ((!evaluateGlucose && type.usesGlucoseReading && !immediate) || samePendingHighReading) {
                 prev?.let { updated[type] = it }
                 return@forEach
             }
@@ -47,7 +52,7 @@ internal object SugarWearAlarmEngine {
                     type = type,
                     rule = rule,
                     validReading = freshReading,
-                    sensorErrorReading = reading?.status == CgmReadingStatus.SENSOR_ERROR,
+                    activeTechnicalSensorFault = activeTechnicalSensorFault,
                     technicalError = technicalError,
                     signalLossDurationMinutes = signalLossDurationMinutes,
                     sensorErrorDurationMinutes = sensorErrorDurationMinutes,
@@ -93,7 +98,7 @@ internal object SugarWearAlarmEngine {
         type: SugarWearAlarmType,
         rule: SugarWearAlarmRule,
         validReading: CgmReading?,
-        sensorErrorReading: Boolean,
+        activeTechnicalSensorFault: Boolean,
         technicalError: CgmCollectorError?,
         signalLossDurationMinutes: Long,
         sensorErrorDurationMinutes: Long,
@@ -141,8 +146,9 @@ internal object SugarWearAlarmEngine {
             }
             SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM -> {
                 if (!rule.enabled) return false
-                sensorErrorReading && sensorErrorDurationMinutes >= rule.durationMinutes
+                activeTechnicalSensorFault && sensorErrorDurationMinutes >= rule.durationMinutes
             }
+            SugarWearAlarmType.SENSOR_END_24H, SugarWearAlarmType.SENSOR_GRACE_START -> false
             SugarWearAlarmType.TECHNICAL_WARNING -> {
                 // Fixed non-disableable for critical technical events
                 technicalError != null && !technicalError.recoverable
@@ -153,6 +159,7 @@ internal object SugarWearAlarmEngine {
 
 internal fun CgmReading.isFreshAlarmReading(now: Long): Boolean =
     status == CgmReadingStatus.VALID &&
+        origin == app.sugarlicious.sensor.protocol.CgmReadingOrigin.LIVE &&
         !displayOnly &&
         glucoseMgDl.isFinite() &&
         timestampEpochMs > 0 &&

@@ -1,0 +1,336 @@
+package app.sugarlicious.tools.maintenance.standalone
+
+import app.sugarlicious.tools.maintenance.watchface.all
+import app.sugarlicious.tools.maintenance.watchface.APEX_DEFAULT_METALLIC
+import app.sugarlicious.tools.maintenance.watchface.apexModePalettes
+import app.sugarlicious.tools.maintenance.watchface.attr
+import app.sugarlicious.tools.maintenance.watchface.generateSugarWearEditor
+import app.sugarlicious.tools.maintenance.watchface.need
+import app.sugarlicious.tools.maintenance.watchface.one
+import app.sugarlicious.tools.maintenance.watchface.parseXml
+import app.sugarlicious.tools.maintenance.watchface.readableApexInk
+import java.net.URI
+import java.nio.file.Files
+import java.nio.file.Path
+import javax.imageio.ImageIO
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class SugarWearEditorIntegrationTest {
+    private val watchfaces = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces")
+
+    @Test fun `ApeX includes sage in the solid palettes metallic dial and AMOLED settings`() {
+        val source = Files.readAllLines(watchfaces.parent.resolve("tools/watchface-assets/ultra_analog_palette.csv")).drop(1)
+        val originals = source.associate { it.substringBefore(',') to it.substringAfter(',') }
+        assertEquals(63, originals.size)
+        val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
+        val settings = face.need("UserConfigurations")
+        val (metallic, solid) = originals.entries.partition { "_metallic_" in it.key }
+        val (black, normal) = solid.partition { "_solid_black_" in it.key }
+        assertEquals(15, metallic.size)
+        assertEquals(24, black.size)
+        assertEquals(24, normal.size)
+        val combinations = source.filter { ' ' in it.substringAfter(',') }.map { it.substringBefore(',') }.toSet()
+        val metallicColors = metallic.associate { it.toPair() } + ("apex_salbei" to "#FF729789")
+        val rendered =
+            Files.readAllLines(watchfaces.parent.resolve("tools/watchface-assets/ultra_analog_rendered_colors.csv")).drop(1)
+                .associate { it.substringBefore(',') to it.substringAfter(',').split(',') }
+        assertEquals(originals.keys, rendered.keys)
+        val expected =
+            mapOf(
+                "solidAccent" to normal.associate { it.toPair() } + ("apex_salbei" to "#FFE1ECE9"),
+                "blackAccent" to black.associate { it.toPair() } + ("apex_salbei" to "#FFE1ECE9"),
+                "metallicAccent" to metallicColors,
+            )
+        val renderingPalettes = apexModePalettes()
+        for ((id, choices) in expected) {
+            val config = settings.need("ColorConfiguration[@id='$id']")
+            val rendering = renderingPalettes.getValue(id).associateBy { it.id }
+            val options =
+                config.all("ColorOption").associate {
+                    val colors = it.attr("colors").split(' ')
+                    val option = it.attr("id")
+                    val expectedSwatches = choices.getValue(option).split(' ')
+                    assertEquals(expectedSwatches.size, colors.size, option)
+                    assertTrue(kotlin.math.abs(expectedSwatches.first().drop(1).toLong(16) - colors.first().drop(1).toLong(16)) <= 1, option)
+                    assertEquals(expectedSwatches.drop(1), colors.drop(1), option)
+                    rendered[option]?.let { reference ->
+                        val inks = if (option.startsWith("ultra_analog_solid_color_")) {
+                            listOf(
+                                readableApexInk(reference[1], reference[0], 4.5),
+                                readableApexInk(reference[2], "#FFFAFAFA", 4.5),
+                                reference[4],
+                                readableApexInk(reference[5], reference[0], 3.0),
+                            )
+                        } else {
+                            listOf(reference[1], reference[2], reference[4], reference[5])
+                        }
+                        assertEquals(inks, rendering.getValue(option).inks.drop(1), option)
+                    }
+                    it.attr("id") to colors.first()
+                }
+            assertEquals(options.size, options.values.toSet().size, id)
+            assertEquals(choices.keys.sortedBy { it in combinations }, options.keys.toList(), id)
+            assertTrue(config.attr("defaultValue") in options)
+        }
+        assertTrue(settings.all("*[@id='amoledSage']").isEmpty())
+        assertEquals(APEX_DEFAULT_METALLIC, settings.need("ColorConfiguration[@id='metallicAccent']").attr("defaultValue"))
+        val labels = parseXml(watchfaces.resolve("apex/src/main/res/values/ultra_analog_colors.xml"))
+        assertEquals("Bunt", labels.need("string[@name='$APEX_DEFAULT_METALLIC']").textContent)
+        assertEquals("#FFE1ECE9", settings.need("ColorConfiguration[@id='materialAccent']/ColorOption[@id='apex_salbei']").attr("colors").substringBefore(' '))
+        assertEquals(20, settings.all("*[@id]").size)
+        assertTrue(settings.all("ColorConfiguration[@id='normalAccent']").isEmpty())
+        for (id in listOf("materialAccent", "materialSubTheme", "indexInk")) {
+            val colors = settings.all("ColorConfiguration[@id='$id']/ColorOption")
+            val options = colors.map { it.attr("id") }
+            assertEquals(if (id == "materialAccent") 79 else 78, options.size)
+            assertTrue("69" in options)
+            assertEquals(listOf("999", "89"), options.take(2), id)
+            assertTrue(colors.take(2).all { it.attr("colors").split(' ').distinct().size == 1 }, id)
+            assertTrue(settings.all("Flavors/Flavor/Configuration[@id='$id']").all { it.attr("optionId") in options })
+        }
+        val scene = face.need("Scene")
+        val background = scene.need("Group[@name='apex-metallic-background']")
+        assertEquals("512", background.attr("width"))
+        assertEquals("512", background.attr("height"))
+        assertTrue(background.all("Transform[@target='scaleX' or @target='scaleY']").isEmpty())
+        val layers = scene.all("*")
+        assertTrue(layers.indexOf(background) < layers.indexOf(scene.need("Group[@name='fixed-outer-indices']")))
+        assertEquals("[CONFIGURATION.complicationColorStyle] == \"metallic\"", background.need("Condition/Expressions/Expression").textContent)
+        assertEquals("0", background.need("Variant[@mode='AMBIENT']").attr("value"))
+        assertTrue(background.all(".//PartDraw[@blendMode]").isEmpty())
+        val gradients = background.all(".//SweepGradient")
+        assertEquals(1, gradients.size)
+        background.need(".//PartDraw[@name='apex_dial_apex_salbei']/Ellipse/Fill/SweepGradient")
+        assertEquals(15, background.all(".//PartImage/Image[starts-with(@resource,'ultra_analog_metal_bg_')]").size)
+        assertEquals(45, scene.all(".//Group[@name='apex-reference-circle-textures']//PartImage").size)
+        for (gradient in gradients) {
+            assertEquals("360", gradient.attr("endAngle"))
+            assertTrue(
+                gradient.attr("colors").split(' ').all { color ->
+                    color.startsWith("#FF") && color.takeLast(6).chunked(2).all { it.toInt(16) <= 43 }
+                },
+            )
+        }
+        val accent = face.need("Scene/PartDraw[@name='apexEditorAccent']/Transform").attr("value")
+        for (binding in listOf("individualComplicationColors", "metallicAccent.0", "solidAccent.0", "blackAccent.0", "[CONFIGURATION.materialAccent.0] == #FFE1ECE9")) {
+            assertTrue(binding in accent, binding)
+        }
+    }
+
+    @Test fun `ApeX and Orbit group dial and index settings between colors and progress`() {
+        val apex = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml")).all("UserConfigurations/*[@id]").map { it.attr("id") }
+        val orbit = parseXml(watchfaces.resolve("orbit/src/main/res/raw/watchface.xml")).all("UserConfigurations/*[@id]").map { it.attr("id") }
+        assertEquals(
+            listOf(
+                "handStyle",
+                "secondStyle",
+                "complicationColorStyle",
+                "solidAccent",
+                "blackAccent",
+                "metallicAccent",
+                "indexInk",
+                "materialSubTheme",
+                "materialAccent",
+                "individualComplicationColors",
+                "indexColorAreas",
+                "indexStyle",
+                "outerIndexRing",
+                "backgroundPattern",
+            ),
+            apex.takeWhile { it != "hourMinuteColor" },
+        )
+        assertEquals(
+            listOf("tertiary", "dialInk", "outer_progress_upper_left"),
+            orbit.subList(orbit.indexOf("tertiary"), orbit.indexOf("outer_progress_upper_left") + 1),
+        )
+        val sharedProgress = listOf("outer_progress_upper_left", "outer_progress_upper_right", "outer_progress_lower_right", "progressGradient")
+        assertEquals(sharedProgress, apex.filter { it in sharedProgress })
+        assertEquals(sharedProgress, orbit.filter { it in sharedProgress })
+    }
+
+    @Test fun `ApeX exposes both background patterns as a global editor setting`() {
+        val res = watchfaces.resolve("apex/src/main/res")
+        val settings = parseXml(res.resolve("raw/watchface.xml")).need("UserConfigurations")
+        val label = parseXml(res.resolve("values/strings.xml")).need("string[@name='background_pattern']")
+        val pattern = settings.need("ListConfiguration[@id='backgroundPattern']")
+        assertEquals("Hintergrundmuster", label.textContent)
+        assertEquals("background_pattern", pattern.attr("displayName"))
+        assertEquals(listOf("0", "1", "2"), pattern.all("ListOption").map { it.attr("id") })
+        assertTrue(settings.all("ListConfiguration[@id='complicationColorStyle']/ListOption[@childSettingIds]").isEmpty())
+    }
+
+    @Test fun `each editable setting has a tintable full dial mask and an accessibility label`() {
+        for (face in listOf("apex", "orbit", "vigil")) {
+            val source = if (face == "vigil") "wff4" else "main"
+            val res = watchfaces.resolve("$face/src/$source/res")
+            val document = parseXml(res.resolve("raw/watchface.xml"))
+            val masks = mutableSetOf<String>()
+            for (config in document.all("UserConfigurations/*[@id]")) {
+                val id = config.attr("id")
+                assertEquals(config.attr("displayName"), config.attr("screenReaderText"), "$face/$id")
+                val highlight = config.attr("highlight")
+                assertTrue(highlight.isNotEmpty(), "$face/$id")
+                if (!masks.add(highlight)) continue
+                val image = ImageIO.read(res.resolve("drawable-nodpi/$highlight.png").toFile())
+                assertEquals(document.attr("width").toInt(), image.width, "$face/$id")
+                assertEquals(document.attr("height").toInt(), image.height, "$face/$id")
+                val pixels = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
+                if (face == "orbit" && id == "normalAccent") {
+                    assertTrue(pixels.all { it ushr 24 == 0 }, "$face/$id must show the live palette without an overlay")
+                    continue
+                }
+                assertTrue(pixels.any { it ushr 24 == 255 }, "$face/$id needs opaque contour pixels")
+                assertTrue(pixels.any { it ushr 24 == 0 }, "$face/$id needs a transparent background")
+                assertTrue(pixels.all { it ushr 24 == 0 || it and 0xffffff == 0xffffff }, "$face/$id must be tintable")
+            }
+        }
+    }
+
+    @Test fun `delta ticker only uses the second clock within its signal loss branch`() {
+        for (face in listOf("apex", "orbit")) {
+            val document = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
+            val branches = document.all("Scene//ComplicationSlot//Condition[Expressions/Expression[@name='delta_signal_loss']]")
+            assertTrue(branches.isNotEmpty(), face)
+            for (condition in branches) {
+                val expression = condition.need("Expressions/Expression").textContent
+                assertEquals("[COMPLICATION.TEXT] == \"Signalv\" || [COMPLICATION.TEXT] == \"Signalverlust\"", expression)
+                assertTrue(condition.all("Compare[@expression='delta_signal_loss']//Parameter[contains(@expression,'[SECOND]')]").isNotEmpty())
+                assertTrue(condition.all("Default//Parameter[@expression='[COMPLICATION.TEXT]']").isNotEmpty())
+            }
+            val alwaysTicking = document.all("Scene//ComplicationSlot//Parameter[contains(@expression,'[SECOND]') and not(ancestor::Compare[@expression='delta_signal_loss'])]")
+            assertTrue(alwaysTicking.isEmpty(), face)
+        }
+    }
+
+    @Test fun `modern faces synchronize only the sweep and keep Orbit tick and off option IDs`() {
+        for (face in listOf("apex", "orbit", "vigil")) {
+            val source = if (face == "vigil") "wff4" else "main"
+            val document = parseXml(watchfaces.resolve("$face/src/$source/res/raw/watchface.xml"))
+            val sweeps = document.all(".//SecondHand/Sweep")
+            assertTrue(sweeps.isNotEmpty(), face)
+            assertEquals(setOf("SYNC_TO_DEVICE"), sweeps.map { it.attr("frequency") }.toSet(), face)
+            if (face == "orbit") {
+                val config = document.need("UserConfigurations/ListConfiguration[@id='secondSweep']")
+                assertEquals(setOf("0", "1", "2", "3", "0_tick", "1_tick", "2_tick"), config.all("ListOption").map { it.attr("id") }.toSet())
+                val ticks = document.all(".//Group[starts-with(@name,'seconds-motion-')]/AnalogClock/SecondHand/Tick")
+                val shadowTicks = document.all(".//Group[@name='native-second-hand-shadow']/AnalogClock/SecondHand/Tick")
+                assertEquals(12, ticks.size)
+                assertEquals(ticks.size, shadowTicks.size)
+                assertTrue((ticks + shadowTicks).all { it.attr("duration") == "0.1" && it.attr("strength") == "0.2" })
+            }
+        }
+        val legacy = parseXml(watchfaces.resolve("vigil/src/main/res/raw/watchface.xml"))
+        assertEquals(setOf("15"), legacy.all(".//SecondHand/Sweep").map { it.attr("frequency") }.toSet())
+    }
+
+    @Test fun `Vigil variants keep option IDs defaults and provider geometry`() {
+        fun read(source: String) = parseXml(watchfaces.resolve("vigil/src/$source/res/raw/watchface.xml"))
+        val legacy = read("main")
+        val modern = read("wff4")
+        for (original in legacy.all("UserConfigurations/*[@id]")) {
+            val next = modern.need("UserConfigurations/*[@id='${original.attr("id")}']")
+            assertEquals(original.tagName, next.tagName)
+            assertEquals(original.attr("defaultValue"), next.attr("defaultValue"))
+            assertEquals(original.all("*[@id]").map { it.attr("id") }, next.all("*[@id]").map { it.attr("id") })
+        }
+        val slots = legacy.all("Scene/ComplicationSlot")
+        assertEquals(slots.size, modern.all("Scene/ComplicationSlot").size)
+        for (slot in slots) {
+            val next = modern.need("Scene/ComplicationSlot[@slotId='${slot.attr("slotId")}']")
+            assertTrue(slot.isEqualNode(next) || slot.need("*[starts-with(name(),'Bounding')]").isEqualNode(next.need("*[starts-with(name(),'Bounding')]")))
+            assertTrue(slot.need("DefaultProviderPolicy").isEqualNode(next.need("DefaultProviderPolicy")))
+        }
+    }
+
+    @Test fun `Orbit graph tap binds every configured color pair to its existing deep link`() {
+        val rgb = Regex("colorRgb\\((\\d+),(\\d+),(\\d+)\\)")
+
+        fun String.colors() =
+            rgb
+                .findAll(this)
+                .map { match ->
+                    "FF" +
+                        match.groupValues.drop(1).joinToString("") {
+                            it
+                                .toInt()
+                                .toString(16)
+                                .padStart(2, '0')
+                                .uppercase()
+                        }
+                }.toList()
+        for (module in listOf("orbit")) {
+            val face = parseXml(watchfaces.resolve("$module/src/main/res/raw/watchface.xml"))
+            val mode = face.need("Scene//Group[@name='native-graph-popup-tap']/Condition")
+            assertEquals("[CONFIGURATION.orbitDisplayMode] == \"normal\"", mode.need("Expressions/Expression").textContent)
+            val normal = mode.need("Compare/Condition")
+            val normalLink = "app://sugarwear.watchface-graph/orbit?style=normal"
+            assertEquals(normalLink, normal.need("Default/PartDraw/Launch").attr("target"))
+            val accents = face.all("UserConfigurations/ColorConfiguration[@id='normalAccent']/ColorOption")
+            assertEquals(accents.size, normal.all("Compare").size)
+            for (accent in accents) {
+                val key = "normal_accent_${accent.attr("id")}"
+                val expression = normal.need("Expressions/Expression[@name='$key']").textContent
+                assertTrue(expression.startsWith("[CONFIGURATION.normalAccent.0] == "))
+                val hex = accent.attr("colors").removePrefix("#")
+                assertEquals(hex, expression.colors().single())
+                assertEquals("$normalLink&accent=$hex", normal.need("Compare[@expression='$key']/PartDraw/Launch").attr("target"))
+            }
+            val popup = mode.need("Default/Condition")
+            val primary = popup.all("Compare")
+            val primaryPalette = face.all("UserConfigurations/ColorConfiguration[@id='primary']/ColorOption")
+            val secondaryPalette = face.all("UserConfigurations/ColorConfiguration[@id='secondary']/ColorOption")
+            val inRangeById = secondaryPalette.associate { it.attr("id") to it.attr("colors").substringBefore(' ').removePrefix("#") }
+            assertEquals(78, primary.size)
+            for ((choice, option) in primary.zip(primaryPalette)) {
+                val expression = popup.need("Expressions/Expression[@name='${choice.attr("expression")}']").textContent
+                val (graphColor, outlineColor) = expression.colors()
+                val inRange = inRangeById[option.attr("id")] ?: graphColor
+                val uri = URI(choice.need("PartDraw/Launch").attr("target"))
+                assertEquals("app://sugarwear.watchface-graph/$module?color=$graphColor&inRange=$inRange&outline=$outlineColor", uri.toString())
+            }
+            assertEquals(1 + accents.size + primary.size, mode.all(".//Launch").size)
+        }
+    }
+
+    @Test fun `checked-in editor assets regenerate byte for byte`() {
+        val temporary = Files.createTempDirectory("sugarwear-editor")
+        try {
+            for (module in listOf("vigil", "apex", "orbit")) {
+                val relative = Path.of("watchfaces/$module/src/main/res/raw/watchface.xml")
+                val destination = temporary.resolve(relative)
+                Files.createDirectories(destination.parent)
+                Files.createDirectories(destination.parent.parent.resolve("values"))
+                Files.copy(watchfaces.parent.resolve(relative), destination)
+                if (module != "vigil") {
+                    val drawable = Files.createDirectories(destination.parent.parent.resolve("drawable-nodpi"))
+                    val face = parseXml(destination)
+                    val handsGroup = if (module == "apex") "hand-variants" else "hands"
+                    val indices = if (module == "apex") listOf("hour_indices", "original_outer_indices") else emptyList()
+                    val handResources =
+                        face.all(
+                            "Scene//Group[@name='$handsGroup']//Group[not(contains(@name,'-shadow'))]/AnalogClock/*[@resource] | " +
+                                "Scene//Group[@name='$handsGroup']//Condition/Default/AnalogClock/*[@resource]",
+                        )
+                    val defaultMetallic = face.one("UserConfigurations/ColorConfiguration[@id='metallicAccent']")?.attr("defaultValue")
+                    val metallicTexture = face.one("Scene//PartImage[@name='apex_dial_$defaultMetallic']/Image")?.attr("resource")
+                    val names = indices + handResources.map { it.attr("resource") } + listOfNotNull(metallicTexture)
+                    for (asset in names.distinct()) {
+                        val file = "$asset.png"
+                        Files.copy(watchfaces.resolve("$module/src/main/res/drawable-nodpi").resolve(file), drawable.resolve(file))
+                    }
+                }
+            }
+            generateSugarWearEditor(temporary)
+            Files.walk(temporary).use { paths ->
+                paths.filter(Files::isRegularFile).forEach { generated ->
+                    val name = temporary.relativize(generated)
+                    assertEquals(-1L, Files.mismatch(watchfaces.parent.resolve(name), generated), name.toString())
+                }
+            }
+        } finally {
+            temporary.toFile().deleteRecursively()
+        }
+    }
+}

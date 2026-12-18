@@ -230,6 +230,7 @@ class CgmCollectorDiagnosticsTest {
         val store = CgmCollectorDiagnosticStore(context)
         val scheduled =
             CollectorCycleTiming(
+                wakeToken = "slot-1",
                 expectedReadingEpoch = 1_300_000L,
                 requestedReconnectEpoch = 1_000_000L,
                 alarmKind = CollectorAlarmKind.EXACT,
@@ -241,8 +242,14 @@ class CgmCollectorDiagnosticsTest {
             )
         store.stageScheduledCycle(scheduled)
 
-        store.markScheduledAlarmReceived(1_012_000L)
-        val consumed = store.consumeScheduledCycle(1_014_500L)!!
+        assertNull(store.consumeScheduledCycle("slot-1", 1_011_000L))
+        assertNull(store.markScheduledAlarmReceived("older-slot", 1_011_500L))
+        store.markScheduledAlarmReceived("slot-1", 1_012_000L)
+        assertNull(store.markScheduledAlarmReceived("slot-1", 1_013_000L))
+        val consumed = store.consumeScheduledCycle("slot-1", 1_014_500L)!!
+        store.stageScheduledCycle(scheduled.copy(wakeToken = "slot-2"))
+        assertNull(store.consumeScheduledCycle("slot-1", 1_014_550L))
+        assertEquals("slot-2", store.pendingScheduledCycle()?.wakeToken)
         val attempt = store.begin(false, false, consumed, 1_014_600L)
         store.updateCycle(attempt.attemptId) {
             it.copy(
@@ -278,6 +285,46 @@ class CgmCollectorDiagnosticsTest {
 
         assertTrue(isFreshCgmCycleReading(fresh, now))
         assertFalse(isFreshCgmCycleReading(aged, now))
+    }
+
+    @Test
+    fun `isFreshCgmCycleReading rejects future timestamps negative age backfill displayOnly and non-valid readings`() {
+        val now = 2_000_000L
+        val validFresh = readingAt(now - 5 * 60_000L, now, sensorAgeSeconds = 5 * 60L)
+        assertTrue(isFreshCgmCycleReading(validFresh, now))
+
+        val futureTimestamp = validFresh.copy(timestampEpochMs = now + 60_000L)
+        assertFalse(isFreshCgmCycleReading(futureTimestamp, now))
+
+        val negativeAge = validFresh.copy(sensorAgeSeconds = -10L)
+        assertFalse(isFreshCgmCycleReading(negativeAge, now))
+
+        val backfill = validFresh.copy(origin = app.sugarlicious.sensor.protocol.CgmReadingOrigin.BACKFILL)
+        assertFalse(isFreshCgmCycleReading(backfill, now))
+
+        val displayOnly = validFresh.copy(displayOnly = true)
+        assertFalse(isFreshCgmCycleReading(displayOnly, now))
+
+        val sensorError = validFresh.copy(status = CgmReadingStatus.SENSOR_ERROR)
+        assertFalse(isFreshCgmCycleReading(sensorError, now))
+
+        val invalidGlucose = validFresh.copy(glucoseMgDl = Double.NaN)
+        assertFalse(isFreshCgmCycleReading(invalidGlucose, now))
+
+        val zeroGlucose = validFresh.copy(glucoseMgDl = 0.0)
+        assertFalse(isFreshCgmCycleReading(zeroGlucose, now))
+
+        val zeroTimestamp = validFresh.copy(timestampEpochMs = 0L)
+        assertFalse(isFreshCgmCycleReading(zeroTimestamp, now))
+
+        val overflowAge = validFresh.copy(sensorAgeSeconds = Long.MAX_VALUE)
+        assertFalse(isFreshCgmCycleReading(overflowAge, now))
+
+        val highGlucose = validFresh.copy(glucoseMgDl = 1001.0)
+        assertFalse(isFreshCgmCycleReading(highGlucose, now))
+
+        val lowGlucose = validFresh.copy(glucoseMgDl = 19.0)
+        assertFalse(isFreshCgmCycleReading(lowGlucose, now))
     }
 
     @Test

@@ -136,6 +136,16 @@ object SugarliciousComplicationIds {
 }
 
 object ComplicationPresentationFormatter {
+    const val DELTA_SIGNAL_LOSS = "Signalverlust"
+
+    fun deltaText(signed: String?, freshness: Freshness): String =
+        when {
+            freshness == Freshness.SIGNAL_LOSS -> DELTA_SIGNAL_LOSS
+            signed.isNullOrBlank() -> DASH
+            freshness == Freshness.DELAYED || freshness == Freshness.STALE -> "$signed*"
+            else -> signed
+        }
+
     fun format(
         id: Int,
         state: TherapyDisplayState?,
@@ -147,10 +157,11 @@ object ComplicationPresentationFormatter {
         val retained = freshness in setOf(Freshness.CURRENT, Freshness.DELAYED, Freshness.STALE, Freshness.SIGNAL_LOSS)
         val liveGlucose = glucose.takeIf { retained }
         val rawGlucoseText = liveGlucose?.let(TherapyDisplayFormatter::glucose) ?: DASH
-        val glucoseText = rawGlucoseText
+        val boundary = cgmBoundaryDisplay(liveGlucose?.valueMgDl)
+        val glucoseText = boundary?.label ?: rawGlucoseText
         val delta = liveGlucose?.let { TherapyDisplayFormatter.signedDelta(it.deltaMgDl, it.displayUnit) }.orEmpty()
         val age = TherapyDisplayFormatter.ageMinutes(glucose?.measuredAtEpochMs, nowEpochMs)
-        val trend = liveGlucose?.trend?.takeUnless { it == Trend.UNKNOWN }
+        val trend = liveGlucose?.trend?.takeUnless { it == Trend.UNKNOWN || boundary != null }
 
         return when (SugarliciousComplicationIds.baseId(id)) {
             SugarliciousComplicationIds.GLUCOSE ->
@@ -158,13 +169,22 @@ object ComplicationPresentationFormatter {
 
             SugarliciousComplicationIds.TREND_ONLY ->
                 p(
-                    text = if (trend == null) DASH else "",
+                    text =
+                        if (boundary != null) {
+                            "!!"
+                        } else if (trend == null) {
+                            DASH
+                        } else {
+                            ""
+                        },
                     trend = trend,
                     desc = trend?.let { "Glukosetrend ${TherapyDisplayFormatter.trendArrow(it)}" } ?: "Kein Glukosetrend",
                 )
 
-            SugarliciousComplicationIds.DELTA_ONLY ->
-                p(delta.ifBlank { DASH }, desc = "Delta ${delta.ifBlank { DASH }}")
+            SugarliciousComplicationIds.DELTA_ONLY -> {
+                val value = deltaText(delta, freshness)
+                p(value, desc = "Delta $value")
+            }
 
             SugarliciousComplicationIds.GLUCOSE_AGE ->
                 p(age, desc = "Glukosealter $age")
@@ -206,7 +226,7 @@ object ComplicationPresentationFormatter {
             SugarliciousComplicationIds.GLUCOSE_TREND ->
                 p(
                     text = glucoseText,
-                    title = DASH.takeIf { trend == null },
+                    title = DASH.takeIf { trend == null && boundary == null },
                     trend = trend,
                     desc = if (trend == null) "Glukose $glucoseText, Trend nicht verfügbar" else "Glukose $glucoseText mit Trend",
                 )
@@ -214,8 +234,10 @@ object ComplicationPresentationFormatter {
             SugarliciousComplicationIds.GLUCOSE_PLUS_DELTA ->
                 p(glucoseText, delta.ifBlank { DASH }, desc = "Glukose $glucoseText, Delta ${delta.ifBlank { DASH }}")
 
-            SugarliciousComplicationIds.TIME_DELTA ->
-                p(delta.ifBlank { DASH }, age, desc = "Delta ${delta.ifBlank { DASH }}, Alter $age")
+            SugarliciousComplicationIds.TIME_DELTA -> {
+                val value = deltaText(delta, freshness)
+                p(value, age, desc = "Delta $value, Alter $age")
+            }
 
             SugarliciousComplicationIds.GLUCOSE_TREND_AGE ->
                 p(glucoseText, age, trend, "Glukose $glucoseText mit Trend, Alter $age")

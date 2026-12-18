@@ -66,14 +66,51 @@ internal fun cgmDiscoveryScanTimeoutMs(
     overrideMs: Long?,
     pairingRecoveryRequired: Boolean,
     fallbackUsed: Boolean,
+    widenRecoveryScan: Boolean = false,
 ): Long =
     when {
         // A saved address/key can precede Android consent. Until that bond completes,
         // short known-peer scans can repeatedly miss the actual five-minute radio window.
         // The caller's original pairing deadline still bounds the entire collection call.
         overrideMs != null && pairingRecoveryRequired -> overrideMs.coerceIn(1L, CGM_INITIAL_PAIRING_SCAN_TIMEOUT_MS)
+        widenRecoveryScan && !pairingRecoveryRequired && !fallbackUsed -> CGM_RECOVERY_SCAN_TIMEOUT_MS
         overrideMs != null -> overrideMs.coerceIn(5_000L, cgmScanTimeoutMs(sensor))
         pairingRecoveryRequired -> CGM_INITIAL_PAIRING_SCAN_TIMEOUT_MS
         fallbackUsed -> CGM_FALLBACK_SCAN_TIMEOUT_MS
         else -> cgmScanTimeoutMs(sensor)
+    }
+
+/** Retry the current peer without deleting an OS bond; fresh setups have no recorded address yet. */
+internal fun shouldRetryAbsentCgmBond(
+    initialAddress: String?,
+    candidateAddress: String?,
+    bondState: Int?,
+    errorCode: String,
+    recoveryAlreadyAttempted: Boolean,
+): Boolean =
+    !recoveryAlreadyAttempted &&
+        !candidateAddress.isNullOrBlank() &&
+        (initialAddress.isNullOrBlank() || initialAddress.equals(candidateAddress, ignoreCase = true)) &&
+        bondState == BluetoothDevice.BOND_NONE &&
+        errorCode == "G7-AUTH-211"
+
+internal fun cgmBondRepairFailureMessage(bondState: Int?): String =
+    when (bondState) {
+        BluetoothDevice.BOND_BONDED ->
+            "Bluetooth-Kopplung konnte nicht erneuert werden. Falls der Sensor in den Bluetooth-Einstellungen angezeigt wird, dort entkoppeln und erneut verbinden."
+        BluetoothDevice.BOND_NONE ->
+            "Keine Bluetooth-Kopplung vorhanden. Sensor erneut verbinden."
+        BluetoothDevice.BOND_BONDING ->
+            "Bluetooth-Kopplung läuft noch. Bitte erneut verbinden, sobald sie beendet ist."
+        else ->
+            "Bluetooth-Kopplungsstatus nicht ermittelbar. Bluetooth prüfen und erneut verbinden."
+    }
+
+internal fun cgmAuthenticationRejectionMessage(bondState: Int?): String =
+    when (bondState) {
+        BluetoothDevice.BOND_NONE ->
+            "Sensor lehnt die Authentifizierung ab. Keine Bluetooth-Kopplung vorhanden. Bluetooth neu starten und erneut versuchen."
+        BluetoothDevice.BOND_BONDED -> cgmBondRepairFailureMessage(bondState)
+        BluetoothDevice.BOND_BONDING -> cgmBondRepairFailureMessage(bondState)
+        else -> "Sensor lehnt die Authentifizierung ab. Bluetooth-Kopplungsstatus nicht ermittelbar."
     }

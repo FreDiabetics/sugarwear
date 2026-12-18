@@ -9,11 +9,11 @@ internal data class BrandSymbolFit(
 )
 
 /** Non-launcher presentations use painted 80:108 proportions, not adaptive safe-zone insets. */
-internal fun fitBrandSymbol(data: String): BrandSymbolFit {
+internal fun fitBrandSymbol(data: String, paintedHeight: Double = 80.0): BrandSymbolFit {
     val bounds = cairoPathBounds(data)
     val height = bounds.bottom - bounds.top
     require(height > 0 && bounds.right > bounds.left) { "Empty brand symbol" }
-    val scale = 80.0 / height
+    val scale = paintedHeight / height
     require((bounds.right - bounds.left) * scale <= 108.0) { "Brand symbol would clip horizontally" }
     return BrandSymbolFit(scale, 54.0 - (bounds.left + bounds.right) * scale / 2, 54.0 - (bounds.top + bounds.bottom) * scale / 2)
 }
@@ -34,7 +34,7 @@ internal fun brandPresentations(args: List<String>, defaultRoot: Path) {
     combined.documentElement.appendChild(group)
     val path = combined.importNode(source, true) as org.w3c.dom.Element
     path.removeAttribute("class")
-    path.setAttribute("fill", "#ffffff")
+    path.setAttribute("fill", source.getAttribute("fill").ifBlank { "#ffffff" })
     group.appendChild(path)
     writeXml(directory.resolve("readme.svg"), combined)
     svgPng(
@@ -44,6 +44,14 @@ internal fun brandPresentations(args: List<String>, defaultRoot: Path) {
         324,
     )
 
+    val drawables = root.resolve("${if (wear) "app-sugarwear" else "app-wear"}/src/main/res/drawable")
+    writeBrandGlyph(drawables.resolve("ic_tile_brand.xml"), data, fit)
+    if (wear) {
+        writeBrandGlyph(drawables.resolve("ic_cgm_collector_notification.xml"), data, fitBrandSymbol(data, paintedHeight = 104.0))
+    }
+}
+
+private fun writeBrandGlyph(path: Path, data: String, fit: BrandSymbolFit) {
     val vector = parseXml("<vector xmlns:android=\"$ANDROID\" xmlns:tools=\"http://schemas.android.com/tools\" android:width=\"24dp\" android:height=\"24dp\" android:viewportWidth=\"108\" android:viewportHeight=\"108\"/>")
     val symbol = vector.documentElement.add("group")
     symbol.android("scaleX", fit.scale)
@@ -55,5 +63,5 @@ internal fun brandPresentations(args: List<String>, defaultRoot: Path) {
         android("pathData", data)
         if (data.length > 3000) setAttributeNS("http://schemas.android.com/tools", "tools:ignore", "VectorPath")
     }
-    writeXml(root.resolve("${if (wear) "app-sugarwear" else "app-wear"}/src/main/res/drawable/ic_tile_brand.xml"), vector)
+    writeXml(path, vector)
 }

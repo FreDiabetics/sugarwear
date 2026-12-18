@@ -2,7 +2,6 @@ package app.sugarwear
 
 import android.content.ContentValues
 import android.content.Context
-import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
@@ -135,7 +134,8 @@ internal class CgmReadingDatabase(
         if (reading.status == CgmReadingStatus.VALID) {
             val existing = validIdentity(reading)
             if (existing != null) {
-                if (existing.origin == CgmReadingOrigin.LIVE || reading.origin == CgmReadingOrigin.BACKFILL) return false
+                val upgradesDisplayOnly = existing.origin == reading.origin && existing.displayOnly && !reading.displayOnly
+                if (!upgradesDisplayOnly && (existing.origin == CgmReadingOrigin.LIVE || reading.origin == CgmReadingOrigin.BACKFILL)) return false
                 val updated =
                     writableDatabase.update(
                         "readings",
@@ -147,8 +147,16 @@ internal class CgmReadingDatabase(
                 return updated
             }
         }
+        val idCollision = writableDatabase.insertWithOnConflict("readings", null, readingValues(reading), SQLiteDatabase.CONFLICT_IGNORE) == -1L
         val inserted =
-            writableDatabase.insertWithOnConflict("readings", null, readingValues(reading), SQLiteDatabase.CONFLICT_IGNORE) != -1L
+            !idCollision ||
+                (
+                    reading.status == CgmReadingStatus.VALID &&
+                        reading.measurementSensorClock()?.let { clock ->
+                            val distinct = reading.copy(id = "${reading.id}@sensor-$clock")
+                            writableDatabase.insertWithOnConflict("readings", null, readingValues(distinct), SQLiteDatabase.CONFLICT_IGNORE) != -1L
+                        } == true
+                )
         if (inserted) {
             if (appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
                 Log.d(
@@ -216,16 +224,12 @@ internal class CgmReadingDatabase(
     private fun publishChangedNow() {
         mutableLatest.value = query(limit = 1).firstOrNull()
         appContext.contentResolver.notifyChange(CgmReadingProvider.CONTENT_URI, null)
-        appContext.sendBroadcast(
-            Intent(ACTION_CGM_READING_UPDATED).setPackage(SUGARLICIOUS_PACKAGE),
-            READ_CGM_PERMISSION,
-        )
         DirectToWatchPreferences.requestUpdates(appContext)
         CgmCollectorTileService.requestUpdate(appContext)
         DexcomShareUploadScheduler.onReadingsChanged(appContext)
     }
 
-    /** Coalesces a history transaction into one provider/broadcast/tile fanout. */
+    /** Coalesces a history transaction into one provider/tile fanout. */
     suspend fun <T> coalesceChangeNotifications(block: suspend CgmReadingDatabase.() -> T): T {
         publishSuppressionDepth += 1
         return try {
@@ -253,26 +257,8 @@ internal class CgmReadingDatabase(
                     put("trend_rate", reading.trendRateMgDlPerMinute)
                 }
             }
-        val updated =
-            writableDatabase.update(
-                "readings",
-                values,
-                """
-                sensor_id=? AND session_id=? AND status=? AND (
-                (origin!=? AND measured_at BETWEEN ? AND ?) OR
-                (origin=? AND measured_at=?))
-                """.trimIndent(),
-                arrayOf(
-                    reading.sensorId,
-                    reading.sessionId,
-                    CgmReadingStatus.VALID.name,
-                    reading.origin.name,
-                    (reading.timestampEpochMs - IDENTITY_TOLERANCE_MS).toString(),
-                    (reading.timestampEpochMs + IDENTITY_TOLERANCE_MS).toString(),
-                    reading.origin.name,
-                    reading.timestampEpochMs.toString(),
-                ),
-            ) > 0
+        val match = validIdentity(reading) ?: return false
+        val updated = writableDatabase.update("readings", values, "id=?", arrayOf(match.id)) > 0
         if (updated) publishChanged()
         return updated
     }
@@ -294,24 +280,29 @@ internal class CgmReadingDatabase(
             ).use { it.moveToFirst() }
     }
 
-    /** Sequence and sensor-clock fields are transport metadata. LIVE contains a few seconds of
-     * packet age while BACKFILL is cadence-aligned, so identity uses a one-minute event window. */
+    /** A replayed live packet keeps its sequence and sensor measurement time after a wall-clock change. */
     private fun validIdentity(reading: CgmReading): ExistingValidIdentity? =
         readableDatabase
             .query(
                 "readings",
-                arrayOf("id", "origin"),
+                arrayOf("id", "origin", "display_only"),
                 """
                 sensor_id=? AND session_id=? AND status=? AND (
                 (sensor_clock IS NOT NULL AND sensor_clock=?) OR
-                (origin=? AND measured_at=?) OR
-                (origin!=? AND measured_at BETWEEN ? AND ?))
+                ABS(sensor_clock-COALESCE(sensor_age,0)-?) <= CASE WHEN origin=? THEN 1 ELSE 60 END OR
+                ((sensor_clock IS NULL OR sensor_start IS NULL OR CAST(? AS INTEGER)=0
+                   OR ABS(sensor_start-?)<=120000) AND
+                    ((origin=? AND measured_at=?) OR (origin!=? AND measured_at BETWEEN ? AND ?))))
                 """.trimIndent(),
                 arrayOf(
                     reading.sensorId,
                     reading.sessionId,
                     CgmReadingStatus.VALID.name,
                     reading.rawSourceTimestamp?.toString() ?: Long.MIN_VALUE.toString(),
+                    reading.measurementSensorClock()?.toString() ?: Long.MIN_VALUE.toString(),
+                    reading.origin.name,
+                    (reading.sensorStartEpochMs ?: 0L).toString(),
+                    (reading.sensorStartEpochMs ?: 0L).toString(),
                     reading.origin.name,
                     reading.timestampEpochMs.toString(),
                     reading.origin.name,
@@ -331,6 +322,7 @@ internal class CgmReadingDatabase(
                         origin =
                             runCatching { CgmReadingOrigin.valueOf(cursor.getString(cursor.getColumnIndexOrThrow("origin"))) }
                                 .getOrDefault(CgmReadingOrigin.LIVE),
+                        displayOnly = cursor.getInt(cursor.getColumnIndexOrThrow("display_only")) != 0,
                     )
                 }
             }
@@ -360,14 +352,16 @@ internal class CgmReadingDatabase(
         return arrayOf(CgmReadingStatus.VALID.name, canonical.first, canonical.second)
     }
 
-    suspend fun getLatestValidForSession(
+    fun getLatestValidLiveForSession(
         sensorId: String,
         sessionId: String,
+        now: Long = System.currentTimeMillis(),
     ): CgmReading? =
         query(
-            selection = "status=? AND sensor_id=? AND session_id=?",
-            args = identityArguments(sensorId, sessionId),
+            selection = "status=? AND sensor_id=? AND session_id=? AND origin=? AND display_only=0 AND measured_at<=? AND received_at<=?",
+            args = identityArguments(sensorId, sessionId) + arrayOf(CgmReadingOrigin.LIVE.name, now.toString(), now.toString()),
             limit = 1,
+            orderBy = "sensor_clock-COALESCE(sensor_age,0) DESC, measured_at DESC",
         ).firstOrNull()?.copy(sensorId = sensorId, sessionId = sessionId)
 
     /**
@@ -406,15 +400,18 @@ internal class CgmReadingDatabase(
         sensorId: String,
         sessionId: String,
         expectedAt: Long,
+        origin: CgmReadingOrigin? = null,
     ): Long? =
         query(
-            selection = "status=? AND sensor_id=? AND session_id=? AND measured_at BETWEEN ? AND ?",
+            selection =
+                "status=? AND sensor_id=? AND session_id=? AND display_only=0 AND measured_at BETWEEN ? AND ?" +
+                    if (origin != null) " AND origin=?" else "",
             args =
                 identityArguments(sensorId, sessionId) +
                     arrayOf(
                         (expectedAt - IDENTITY_TOLERANCE_MS).toString(),
                         (expectedAt + IDENTITY_TOLERANCE_MS).toString(),
-                    ),
+                    ) + listOfNotNull(origin?.name),
             limit = 1,
         ).firstOrNull()?.timestampEpochMs
 
@@ -437,6 +434,21 @@ internal class CgmReadingDatabase(
             limit = 1,
         ).firstOrNull()?.copy(sensorId = sensorId, sessionId = sessionId)
 
+    suspend fun getLatestValidBefore(reading: CgmReading): CgmReading? {
+        val clock = reading.measurementSensorClock()
+        if (clock == null) return getLatestValidBefore(reading.sensorId, reading.sessionId, reading.timestampEpochMs)
+        return query(
+            selection =
+                "status=? AND sensor_id=? AND session_id=? AND display_only=0 AND measured_at<? AND " +
+                    "(sensor_clock IS NULL OR sensor_clock-COALESCE(sensor_age,0)<CAST(? AS INTEGER))",
+            args = identityArguments(reading.sensorId, reading.sessionId) + arrayOf(reading.timestampEpochMs.toString(), clock.toString()),
+            orderBy = "sensor_clock-COALESCE(sensor_age,0) DESC, measured_at DESC",
+            limit = 1,
+        ).firstOrNull()
+            ?.takeIf { previous -> previous.measurementSensorClock()?.let { clock - it in 120L..480L } != false }
+            ?.copy(sensorId = reading.sensorId, sessionId = reading.sessionId)
+    }
+
     override suspend fun getPrevious(): CgmReading? = query(limit = 2).getOrNull(1)
 
     override suspend fun getRecent(sinceEpochMs: Long): List<CgmReading> = query("measured_at>=?", arrayOf(sinceEpochMs.toString()))
@@ -454,6 +466,7 @@ internal class CgmReadingDatabase(
         args: Array<String>? = null,
         limit: Int = 300,
         ascending: Boolean = false,
+        orderBy: String = if (ascending) "measured_at ASC" else "measured_at DESC",
     ): List<CgmReading> =
         readableDatabase
             .query(
@@ -463,7 +476,7 @@ internal class CgmReadingDatabase(
                 args,
                 null,
                 null,
-                if (ascending) "measured_at ASC" else "measured_at DESC",
+                orderBy,
                 limit.toString(),
             ).use { cursor ->
                 buildList {
@@ -521,9 +534,6 @@ internal class CgmReadingDatabase(
     private fun android.database.Cursor.intOrNull(name: String): Int? = getColumnIndexOrThrow(name).let { if (isNull(it)) null else getInt(it) }
 
     companion object {
-        const val ACTION_CGM_READING_UPDATED = "app.aapswear.g7watch.READING_UPDATED"
-        const val SUGARLICIOUS_PACKAGE = "app.sugarlicious"
-        const val READ_CGM_PERMISSION = "app.sugarwear.permission.READ_G7_DATA"
         const val RETENTION_MS = 30L * 24L * 60L * 60_000L
 
         // Thirty days contain 8,640 five-minute readings. The old 2,000-row cap silently
@@ -535,6 +545,7 @@ internal class CgmReadingDatabase(
     private data class ExistingValidIdentity(
         val id: String,
         val origin: CgmReadingOrigin,
+        val displayOnly: Boolean,
     )
 }
 

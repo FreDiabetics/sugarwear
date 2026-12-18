@@ -1,14 +1,26 @@
 plugins { id("com.android.application") }
+
+// The Wear OS 6 APK upgrades the existing package and uses the same style and slot IDs.
+val vigilWff4 = providers.gradleProperty("vigilWff4").map(String::toBooleanStrict).orElse(false)
+
 android {
     enableKotlin = false
     namespace = "app.sugarwear.watchface.vigil"
     compileSdk = 37
     defaultConfig {
         applicationId = "app.sugarwear.watchfacepush.vigil"
-        minSdk = 33
+        minSdk = if (vigilWff4.get()) 36 else 33
         targetSdk = 37
         versionCode = rootProject.extra["sugarwearVersionCode"] as Int
         versionName = rootProject.extra["sugarwearVersionName"] as String
+    }
+    if (vigilWff4.get()) {
+        listOf("debug", "release").forEach { variant ->
+            sourceSets.named(variant) {
+                manifest.srcFile("src/wff4/AndroidManifest.xml")
+                res.directories.add("src/wff4/res")
+            }
+        }
     }
     buildTypes {
         release {

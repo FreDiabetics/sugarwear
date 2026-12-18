@@ -4,7 +4,11 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import androidx.wear.watchface.complications.data.ComplicationType
+import androidx.wear.watchface.complications.data.LongTextComplicationData
+import androidx.wear.watchface.complications.data.PhotoImageComplicationData
 import androidx.wear.watchface.complications.data.SmallImageComplicationData
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +40,71 @@ class GraphImageDensityTest {
     }
 
     @Test
+    fun `only the native Orbit graph omits its threshold labels`() {
+        val native = Robolectric.buildService(NativeOrbitGraphComplication::class.java).create().get()
+        val nativeData = native.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData
+        val nativeGraph = (requireNotNull(nativeData.monochromaticImage).image.loadDrawable(native) as BitmapDrawable).bitmap
+        val orbit = Robolectric.buildService(OrbitGlucoseGraphComplication::class.java).create().get()
+        val standaloneData = orbit.getPreviewData(ComplicationType.SMALL_IMAGE) as SmallImageComplicationData
+        val standaloneGraph = (standaloneData.smallImage.image.loadDrawable(orbit) as BitmapDrawable).bitmap
+
+        fun hasLabelInk(bitmap: Bitmap): Boolean =
+            (0 until bitmap.height).any { y ->
+                (bitmap.width * 9 / 10 until bitmap.width - 1).any { x -> Color.alpha(bitmap.getPixel(x, y)) > 0 }
+            }
+
+        assertTrue("The standalone Orbit complication retains its labels", hasLabelInk(standaloneGraph))
+        assertTrue("The built-in Orbit complication omits its labels", !hasLabelInk(nativeGraph))
+        assertTrue(
+            "The built-in Orbit complication retains its guides",
+            (0 until nativeGraph.height).any { y -> (nativeGraph.width / 4..nativeGraph.width * 3 / 4).all { x -> Color.alpha(nativeGraph.getPixel(x, y)) > 0 } },
+        )
+        assertTrue("The built-in Orbit complication retains its data points", whitePixels(nativeGraph) > 0)
+    }
+
+    @Test
+    fun `native Orbit keeps separate rows for custom ink white dots and tintable guides`() {
+        val service = Robolectric.buildService(NativeOrbitGraphComplication::class.java).create().get()
+        val data = service.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData
+        assertEquals("OrbitGraphAccent", data.title?.getTextAt(service.resources, java.time.Instant.EPOCH).toString())
+        val bitmap = (requireNotNull(data.smallImage).image.loadDrawable(service) as BitmapDrawable).bitmap
+        val profile = WatchfaceGraphProfile.ORBIT
+        assertEquals(profile.width, bitmap.width)
+        assertEquals(profile.height * 3, bitmap.height)
+        val normalDots = profile.height until 2 * profile.height
+        val normalGuides = 2 * profile.height until bitmap.height
+        assertTrue(normalDots.all { y -> Color.alpha(bitmap.getPixel(0, y)) == 0 })
+        assertTrue(normalDots.any { y -> (100..500).any { x -> bitmap.getPixel(x, y) == Color.WHITE } })
+        val guides = normalGuides.filter { y -> bitmap.getPixel(bitmap.width / 2, y) == Color.WHITE }
+        assertTrue(guides.isNotEmpty())
+        assertEquals(1, guides.zipWithNext().count { (a, b) -> b - a > 1 })
+        assertTrue(normalGuides.all { y -> Color.alpha(bitmap.getPixel(0, y)) == 0 && Color.alpha(bitmap.getPixel(bitmap.width - 1, y)) == 0 })
+    }
+
+    @Test
+    fun `native Orbit keeps its graph when only the persistent monochromatic image is restored`() {
+        val service = Robolectric.buildService(NativeOrbitLayeredGraphComplication::class.java).create().get()
+        val data = service.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData
+        assertEquals("OrbitGraphLayers", data.title?.getTextAt(service.resources, java.time.Instant.EPOCH).toString())
+        assertNull(data.smallImage)
+        val image = requireNotNull(data.monochromaticImage)
+        val bitmap = (image.image.loadDrawable(service) as BitmapDrawable).bitmap
+        val ambient = (requireNotNull(image.ambientImage).loadDrawable(service) as BitmapDrawable).bitmap
+        val profile = WatchfaceGraphProfile.ORBIT
+        assertEquals(profile.width, bitmap.width)
+        assertEquals(profile.height * 4, bitmap.height)
+        assertTrue(bitmap.sameAs(ambient))
+        val dots = 2 * profile.height until 3 * profile.height
+        val guides = 3 * profile.height until bitmap.height
+        assertTrue(dots.all { y -> Color.alpha(bitmap.getPixel(0, y)) == 0 })
+        assertTrue(dots.any { y -> (100..500).any { x -> bitmap.getPixel(x, y) == Color.WHITE } })
+        val whiteGuides = guides.filter { y -> bitmap.getPixel(bitmap.width / 2, y) == Color.WHITE }
+        assertTrue(whiteGuides.isNotEmpty())
+        assertEquals(1, whiteGuides.zipWithNext().count { (a, b) -> b - a > 1 })
+        assertTrue(guides.all { y -> Color.alpha(bitmap.getPixel(0, y)) == 0 && Color.alpha(bitmap.getPixel(bitmap.width - 1, y)) == 0 })
+    }
+
+    @Test
     fun `fixed size graph bitmap does not magnify dots when device density increases`() {
         try {
             val normal = whitePixels(preview("mdpi"))
@@ -45,6 +114,48 @@ class GraphImageDensityTest {
         } finally {
             RuntimeEnvironment.setQualifiers("mdpi")
         }
+    }
+
+    @Test
+    fun `changing the fixed graph ceiling leaves dynamic complications unchanged`() {
+        val services =
+            listOf(
+                NativeApexGraphComplication::class.java to ComplicationType.LONG_TEXT,
+                NativeOrbitGraphComplication::class.java to ComplicationType.LONG_TEXT,
+                NativeOrbitLayeredGraphComplication::class.java to ComplicationType.LONG_TEXT,
+                GlucoseGraphComplication::class.java to ComplicationType.SMALL_IMAGE,
+                OrbitGlucoseGraphComplication::class.java to ComplicationType.SMALL_IMAGE,
+                GlucoseGraphLargeComplication::class.java to ComplicationType.PHOTO_IMAGE,
+            )
+        services.forEach { (provider, type) ->
+            val service = Robolectric.buildService(provider).create().get()
+
+            fun images(maximum: Int): List<Bitmap> {
+                DirectToWatchPreferences.saveGraphMaximumMgDl(service, maximum)
+                val icons =
+                    when (val data = service.getPreviewData(type)) {
+                        is LongTextComplicationData -> listOfNotNull(requireNotNull(data.monochromaticImage).image, data.smallImage?.image)
+                        is PhotoImageComplicationData -> listOf(data.photoImage)
+                        is SmallImageComplicationData -> listOf(data.smallImage.image)
+                        else -> error("Missing graph preview for ${provider.simpleName}")
+                    }
+                return icons.map { (it.loadDrawable(service) as BitmapDrawable).bitmap }
+            }
+            val large = images(400)
+            val small = images(200)
+            assertTrue(provider.simpleName, large.zip(small).all { (a, b) -> a.sameAs(b) })
+        }
+    }
+
+    @Test
+    fun `native Apex graph sends its three bands in one WFF image`() {
+        val service = Robolectric.buildService(NativeApexGraphComplication::class.java).create().get()
+        val data = service.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData
+        assertEquals("ApexGraphBands", data.title?.getTextAt(service.resources, java.time.Instant.EPOCH).toString())
+        val bitmap = (requireNotNull(data.monochromaticImage).image.loadDrawable(service) as BitmapDrawable).bitmap
+        assertEquals(660, bitmap.width)
+        assertEquals(3 * 194, bitmap.height)
+        assertTrue(whitePixels(bitmap) > 0)
     }
 
     private fun preview(qualifiers: String): Bitmap {

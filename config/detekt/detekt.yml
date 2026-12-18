@@ -55,6 +55,9 @@ style:
     active: false
   MaxLineLength:
     active: false
+  StringShouldBeRawString:
+    # Keep the existing string-literal policy across the Detekt upgrade.
+    active: false
   ReturnCount:
     max: 12
     excludeGuardClauses: true
@@ -76,6 +79,6 @@ style:
     # Private dead members remain enforced separately above.
     active: false
 
-performance:
+standard-library:
   ForEachOnRange:
     active: true

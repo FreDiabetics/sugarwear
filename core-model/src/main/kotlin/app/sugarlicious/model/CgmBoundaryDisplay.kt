@@ -4,14 +4,14 @@ package app.sugarlicious.model
 enum class CgmBoundaryDisplay(
     val label: String,
 ) {
-    LOW("NIEDRIG"),
+    LOW("TIEF"),
     HIGH("HOCH"),
 }
 
 fun cgmBoundaryDisplay(valueMgDl: Double?): CgmBoundaryDisplay? =
     when {
         valueMgDl == null || !valueMgDl.isFinite() -> null
-        valueMgDl < 40.0 -> CgmBoundaryDisplay.LOW
+        valueMgDl <= 39.0 -> CgmBoundaryDisplay.LOW
         valueMgDl > 400.0 -> CgmBoundaryDisplay.HIGH
         else -> null
     }

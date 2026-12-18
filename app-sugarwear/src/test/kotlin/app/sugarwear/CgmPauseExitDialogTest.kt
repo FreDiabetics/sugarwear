@@ -18,14 +18,26 @@ class CgmPauseExitDialogTest {
         val controller = Robolectric.buildActivity(CgmSystemStatusActivity::class.java).setup().visible()
         val activity = controller.get()
         try {
+            val store = CgmSensorStateStore(activity)
+            val before = store.read().copy(collectorEnabled = true)
+            store.save(before)
             val vm = androidx.lifecycle.ViewModelProvider(activity)[CgmSystemStatusViewModel::class.java]
             awaitCgmSettingsUi(activity) { vm.state.value.snapshot != null && !vm.state.value.loading }
-            val before = CgmSensorStateStore(activity).read()
             activity.pauseCollectorWithExitOffer()
-            awaitCgmSettingsUi(activity) { !vm.state.value.loading && !CgmSensorStateStore(activity).read().collectorEnabled }
+            val confirmation = ShadowDialog.getLatestDialog()
+            assertTrue(confirmation.isShowing)
+            assertTrue(store.read().collectorEnabled)
+            button(confirmation, "Abbrechen").performClick()
+            assertFalse(confirmation.isShowing)
+            assertTrue(store.read().collectorEnabled)
+
+            activity.pauseCollectorWithExitOffer()
+            button(ShadowDialog.getLatestDialog(), "Pausieren").performClick()
+            awaitCgmSettingsUi(activity) {
+                !store.read().collectorEnabled && ShadowDialog.getLatestDialog().isShowing
+            }
             val dialog = ShadowDialog.getLatestDialog()
-            assertTrue(dialog.isShowing)
-            assertNotNull(dialog.window!!.decorView.findViewWithTag<android.view.View>("pause-exit-confirm"))
+            assertNotNull(button(dialog, activity.getString(R.string.cgm_action_stop_app)))
             awaitCgmSettingsUi(activity) { !vm.state.value.loading && !CgmSensorStateStore(activity).read().collectorEnabled }
             assertFalse(CgmSensorStateStore(activity).read().collectorEnabled)
             assertEquals(before.sensor, CgmSensorStateStore(activity).read().sensor)
@@ -45,5 +57,11 @@ class CgmPauseExitDialogTest {
             reopened.pause().stop().destroy()
             Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         }
+    }
+
+    private fun button(dialog: android.app.Dialog, label: String): android.widget.Button {
+        val matches = ArrayList<android.view.View>()
+        dialog.window!!.decorView.findViewsWithText(matches, label, android.view.View.FIND_VIEWS_WITH_TEXT)
+        return matches.filterIsInstance<android.widget.Button>().single { it.text.toString() == label }
     }
 }

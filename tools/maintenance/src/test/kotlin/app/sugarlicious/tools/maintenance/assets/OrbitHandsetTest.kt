@@ -9,7 +9,7 @@ import kotlin.test.*
 class OrbitHandsetTest {
     @Test fun `current authored outlines match installed resources without an obsolete accent`() {
         val root = Path.of(System.getProperty("maintenance.sharedRoot"))
-        val canonical = root.resolve("watchfaces/sugarlicious-orbit/src/main/res")
+        val canonical = root.resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/src/main/res")
         val resources = Files.createTempDirectory("orbit-current-hands")
         copy(canonical.resolve("raw/watchface.xml"), resources.resolve("raw/watchface.xml"))
         copy(canonical.resolve("values/strings.xml"), resources.resolve("values/strings.xml"))
@@ -35,8 +35,8 @@ class OrbitHandsetTest {
     @Test fun `fourth handset preserves full canvas and separates white tint layers`() {
         val root = Path.of(System.getProperty("maintenance.sharedRoot"))
         val resources = Files.createTempDirectory("orbit-handset")
-        copy(root.resolve("watchfaces/sugarlicious-orbit/src/main/res/raw/watchface.xml"), resources.resolve("raw/watchface.xml"))
-        copy(root.resolve("watchfaces/sugarlicious-orbit/src/main/res/values/strings.xml"), resources.resolve("values/strings.xml"))
+        copy(root.resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/src/main/res/raw/watchface.xml"), resources.resolve("raw/watchface.xml"))
+        copy(root.resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/src/main/res/values/strings.xml"), resources.resolve("values/strings.xml"))
         importOrbitHandset(root.resolve("tools/maintenance/src/test/resources/orbit-handset-tinted"), resources)
         val first = Files.readAllBytes(resources.resolve("raw/watchface.xml"))
         importOrbitHandset(root.resolve("tools/maintenance/src/test/resources/orbit-handset-tinted"), resources)

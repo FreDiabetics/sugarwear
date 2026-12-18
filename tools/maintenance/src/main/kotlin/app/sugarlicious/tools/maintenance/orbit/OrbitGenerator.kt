@@ -58,7 +58,7 @@ fun generateOrbit(output: Path, repositoryRoot: Path = watchfaceRepositoryRoot()
             config.add("ColorOption", "id" to id, "displayName" to "${identity}_$id", "colors" to listOf("light", "medium", "vivid").joinToString(" ") { "#FF" + entry.getValue(it) })
         }
     }
-    val manifestPath = repositoryRoot.resolve("watchfaces/sugarlicious-orbit/reference/weather/manifest.json")
+    val manifestPath = repositoryRoot.resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/reference/weather/manifest.json")
     val weather = Json.parseToJsonElement(Files.readString(manifestPath)).jsonObject
     configureWeather(root, weather)
     replaceUserFlavors(root, strings, "orbit", repositoryRoot)

@@ -5,6 +5,7 @@ import android.database.Cursor
 import android.net.Uri
 import app.sugarlicious.model.CgmQuality
 import app.sugarlicious.model.Trend
+import app.sugarlicious.sensor.protocol.CgmReadingOrigin
 
 internal data class DirectReading(
     val sensorId: String,
@@ -17,6 +18,9 @@ internal data class DirectReading(
     val trend: Trend,
     val quality: CgmQuality,
     val trendRateMgDlPerMinute: Double? = null,
+    val origin: CgmReadingOrigin? = CgmReadingOrigin.LIVE,
+    val displayOnly: Boolean = false,
+    val measurementSensorClock: Long? = null,
 )
 
 internal data class DirectStatus(
@@ -106,6 +110,18 @@ internal class AndroidDirectCgmProvider(
                                 trendRateMgDlPerMinute = cursor.nullableDouble("trend_rate"),
                                 trend = runCatching { Trend.valueOf(cursor.requiredString("trend")) }.getOrDefault(Trend.UNKNOWN),
                                 quality = quality,
+                                origin =
+                                    cursor.optionalString("origin")?.let { raw ->
+                                        CgmReadingOrigin.entries.firstOrNull { it.name == raw }
+                                    },
+                                displayOnly = cursor.optionalString("display_only") != "0",
+                                measurementSensorClock =
+                                    cursor
+                                        .optionalString("sensor_clock")
+                                        ?.toLongOrNull()
+                                        ?.let { clock ->
+                                            clock - (cursor.optionalString("sensor_age")?.toLongOrNull() ?: 0L)
+                                        }?.takeIf { it >= 0L },
                             ),
                         )
                     }

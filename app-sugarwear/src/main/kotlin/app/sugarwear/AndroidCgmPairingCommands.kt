@@ -15,7 +15,10 @@ internal class AndroidCgmPairingCommands(
 ) : CgmPairingCommands {
     private val app = context.applicationContext
     internal var connectCommand: (String) -> Unit = { connectCgmSensorToThisWatch(app, it) }
-    internal var unlinkCommand: () -> CgmUnlinkResult = { unlinkCgmSensor(app) }
+
+    internal var unlinkCommand: (removeBond: Boolean) -> CgmUnlinkResult = { removeBond ->
+        if (removeBond) unlinkCgmSensor(app) else detachCgmSensorLocally(app)
+    }
 
     @Volatile
     private var lastUnlinkFailure: String? = null
@@ -27,9 +30,9 @@ internal class AndroidCgmPairingCommands(
 
     override suspend fun connect(code: String) = execute { connectCommand(code) }
 
-    override suspend fun unlink(): Boolean =
+    override suspend fun unlink(removeBond: Boolean): Boolean =
         execute {
-            val outcome = unlinkCommand()
+            val outcome = unlinkCommand(removeBond)
             lastUnlinkFailure = outcome.failureReason
             outcome.detached
         }

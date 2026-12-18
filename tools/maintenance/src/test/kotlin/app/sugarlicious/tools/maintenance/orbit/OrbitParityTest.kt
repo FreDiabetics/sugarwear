@@ -22,6 +22,7 @@ class OrbitParityTest {
                 if (relative.startsWith("values")) {
                     assertEquals(old.children().associate { it.attr("name") to it.textContent }, actual.children().associate { it.attr("name") to it.textContent })
                 } else {
+                    assertAndRemoveAmbientClockOverlay(actual, "orbit")
                     compare(old, actual, "WatchFace")
                 }
             }

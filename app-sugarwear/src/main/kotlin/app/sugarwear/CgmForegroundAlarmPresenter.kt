@@ -39,6 +39,9 @@ internal class CgmForegroundAlarmPresenter(
             seenEpisodes.clear()
             seenEpisodes.addAll(activeNotices().map(::cgmAlarmEpisodeKey))
         }
+        if (activity is CgmWatchActivity) {
+            activity.intent.getStringExtra(CgmWatchActivity.EXTRA_OPEN_ALARM_EPISODE)?.let(seenEpisodes::add)
+        }
         preferences.registerOnSharedPreferenceChangeListener(this)
         // Also catch alarms saved while no ordinary Activity was resumed (e.g. when
         // a previous alarm screen was covering the UI or during navigation).

@@ -7,7 +7,7 @@ import androidx.core.content.edit
 internal object SugarWearAlarmMigration {
     private const val OLD_PREFERENCES = "g7_cgm_alarm_settings"
     private const val OLD_STATE_PREFERENCES = "g7_cgm_alarm_state"
-    private const val NEW_PREFERENCES = "sugarwear_alarm_settings_v2"
+    const val NEW_PREFERENCES = "sugarwear_alarm_settings_v2"
     private const val KEY_MIGRATED = "migrated_v2"
     private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
@@ -27,7 +27,7 @@ internal object SugarWearAlarmMigration {
         val lowEnabled = oldPrefs.getBoolean("low_enabled", true)
         val rapidRiseEnabled = oldPrefs.getBoolean("rapid_rise_enabled", false)
         val rapidFallEnabled = oldPrefs.getBoolean("rapid_fall_enabled", true)
-        val signalLossEnabled = oldPrefs.getBoolean("signal_loss_enabled", false)
+        val signalLossEnabled = oldPrefs.getBoolean("signal_loss_enabled", defaults.ruleFor(SugarWearAlarmType.SIGNAL_LOSS).enabled)
         val vibrationEnabled = oldPrefs.getBoolean("vibration_enabled", true)
 
         val updatedRules = defaults.rules.toMutableMap()

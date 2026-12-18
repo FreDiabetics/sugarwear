@@ -12,11 +12,7 @@ fun PreviewAlarmLow() {
     val state = DemoAlarmFactory.createTestAlarmState(SugarWearAlarmType.LOW, glucoseMgDl = 58.0)
     CgmAlarmScreenContent(
         state = state,
-        onAcknowledge = {},
         onSnooze = {},
-        onAdjustSnooze = {},
-        onMute = {},
-        onVibrate = {},
     )
 }
 
@@ -26,11 +22,7 @@ fun PreviewAlarmHigh() {
     val state = DemoAlarmFactory.createTestAlarmState(SugarWearAlarmType.HIGH, glucoseMgDl = 250.0)
     CgmAlarmScreenContent(
         state = state,
-        onAcknowledge = {},
         onSnooze = {},
-        onAdjustSnooze = {},
-        onMute = {},
-        onVibrate = {},
     )
 }
 
@@ -40,10 +32,6 @@ fun PreviewAlarmTechnicalWarning() {
     val state = DemoAlarmFactory.createTestAlarmState(SugarWearAlarmType.TECHNICAL_WARNING, glucoseMgDl = 110.0)
     CgmAlarmScreenContent(
         state = state,
-        onAcknowledge = {},
         onSnooze = {},
-        onAdjustSnooze = {},
-        onMute = {},
-        onVibrate = {},
     )
 }

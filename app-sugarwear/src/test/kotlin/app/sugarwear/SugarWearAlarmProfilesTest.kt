@@ -9,6 +9,20 @@ import java.time.Instant
 import java.time.ZoneId
 
 class SugarWearAlarmProfilesTest {
+    @Test
+    fun `selected weekday owns the overnight window and the next transition skips unselected days`() {
+        val utc = java.time.ZoneOffset.UTC
+        val monday = SugarWearAlarmSchedule(weekdays = setOf(1))
+        val mondayStart = epoch("2026-12-14T22:00:00Z")
+        val tuesdayEnd = epoch("2026-12-15T06:00:00Z")
+        assertEquals(SugarWearAlarmProfile.NIGHT, monday.activeAt(tuesdayEnd - 1, utc).profile)
+        assertEquals(SugarWearAlarmProfile.DAY, monday.activeAt(tuesdayEnd, utc).profile)
+        assertEquals(tuesdayEnd, monday.nextChangeAfter(mondayStart, utc))
+        assertEquals(epoch("2026-12-21T22:00:00Z"), monday.nextChangeAfter(tuesdayEnd, utc))
+        assertEquals(SugarWearAlarmProfile.DAY, monday.copy(weekdays = emptySet()).activeAt(mondayStart, utc).profile)
+        assertEquals(null, monday.copy(weekdays = emptySet()).nextChangeAfter(tuesdayEnd, utc))
+    }
+
     private val zone = ZoneId.of("Europe/Berlin")
     private val schedule = SugarWearAlarmSchedule()
     private val high = SugarWearAlarmType.HIGH

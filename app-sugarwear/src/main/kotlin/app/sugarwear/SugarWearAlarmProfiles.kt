@@ -24,6 +24,7 @@ data class ActiveSugarWearAlarmProfile(
 data class SugarWearAlarmSchedule(
     val nightStartsMinute: Int = 22 * 60,
     val dayStartsMinute: Int = 6 * 60,
+    val weekdays: Set<Int> = (1..7).toSet(),
 ) {
     init {
         require(nightStartsMinute in 0 until MINUTES_IN_DAY && dayStartsMinute in 0 until MINUTES_IN_DAY)
@@ -31,22 +32,24 @@ data class SugarWearAlarmSchedule(
     }
 
     internal fun activeAt(now: Long, zone: ZoneId): ActiveSugarWearAlarmProfile =
-        boundaries(now, zone).last { it.first <= now }.let { (time, profile) ->
+        boundaries(now, zone).lastOrNull { it.first <= now }?.let { (time, profile) ->
             ActiveSugarWearAlarmProfile(profile, time)
-        }
+        } ?: ActiveSugarWearAlarmProfile(SugarWearAlarmProfile.DAY)
 
-    internal fun nextChangeAfter(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
-        boundaries(now, zone).first { it.first > now }.first
+    internal fun nextChangeAfter(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long? =
+        boundaries(now, zone).firstOrNull { it.first > now }?.first
 
     private fun boundaries(now: Long, zone: ZoneId): List<Pair<Long, SugarWearAlarmProfile>> {
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         // Resolve local clock times once per date so repeated DST hours cannot flip the profile.
-        return listOf(today.minusDays(1), today, today.plusDays(1))
+        val crossesMidnight = dayStartsMinute < nightStartsMinute
+        return (-8L..7L)
+            .map(today::plusDays)
+            .filter { it.dayOfWeek.value in weekdays }
             .flatMap { date ->
-                listOf(
-                    boundary(date, nightStartsMinute, zone) to SugarWearAlarmProfile.NIGHT,
-                    boundary(date, dayStartsMinute, zone) to SugarWearAlarmProfile.DAY,
-                )
+                val start = boundary(date, nightStartsMinute, zone)
+                val end = boundary(if (crossesMidnight) date.plusDays(1) else date, dayStartsMinute, zone)
+                if (end > start) listOf(start to SugarWearAlarmProfile.NIGHT, end to SugarWearAlarmProfile.DAY) else emptyList()
             }.sortedBy { it.first }
     }
 

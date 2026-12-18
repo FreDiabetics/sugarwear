@@ -64,7 +64,7 @@ class TherapyComplicationsTest {
 
     @Test
     fun `all documented providers remain active`() {
-        val internalGraphs = setOf(NativeApexGraphComplication::class.java, NativeOrbitGraphComplication::class.java)
+        val internalGraphs = setOf(NativeApexGraphComplication::class.java, NativeOrbitGraphComplication::class.java, NativeOrbitLayeredGraphComplication::class.java)
         assertEquals(44, AllProviders.classes.distinct().count { it !in internalGraphs })
         assertTrue(internalGraphs.all { it in AllProviders.classes })
         assertEquals(GlucoseComplication::class.java, AllProviders.classes.first())
@@ -201,7 +201,13 @@ class TherapyComplicationsTest {
             ) as RangedValueComplicationData
 
         assertEquals(40f, data.min)
-        assertEquals(260f, data.max)
+        assertEquals(400f, data.max)
+        for (maximum in listOf(200, 250, 300, 350, 400)) {
+            DirectToWatchPreferences.saveGraphMaximumMgDl(service, maximum)
+            val updated = service.getPreviewData(ComplicationType.RANGED_VALUE) as RangedValueComplicationData
+            assertEquals(40f, updated.min)
+            assertEquals(maximum.toFloat(), updated.max)
+        }
         assertEquals(123f, data.value)
         assertEquals(
             "123",
@@ -323,14 +329,15 @@ class TherapyComplicationsTest {
         val long = Robolectric.buildService(GlucoseLongTextComplication::class.java).create().get()
         val ranged = Robolectric.buildService(GlucoseRangedValueComplication::class.java).create().get()
 
-        assertEquals(ComplicationType.SHORT_TEXT, short.getPreviewData(ComplicationType.LONG_TEXT).type)
-        assertEquals(
-            ComplicationType.LONG_TEXT,
-            (long.getPreviewData(ComplicationType.SHORT_TEXT) as LongTextComplicationData).type,
-        )
-        assertEquals(
-            ComplicationType.RANGED_VALUE,
-            (ranged.getPreviewData(ComplicationType.SHORT_TEXT) as RangedValueComplicationData).type,
-        )
+        val shortData = short.getPreviewData(ComplicationType.LONG_TEXT) as ShortTextComplicationData
+        val longData = long.getPreviewData(ComplicationType.SHORT_TEXT) as LongTextComplicationData
+        val rangedData = ranged.getPreviewData(ComplicationType.SHORT_TEXT) as RangedValueComplicationData
+
+        assertEquals(ComplicationType.SHORT_TEXT, shortData.type)
+        assertEquals(ComplicationType.LONG_TEXT, longData.type)
+        assertEquals(ComplicationType.RANGED_VALUE, rangedData.type)
+        assertEquals(R.drawable.ic_complication_glucose, shortData.monochromaticImage?.image?.resId)
+        assertEquals(R.drawable.ic_complication_glucose, longData.monochromaticImage?.image?.resId)
+        assertEquals(android.graphics.drawable.Icon.TYPE_BITMAP, rangedData.monochromaticImage?.image?.type)
     }
 }

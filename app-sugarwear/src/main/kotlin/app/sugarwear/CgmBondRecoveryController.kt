@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
+import app.sugarlicious.sensor.protocol.CgmAuthenticationState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,6 +16,8 @@ internal sealed interface CgmRecoveryResult {
     data object Connected : CgmRecoveryResult
 
     data object AwaitingAuthentication : CgmRecoveryResult
+
+    data object ReleasedForOtherWatch : CgmRecoveryResult
 
     data object AwaitingSystemConsent : CgmRecoveryResult
 
@@ -57,10 +60,16 @@ internal class CgmBondRecoveryController(
                                         }?.id,
                             )
                         }
+                val store = CgmCredentialStore(app)
+                val credentials = store.read()
+                val hasSharedKey = credentials?.sharedKey != null
+                val sharedKeyAddress = credentials?.sharedKeyAddress
                 CgmSensorRecoveryPlanner.determine(
                     bluetoothAvailable = true,
                     permissionGranted = true,
                     recordedAddress = cgmRecordedSensorAddresses(app).firstOrNull(),
+                    sharedKeyAddress = sharedKeyAddress,
+                    hasSharedKey = hasSharedKey,
                     candidates = candidates,
                 )
             } catch (error: SecurityException) {
@@ -83,7 +92,11 @@ internal class CgmBondRecoveryController(
 
             val sensor =
                 try {
-                    connectCgmSensorToThisWatch(app, pairingCode)
+                    connectCgmSensorToThisWatch(
+                        context = app,
+                        pairingCode = pairingCode,
+                        prepare = { ctx, code -> moveCgmSensorToThisWatch(ctx, code, recoveryCandidateAddress = candidate.address) },
+                    )
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: SecurityException) {
@@ -100,47 +113,73 @@ internal class CgmBondRecoveryController(
             if (sensor.deviceAddress != null) CgmRecoveryResult.Connected else CgmRecoveryResult.AwaitingAuthentication
         }
 
-    suspend fun repairBond(
+    suspend fun repairTarget(): CgmBondCandidate? =
+        withContext(Dispatchers.IO) {
+            if (!hasBluetoothPermissions()) return@withContext null
+            try {
+                val address = currentRepairAddress() ?: return@withContext null
+                val adapter = app.getSystemService(BluetoothManager::class.java)?.adapter ?: return@withContext null
+                if (!adapter.isEnabled) return@withContext null
+                val device =
+                    adapter.bondedDevices.firstOrNull {
+                        it.address.equals(address, ignoreCase = true) && isCgmAdvertisedName(it.name)
+                    } ?: return@withContext null
+                CgmBondCandidate(device.address, device.name, isBonded = true)
+            } catch (error: SecurityException) {
+                recordPlatformFailure("repairTarget", error)
+                null
+            }
+        }
+
+    fun currentRepairAddress(): String? {
+        val state = CgmSensorStateStore(app).read()
+        if (state.sensor == null) return null
+        return cgmBondRepairAddress(cgmRecordedSensorAddresses(app), state.unconfirmedCandidateAddress)
+    }
+
+    suspend fun releaseForOtherWatch(
         candidate: CgmBondCandidate,
         userConfirmed: Boolean,
     ): CgmRecoveryResult =
         withContext(Dispatchers.IO) {
             if (!userConfirmed) return@withContext CgmRecoveryResult.Failed("Reparatur vom Benutzer nicht bestätigt")
             if (!hasBluetoothPermissions()) return@withContext CgmRecoveryResult.Failed("Bluetooth-Berechtigung fehlt")
-            if (!android.bluetooth.BluetoothAdapter.checkBluetoothAddress(candidate.address)) {
-                return@withContext CgmRecoveryResult.Failed("Ungültige Sensoradresse")
+            if (!candidate.address.equals(repairTarget()?.address, ignoreCase = true)) {
+                return@withContext CgmRecoveryResult.Failed("Der zugeordnete G7 hat sich geändert oder ist nicht eindeutig")
             }
-
-            releaseCgmCollectorOwnership(app)
-
             if (Build.VERSION.SDK_INT < 36) return@withContext CgmRecoveryResult.SystemSettingsRequired
-            val associationId = candidate.companionAssociationId ?: return@withContext CgmRecoveryResult.SystemSettingsRequired
             val manager =
                 app.getSystemService(CompanionDeviceManager::class.java)
                     ?: return@withContext CgmRecoveryResult.SystemSettingsRequired
+            if (manager.myAssociations.none { it.deviceMacAddress?.toString().equals(candidate.address, ignoreCase = true) }) {
+                return@withContext CgmRecoveryResult.SystemSettingsRequired
+            }
 
+            val store = CgmSensorStateStore(app)
+            val credentials = CgmCredentialStore(app)
+            val before = store.read()
+            if (credentials.read() == null) return@withContext CgmRecoveryResult.Failed("Sensor-Zugangsdaten fehlen")
+            releaseCgmCollectorOwnership(app)
+            val generation = store.collectorGeneration()
+            var removed = false
             try {
-                if (!manager.removeBond(associationId)) return@withContext CgmRecoveryResult.SystemSettingsRequired
-                val adapter =
-                    app.getSystemService(BluetoothManager::class.java)?.adapter
-                        ?: return@withContext CgmRecoveryResult.SystemSettingsRequired
-                val device = adapter.getRemoteDevice(candidate.address)
-                val removed =
-                    awaitCgmBondRemoval(
-                        readBondState = { readableCgmBondState({ adapter.state }, { device.bondState }) },
-                    )
-                if (removed) CgmRecoveryResult.AwaitingAuthentication else CgmRecoveryResult.SystemSettingsRequired
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: SecurityException) {
-                recordPlatformFailure("repair", error)
-                CgmRecoveryResult.Failed("Bluetooth-Berechtigung wurde entzogen")
-            } catch (error: IllegalArgumentException) {
-                recordPlatformFailure("repair", error)
-                CgmRecoveryResult.SystemSettingsRequired
-            } catch (error: IllegalStateException) {
-                recordPlatformFailure("repair", error)
-                CgmRecoveryResult.SystemSettingsRequired
+                removed = removeCgmBond(app, candidate.address, keepAssociation = true) == CgmBondRemovalStatus.REMOVED
+                if (removed) CgmRecoveryResult.ReleasedForOtherWatch else CgmRecoveryResult.SystemSettingsRequired
+            } finally {
+                synchronized(CgmSensorStateStore.lifecycleLock) {
+                    val current = store.read()
+                    if (store.collectorGeneration() == generation && current.sensor == before.sensor) {
+                        if (removed) {
+                            credentials.clearSessionKey()
+                            store.save(
+                                resetCgmRuntimeForRestart(current).copy(
+                                    authenticationState = CgmAuthenticationState.REQUIRED,
+                                ),
+                            )
+                        }
+                        if (!removed && before.collectorEnabled) CgmCollectorService.start(app)
+                    }
+                }
             }
         }
 

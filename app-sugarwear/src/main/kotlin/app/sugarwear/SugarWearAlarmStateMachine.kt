@@ -1,5 +1,22 @@
 package app.sugarwear
 
+private const val SIGNAL_LOSS_REPEAT_INTERVAL_MS = 15 * 60_000L
+
+internal fun SugarWearAlarmRule.activeRepeatIntervalMs(): Long? =
+    when {
+        type == SugarWearAlarmType.SIGNAL_LOSS -> SIGNAL_LOSS_REPEAT_INTERVAL_MS
+        !type.usesGlucoseReading && snoozeEnabled -> snoozeMinutes.coerceIn(5, 120) * 60_000L
+        else -> null
+    }
+
+internal fun SugarWearAlarmInstance.resumeAlarmAt(): Long? =
+    when (state) {
+        SugarWearAlarmState.SNOOZED -> snoozedUntilEpochMs
+        SugarWearAlarmState.ACKNOWLEDGED ->
+            acknowledgedAtEpochMs?.plus(SIGNAL_LOSS_REPEAT_INTERVAL_MS).takeIf { type == SugarWearAlarmType.SIGNAL_LOSS }
+        else -> null
+    }
+
 internal object SugarWearAlarmStateMachine {
     fun update(
         previous: SugarWearAlarmInstance?,
@@ -90,28 +107,20 @@ internal object SugarWearAlarmStateMachine {
                     current
                 }
             }
-            SugarWearAlarmState.ACKNOWLEDGED -> {
-                if (!conditionMet) {
-                    updatedBase.copy(state = SugarWearAlarmState.RESOLVED)
-                } else {
-                    current
-                }
-            }
-            SugarWearAlarmState.SNOOZED -> {
+            SugarWearAlarmState.ACKNOWLEDGED, SugarWearAlarmState.SNOOZED -> {
                 if (!conditionMet) {
                     updatedBase.copy(
                         state = SugarWearAlarmState.RESOLVED,
                         snoozedUntilEpochMs = null,
                     )
                 } else {
-                    val snoozedUntil = current.snoozedUntilEpochMs
-                    if (snoozedUntil != null && nowEpochMs >= snoozedUntil) {
+                    if (current.resumeAlarmAt()?.let { nowEpochMs >= it } == true) {
                         updatedBase.copy(
                             state = SugarWearAlarmState.ACTIVE,
                             triggeredAtEpochMs = nowEpochMs,
                             lastNotifiedAtEpochMs = nowEpochMs,
+                            acknowledgedAtEpochMs = null,
                             snoozedUntilEpochMs = null,
-                            triggerGlucoseMgDl = glucoseMgDl ?: current.triggerGlucoseMgDl,
                         )
                     } else {
                         current

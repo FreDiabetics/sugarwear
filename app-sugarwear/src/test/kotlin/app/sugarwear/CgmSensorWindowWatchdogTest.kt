@@ -16,7 +16,11 @@ class CgmSensorWindowWatchdogTest {
 
     @Test fun `10 35 success with missing 10 40 primary is recovered before 10 45`() {
         val tenForty = 10L * 60L * 60_000L + 40L * 60_000L
-        val fired = tenForty + CgmSensorWindowWatchdog.WINDOW_TOLERANCE_MS + 1L
+        val fired = tenForty + CgmSensorWindowWatchdog.WINDOW_TOLERANCE_MS
+        assertEquals(
+            "WINDOW_NOT_DUE",
+            evaluateCgmWindowWatchdog(tenForty, fired - 1L, null, null, null, null, false, null).reason,
+        )
 
         val decision =
             evaluateCgmWindowWatchdog(
@@ -33,6 +37,15 @@ class CgmSensorWindowWatchdogTest {
         assertTrue(decision.missed)
         assertTrue(fired < 10L * 60L * 60_000L + 45L * 60_000L)
         assertEquals("MISSED_SENSOR_WINDOW", decision.reason)
+    }
+
+    @Test fun `expected window follows elapsed time across wall changes on the same boot`() {
+        val slot =
+            app.sugarlicious.sensor.protocol
+                .CollectorCycleTiming(expectedReadingElapsedMs = 400_000L, wakeBootCount = 8)
+        assertEquals(1_100_000L, rebaseCgmExpectedReading(slot, 1_000_000L, 300_000L, 8))
+        assertEquals(10_100_000L, rebaseCgmExpectedReading(slot, 10_000_000L, 300_000L, 8))
+        assertNull(rebaseCgmExpectedReading(slot, 1_000_000L, 300_000L, 9))
     }
 
     @Test fun `direct connect no callback timeout is hard bounded inside one sensor window`() {

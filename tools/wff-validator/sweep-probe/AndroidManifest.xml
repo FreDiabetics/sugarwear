@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="app.sugarwear.sweepprobe" android:versionCode="1" android:versionName="1">
+    <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="36" />
+    <uses-feature android:name="android.hardware.type.watch" />
+    <application android:hasCode="false" android:allowBackup="false" android:label="Sweep Probe">
+        <meta-data android:name="com.google.android.wearable.standalone" android:value="true" />
+        <property android:name="com.google.wear.watchface.format.version" android:value="4" />
+    </application>
+</manifest>

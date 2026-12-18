@@ -1,5 +1,7 @@
 package app.sugarwear
 
+import android.content.Context
+import android.content.Intent
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
@@ -17,7 +19,7 @@ import kotlinx.coroutines.launch
 
 /** User-initiated access setup, shared by Pixel Watch and Galaxy Watch. */
 @dagger.hilt.android.AndroidEntryPoint
-class CgmPermissionsActivity : CgmSettingsComposeActivity() {
+class CgmPermissionsActivity : CgmSettingsHostActivity() {
     private val access by viewModels<CgmSettingsAccessViewModel>()
     private val requests by viewModels<CgmPermissionRequestViewModel>(extrasProducer = {
         defaultViewModelCreationExtras.withCreationCallback<CgmPermissionRequestViewModel.Factory> { it.create(access::recordRequests) }
@@ -129,6 +131,16 @@ class CgmPermissionsActivity : CgmSettingsComposeActivity() {
                 open(fallback)
             }
         }
+
+        fun bluetoothCard() {
+            card("Bluetooth", status(state.bluetoothGranted), "Geräte in der Nähe: Sensorempfang und Verbindung. Kein Standortzugriff erforderlich.", "Berechtigungen öffnen") {
+                requestOrOpen(CgmSystemAccess.bluetoothPermissions.toSet(), CgmSystemAccess.appSettingsIntents(packageName))
+            }
+        }
+        if (intent.getBooleanExtra(EXTRA_BLUETOOTH_ONLY, false)) {
+            bluetoothCard()
+            return
+        }
         card("Einrichtung", "Schritt für Schritt", "Alle benötigten Freigaben erneut prüfen. Bestehende Sensordaten bleiben erhalten.", "Einrichtung öffnen") {
             startActivity(android.content.Intent(this, CgmSetupActivity::class.java))
         }
@@ -138,9 +150,7 @@ class CgmPermissionsActivity : CgmSettingsComposeActivity() {
         card("Genaue Alarme", status(state.exactAlarmsGranted), "Für zeitgenaue Wiederverbindung, Sensorfenster und Alarmwiederholung.", "Alarmzugriff öffnen") {
             open(CgmSystemAccess.exactAlarmSettingsIntents(packageName))
         }
-        card("Bluetooth", status(state.bluetoothGranted), "Geräte in der Nähe: Sensorempfang und Verbindung. Kein Standortzugriff erforderlich.", "Berechtigungen öffnen") {
-            requestOrOpen(setOf(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT), CgmSystemAccess.appSettingsIntents(packageName))
-        }
+        bluetoothCard()
 
         val backgroundStatusText =
             buildString {
@@ -164,4 +174,11 @@ class CgmPermissionsActivity : CgmSettingsComposeActivity() {
     private fun unavailable() = Toast.makeText(this, "Diese Systemeinstellung ist auf dieser Watch nicht verfügbar.", Toast.LENGTH_LONG).show()
 
     private val Int.dp get() = (this * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val EXTRA_BLUETOOTH_ONLY = "bluetooth_only"
+
+        internal fun bluetoothIntent(context: Context): Intent =
+            Intent(context, CgmPermissionsActivity::class.java).putExtra(EXTRA_BLUETOOTH_ONLY, true)
+    }
 }

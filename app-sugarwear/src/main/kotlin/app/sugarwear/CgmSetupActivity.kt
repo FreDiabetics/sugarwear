@@ -14,7 +14,7 @@ import dagger.hilt.android.lifecycle.withCreationCallback
 
 /** First-run guide. Only the OS can grant access; skipping never claims success. */
 @dagger.hilt.android.AndroidEntryPoint
-class CgmSetupActivity : CgmSettingsComposeActivity() {
+class CgmSetupActivity : CgmSettingsHostActivity() {
     private val access by viewModels<CgmSettingsAccessViewModel>()
     private val setup by viewModels<CgmSetupViewModel>(extrasProducer = {
         defaultViewModelCreationExtras.withCreationCallback<CgmSetupViewModel.Factory> { it.create(access::completeSetup) }

@@ -21,7 +21,7 @@ internal interface CgmPairingCommands {
 
     suspend fun connect(code: String)
 
-    suspend fun unlink(): Boolean
+    suspend fun unlink(removeBond: Boolean = true): Boolean
 }
 
 internal enum class CgmPairingOperation { START, UNLINK }
@@ -54,6 +54,7 @@ internal data class CgmPairingUiState(
     val startedAt: Long = Long.MAX_VALUE,
     val failureMessage: String? = null,
     val unlinkInFlight: Boolean = false,
+    val unlinkCompleted: Boolean = false,
     val offerStop: Boolean = false,
     val unlinkFailed: Boolean = false,
     val unlinkFailureReason: String? = null,
@@ -81,6 +82,7 @@ internal class SensorConnectionViewModel(
     private var pendingCode: String? = null
     private var closeAfterUnlink = false
     private var editAfterUnlink = false
+    private var retryCodeAfterUnlink: String? = null
     private var latestSensor = CgmPersistedState()
     private var openRequested = false
     private var visible = false
@@ -111,6 +113,7 @@ internal class SensorConnectionViewModel(
                 step = CgmPairingScreenStep.CONNECTING,
                 draft = code,
                 startInFlight = true,
+                unlinkCompleted = false,
                 accessPending = true,
                 bondReady = false,
                 bondFailure = null,
@@ -124,12 +127,21 @@ internal class SensorConnectionViewModel(
         return true
     }
 
-    fun unlink(closePairing: Boolean = false) {
+    fun unlink(closePairing: Boolean = false, removeBond: Boolean = true) {
         if (state.value.unlinkInFlight) return
         closeAfterUnlink = closePairing
         pendingCode = null
-        mutableState.update { it.copy(unlinkInFlight = true, unlinkFailureReason = null, commandError = null) }
-        prepare(CgmPairingOperation.UNLINK)
+        mutableState.update { it.copy(unlinkInFlight = true, unlinkCompleted = false, effect = null, accessPending = false, unlinkFailureReason = null, commandError = null) }
+        val token = ++generation
+        workScope.launch {
+            try {
+                val detached = commands.unlink(removeBond)
+                if (token == generation) finishUnlink(detached)
+            } catch (error: Exception) {
+                reportExpected(error)
+                if (token == generation) failAccess(CgmPairingOperation.UNLINK, "Lokale Sensorzuordnung konnte nicht entfernt werden.")
+            }
+        }
     }
 
     private fun prepare(operation: CgmPairingOperation) {
@@ -201,17 +213,21 @@ internal class SensorConnectionViewModel(
 
     fun correctCode() {
         if (state.value.unlinkInFlight) return
+        retryCodeAfterUnlink = null
         editAfterUnlink = true
-        unlink()
+        unlink(removeBond = false)
     }
 
     private fun finishUnlink(detached: Boolean) {
-        mutableState.update { it.copy(offerStop = detached, unlinkInFlight = false, unlinkFailed = !detached, effect = null, unlinkFailureReason = if (detached) null else commands.unlinkWarning ?: it.unlinkFailureReason) }
+        mutableState.update { it.copy(unlinkCompleted = detached, offerStop = false, unlinkInFlight = false, unlinkFailed = !detached, effect = null, unlinkFailureReason = commands.unlinkWarning ?: it.unlinkFailureReason) }
         if (editAfterUnlink && detached) {
             editAfterUnlink = false
+            val retryCode = retryCodeAfterUnlink
+            retryCodeAfterUnlink = null
             latestSensor = CgmPersistedState()
             mutableState.update { CgmPairingUiState(step = CgmPairingScreenStep.ENTER_CODE) }
             updateClock()
+            if (retryCode != null) start(retryCode)
         } else if (closeAfterUnlink && detached) {
             close()
         }
@@ -224,15 +240,22 @@ internal class SensorConnectionViewModel(
     fun cancelPendingAccess() {
         ++generation
         pendingCode = null
-        mutableState.update { it.copy(accessPending = false, startInFlight = false, effect = null, step = null) }
+        mutableState.value = CgmPairingUiState(step = CgmPairingScreenStep.ENTER_CODE)
         updateClock()
     }
 
     fun retry() {
+        if (state.value.unlinkInFlight || state.value.startInFlight) return
         if (state.value.bondFailure != null) {
             mutableState.update { it.copy(bondFailure = null, startInFlight = false) }
             sensorChanged(latestSensor)
-        } else {
+        } else if (state.value.step == CgmPairingScreenStep.CONNECTING && !hasEstablishedCgmSensorSession(latestSensor)) {
+            // The connect command rejects an existing local association. Retry must
+            // first detach the failed setup, not merely navigate to code entry.
+            retryCodeAfterUnlink = state.value.draft.takeIf(::isValidCgmPairingCode)
+            editAfterUnlink = true
+            unlink(removeBond = false)
+        } else if (!hasEstablishedCgmSensorSession(latestSensor)) {
             mutableState.update { it.copy(step = CgmPairingScreenStep.ENTER_CODE, startInFlight = false) }
             updateClock()
         }
@@ -264,25 +287,6 @@ internal class SensorConnectionViewModel(
         }
     }
 
-    fun requestBondRepair(candidate: CgmBondCandidate) {
-        mutableState.update { it.copy(recoveryState = CgmRecoveryState.BondRepairRequired(candidate, "Reparatur vom Benutzer angefordert")) }
-    }
-
-    fun confirmBondRepair(context: Context) {
-        val currentRecovery = state.value.recoveryState
-        if (currentRecovery is CgmRecoveryState.BondRepairRequired) {
-            workScope.launch {
-                val controller = CgmBondRecoveryController(context.applicationContext)
-                val result = controller.repairBond(currentRecovery.candidate, userConfirmed = true)
-                if (result is CgmRecoveryResult.Failed) {
-                    mutableState.update { it.copy(failureMessage = result.reason) }
-                } else {
-                    unlink(closePairing = false)
-                }
-            }
-        }
-    }
-
     fun sensorChanged(sensor: CgmPersistedState) {
         latestSensor = sensor
         if (openRequested) {
@@ -296,11 +300,14 @@ internal class SensorConnectionViewModel(
         if (current.startInFlight || current.step != CgmPairingScreenStep.CONNECTING) return
         if (advanceCgmPairingScreen(current.step, sensor) != CgmPairingScreenStep.CONNECTED) return
         if (sdkInt >= 36 && !current.bondReady) {
-            if (!current.bondInFlight && current.bondFailure == null) {
-                val address = sensor.sensor?.deviceAddress?.takeIf(String::isNotBlank) ?: return
-                mutableState.update { it.copy(bondInFlight = true, effect = CgmPairingEffect.VerifyBond(++generation, address)) }
+            mutableState.update {
+                it.copy(
+                    bondInFlight = false,
+                    bondReady = true,
+                    bondFailure = null,
+                    effect = null,
+                )
             }
-            return
         }
         showSuccess()
     }
@@ -327,9 +334,17 @@ internal class SensorConnectionViewModel(
             }
     }
 
+    fun resetAfterExternalUnlink() {
+        openRequested = false
+        close()
+        latestSensor = CgmPersistedState()
+        mutableState.value = CgmPairingUiState()
+    }
+
     fun close() {
         ++generation
         editAfterUnlink = false
+        retryCodeAfterUnlink = null
         pendingCode = null
         completionJob?.cancel()
         completionJob = null

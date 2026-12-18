@@ -264,6 +264,14 @@ class CgmFoundationTest {
         assertEquals(42, reading.reservedField)
         val fallingPacket = packet.copyOf().also { it[15] = (-16).toByte() }
         assertEquals(-1.6, CgmGlucosePacketParser().parse(fallingPacket, CgmSensor("sensor", "session"), now).trendRateMgDlPerMinute)
+        val warmingUp = packet.copyOf().also { it[14] = 0x02 }
+        val warmingUpWithoutValue = warmingUp.copyOf().also { it[12] = 0 }
+        for (frame in listOf(warmingUp, warmingUpWithoutValue)) {
+            val warmup = CgmGlucosePacketParser().parse(frame, CgmSensor("sensor", "session"), now)
+            assertEquals(CgmSensorState.WARMUP, warmup.sensorState)
+            assertEquals(reading.sensorStartEpochMs, warmup.sensorStartEpochMs)
+            assertEquals(CgmReadingStatus.INVALID, warmup.toCgm().status)
+        }
         assertFailsWith<IllegalArgumentException> { CgmGlucosePacketParser().parse(byteArrayOf(1), CgmSensor("sensor"), now) }
     }
 

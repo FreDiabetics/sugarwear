@@ -4,7 +4,12 @@ import java.nio.file.Path
 
 /** Returns null only when the command belongs to another maintenance tool group. */
 fun runWatchfaceTool(command: String, args: List<String>): Int? {
-    if (command !in setOf("configure-apex-progress", "configure-indicator-gradient", "configure-trend-icon-geometry", "curated-palettes", "prepare-slot-capture", "restore-native-hands", "segmented-progress", "unify-apex-progress-settings", "user-flavors")) return null
+    if (command == "generate-sugarwear-editor") {
+        require(args.isEmpty())
+        generateSugarWearEditor(watchfaceRepositoryRoot())
+        return 0
+    }
+    if (command !in setOf("configure-ambient-clock", "configure-apex-progress", "configure-indicator-gradient", "configure-trend-icon-geometry", "curated-palettes", "prepare-slot-capture", "restore-native-hands", "segmented-progress", "unify-apex-progress-settings", "user-flavors")) return null
     val options = linkedMapOf<String, String>()
     var index = 0
     while (index < args.size) {
@@ -25,13 +30,16 @@ fun runWatchfaceTool(command: String, args: List<String>): Int? {
         }
     require(options.keys.all { it in allowed }) { "Unknown options: ${options.keys - allowed}" }
     // Validate all choices before opening or changing resources, as argparse does.
-    val selectedFamily = if (command in setOf("user-flavors", "configure-indicator-gradient", "segmented-progress", "restore-native-hands")) family() else null
+    val selectedFamily = if (command in setOf("configure-ambient-clock", "user-flavors", "configure-indicator-gradient", "segmented-progress", "restore-native-hands")) family() else null
     if (command == "prepare-slot-capture") {
         val name = required("--name")
         require(name in listOf("apex", "orbit")) { "--name must be apex or orbit" }
         prepareSlotCapture(Path.of(required("--source")), Path.of(required("--destination")), name)
     } else if (command == "configure-trend-icon-geometry") {
-        options["--path"]?.let { configureTrendIconGeometry(Path.of(it)) } ?: listOf("sugarlicious-orbit", "sugarlicious-analog").forEach { configureTrendIconGeometry(watchfaceRepositoryRoot().resolve("watchfaces/$it/src/main/res/raw/watchface.xml")) }
+        options["--path"]?.let { configureTrendIconGeometry(Path.of(it)) }
+            ?: listOf("sugarlicious-orbit", "sugarlicious-analog").forEach {
+                configureTrendIconGeometry(watchfaceRepositoryRoot().resolve("tools/maintenance/reference/legacy-watchfaces/$it/src/main/res/raw/watchface.xml"))
+            }
     } else {
         val resources = Path.of(required("--resources"))
         val path = resources.resolve("raw/watchface.xml")
@@ -39,6 +47,7 @@ fun runWatchfaceTool(command: String, args: List<String>): Int? {
         val root = parseXml(path)
         val strings = if (command in listOf("configure-apex-progress", "curated-palettes", "unify-apex-progress-settings", "user-flavors")) parseXml(stringsPath) else null
         when (command) {
+            "configure-ambient-clock" -> installAmbientNativeClock(root, selectedFamily!!)
             "configure-apex-progress" -> {
                 configureApexProgress(root, strings!!)
                 if (root.one("Scene/ComplicationSlot[@slotId='7']/Complication[@type='LONG_TEXT']") == null) simplifyApexEditor(root, strings)

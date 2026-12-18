@@ -5,14 +5,12 @@
     <issue id="ObsoleteSdkInt">
         <ignore path="src/main/res/mipmap-anydpi-v33" />
     </issue>
-    <!-- This is the approved sensor silhouette used by launcher, notification,
-         pairing and status UI. Rasterizing or simplifying it would break asset parity. -->
+    <!-- Preserve the approved sensor silhouette and exact SVG paths for the status icons.
+         CgmStatusVectorSourceParityTest verifies the three original status paths. -->
     <issue id="VectorPath">
         <ignore path="src/main/res/drawable/ic_sensor_outline.xml" />
-    </issue>
-    <!-- Full-tile vectors are picker previews rendered on demand, not runtime icons. -->
-    <issue id="VectorRaster">
-        <ignore path="src/main/res/drawable/tile_preview_cgm.xml" />
-        <ignore path="src/main/res/drawable/tile_preview_graph.xml" />
+        <ignore path="src/main/res/drawable/ic_status_paused.xml" />
+        <ignore path="src/main/res/drawable/ic_status_sensor_error.xml" />
+        <ignore path="src/main/res/drawable/ic_status_signal_loss.xml" />
     </issue>
 </lint>

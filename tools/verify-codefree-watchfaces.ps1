@@ -1,11 +1,20 @@
-param([string]$Configuration = "release")
+param(
+    [string]$Configuration = "release",
+    [string[]]$WatchfaceModules
+)
 
 $ErrorActionPreference = "Stop"
 $projectRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
-. (Join-Path $PSScriptRoot "watchface-catalog.ps1")
-$expectedModules = @($ACTIVE_WATCHFACES.Module) + @('test-wff')
+if (-not $WatchfaceModules) {
+    if (Test-Path -LiteralPath (Join-Path $projectRoot "app-sugarwear/build.gradle.kts")) {
+        $WatchfaceModules = @('vigil', 'apex', 'orbit')
+    } else {
+        . (Join-Path $PSScriptRoot "watchface-catalog.ps1")
+        $WatchfaceModules = @($ACTIVE_WATCHFACES.Module) + @('test-wff')
+    }
+}
 $apks = @(
-    foreach ($module in $expectedModules) {
+    foreach ($module in $WatchfaceModules) {
         $outputDirectory = Join-Path $projectRoot "watchfaces/$module/build/outputs/apk/$Configuration"
         $moduleApks = @(Get-ChildItem $outputDirectory -Filter "*.apk" -ErrorAction SilentlyContinue)
         if ($moduleApks.Count -ne 1) {
@@ -18,6 +27,7 @@ $apks = @(
 if (-not $apks) { throw "No $Configuration watchface APKs found" }
 foreach ($apk in $apks) {
     $entries = & jar tf $apk.FullName
+    if ($LASTEXITCODE -ne 0) { throw "Cannot inspect APK archive: $($apk.FullName)." }
     if ($entries | Where-Object { $_ -match "(^|/)classes[0-9]*\.dex$" }) {
         throw "$($apk.FullName) contains executable DEX code"
     }

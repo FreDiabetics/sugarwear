@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.sugarwear.SUGARWEAR_SYSTEM_ACCENT_ARGB
 import app.sugarwear.debug.playground.PlaygroundAction
 
 /**
@@ -37,7 +38,7 @@ fun PlaygroundEditor(
     ) {
         BasicText(
             "Visual Style Editor",
-            style = TextStyle(color = Color(0xFF22EB60), fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+            style = TextStyle(color = Color(SUGARWEAR_SYSTEM_ACCENT_ARGB), fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
         )
 
         Spacer(Modifier.height(10.dp))
@@ -96,7 +97,7 @@ fun PlaygroundEditor(
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(50))
-                    .background(Color(0xFF22EB60))
+                    .background(Color(SUGARWEAR_SYSTEM_ACCENT_ARGB))
                     .clickable { onAction(PlaygroundAction.ToggleEditor(open = false)) }
                     .padding(vertical = 10.dp),
                 style = TextStyle(color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),

@@ -18,7 +18,7 @@ class CgmVigilClockUpdatesTest {
     @Test fun `system time events refresh only Vigil time providers during runtime ownership`() {
         val context = RuntimeEnvironment.getApplication()
         val requested = mutableListOf<Class<*>>()
-        val updates = CgmVigilClockUpdates(context) { requested += it }
+        val updates = CgmVigilClockUpdates(context, refreshComplications = {}) { requested += it }
         val clocks = listOf(DirectToWatchClockComplication::class.java, DirectToWatchAmbientClockComplication::class.java, DirectToWatchHandsComplication::class.java)
         updates.start()
         updates.start()

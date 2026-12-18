@@ -30,6 +30,7 @@ internal data class CgmOverviewSnapshot(
     val bluetoothEnabled: Boolean = true,
     val lastValidReading: CgmReading? = null,
     val pairingCode: String? = null,
+    val alarmSettings: SugarWearAlarmSettings? = null,
 )
 
 internal data class CgmOverviewState(
@@ -47,8 +48,12 @@ internal fun interface CgmOverviewRepository {
 
 internal class AndroidCgmOverviewRepository(
     context: Context,
-    private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val io: CoroutineDispatcher = defaultIoDispatcher,
 ) : CgmOverviewRepository {
+    companion object {
+        internal var defaultIoDispatcher: CoroutineDispatcher = Dispatchers.IO
+    }
+
     private val app = context.applicationContext
 
     override fun observe(): Flow<CgmOverviewSnapshot> =
@@ -66,39 +71,104 @@ internal class AndroidCgmOverviewRepository(
                         trySend(Unit)
                     }
                 }
-            app.registerReceiver(radioReceiver, android.content.IntentFilter(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED), Context.RECEIVER_EXPORTED)
-            val preferences =
-                listOf("g7_collector_state", CGM_CREDENTIAL_PREFERENCES, "g7_ui_sensor_transition", "g7_cgm_alarm_state")
-                    .map { app.getSharedPreferences(it, Context.MODE_PRIVATE) }
-            app.contentResolver.registerContentObserver(CgmReadingProvider.CONTENT_URI, true, observer)
-            preferences.forEach { it.registerOnSharedPreferenceChangeListener(listener) }
+
+            var isReceiverRegistered = false
+            var isObserverRegistered = false
+            val registeredPreferences = mutableListOf<SharedPreferences>()
+
+            fun cleanup() {
+                if (isObserverRegistered) {
+                    try {
+                        app.contentResolver.unregisterContentObserver(observer)
+                    } catch (_: Exception) {
+                    }
+                    isObserverRegistered = false
+                }
+                if (isReceiverRegistered) {
+                    try {
+                        app.unregisterReceiver(radioReceiver)
+                    } catch (_: Exception) {
+                    }
+                    isReceiverRegistered = false
+                }
+                registeredPreferences.forEach { p ->
+                    try {
+                        p.unregisterOnSharedPreferenceChangeListener(listener)
+                    } catch (_: Exception) {
+                    }
+                }
+                registeredPreferences.clear()
+            }
+
+            try {
+                app.registerReceiver(
+                    radioReceiver,
+                    android.content.IntentFilter(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED),
+                    Context.RECEIVER_EXPORTED,
+                )
+                isReceiverRegistered = true
+
+                app.contentResolver.registerContentObserver(CgmReadingProvider.CONTENT_URI, true, observer)
+                isObserverRegistered = true
+
+                val prefNames =
+                    listOf(
+                        CGM_COLLECTOR_PREFERENCES,
+                        CGM_CREDENTIAL_PREFERENCES,
+                        "g7_ui_sensor_transition",
+                        CgmAlarmCoordinator.PREFERENCES,
+                        SugarWearAlarmMigration.NEW_PREFERENCES,
+                    )
+                for (name in prefNames) {
+                    val p = app.getSharedPreferences(name, Context.MODE_PRIVATE)
+                    p.registerOnSharedPreferenceChangeListener(listener)
+                    registeredPreferences.add(p)
+                }
+            } catch (e: Throwable) {
+                cleanup()
+                if (e is CancellationException) throw e
+                throw e
+            }
+
             trySend(Unit)
+
             awaitClose {
-                app.contentResolver.unregisterContentObserver(observer)
-                app.unregisterReceiver(radioReceiver)
-                preferences.forEach { it.unregisterOnSharedPreferenceChangeListener(listener) }
+                cleanup()
             }
         }.conflate()
             .map {
                 val persisted = CgmSensorStateStore(app).read()
                 val bluetoothPermission = CgmSystemAccess.missingBluetoothPermissions(app).isEmpty()
-                val bluetoothEnabled = if (app.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED) app.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.isEnabled == true else false
+                val bluetoothEnabled =
+                    if (app.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        app.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.isEnabled == true
+                    } else {
+                        false
+                    }
+                val nowAnchor = System.currentTimeMillis()
                 val transition = CgmCollectorUiTransitionStore.read(app)
-                if (transition?.action in setOf(CgmUiSensorAction.RESUME, CgmUiSensorAction.PAIR) && transition != null && !transition.completed && cgmHasResumedLiveValue(persisted, transition, System.currentTimeMillis())) CgmCollectorUiTransitionStore.completeResume(app, transition)
+                if (transition?.action in setOf(CgmUiSensorAction.RESUME, CgmUiSensorAction.PAIR) && transition != null && !transition.completed && cgmHasResumedLiveValue(persisted, transition, nowAnchor)) {
+                    CgmCollectorUiTransitionStore.completeResume(app, transition)
+                }
                 val credentials = CgmCredentialStore(app).read()
+                val (graphReadings, latestValidFromDb) =
+                    CgmReadingDatabase(app).use { database ->
+                        val graph = database.getGraphHistory(nowAnchor)
+                        val valid = database.latestOverviewReading(persisted, nowAnchor)
+                        graph to valid
+                    }
                 CgmOverviewSnapshot(
                     persisted = persisted,
                     credentialsPresent = credentials != null,
                     pairingCode = credentials?.pairingCode,
-                    graphReadings = CgmReadingDatabase(app).use { it.getGraphHistory(System.currentTimeMillis()) },
-                    lastValidReading =
-                        CgmReadingDatabase(app).use { database -> persisted.sensor?.let { sensor -> database.getLatestValidBefore(sensor.sensorId, sensor.sessionId ?: persisted.lastReading?.sessionId ?: sensor.sensorId, System.currentTimeMillis() + 1L) } }
-                            ?: persisted.lastReading?.takeIf { it.status == CgmReadingStatus.VALID && cgmReadingBelongsToSession(persisted, it) },
+                    graphReadings = graphReadings,
+                    lastValidReading = latestValidFromDb ?: persisted.lastReading?.takeIf { it.status == CgmReadingStatus.VALID && cgmReadingBelongsToSession(persisted, it) },
                     transition = CgmCollectorUiTransitionStore.read(app),
                     activeHistoryIdentity = persisted.sensor?.let { CgmHistoryIdentityStore(app).canonical(it.sensorId, it.sessionId ?: it.sensorId) },
-                    pendingAlarms = CgmAlarmCoordinator.pendingNotices(app),
+                    pendingAlarms = CgmAlarmCoordinator.overviewNotices(app),
                     bluetoothPermission = bluetoothPermission,
                     bluetoothEnabled = bluetoothEnabled,
+                    alarmSettings = CgmAlarmSettingsStore.read(app, nowAnchor),
                 )
             }.distinctUntilChanged()
             .flowOn(io)
@@ -144,6 +214,7 @@ internal class CollectorViewModel(
                     while (!current.failed &&
                         current.snapshot?.let { snapshot ->
                             snapshot.persisted.sensor != null ||
+                                snapshot.alarmSettings?.quietModeUntilEpochMs?.let { it > current.now } == true ||
                                 collectorAttemptPresentation(snapshot.persisted, snapshot.transition, current.now)?.expiresAt != null
                         } == true
                     ) {
@@ -172,6 +243,11 @@ internal fun nextCgmOverviewRefresh(snapshot: CgmOverviewSnapshot, now: Long): L
             ?.takeIf { !snapshot.persisted.collectorEnabled && it.action == CgmUiSensorAction.PAUSE }
             ?.let { it.startedAt + CGM_PAUSED_VALUE_DURATION_MS }
             ?.takeIf { it > now }
-    val expiry = listOfNotNull(collectorAttemptPresentation(snapshot.persisted, snapshot.transition, now)?.expiresAt, pauseExpiry).minOrNull()
-    return (minOf(minute, expiry ?: Long.MAX_VALUE) - now).coerceAtLeast(1L)
+    val quietExpiry = snapshot.alarmSettings?.quietModeUntilEpochMs?.takeIf { it > now }
+    val warmupExpiry =
+        (CgmWarmupPolicy.evaluate(snapshot.persisted, snapshot.lastValidReading, now) as? CgmWarmupPresentation.CountingDown)?.nextUpdateEpochMs
+    val expiry = listOfNotNull(collectorAttemptPresentation(snapshot.persisted, snapshot.transition, now)?.expiresAt, pauseExpiry, quietExpiry, warmupExpiry).minOrNull()
+    val target = minOf(minute, expiry ?: Long.MAX_VALUE)
+    val remaining = target - now
+    return if (remaining > 0L) remaining else 1_000L
 }

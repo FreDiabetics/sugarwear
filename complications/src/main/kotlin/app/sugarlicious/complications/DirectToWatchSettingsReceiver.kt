@@ -16,9 +16,11 @@ class DirectToWatchSettingsReceiver : BroadcastReceiver() {
         val preferences = context.getSharedPreferences(DirectToWatchPreferences.NAME, Context.MODE_PRIVATE)
         preferences
             .edit()
-            .clear()
             .apply {
-                values.keySet().forEach { key ->
+                // The in-app graph owns its ceiling. A queued Vigil snapshot can predate a tap.
+                val localCeiling = DirectToWatchPreferences.KEY_GRAPH_MAXIMUM
+                (preferences.all.keys - values.keySet() - localCeiling).forEach(::remove)
+                (values.keySet() - localCeiling).forEach { key ->
                     when (val value = values.get(key)) {
                         is Int -> putInt(key, value)
                         is Float -> putFloat(key, value)

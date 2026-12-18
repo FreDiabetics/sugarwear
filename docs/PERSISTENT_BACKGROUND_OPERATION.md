@@ -84,14 +84,7 @@ A successful or failed cycle no longer calls `stopForeground()` or `stopSelf()` 
 
 ## Source selection separation
 
-The historical `SET_SOURCE` broadcast is retained for compatibility, but it no longer owns collector lifecycle. It may resume a collector only when both conditions are true:
-
-1. the source signal selects direct G7, and
-2. the persisted collector state is already enabled.
-
-Leaving the direct-G7 display source never calls `G7CollectorService.stop()` and never writes `collectorEnabled=false`.
-
-Canonical display/source resolution remains separate and unchanged.
+SugarWear starts and stops the collector from its own settings and recovery paths. The Glucose Alarm master switch is also local. On upgrade, the app still honors a previously stored automatic rearm deadline when a local choice has not been made.
 
 ## Battery optimization access
 

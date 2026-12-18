@@ -8,6 +8,26 @@ import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CgmSettingsWorkerTest {
+    @Test fun `a burst of read-only invalidations loads the latest snapshot once`() =
+        runTest {
+            var stored = 0
+            var reads = 0
+            val worker =
+                CgmSettingsWorker(backgroundScope, StandardTestDispatcher(testScheduler)) {
+                    reads++
+                    stored
+                }
+            runCurrent()
+            repeat(20) {
+                stored = it
+                worker.refresh()
+            }
+            runCurrent()
+            assertEquals(2, reads)
+            assertEquals(19, worker.state.value.snapshot)
+            assertFalse(worker.state.value.loading)
+        }
+
     @Test fun `writes are ordered off main and a failed write keeps last snapshot`() =
         runTest {
             val io = StandardTestDispatcher(testScheduler)

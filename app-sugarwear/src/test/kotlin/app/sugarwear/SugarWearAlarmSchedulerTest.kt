@@ -13,7 +13,7 @@ class SugarWearAlarmSchedulerTest {
     @Test
     fun `scheduling repeat alarms schedules future pending intent`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        CgmAlarmRepeatScheduler.schedule(context, SugarWearAlarmType.HIGH, 60)
-        CgmAlarmRepeatScheduler.cancel(context, SugarWearAlarmType.HIGH)
+        CgmAlarmRepeatScheduler.scheduleAt(context, SugarWearAlarmType.SIGNAL_LOSS, System.currentTimeMillis() + 15 * 60_000L)
+        CgmAlarmRepeatScheduler.cancel(context, SugarWearAlarmType.SIGNAL_LOSS)
     }
 }

@@ -15,9 +15,9 @@ internal fun nativeHand(strip: BufferedImage): BufferedImage {
 
 internal fun handTool(args: List<String>, root: Path) {
     val opts = options(args, setOf("--output"))
-    val output = Path.of(opts["--output"] ?: root.resolve("watchfaces/sugarlicious-orbit/src/main/res/drawable-nodpi").toString())
-    val reference = root.resolve("watchfaces/sugarlicious-orbit/reference/hands")
-    val apex = root.resolve("watchfaces/sugarlicious-analog/src/main/res/drawable-nodpi")
+    val output = Path.of(opts["--output"] ?: root.resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/src/main/res/drawable-nodpi").toString())
+    val reference = root.resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/reference/hands")
+    val apex = root.resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-analog/src/main/res/drawable-nodpi")
     Files.createDirectories(output)
 
     fun read(path: Path): BufferedImage {

@@ -40,8 +40,7 @@ object DemoAlarmFactory {
             active = true,
             triggerGlucose = glucoseMgDl,
             triggeredAtEpochMs = nowEpochMs - 2 * 60_000L,
-            currentReading = testReading,
-            snoozeMinutes = 10,
+            triggerTrend = testReading.trend,
         )
     }
 }

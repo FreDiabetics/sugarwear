@@ -59,8 +59,7 @@ if (-not (Test-Path $validatorJar)) {
 }
 
 if (-not $WatchfaceFiles) {
-    . (Join-Path $projectRoot 'tools/watchface-catalog.ps1')
-    $modules = @($ACTIVE_WATCHFACES.Module) + @('test-wff')
+    $modules = @('apex', 'orbit', 'vigil', 'test-wff')
     $WatchfaceFiles = @(
         foreach ($module in $modules) {
             Join-Path $projectRoot "watchfaces/$module/src/main/res/raw/watchface.xml"

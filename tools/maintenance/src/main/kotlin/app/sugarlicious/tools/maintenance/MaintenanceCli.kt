@@ -14,11 +14,13 @@ import kotlin.system.exitProcess
 internal val commands =
     listOf(
         "configure-apex-progress",
+        "generate-sugarwear-editor",
         "configure-indicator-gradient",
         "configure-trend-icon-geometry",
         "curated-palettes",
         "generate-orbit",
         "prepare-slot-capture",
+        "configure-ambient-clock",
         "restore-native-hands",
         "segmented-progress",
         "unify-apex-progress-settings",
@@ -46,10 +48,12 @@ private val faces = setOf("apex", "orbit")
 private val products = setOf("sugarlicious", "sugarwear")
 private val commandOptions =
     mapOf(
+        "generate-sugarwear-editor" to CommandOptions(emptySet()),
         "configure-apex-progress" to CommandOptions(setOf("--resources"), setOf("--resources")),
         "curated-palettes" to CommandOptions(setOf("--resources"), setOf("--resources")),
         "unify-apex-progress-settings" to CommandOptions(setOf("--resources"), setOf("--resources")),
         "configure-indicator-gradient" to CommandOptions(setOf("--resources", "--face"), setOf("--resources", "--face"), mapOf("--face" to faces)),
+        "configure-ambient-clock" to CommandOptions(setOf("--resources", "--face"), setOf("--resources", "--face"), mapOf("--face" to faces)),
         "restore-native-hands" to CommandOptions(setOf("--resources", "--face"), setOf("--resources", "--face"), mapOf("--face" to faces)),
         "segmented-progress" to CommandOptions(setOf("--resources", "--face"), setOf("--resources", "--face"), mapOf("--face" to faces)),
         "user-flavors" to CommandOptions(setOf("--resources", "--face"), setOf("--resources", "--face"), mapOf("--face" to faces)),

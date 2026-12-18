@@ -77,14 +77,16 @@ internal object CgmCollectorUiTransitionStore {
     fun confirmConnection(context: Context, transition: CgmUiSensorTransition, now: Long): Boolean =
         synchronized(CgmSensorStateStore.lifecycleLock) {
             if (read(context) != transition || transition.connectedAt != null) return@synchronized false
-            val write = context.getSharedPreferences(NAME, Context.MODE_PRIVATE).edit()
-            write.putLong("connected_at", now)
-            write.commit()
+            context.getSharedPreferences(NAME, Context.MODE_PRIVATE).commitSynchronously { putLong("connected_at", now) }
         }
 
     fun read(context: Context): CgmUiSensorTransition? {
         val preferences = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
         val action = preferences.getString("action", null)?.let { runCatching { CgmUiSensorAction.valueOf(it) }.getOrNull() } ?: return null
         return CgmUiSensorTransition(action, preferences.getLong("started_at", 0L), preferences.getString("sensor_id", null), preferences.getString("session_id", null), preferences.getBoolean("completed", false), preferences.getLong("connected_at", 0L).takeIf { it > 0L })
+    }
+
+    fun clear(context: Context) {
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE).edit { clear() }
     }
 }
