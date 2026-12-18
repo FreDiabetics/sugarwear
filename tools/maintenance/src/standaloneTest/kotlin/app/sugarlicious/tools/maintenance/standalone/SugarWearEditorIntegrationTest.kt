@@ -1,6 +1,7 @@
 package app.sugarlicious.tools.maintenance.standalone
 
 import app.sugarlicious.tools.maintenance.watchface.all
+import app.sugarlicious.tools.maintenance.watchface.apexModePalettes
 import app.sugarlicious.tools.maintenance.watchface.attr
 import app.sugarlicious.tools.maintenance.watchface.generateSugarWearEditor
 import app.sugarlicious.tools.maintenance.watchface.need
@@ -20,7 +21,7 @@ class SugarWearEditorIntegrationTest {
 
     @Test fun `ApeX includes sage in the solid palettes metallic dial and AMOLED settings`() {
         val source = Files.readAllLines(watchfaces.parent.resolve("tools/watchface-assets/ultra_analog_palette.csv")).drop(1)
-        val originals = source.associate { it.substringBefore(',') to it.substringAfter(',').substringBefore(' ') }
+        val originals = source.associate { it.substringBefore(',') to it.substringAfter(',') }
         assertEquals(63, originals.size)
         val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
         val settings = face.need("UserConfigurations")
@@ -41,12 +42,18 @@ class SugarWearEditorIntegrationTest {
                 "blackAccent" to black.associate { it.toPair() } + ("apex_salbei" to "#FFE1ECE9"),
                 "metallicAccent" to metallicColors,
             )
+        val renderingPalettes = apexModePalettes()
         for ((id, choices) in expected) {
             val config = settings.need("ColorConfiguration[@id='$id']")
+            val rendering = renderingPalettes.getValue(id).associateBy { it.id }
             val options =
                 config.all("ColorOption").associate {
                     val colors = it.attr("colors").split(' ')
                     val option = it.attr("id")
+                    val expectedSwatches = choices.getValue(option).split(' ')
+                    assertEquals(expectedSwatches.size, colors.size, option)
+                    assertTrue(kotlin.math.abs(expectedSwatches.first().drop(1).toLong(16) - colors.first().drop(1).toLong(16)) <= 1, option)
+                    assertEquals(expectedSwatches.drop(1), colors.drop(1), option)
                     rendered[option]?.let { reference ->
                         val inks = if (option.startsWith("ultra_analog_solid_color_")) {
                             listOf(
@@ -58,11 +65,11 @@ class SugarWearEditorIntegrationTest {
                         } else {
                             listOf(reference[1], reference[2], reference[4], reference[5])
                         }
-                        assertEquals(inks, colors.drop(1), option)
+                        assertEquals(inks, rendering.getValue(option).inks.drop(1), option)
                     }
                     it.attr("id") to colors.first()
                 }
-            assertEquals(choices, options)
+            assertEquals(options.size, options.values.toSet().size, id)
             assertEquals(choices.keys.sortedBy { it in combinations }, options.keys.toList(), id)
             assertTrue(config.attr("defaultValue") in options)
         }
@@ -102,7 +109,7 @@ class SugarWearEditorIntegrationTest {
             )
         }
         val accent = face.need("Scene/PartDraw[@name='apexEditorAccent']/Transform").attr("value")
-        for (binding in listOf("individualComplicationColors", "metallicAccent.2", "solidAccent.1", "blackAccent.2", "[CONFIGURATION.materialAccent.0] == #FFE1ECE9")) {
+        for (binding in listOf("individualComplicationColors", "metallicAccent.0", "solidAccent.0", "blackAccent.0", "[CONFIGURATION.materialAccent.0] == #FFE1ECE9")) {
             assertTrue(binding in accent, binding)
         }
     }

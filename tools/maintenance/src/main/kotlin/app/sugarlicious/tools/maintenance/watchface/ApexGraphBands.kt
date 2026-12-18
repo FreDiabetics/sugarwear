@@ -37,7 +37,7 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
     val y = GRAPH_PLOT_Y
     val height = GRAPH_PLOT_HEIGHT
     writeApexGraphPanel(drawable, face.need("Scene//Group[@name='background-web']/PartDraw/Ellipse[last()]"))
-    val palette = apexGraphPalette(face)
+    val palette = apexGraphPalette()
     configureGraphPaint(face.need("Scene"), palette)
     val origin = graph.parentNode as Element
     listOf("pivotX", "pivotY", "scaleX", "scaleY").forEach(origin::removeAttribute)
@@ -162,8 +162,9 @@ private data class ApexGraphColor(
     val texture: String? = null,
 )
 
-private fun apexGraphPalette(face: Element): List<ApexGraphColor> {
+private fun apexGraphPalette(): List<ApexGraphColor> {
     val samples = apexRenderedColors()
+    val palettes = apexModePalettes()
     val modes = mapOf(
         APEX_SOLID_ACCENT to ("normal" to APEX_NORMAL_STYLE),
         APEX_BLACK_ACCENT to ("black" to APEX_BLACK_STYLE),
@@ -171,9 +172,9 @@ private fun apexGraphPalette(face: Element): List<ApexGraphColor> {
     )
     return modes.flatMap { (id, modeConfig) ->
         val (mode, style) = modeConfig
-        face.all("UserConfigurations/ColorConfiguration[@id='$id']/ColorOption").map { option ->
-            val name = option.attr("id")
-            val colors = option.attr("colors").split(' ')
+        palettes.getValue(id).map { option ->
+            val name = option.id
+            val colors = option.inks
             val sage = name == "apex_salbei"
             val texture = if (mode == "metallic" && !sage) name.substringAfterLast('_') else null
             val background = when (mode) {
@@ -187,7 +188,7 @@ private fun apexGraphPalette(face: Element): List<ApexGraphColor> {
                 "#FFFAFAFA", "#FFFFFFFF" -> "#FFB0B0B0"
                 else -> swatch
             }
-            val selection = "$style && [CONFIGURATION.$id.0] == ${colors[0]} && [CONFIGURATION.$id.1] == ${colors[1]} && [CONFIGURATION.$id.3] == ${colors[3]}"
+            val selection = "$style && ${option.selectedBy(id)}"
             ApexGraphColor(
                 "graph_${mode}_$name",
                 selection,
