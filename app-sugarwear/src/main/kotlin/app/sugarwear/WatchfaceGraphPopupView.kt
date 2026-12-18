@@ -255,11 +255,10 @@ internal class WatchfaceGraphPopupView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        canvas.drawColor(target.backgroundArgb)
-        graphTexture?.let { texture ->
-            texture.setBounds(0, 0, width, height)
-            texture.draw(canvas)
-        }
+        canvas.drawColor(
+            if (target.texture != null) Color.DKGRAY
+            else target.backgroundArgb
+        )
         val graph = presentation ?: return
         WatchfaceCgmGraphRenderer.render(
             canvas,
