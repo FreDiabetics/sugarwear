@@ -28,11 +28,15 @@ internal const val RED = "#FFFF4137"
 internal const val PINK = "#FFFF3174"
 private const val WHITE = "#FFFAFAFA"
 private const val UNAVAILABLE_COLOR = "#FF9E9E9E"
+internal const val APEX_METALLIC_LIGHT_SURFACE = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FFE3E3E3"
+internal const val APEX_METALLIC_MULTICOLOR = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FFB6C620"
+internal const val APEX_MIDDLE_WHITE_TEXT = "$APEX_NORMAL_STYLE || ($APEX_METALLIC_LIGHT_SURFACE) || ($APEX_METALLIC_MULTICOLOR)"
 internal const val EDITOR_ACCENT = "[REFERENCE.apexEditorAccent]"
 internal const val ACCENT_ENABLED = "$EDITOR_ACCENT != #FF000000"
 internal const val APEX_OUTLINE_THICKNESS = 3
 internal const val APEX_OUTLINE_ALPHA = 90
-internal const val APEX_OUTLINE_DIAMETER_INSET = 6
+// An arc is measured at its stroke center. Its outside edge reaches the backing diameter.
+internal const val APEX_OUTLINE_DIAMETER_INSET = APEX_OUTLINE_THICKNESS
 internal const val APEX_OUTLINE_TINT = "$ACCENT_ENABLED ? $EDITOR_ACCENT : #FFFFFFFF"
 private val accentableColor = Regex("#[0-9A-Fa-f]{8}\\b|\\[(?:CONFIGURATION\\.material(?:Accent|SubTheme)\\.[0-9]+|COMPLICATION\\.RANGED_VALUE_COLORS)\\]")
 private val neutralColor = Regex("#[0-9a-f]{2}([0-9a-f]{2})\\1\\1", RegexOption.IGNORE_CASE)
@@ -75,26 +79,26 @@ internal fun configureApexNormalStyle(face: Element) {
         configureApexDialColors(scene)
         expandApexInnerArtworkBounds(scene)
     }
-    allowApexSideOutlinesToFit(scene)
+    allowApexMiddleOutlinesToFit(scene)
     configureApexWeatherIcons(scene)
     configureApexSlotText(scene)
     configureApexEditorAccent(face)
 }
 
-private fun allowApexSideOutlinesToFit(scene: Element) {
-    val clearance = 6
-    for (slot in scene.all("ComplicationSlot[@slotId='4' or @slotId='5']")) {
+private fun allowApexMiddleOutlinesToFit(scene: Element) {
+    val clearance = 9
+    for (slot in scene.all("ComplicationSlot[@slotId='4' or @slotId='5' or @slotId='6']")) {
         val artwork = slot.need("Complication[@type='SHORT_TEXT']//Group[@name='complication-origin']")
-        // The inset layouts scale the artwork around the center of the dial.
-        // The system clips it to the unscaled complication bounds.
-        slot
-            .need("BoundingOval")
-            .set(
-                "x" to artwork.attr("x").toInt() - slot.attr("x").toInt() - clearance,
-                "y" to artwork.attr("y").toInt() - slot.attr("y").toInt() - clearance,
-                "width" to artwork.attr("width").toInt() + 2 * clearance,
-                "height" to artwork.attr("height").toInt() + 2 * clearance,
-            )
+        val width = artwork.attr("width").toInt()
+        val height = artwork.attr("height").toInt()
+        val diameter = maxOf(width, height) + 2 * clearance
+        // The inset layouts scale the artwork around the dial center inside the unscaled clip.
+        slot.need("BoundingOval").set(
+            "x" to artwork.attr("x").toInt() - slot.attr("x").toInt() - (diameter - width) / 2,
+            "y" to artwork.attr("y").toInt() - slot.attr("y").toInt() - (diameter - height) / 2,
+            "width" to diameter,
+            "height" to diameter,
+        )
     }
 }
 
@@ -155,6 +159,7 @@ private fun configureApexEditorAccent(face: Element) {
         face.all("Scene//Complication[@type='RANGED_VALUE' or @type='GOAL_PROGRESS']//*[self::Stroke or self::Fill][@color and not(ancestor::PartDraw[contains(@name,'-local-gradient')]) and not(SweepGradient)]")
     progressPaint.forEach { it.applyEditorAccent("color", wholePaint = true) }
     configureApexCenterProgressContrast(scene)
+    configureApexMiddleTextContrast(scene)
     val emptyTracks = face.all("Scene//Group[contains(@name,'-available-track') or contains(@name,'-delta-scale') or contains(@name,'-age-scale')]//Stroke[@color]")
     emptyTracks.forEach { it.applyEditorAccent("color", wholePaint = true) }
     face.one("Scene//Group[@name='battery-graph']")?.all(".//Stroke[@color and not(SweepGradient)]")?.forEach {
@@ -183,6 +188,7 @@ private fun configureApexEditorAccent(face: Element) {
         selection.add("Compare", "expression" to accentIcon).appendChild(tinted)
         selection.add("Default").appendChild(icon)
     }
+    configureApexMetallicMulticolor(scene)
 }
 
 private fun Element.applyReferenceIconTint() {
@@ -216,7 +222,7 @@ private fun alignApexMiddleOutlines(face: Element) {
 private fun Element.applyEditorAccent(attribute: String, wholePaint: Boolean = false) {
     val transform = one("Transform[@target='$attribute']")
     val prior = transform?.attr("value") ?: attr(attribute)
-    if (ACCENT_ENABLED in prior || APEX_REFERENCE_ICON in prior) return
+    if (ACCENT_ENABLED in prior || APEX_REFERENCE_ICON in prior || APEX_MIDDLE_WHITE_TEXT in prior || APEX_METALLIC_LIGHT_SURFACE in prior || APEX_METALLIC_MULTICOLOR in prior) return
     val value =
         if (wholePaint) {
             if (accentableColor.findAll(prior).none { !neutralColor.matches(it.value) }) return
@@ -378,9 +384,45 @@ private fun configureApexCenterProgressContrast(scene: Element) {
         for (stroke in paint) {
             val tint = stroke.one("Transform[@target='color']") ?: stroke.add("Transform", "target" to "color")
             val prior = tint.attr("value").ifBlank { stroke.attr("color") }
-            if (GRAPH_OUTLINE !in prior) tint.set("value" to "$GRAPH_USES_PALETTE && !($APEX_INDIVIDUAL_COLORS) ? $GRAPH_OUTLINE : ($prior)")
+            val progressInk = if (GRAPH_OUTLINE in prior) prior else "$GRAPH_USES_PALETTE && !($APEX_INDIVIDUAL_COLORS) ? $GRAPH_OUTLINE : ($prior)"
+            if (APEX_METALLIC_LIGHT_SURFACE !in progressInk) {
+                tint.set("value" to "$APEX_METALLIC_LIGHT_SURFACE ? #FFFAFAFA : ($progressInk)")
+            }
         }
     }
+}
+
+private fun configureApexMiddleTextContrast(scene: Element) {
+    val middleFonts = scene.all("ComplicationSlot[@slotId='4' or @slotId='5' or @slotId='6']//PartText//Font[@color]")
+    for (font in middleFonts) {
+        val tint = font.one("Transform[@target='color']") ?: font.add("Transform", "target" to "color").also { font.insertBefore(it, font.firstChild) }
+        val prior = tint.attr("value").ifBlank { font.attr("color") }
+        if (APEX_MIDDLE_WHITE_TEXT !in prior) tint.set("value" to "$APEX_MIDDLE_WHITE_TEXT ? #FFFAFAFA : ($prior)")
+    }
+}
+
+private fun configureApexMetallicMulticolor(scene: Element) {
+    val outerColors = mapOf("10" to "#FF68BFFF", "1" to "#FFFEBA18", "3" to "#FF206FF6", "11" to "#FF14DC6F")
+    for ((id, color) in outerColors) {
+        val slot = scene.need("ComplicationSlot[@slotId='$id']")
+        val strokes = slot.all(".//Group[starts-with(@name,'outer-')]//Stroke[@color and not(SweepGradient)]")
+        val gradients = slot.all(".//Group[starts-with(@name,'outer-')]//PartDraw[contains(@name,'-local-gradient') and @tintColor]")
+        val labels = slot.all(".//PartText//Font[@color]")
+        for (paint in (strokes + labels).distinct()) paint.setMetallicMulticolorInk("color", color)
+        for (gradient in gradients.distinct()) gradient.setMetallicMulticolorInk("tintColor", color)
+    }
+    val middleIcons = mapOf("4" to "#FF4B9EFF", "5" to "#FFFFCF50", "6" to "#FFE73F35")
+    for ((id, color) in middleIcons) {
+        for (icon in scene.all("ComplicationSlot[@slotId='$id']//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
+            if (icon.hasAttribute("tintColor")) icon.setMetallicMulticolorInk("tintColor", color)
+        }
+    }
+}
+
+private fun Element.setMetallicMulticolorInk(attribute: String, color: String) {
+    val transform = one("Transform[@target='$attribute']") ?: add("Transform", "target" to attribute).also { insertBefore(it, firstChild) }
+    val prior = transform.attr("value").ifBlank { attr(attribute) }
+    if (APEX_METALLIC_MULTICOLOR !in prior) transform.set("value" to "$APEX_METALLIC_MULTICOLOR ? $color : ($prior)")
 }
 
 private fun configureApexWeatherIcons(scene: Element) {
@@ -412,7 +454,7 @@ private fun configureApexSlotText(scene: Element) {
     for (font in date.all(titleFont)) {
         val color = font.need("Transform[@target='color']")
         val prior = color.attr("value")
-        if (!prior.startsWith(weekdayCase)) color.set("value" to "$weekdayCase$RED : ($prior)")
+        if (weekdayCase !in prior) color.set("value" to "$weekdayCase$RED : ($prior)")
     }
 
     val glucose = scene.need("ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']")

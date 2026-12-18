@@ -21,7 +21,6 @@ private const val GRAPH_PLOT_Y = 88
 private const val GRAPH_PLOT_HEIGHT = 89
 private const val GRAPH_PATTERN_OUTSET = 7
 private const val GRAPH_RASTER_PADDING = 2
-private const val GRAPH_ACCENT = "[REFERENCE.apexGraphAccent]"
 internal const val GRAPH_OUTLINE = "[REFERENCE.apexGraphOutline]"
 internal const val GRAPH_USES_PALETTE = "($APEX_REFERENCE_COLORS || [CONFIGURATION.$APEX_COLOR_STYLE] == \"custom\" && [CONFIGURATION.amoledSage])"
 private const val GRAPH_SURFACE = "[REFERENCE.apexGraphSurface]"
@@ -74,9 +73,23 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
         val layer = bands.add("Group", "name" to "graph-band-$index", "x" to x, "y" to y, "width" to width, "height" to height)
         val mask = layer.add("PartDraw", "x" to 0, "y" to 0, "width" to width, "height" to height, "renderMode" to "MASK")
         mask.add("Rectangle", "x" to 0, "y" to 0, "width" to width, "height" to height).add("Fill", "color" to "#FFFFFFFF")
-        val image = layer.add("PartImage", "x" to 0, "y" to -index * height, "width" to width, "height" to colors.size * height, "tintColor" to color)
-        if (index != 1) image.add("Transform", "target" to "tintColor", "value" to "$GRAPH_USES_PALETTE ? $GRAPH_ACCENT : $color")
-        image.add("Image", "resource" to "[COMPLICATION.MONOCHROMATIC_IMAGE]")
+        fun addBandImage(parent: Element, ink: String) {
+            parent.add("PartImage", "x" to 0, "y" to -index * height, "width" to width, "height" to colors.size * height, "tintColor" to ink)
+                .add("Image", "resource" to "[COMPLICATION.MONOCHROMATIC_IMAGE]")
+        }
+        if (index == 1) {
+            addBandImage(layer, WHITE)
+        } else {
+            val inkChoice = layer.add("Condition")
+            val expressions = inkChoice.add("Expressions")
+            for ((variant, inks) in palette.groupBy(ApexGraphColor::ink).entries.withIndex()) {
+                val (ink, matches) = inks
+                val name = "apex_graph_band_${index}_ink_$variant"
+                expressions.add("Expression", "name" to name).textContent = matches.joinToString(" || ") { "(${it.selection})" }
+                addBandImage(inkChoice.add("Compare", "expression" to name), ink)
+            }
+            addBandImage(inkChoice.add("Default"), color)
+        }
     }
     for (legacy in listOf(oldBase, oldRange)) {
         legacy.one("Transform[@target='tintColor']")?.remove()
@@ -170,9 +183,10 @@ private fun apexGraphPalette(face: Element): List<ApexGraphColor> {
                     else -> BLACK
                 }
                 val accent = if (mode == "normal") colors[1] else if (sage && mode == "black") colors[0] else colors[2]
-                val graphInk = when (colors[0]) {
+                val swatch = if (mode == "normal") samples[name]?.first() ?: colors[0] else colors[0]
+                val graphInk = when (swatch) {
                     "#FFFAFAFA", "#FFFFFFFF" -> "#FFB0B0B0"
-                    else -> colors[0]
+                    else -> swatch
                 }
                 val selection = "$style && [CONFIGURATION.$id.0] == ${colors[0]} && [CONFIGURATION.$id.1] == ${colors[1]} && [CONFIGURATION.$id.3] == ${colors[3]}"
                 ApexGraphColor(
@@ -193,9 +207,8 @@ private fun apexGraphPalette(face: Element): List<ApexGraphColor> {
 }
 
 private fun configureGraphPaint(scene: Element, palette: List<ApexGraphColor>) {
-    scene.one("PartDraw[@name='apexGraphDots']")?.remove()
+    scene.all("PartDraw[@name='apexGraphDots' or @name='apexGraphAccent']").forEach(Element::remove)
     val paints = mapOf<String, Pair<String, (ApexGraphColor) -> String>>(
-        "apexGraphAccent" to (WHITE to ApexGraphColor::ink),
         "apexGraphOutline" to (WHITE to ApexGraphColor::outline),
         "apexGraphSurface" to (BLACK to ApexGraphColor::background),
     )

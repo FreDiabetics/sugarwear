@@ -44,10 +44,10 @@ class SugarWearEditorIntegrationTest {
                     rendered[option]?.let { reference ->
                         val inks = if (option.startsWith("ultra_analog_solid_color_")) {
                             listOf(
-                                readableApexInk(reference[1], colors.first(), 4.5),
+                                readableApexInk(reference[1], reference[0], 4.5),
                                 readableApexInk(reference[2], "#FFFAFAFA", 4.5),
                                 reference[4],
-                                readableApexInk(reference[5], colors.first(), 3.0),
+                                readableApexInk(reference[5], reference[0], 3.0),
                             )
                         } else {
                             listOf(reference[1], reference[2], reference[4], reference[5])

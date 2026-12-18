@@ -2,6 +2,8 @@ package app.sugarlicious.tools.maintenance.standalone
 
 import app.sugarlicious.tools.maintenance.watchface.ACCENT_ENABLED
 import app.sugarlicious.tools.maintenance.watchface.APEX_INDIVIDUAL_COLORS
+import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_LIGHT_SURFACE
+import app.sugarlicious.tools.maintenance.watchface.APEX_MIDDLE_WHITE_TEXT
 import app.sugarlicious.tools.maintenance.watchface.GRAPH_OUTLINE
 import app.sugarlicious.tools.maintenance.watchface.GRAPH_USES_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_BUILT_IN_PALETTE
@@ -129,8 +131,10 @@ class ApexProgressPresentationTest {
                 val diameter = backing.attr("width").toDouble()
                 assertEquals(backing.attr("x").toDouble() + diameter / 2, origin.attr("x").toDouble() + arc.attr("centerX").toDouble(), .001)
                 assertEquals(backing.attr("y").toDouble() + diameter / 2, origin.attr("y").toDouble() + arc.attr("centerY").toDouble(), .001)
-                assertEquals(diameter - 6, arc.attr("width").toDouble())
                 val stroke = arc.need("Stroke")
+                val thickness = stroke.attr("thickness").toDouble()
+                assertEquals(diameter, arc.attr("width").toDouble() + thickness, .001)
+                assertEquals(diameter, arc.attr("height").toDouble() + thickness, .001)
                 assertEquals(APEX_OUTLINE_THICKNESS, stroke.attr("thickness").toInt())
                 assertEquals(APEX_OUTLINE_TINT, stroke.need("Transform").attr("value"))
             }
@@ -169,9 +173,10 @@ class ApexProgressPresentationTest {
     @Test fun `the graph tints both out-of-range bands and keeps in-range dots white`() {
         val graph = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='graph-clipped-content']")
         for ((band, fallback) in listOf(0 to "#FFFF4137", 2 to "#FFFEBA18")) {
-            val transform = graph.need(".//Group[@name='graph-band-$band']/PartImage/Transform[@target='tintColor']")
-            assertTrue("complicationColorStyle" in transform.attr("value"))
-            assertTrue(transform.attr("value").endsWith("[REFERENCE.apexGraphAccent] : $fallback"))
+            val colors = graph.need(".//Group[@name='graph-band-$band']/Condition")
+            assertEquals(fallback, colors.need("Default/PartImage").attr("tintColor"))
+            assertTrue(colors.all("Expressions/Expression").all { "complicationColorStyle" in it.textContent })
+            assertTrue(colors.all("Compare/PartImage").map { it.attr("tintColor") }.toSet().size > 15)
         }
         val inRange = graph.need(".//Group[@name='graph-band-1']/PartImage")
         assertEquals("#FFFFFFFF", inRange.attr("tintColor"))
@@ -271,8 +276,11 @@ class ApexProgressPresentationTest {
         assertTrue(normalValueFonts.isNotEmpty())
         val accentPrefix = "$ACCENT_ENABLED ? $EDITOR_ACCENT : "
         val palettePrefix = "$GRAPH_USES_PALETTE && !($APEX_INDIVIDUAL_COLORS) ? $GRAPH_OUTLINE : "
-        assertTrue(curve.startsWith(palettePrefix))
-        val legacyCurve = curve.removePrefix(palettePrefix).removeSurrounding("(", ")")
+        val silverPrefix = "$APEX_METALLIC_LIGHT_SURFACE ? #FFFAFAFA : "
+        assertTrue(curve.startsWith(silverPrefix))
+        val themedCurve = curve.removePrefix(silverPrefix).removeSurrounding("(", ")")
+        assertTrue(themedCurve.startsWith(palettePrefix))
+        val legacyCurve = themedCurve.removePrefix(palettePrefix).removeSurrounding("(", ")")
         assertTrue(legacyCurve.startsWith(accentPrefix))
         val withoutAccent = Regex("\\(${Regex.escape(accentPrefix)}(#[0-9A-F]{8})\\)")
         val normalValueFallback =
@@ -281,7 +289,10 @@ class ApexProgressPresentationTest {
                 .removeSurrounding("(", ")")
                 .replace("ApexGlucoseTarget\") ? #FF14DC6F", "ApexGlucoseTarget\") ? #FFFFFFFF")
         for (font in normalValueFonts) {
-            val color = font.need("Transform[@target='color']").attr("value")
+            val displayColor = font.need("Transform[@target='color']").attr("value")
+            val contrastPrefix = "$APEX_MIDDLE_WHITE_TEXT ? #FFFAFAFA : "
+            assertTrue(displayColor.startsWith(contrastPrefix))
+            val color = displayColor.removePrefix(contrastPrefix).removeSurrounding("(", ")")
             assertTrue(withoutAccent.containsMatchIn(color))
             assertEquals(normalValueFallback, withoutAccent.replace(color, "$1"))
         }
@@ -291,7 +302,7 @@ class ApexProgressPresentationTest {
             customValueFonts.map { it.attr("color") },
         )
         for (font in customValueFonts) {
-            assertEquals("($accentPrefix${font.attr("color")})", font.need("Transform[@target='color']").attr("value"))
+            assertEquals("$APEX_MIDDLE_WHITE_TEXT ? #FFFAFAFA : (($accentPrefix${font.attr("color")}))", font.need("Transform[@target='color']").attr("value"))
         }
     }
 
@@ -316,7 +327,7 @@ class ApexProgressPresentationTest {
         for (font in mode.need("Default/Group").all(titleFonts)) {
             assertEquals("[CONFIGURATION.materialSubTheme.1]", font.attr("color"))
             assertEquals(
-                "($ACCENT_ENABLED ? $EDITOR_ACCENT : [CONFIGURATION.materialSubTheme.1])",
+                "$APEX_MIDDLE_WHITE_TEXT ? #FFFAFAFA : (($ACCENT_ENABLED ? $EDITOR_ACCENT : [CONFIGURATION.materialSubTheme.1]))",
                 font.need("Transform[@target='color']").attr("value"),
             )
         }
@@ -381,11 +392,14 @@ class ApexProgressPresentationTest {
         assertEquals(10, content.all(".//Group[@name='outer-upper_right-ticks']/PartDraw[Line and not(contains(@name,'local-gradient'))]").size)
     }
 
-    @Test fun `graph uses three fixed range inks in both watchface modes`() {
+    @Test fun `graph keeps the three raster slices aligned in every palette`() {
         val graph = face.need("Scene/ComplicationSlot[@slotId='7']//Compare[@expression='apex_graph_bands']")
-        val slices = graph.all("Group/PartImage")
-        assertEquals(listOf("#FFFF4137", "#FFFFFFFF", "#FFFEBA18"), slices.map { it.attr("tintColor") })
-        assertEquals(listOf("0", "-89", "-178"), slices.map { it.attr("y") })
+        val offsets = listOf("0", "-89", "-178")
+        for ((band, offset) in offsets.withIndex()) {
+            val images = graph.need("Group[@name='graph-band-$band']").all(".//PartImage")
+            assertTrue(images.isNotEmpty())
+            assertTrue(images.all { it.attr("y") == offset && it.attr("height") == "267" })
+        }
     }
 
     @Test fun `ApeX popup opens with the same range colors as the small graph`() {

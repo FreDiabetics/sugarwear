@@ -48,19 +48,20 @@ internal fun configureApexModeColors(face: Element) {
             val tones = row.substringAfter(',').split(' ')
             val inks = renderedColors[label]?.let { listOf(it[1], it[2], it[4], it[5]) }
                 ?: listOf("#FFFAFAFA", tones.first(), "#FFBBF6E6", "#FFBBF6E6")
-            val dial = tones.first()
+            val swatch = tones.first()
+            val dial = renderedColors[label]?.first() ?: swatch
             val colors =
                 if (label.startsWith("ultra_analog_solid_color_") || label == "apex_salbei" && id == APEX_SOLID_ACCENT) {
                     val (index, surface, icon, seconds) = inks
                     listOf(
-                        dial,
+                        swatch,
                         readableApexInk(index, dial, 4.5),
                         readableApexInk(surface, "#FFFAFAFA", 4.5),
                         icon,
                         readableApexInk(seconds, dial, 3.0),
                     )
                 } else {
-                    listOf(dial) + inks
+                    listOf(swatch) + inks
                 }
             config.add("ColorOption", "id" to label, "displayName" to label, "screenReaderText" to label, "colors" to colors.joinToString(" "))
         }
@@ -212,11 +213,21 @@ private fun configureApexReferenceSurfaces(face: Element, scene: Element, palett
     val modes = background.need("Expressions")
     modes.add("Expression", "name" to "apex_solid_dial_active").textContent = APEX_NORMAL_STYLE
     modes.add("Expression", "name" to "apex_black_dial_active").textContent = APEX_BLACK_STYLE
-    background.add("Compare", "expression" to "apex_solid_dial_active")
-        .addApexDialFill("[CONFIGURATION.$APEX_SOLID_ACCENT.0]")
+    val rendered = apexRenderedColors()
+    val solid = background.add("Compare", "expression" to "apex_solid_dial_active").add("Condition")
+    val solidColors = solid.add("Expressions")
+    for (option in face.all("UserConfigurations/ColorConfiguration[@id='$APEX_SOLID_ACCENT']/ColorOption[starts-with(@id,'ultra_analog_solid_color_')]")) {
+        val id = option.attr("id")
+        val dial = rendered.getValue(id).first()
+        val swatch = option.attr("colors").substringBefore(' ')
+        if (dial == swatch) continue
+        val name = "apex_solid_dial_$id"
+        solidColors.add("Expression", "name" to name).textContent = "[CONFIGURATION.$APEX_SOLID_ACCENT.0] == $swatch"
+        solid.add("Compare", "expression" to name).addApexDialFill(dial)
+    }
+    solid.add("Default").addApexDialFill("[CONFIGURATION.$APEX_SOLID_ACCENT.0]")
     val black = background.add("Compare", "expression" to "apex_black_dial_active").add("Condition")
     val blackColors = black.add("Expressions")
-    val rendered = apexRenderedColors()
     val blackOptions = face.all("UserConfigurations/ColorConfiguration[@id='$APEX_SOLID_ACCENT']/ColorOption[starts-with(@id,'ultra_analog_solid_black_') or @id='apex_salbei']")
     for (option in blackOptions) {
         val id = option.attr("id")

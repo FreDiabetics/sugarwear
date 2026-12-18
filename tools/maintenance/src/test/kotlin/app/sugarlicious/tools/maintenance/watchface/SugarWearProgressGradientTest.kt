@@ -77,7 +77,7 @@ class SugarWearProgressGradientTest {
         val sweep = normal.need("PartDraw[@name='filled-progress-local-gradient']/Arc/Stroke/SweepGradient")
         assertTrue(shade(sweep.attr("colors").substringBefore(' ')) > shade(sweep.attr("colors").substringAfterLast(' ')))
         val background = apex.need("Scene//Compare[@expression='apex_solid_dial_active']")
-        assertEquals("[CONFIGURATION.solidAccent.0]", background.need("PartDraw/Ellipse/Fill").attr("color"))
+        assertEquals("[CONFIGURATION.solidAccent.0]", background.need("Condition/Default/PartDraw/Ellipse/Fill").attr("color"))
         assertTrue(APEX_NORMAL_STYLE in apex.need("Scene//Group[@name='fixed-outer-indices']/Transform[@target='tintColor']").attr("value"))
         val dots = apex.need("Scene//Group[@name='minute-dots']")
         assertEquals("#FF404040", dots.attr("tintColor"))
