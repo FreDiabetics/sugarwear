@@ -414,10 +414,10 @@ private fun configureApexMiddleTextContrast(scene: Element) {
 }
 
 private fun configureApexMetallicMulticolor(scene: Element) {
-    val outerColors = mapOf("10" to "#FF68BFFF", "1" to "#FFFEBA18", "3" to "#FF206FF6", "11" to "#FF14DC6F")
+    val outerColors = mapOf("10" to YELLOW, "1" to ORANGE, "3" to "#FF206FF6", "11" to RED)
     for ((id, color) in outerColors) {
         val slot = scene.need("ComplicationSlot[@slotId='$id']")
-        val strokes = slot.all(".//Group[starts-with(@name,'outer-')]//Stroke[@color and not(SweepGradient) and not(ancestor::PartDraw[contains(@name,'-local-gradient')])]")
+        val strokes = slot.all(".//Group[starts-with(@name,'outer-') or @name='apex-uv-ticks']//Stroke[@color and not(SweepGradient) and not(ancestor::PartDraw[contains(@name,'-local-gradient')])]")
         val labels = slot.all(".//PartText//Font[@color]")
         for (paint in (strokes + labels).distinct()) paint.setMetallicMulticolorInk("color", color)
         val prefix = "$APEX_METALLIC_MULTICOLOR ? $color : ("
@@ -430,6 +430,11 @@ private fun configureApexMetallicMulticolor(scene: Element) {
             }
         }
     }
+    val standaloneScales = mapOf("upper_left" to outerColors.getValue("10"), "lower_right" to outerColors.getValue("11"))
+    for ((position, color) in standaloneScales) {
+        val strokes = scene.all("Group/Group[starts-with(@name,'outer-$position-') and (contains(@name,'-scale') or contains(@name,'-available-track'))]//Stroke")
+        strokes.forEach { it.setMetallicMulticolorInk("color", color) }
+    }
     val middleIcons = mapOf("4" to "#FF4B9EFF", "5" to "#FFFFCF50", "6" to "#FFE73F35")
     for ((id, color) in middleIcons) {
         val slot = scene.need("ComplicationSlot[@slotId='$id']")
@@ -437,7 +442,7 @@ private fun configureApexMetallicMulticolor(scene: Element) {
             if (icon.hasAttribute("tintColor")) icon.setMetallicMulticolorInk("tintColor", color)
         }
         for (stroke in slot.all(".//Group[starts-with(@name,'progress-solid-') or starts-with(@name,'progress-gradient-')]/PartDraw[not(contains(@name,'-local-gradient'))]/Arc/Stroke[not(SweepGradient)]")) {
-            stroke.setMetallicMulticolorInk("color", color)
+            stroke.setMetallicMulticolorInk("color", if (id == "6") GREEN else color)
         }
     }
 }
@@ -456,7 +461,13 @@ private fun configureApexSageProgressTracks(scene: Element) {
 private fun Element.setMetallicMulticolorInk(attribute: String, color: String) {
     val transform = one("Transform[@target='$attribute']") ?: add("Transform", "target" to attribute).also { insertBefore(it, firstChild) }
     val prior = transform.attr("value").ifBlank { attr(attribute) }
-    if (APEX_METALLIC_MULTICOLOR !in prior) transform.set("value" to "$APEX_METALLIC_MULTICOLOR ? $color : ($prior)")
+    val prefix = "$APEX_METALLIC_MULTICOLOR ? "
+    val value = if (prefix in prior) {
+        prior.replace(Regex("${Regex.escape(prefix)}#[0-9A-F]{8}")) { "$prefix$color" }
+    } else {
+        "$prefix$color : ($prior)"
+    }
+    transform.set("value" to value)
 }
 
 private fun configureApexWeatherIcons(scene: Element) {

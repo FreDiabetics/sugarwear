@@ -284,7 +284,7 @@ class ApexProgressPresentationTest {
         val accentPrefix = "$ACCENT_ENABLED ? $EDITOR_ACCENT : "
         val palettePrefix = "$GRAPH_USES_PALETTE && !($APEX_INDIVIDUAL_COLORS) ? $GRAPH_OUTLINE : "
         val silverPrefix = "$APEX_LIGHT_MIDDLE_PROGRESS ? #FFFAFAFA : "
-        val multicolorPrefix = "[CONFIGURATION.complicationColorStyle] == \"metallic\" && [CONFIGURATION.metallicAccent.0] == #FFB6C620 ? #FFE73F35 : "
+        val multicolorPrefix = "[CONFIGURATION.complicationColorStyle] == \"metallic\" && [CONFIGURATION.metallicAccent.0] == #FFB6C620 ? #FF14DC6F : "
         assertTrue(curve.startsWith(multicolorPrefix))
         val solidCurve = curve.removePrefix(multicolorPrefix).removeSurrounding("(", ")")
         assertTrue(solidCurve.startsWith(silverPrefix))
@@ -400,10 +400,16 @@ class ApexProgressPresentationTest {
         val track = outer.need(".//PartDraw[@name='remainder-after-progress']/Arc/Stroke/Transform[@target='color']").attr("value")
         assertTrue("#FF729789 ? #FF9FC7B5" in track)
         val fill = outer.need(".//PartDraw[@name='filled-progress']/Arc/Stroke/Transform[@target='color']").attr("value")
-        assertTrue("#FFB6C620 ? #FF68BFFF" in fill)
+        assertTrue("#FFB6C620 ? #FFFEBA18" in fill)
         val middle = scene.need("ComplicationSlot[@slotId='6']")
-        assertTrue(middle.all(".//Group[@name='progress-solid-6']/PartDraw/Arc/Stroke/Transform[@target='color']").any { "#FFB6C620 ? #FFE73F35" in it.attr("value") })
-        assertTrue(outer.all(".//PartDraw[contains(@name,'-local-gradient')]//Transform").none { "#FFB6C620 ? #FF68BFFF" in it.attr("value") })
+        assertTrue(middle.all(".//Group[@name='progress-solid-6']/PartDraw/Arc/Stroke/Transform[@target='color']").any { "#FFB6C620 ? #FF14DC6F" in it.attr("value") })
+        assertTrue(outer.all(".//PartDraw[contains(@name,'-local-gradient')]//Transform").none { "#FFB6C620 ? #FFFEBA18" in it.attr("value") })
+        val uv = scene.all("ComplicationSlot[@slotId='1']//Group[@name='apex-uv-ticks']/PartDraw/Line/Stroke")
+        assertTrue(uv.isNotEmpty())
+        assertTrue(uv.all { "#FFB6C620 ? #FFFD861D" in it.need("Transform[@target='color']").attr("value") })
+        val age = scene.all("Group/Group[@name='outer-lower_right-age-scale']//Stroke")
+        assertTrue(age.isNotEmpty())
+        assertTrue(age.all { "#FFB6C620 ? #FFFF4137" in it.need("Transform[@target='color']").attr("value") })
     }
 
     @Test fun `UV marks use their own scale and leave the stepped battery profile available`() {
