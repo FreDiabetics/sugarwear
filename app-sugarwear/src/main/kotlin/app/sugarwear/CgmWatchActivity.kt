@@ -963,16 +963,6 @@ class CgmWatchActivity : ComponentActivity() {
             )
         }
 
-        if (display.mode in setOf(CgmOverviewMode.SENSOR_ERROR, CgmOverviewMode.SIGNAL_LOSS, CgmOverviewMode.BLUETOOTH_OFF, CgmOverviewMode.PERMISSION_REQUIRED)) {
-            overviewState.snapshot?.lastValidReading?.takeIf { cgmReadingBelongsToSession(persisted, it) && it.status == CgmReadingStatus.VALID }?.let {
-                tile.addView(
-                    label("Letzter Messwert · ${((now - it.timestampEpochMs).coerceAtLeast(0L) / 60_000L)} Min.", 12f, detailColor).apply {
-                        gravity = Gravity.CENTER
-                        tag = "glucose-status-age"
-                    },
-                )
-            }
-        }
         return tile
     }
 
@@ -1194,25 +1184,24 @@ class CgmWatchActivity : ComponentActivity() {
 
         val episode = cgmAlarmEpisodeKey(alarm)
         val ordered = listOf(alarm) + notices.filterKeys { it != episode }.values
-        if (alarmDrawer?.parent === screenHost && openAlarms == ordered && openAlarmPalette == palette) {
+        val previousAlarm = openAlarms.firstOrNull()
+        val sameEpisode = episode == previousEpisode
+        openAlarms = ordered
+        seenAlarmEpisodes.addAll(notices.keys)
+        if (alarmDrawer?.parent === screenHost && alarmDrawer?.isClosing == false && previousAlarm == alarm && openAlarmPalette == palette) {
             alarmDrawer?.bringToFront()
             return
         }
         graphSettingsDialog?.dismiss()
-        val sameEpisodes = openAlarms.map(::cgmAlarmEpisodeKey) == ordered.map(::cgmAlarmEpisodeKey)
-        val scrollPosition = alarmDrawer?.scrollPosition?.takeIf { sameEpisodes && requested == null } ?: 0
+        val scrollPosition = alarmDrawer?.scrollPosition?.takeIf { sameEpisode && requested == null } ?: 0
         alarmDrawer?.let(screenHost::removeView)
-        seenAlarmEpisodes.addAll(notices.keys)
-        openAlarms = ordered
         openAlarmPalette = palette
-        val contents = ordered.map { buildAlarmContent(it, palette) }
         val drawer =
             CgmAlarmDrawer(
                 this,
-                contents,
+                buildAlarmContent(alarm, palette),
                 palette.argb(CgmAppearanceRole.MENU_SURFACE),
-                palette.argb(CgmAppearanceRole.MENU_BORDER),
-                animateOpening = previousEpisode == null || requested != null,
+                animateOpening = !sameEpisode || requested != null,
             )
         alarmDrawer = drawer
         drawer.restoreScroll(scrollPosition)

@@ -190,7 +190,8 @@ internal object CgmAlarmCoordinator {
         save(context, snapshot.copy(alarms = next))
         CgmAlarmNotifier.cancel(context, type)
         if (dismissesAudibleAlarm) context.getSystemService(android.os.Vibrator::class.java)?.cancel()
-        CgmAlarmRepeatScheduler.cancel(context, type)
+        val resumeAt = next.firstOrNull { it.type == type && it.state == SugarWearAlarmState.ACKNOWLEDGED }?.resumeAlarmAt()
+        if (resumeAt == null) CgmAlarmRepeatScheduler.cancel(context, type) else CgmAlarmRepeatScheduler.scheduleAt(context, type, resumeAt)
         CgmAlarmDelivery.reset(context, type)
         CgmCollectorTileService.requestUpdate(context)
     }
@@ -301,11 +302,12 @@ internal object CgmAlarmCoordinator {
         type: SugarWearAlarmType,
         nowEpochMs: Long = System.currentTimeMillis(),
     ) = synchronized(CgmSensorStateStore.lifecycleLock) {
-        if (!CgmAlertPolicyStore.alarmsEnabled(context) || CgmAlarmPauseStore.isPaused(context, type, nowEpochMs)) {
+        if (!CgmAlertPolicyStore.alarmsEnabled(context, nowEpochMs) || CgmAlarmPauseStore.isPaused(context, type, nowEpochMs)) {
             CgmAlarmNotifier.cancel(context, type)
             CgmAlarmRepeatScheduler.cancel(context, type)
             return@synchronized
         }
+        if (type == SugarWearAlarmType.SIGNAL_LOSS) evaluate(context, nowEpochMs = nowEpochMs)
         val (snapshot, settings) = readRuntime(context, nowEpochMs)
         val alarm = snapshot.alarms.firstOrNull { it.type == type } ?: return@synchronized
         val rule = settings.ruleFor(type)
@@ -314,18 +316,30 @@ internal object CgmAlarmCoordinator {
             CgmAlarmRepeatScheduler.cancel(context, type)
             return@synchronized
         }
-        if (alarm.state == SugarWearAlarmState.SNOOZED && alarm.snoozedUntilEpochMs?.let { nowEpochMs >= it } == true) {
-            evaluate(context, reading = CgmSensorStateStore(context).read().lastReading, nowEpochMs = nowEpochMs)
+        alarm.resumeAlarmAt()?.let { resumeAt ->
+            if (resumeAt > nowEpochMs) {
+                CgmAlarmRepeatScheduler.scheduleAt(context, type, resumeAt)
+            } else {
+                evaluate(context, reading = CgmSensorStateStore(context).read().lastReading, nowEpochMs = nowEpochMs)
+            }
             return@synchronized
         }
-        if (type.usesGlucoseReading || alarm.state != SugarWearAlarmState.ACTIVE || !rule.snoozeEnabled) return@synchronized
+        val interval = rule.activeRepeatIntervalMs() ?: return@synchronized
+        if (alarm.state != SugarWearAlarmState.ACTIVE) return@synchronized
+        if (type == SugarWearAlarmType.SIGNAL_LOSS) {
+            val dueAt = (alarm.lastNotifiedAtEpochMs ?: alarm.triggeredAtEpochMs ?: nowEpochMs) + interval
+            if (dueAt > nowEpochMs) {
+                CgmAlarmRepeatScheduler.scheduleAt(context, type, dueAt)
+                return@synchronized
+            }
+        }
         CgmAlarmNotifier.show(context, alarm, settings, onlyAlertOnce = false)
         val updated =
             snapshot.alarms.map {
                 if (it.type == type) it.copy(lastNotifiedAtEpochMs = nowEpochMs) else it
             }
         save(context, snapshot.copy(alarms = updated))
-        CgmAlarmRepeatScheduler.schedule(context, type, rule.snoozeMinutes)
+        CgmAlarmRepeatScheduler.scheduleAt(context, type, nowEpochMs + interval)
     }
 
     fun clearSuppressed(context: Context) =
@@ -389,8 +403,9 @@ internal object CgmAlarmCoordinator {
                 return@forEach
             }
             val alarm = snapshot.alarms.firstOrNull { it.type == type }
-            if (alarm?.state == SugarWearAlarmState.SNOOZED) {
-                alarm.snoozedUntilEpochMs?.let { CgmAlarmRepeatScheduler.scheduleAt(context, type, it) }
+            val resumeAt = alarm?.resumeAlarmAt()
+            if (resumeAt != null) {
+                CgmAlarmRepeatScheduler.scheduleAt(context, type, resumeAt)
             } else if (type.usesGlucoseReading && glucoseNotice?.type != type) {
                 CgmAlarmNotifier.cancel(context, type)
                 CgmAlarmRepeatScheduler.cancel(context, type)
@@ -408,9 +423,8 @@ internal object CgmAlarmCoordinator {
                         )
                 CgmAlarmNotifier.show(context, alarm, settings, onlyAlertOnce = !shouldDeliver)
                 if (alarm.initialDeliveryPending) finishInitialDelivery(context, alarm, nowEpochMs)
-                val rule = settings.ruleFor(type)
-                if (!type.usesGlucoseReading && rule.snoozeEnabled) {
-                    val intervalMs = rule.snoozeMinutes * 60_000L
+                val intervalMs = settings.ruleFor(type).activeRepeatIntervalMs()
+                if (intervalMs != null) {
                     val lastDelivery = nowEpochMs.takeIf { shouldDeliver } ?: alarm.lastNotifiedAtEpochMs ?: alarm.triggeredAtEpochMs ?: nowEpochMs
                     val nextRepeat = lastDelivery + intervalMs
                     CgmAlarmRepeatScheduler.scheduleAt(context, type, maxOf(nextRepeat, nowEpochMs + 1_000L))
@@ -777,11 +791,11 @@ internal object CgmAlarmCoordinator {
             CgmAlarmDelivery.reset(context, alarm.type)
             CgmAlarmNotifier.show(context, alarm, settings, onlyAlertOnce = false)
             finishInitialDelivery(context, alarm, nowEpochMs)
-            val rule = settings.ruleFor(alarm.type)
-            if (alarm.type.usesGlucoseReading) {
+            val interval = settings.ruleFor(alarm.type).activeRepeatIntervalMs()
+            if (interval == null) {
                 CgmAlarmRepeatScheduler.cancel(context, alarm.type)
-            } else if (rule.snoozeEnabled) {
-                CgmAlarmRepeatScheduler.schedule(context, alarm.type, rule.snoozeMinutes)
+            } else {
+                CgmAlarmRepeatScheduler.scheduleAt(context, alarm.type, nowEpochMs + interval)
             }
         }
         if (refreshedGlucoseAlarm != null) {
@@ -1324,25 +1338,23 @@ internal fun cgmAlarmSoundName(type: SugarWearAlarmType): String =
     }
 
 internal object CgmAlarmRepeatScheduler {
-    fun schedule(
-        context: Context,
-        type: SugarWearAlarmType,
-        minutes: Int,
-    ) {
-        val triggerAt = System.currentTimeMillis() + minutes.coerceIn(5, 120) * 60_000L
-        scheduleAt(context, type, triggerAt)
-    }
-
     fun scheduleAt(
         context: Context,
         type: SugarWearAlarmType,
         triggerAtEpochMs: Long,
     ) {
-        context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            maxOf(triggerAtEpochMs, System.currentTimeMillis() + 1_000L),
-            pendingIntent(context, type),
-        )
+        val manager = context.getSystemService(AlarmManager::class.java)
+        val trigger = maxOf(triggerAtEpochMs, System.currentTimeMillis() + 1_000L)
+        val operation = pendingIntent(context, type)
+        if (type == SugarWearAlarmType.SIGNAL_LOSS && manager.canScheduleExactAlarms()) {
+            try {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, operation)
+                return
+            } catch (error: SecurityException) {
+                android.util.Log.w("CgmAlarmRepeat", "Exact alarm access changed while scheduling signal loss", error)
+            }
+        }
+        manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, operation)
     }
 
     fun cancel(
@@ -1404,7 +1416,10 @@ class CgmAlarmRepeatReceiver : BroadcastReceiver() {
     ) {
         if (intent.action != ACTION_REPEAT) return
         val type = intent.getStringExtra(EXTRA_TYPE)?.let { runCatching { SugarWearAlarmType.valueOf(it) }.getOrNull() } ?: return
-        CgmAlarmCoordinator.repeatActive(context, type)
+        val pending = goAsync()
+        CgmReceiverWork
+            .dispatcher { app, _ -> CgmAlarmCoordinator.repeatActive(app, type) }
+            .dispatch(context, intent.action, onFinished = pending::finish)
     }
 
     companion object {

@@ -565,6 +565,7 @@ internal class CgmHardwareCollector(
         historyAnchor: suspend (CgmSensor, SensorProtocolReading) -> Long? = { _, _ -> null },
         allowFallbackScan: Boolean = true,
         sameWindowDeadlineElapsedMs: Long? = null,
+        widenRecoveryScan: Boolean = false,
     ): CgmCollectionResult {
         var sensor = initialSensor
         if (CgmRetiredSensors(context).contains(sensor.deviceAddress)) {
@@ -609,7 +610,7 @@ internal class CgmHardwareCollector(
             if (discoveryRequired) {
                 onState(CgmProtocolState.SCANNING)
                 val scanTimeout =
-                    cgmDiscoveryScanTimeoutMs(sensor, scanTimeoutMsOverride, pairingRecoveryRequired, fallbackUsed)
+                    cgmDiscoveryScanTimeoutMs(sensor, scanTimeoutMsOverride, pairingRecoveryRequired, fallbackUsed, widenRecoveryScan)
                 val remainingDiscoveryMs =
                     if (initialSensor.deviceAddress.isNullOrBlank()) discoveryDeadline - android.os.SystemClock.elapsedRealtime() else scanTimeout
                 if (remainingDiscoveryMs <= 0L) {

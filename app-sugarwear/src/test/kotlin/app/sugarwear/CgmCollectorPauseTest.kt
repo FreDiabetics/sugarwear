@@ -66,7 +66,7 @@ class CgmCollectorPauseTest {
             val result = unlinkCgmSensor(context, CgmBondRemover { _, _ -> CgmBondRemovalStatus.FAILED })
             assertTrue(result.detached)
             val reopened = CgmSensorStateStore(context)
-            CgmCollectorService.resumeEnabled(context)
+            CgmCollectorService.resumeEnabled(context, restoringAfterBoot = true)
             assertNull(reopened.read().sensor)
             assertNull(reopened.read().nextReconnectEpochMs)
             val replacement = moveCgmSensorToThisWatch(context, "5678", saveSetup = {})
@@ -89,7 +89,7 @@ class CgmCollectorPauseTest {
                 receivedAtEpochMs = now,
             )
         store.save(CgmSessionManager(active.copy(lastReading = reading)).stop())
-        CgmCollectorService.resumeEnabled(context)
+        CgmCollectorService.resumeEnabled(context, restoringAfterBoot = true)
         assertFalse(store.read().collectorEnabled)
         assertEquals(CgmStatusPillState.PAUSED, deriveCgmStatusPillState(store.read(), true))
         org.junit.Assert.assertNull(initialCgmPairingScreenStep(store.read()))

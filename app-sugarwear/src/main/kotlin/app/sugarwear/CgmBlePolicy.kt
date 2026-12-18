@@ -66,12 +66,14 @@ internal fun cgmDiscoveryScanTimeoutMs(
     overrideMs: Long?,
     pairingRecoveryRequired: Boolean,
     fallbackUsed: Boolean,
+    widenRecoveryScan: Boolean = false,
 ): Long =
     when {
         // A saved address/key can precede Android consent. Until that bond completes,
         // short known-peer scans can repeatedly miss the actual five-minute radio window.
         // The caller's original pairing deadline still bounds the entire collection call.
         overrideMs != null && pairingRecoveryRequired -> overrideMs.coerceIn(1L, CGM_INITIAL_PAIRING_SCAN_TIMEOUT_MS)
+        widenRecoveryScan && !pairingRecoveryRequired && !fallbackUsed -> CGM_RECOVERY_SCAN_TIMEOUT_MS
         overrideMs != null -> overrideMs.coerceIn(5_000L, cgmScanTimeoutMs(sensor))
         pairingRecoveryRequired -> CGM_INITIAL_PAIRING_SCAN_TIMEOUT_MS
         fallbackUsed -> CGM_FALLBACK_SCAN_TIMEOUT_MS

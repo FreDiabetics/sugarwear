@@ -3,7 +3,9 @@ package app.sugarwear
 import android.content.Intent
 import app.sugarlicious.model.DataSourceId
 import app.sugarlicious.sensor.protocol.CgmCollectorError
+import app.sugarlicious.sensor.protocol.CgmCollectorHealth
 import app.sugarlicious.sensor.protocol.CgmConnectionState
+import app.sugarlicious.sensor.protocol.CgmFailureClass
 import app.sugarlicious.sensor.protocol.CgmPersistedState
 import app.sugarlicious.sensor.protocol.CgmProtocolState
 import app.sugarlicious.sensor.protocol.CgmReading
@@ -50,6 +52,7 @@ class CgmLifecyclePolicyTest {
         assertFalse(shouldAwaitCgmSensorWindow(state, now))
         assertEquals(pending, cgmStartupSensorWindow(state, pending, now))
         assertEquals(pending, cgmStartupSensorWindow(state, pending, pending.requestedReconnectEpoch!! - 1L))
+        assertNull(cgmStartupSensorWindow(state, pending, now, restoringAfterBoot = true))
     }
 
     @Test fun `stale startup rejects foreign expired and inconsistent scheduled envelopes`() {
@@ -73,6 +76,7 @@ class CgmLifecyclePolicyTest {
         val restored = cgmStartupSensorWindow(state, null, measured + 269_500L)
         assertEquals(measured + 300_000L, restored?.expectedReadingEpoch)
         assertEquals(measured + 270_000L, restored?.requestedReconnectEpoch)
+        assertEquals(restored, cgmStartupSensorWindow(state, null, measured + 269_500L, restoringAfterBoot = true))
     }
 
     @Test fun `Bluetooth restart recovers only an enabled configured collector`() {
@@ -100,6 +104,18 @@ class CgmLifecyclePolicyTest {
                 hasSensor = true,
             ),
         )
+    }
+
+    @Test fun `wider recovery scan is reserved for periodic misses in an established session`() {
+        val reading = CgmReading("live", DataSourceId.DEXCOM_G7_WATCH, "sensor", "session", 123.0, 1_000L, 1_000L)
+        val sensor = CgmSensor("sensor", "session", deviceAddress = "AA:BB:CC:DD:EE:FF")
+        val health = CgmCollectorHealth(consecutiveFailures = 3, lastFailureClass = CgmFailureClass.SENSOR_NOT_ADVERTISING)
+        val state = CgmPersistedState(sensor = sensor, collectorEnabled = true, lastReading = reading, health = health)
+        assertTrue(shouldWidenCgmRecoveryScan(state))
+        assertFalse(shouldWidenCgmRecoveryScan(state.copy(health = health.copy(consecutiveFailures = 4))))
+        assertTrue(shouldWidenCgmRecoveryScan(state.copy(health = health.copy(consecutiveFailures = 7))))
+        assertFalse(shouldWidenCgmRecoveryScan(state.copy(lastReading = null)))
+        assertEquals(CGM_RECOVERY_SCAN_TIMEOUT_MS, cgmDiscoveryScanTimeoutMs(sensor, null, false, false, widenRecoveryScan = true))
     }
 
     @Test fun `pairing survives restoration but expires without renewing its original budget`() {

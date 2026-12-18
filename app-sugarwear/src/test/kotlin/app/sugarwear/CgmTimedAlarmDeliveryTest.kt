@@ -122,6 +122,42 @@ class CgmTimedAlarmDeliveryTest {
         assertDelivered(SugarWearAlarmType.SIGNAL_LOSS, 7107, CgmAlarmArtwork.SIGNAL_LOSS)
     }
 
+    @Test fun `signal loss sounds every fifteen minutes even after acknowledgement and until fresh contact`() {
+        val type = SugarWearAlarmType.SIGNAL_LOSS
+        val settings = CgmAlarmSettingsStore.read(app)
+        val rule = settings.ruleFor(type).copy(snoozeEnabled = false, snoozeMinutes = 60)
+        CgmAlarmSettingsStore.write(app, settings.copy(rules = settings.rules + (type to rule)))
+        val last = sample(0)
+        save(last)
+        val first = start + 20 * 60_000L
+        val interval = 15 * 60_000L
+        CgmAlarmCoordinator.onSignalLoss(app, last, first)
+        assertTrue(drainServices().any { it.getStringExtra("type") == type.name })
+        val repeat =
+            shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.single {
+                shadowOf(it.operation).savedIntent.getStringExtra(CgmAlarmRepeatReceiver.EXTRA_TYPE) == type.name
+            }
+        assertEquals(first + interval, repeat.triggerAtMs)
+
+        CgmAlarmCoordinator.repeatActive(app, type, first + interval - 1)
+        assertFalse(drainServices().any { it.getStringExtra("type") == type.name })
+        CgmAlarmCoordinator.repeatActive(app, type, first + interval)
+        assertTrue(drainServices().any { it.getStringExtra("type") == type.name })
+
+        val acknowledgedAt = first + interval + 1
+        CgmAlarmCoordinator.acknowledge(app, type, acknowledgedAt)
+        assertFalse(CgmAlarmCoordinator.isVisible(app, type))
+        CgmAlarmCoordinator.restore(app, acknowledgedAt + 1)
+        CgmAlarmCoordinator.repeatActive(app, type, acknowledgedAt + interval)
+        assertTrue(drainServices().any { it.getStringExtra("type") == type.name })
+        assertTrue(CgmAlarmCoordinator.isVisible(app, type))
+
+        save(sample(64))
+        CgmAlarmCoordinator.repeatActive(app, type, acknowledgedAt + 2 * interval)
+        assertFalse(drainServices().any { it.getStringExtra("type") == type.name })
+        assertFalse(CgmAlarmCoordinator.isActive(app, type))
+    }
+
     @Test fun `opening SugarWear evaluates a fresh urgent low once and ignores an old reading`() {
         val low = sample(0).copy(glucoseMgDl = 50.0)
         save(low)

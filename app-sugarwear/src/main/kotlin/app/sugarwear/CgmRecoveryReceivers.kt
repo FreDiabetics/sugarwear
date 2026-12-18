@@ -152,7 +152,7 @@ private object CgmBootRecovery {
         }
         if (!exactAlarmGrant) {
             try {
-                CgmCollectorService.resumeEnabled(context)
+                CgmCollectorService.resumeEnabled(context, restoringAfterBoot = action == Intent.ACTION_BOOT_COMPLETED)
             } catch (error: RuntimeException) {
                 android.util.Log.e("CgmBootRecovery", "Collector restart rejected", error)
             }

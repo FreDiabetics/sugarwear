@@ -102,7 +102,7 @@ class CgmWatchActivityLayoutTest {
 
     @Test
     @Config(shadows = [PausedOverviewCredentialShadow::class])
-    fun `mandatory lifetime alarms appear together in the drawer and can be acknowledged`() {
+    fun `mandatory lifetime alarms are shown in separate drawers and can be acknowledged`() {
         val context =
             androidx.test.core.app.ApplicationProvider
                 .getApplicationContext<android.content.Context>()
@@ -131,16 +131,17 @@ class CgmWatchActivityLayoutTest {
                 .awaitUi()
         val root = activity.window.decorView
         val drawer = { root.findViewWithTag<View>("overview-alarm-drawer") }
-        awaitCondition(activity) {
-            drawer()?.let { findText(it, warning.titleGerman) != null && findText(it, grace.titleGerman) != null } == true
-        }
+
+        fun visibleTypes(): List<SugarWearAlarmType> =
+            drawer()?.let { panel -> listOf(warning, grace).filter { findText(panel, it.titleGerman) != null } }.orEmpty()
+
+        awaitCondition(activity) { visibleTypes().size == 1 }
+        val firstType = visibleTypes().single()
         repeat(2) { index ->
             drawer()!!.findViewWithTag<View>("alarm-acknowledge").performClick()
             awaitCondition(activity) { CgmAlarmCoordinator.overviewNotices(context).count { it.type.isSensorLifetime } == 1 - index }
             if (index == 0) {
-                awaitCondition(activity) {
-                    drawer()?.let { (findText(it, warning.titleGerman) == null) != (findText(it, grace.titleGerman) == null) } == true
-                }
+                awaitCondition(activity) { visibleTypes() == (listOf(warning, grace) - firstType) }
             }
         }
     }
@@ -249,7 +250,7 @@ class CgmWatchActivityLayoutTest {
 
     @Test
     @Config(shadows = [PausedOverviewCredentialShadow::class])
-    fun `signal loss and sensor error share the drawer and can be acknowledged separately`() {
+    fun `signal loss and sensor error open in separate drawers`() {
         val context =
             androidx.test.core.app.ApplicationProvider
                 .getApplicationContext<android.content.Context>()
@@ -281,10 +282,13 @@ class CgmWatchActivityLayoutTest {
         fun drawerShows(label: String): Boolean =
             root.findViewWithTag<View>("overview-alarm-drawer")?.let { findTextStartingWith(it, label) != null } == true
 
-        awaitCondition(activity) { drawerShows("Signalverlust") && drawerShows("Sensorfehler") }
+        awaitCondition(activity) { drawerShows("Signalverlust") }
+        assertFalse(drawerShows("Sensorfehler"))
+        val firstDrawer = root.findViewWithTag<View>("overview-alarm-drawer")
         assertNull(page.findViewWithTag<View>("glucose-tile-alarm"))
         root.findViewWithTag<View>("alarm-acknowledge").performClick()
         awaitCondition(activity) { !drawerShows("Signalverlust") && drawerShows("Sensorfehler") }
+        assertFalse(firstDrawer === root.findViewWithTag<View>("overview-alarm-drawer"))
         assertTrue(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM))
         root.findViewWithTag<View>("alarm-acknowledge").performClick()
         awaitCondition(activity) { root.findViewWithTag<View>("overview-alarm-drawer") == null }

@@ -150,7 +150,8 @@ internal object CgmReconnectAlarmScheduler {
         reserveFallbackLead: Boolean = false,
     ): CollectorCycleTiming =
         synchronized(CgmSensorStateStore.lifecycleLock) {
-            if (!CgmSensorStateStore(context).read().collectorEnabled) throw kotlinx.coroutines.CancellationException("Collector paused")
+            val current = CgmSensorStateStore(context).read()
+            if (!current.collectorEnabled) throw kotlinx.coroutines.CancellationException("Collector paused")
             val app = context.applicationContext
 
             if (directReconnect) {
@@ -161,7 +162,11 @@ internal object CgmReconnectAlarmScheduler {
 
             val strategyRequest =
                 alignReconnectRequestToStrategy(
-                    requestedReconnectEpochMs,
+                    if (!directReconnect && shouldWidenCgmRecoveryScan(current)) {
+                        minOf(requestedReconnectEpochMs, expectedReadingEpochMs - CGM_RECOVERY_SCAN_LEAD_MS)
+                    } else {
+                        requestedReconnectEpochMs
+                    },
                     expectedReadingEpochMs,
                     directReconnect,
                     reserveFallbackLead,

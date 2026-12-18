@@ -330,7 +330,12 @@ class CgmCollectorService : Service() {
         // already armed real window, including after a signal-loss gap.
         val startupWindow =
             if (request == CycleRequest.AUTOMATIC && scheduledCycle == null && collectionJob?.isActive != true) {
-                cgmStartupSensorWindow(persisted, attemptStore.pendingScheduledCycle(), serviceStartAt)
+                cgmStartupSensorWindow(
+                    persisted,
+                    attemptStore.pendingScheduledCycle(),
+                    serviceStartAt,
+                    restoringAfterBoot = action == ACTION_BOOT_RECOVERY,
+                )
             } else {
                 null
             }
@@ -599,6 +604,7 @@ class CgmCollectorService : Service() {
             if (pairingRemainingMs != null && pairingRemainingMs <= 0L) {
                 throw CgmBleException("G7-PAIRING-TIMEOUT", "Verbindung zum Sensor fehlgeschlagen", false)
             }
+            val reconnectStrategy = effectiveCgmReconnectStrategy(CgmReconnectStrategyStore.read(this), persisted.health)
             val boundedScanTimeout =
                 when {
                     pairingRemainingMs != null -> pairingRemainingMs
@@ -695,11 +701,8 @@ class CgmCollectorService : Service() {
                             }
                         },
                         scanTimeoutMsOverride = boundedScanTimeout,
-                        reconnectStrategy =
-                            effectiveCgmReconnectStrategy(
-                                CgmReconnectStrategyStore.read(this),
-                                store.read().health,
-                            ),
+                        reconnectStrategy = reconnectStrategy,
+                        widenRecoveryScan = reconnectStrategy == CgmReconnectStrategy.BOUNDED_SCAN && shouldWidenCgmRecoveryScan(persisted),
                         onTelemetry = { telemetry ->
                             // Cleanup telemetry runs while the cycle is cancelling; never interrupt
                             // it before AndroidSensorBle has disconnected and closed the GATT client.
@@ -1817,6 +1820,7 @@ class CgmCollectorService : Service() {
         internal fun isServiceRunning(): Boolean = serviceRunning
 
         const val ACTION_START = "app.aapswear.g7watch.START"
+        private const val ACTION_BOOT_RECOVERY = "app.sugarwear.action.BOOT_RECOVERY"
         const val ACTION_STOP = "app.aapswear.g7watch.STOP"
         const val ACTION_RESTART = "app.aapswear.g7watch.RESTART"
         const val ACTION_MANUAL_SCAN = "app.aapswear.g7watch.MANUAL_SCAN"
@@ -1834,7 +1838,9 @@ class CgmCollectorService : Service() {
                 "G7-BLE-FALLBACK-107",
             )
 
-        fun start(context: Context) =
+        fun start(context: Context) = start(context, ACTION_START)
+
+        private fun start(context: Context, action: String) =
             synchronized(CgmSensorStateStore.lifecycleLock) {
                 val app = context.applicationContext
                 if (ProductMigrationLifecycle
@@ -1854,7 +1860,7 @@ class CgmCollectorService : Service() {
                 }
                 CgmSignalLossMonitor.scheduleFromState(app, stateStore.read())
                 app.startForegroundService(
-                    Intent(app, CgmCollectorService::class.java).setAction(ACTION_START),
+                    Intent(app, CgmCollectorService::class.java).setAction(action),
                 )
                 CgmReadingDatabase(app).use { it.notifyCollectorStateChanged() }
             }
@@ -1873,10 +1879,10 @@ class CgmCollectorService : Service() {
             return true
         }
 
-        internal fun resumeEnabled(context: Context) =
+        internal fun resumeEnabled(context: Context, restoringAfterBoot: Boolean) =
             synchronized(CgmSensorStateStore.lifecycleLock) {
                 if (!CgmSensorStateStore(context).read().collectorEnabled) return@synchronized
-                start(context)
+                start(context, if (restoringAfterBoot) ACTION_BOOT_RECOVERY else ACTION_START)
             }
 
         fun stop(context: Context) =
