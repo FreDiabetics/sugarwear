@@ -85,7 +85,22 @@ internal fun generateSugarWearEditor(root: Path) {
 private fun shareApexTherapyPredicates(face: Element) {
     for (slot in face.all("Scene/ComplicationSlot")) {
         for (complication in slot.all("Complication")) {
-            val predicates = complication.all(".//Expression[@name='therapyValue']")
+            val expressions = complication.all(".//Expression[@name='therapyValue']")
+            if (slot.attr("slotId") == "5") {
+                // Samsung renders the right-middle provider text reliably with inline conditions.
+                val carriers = complication.all("PartDraw[starts-with(@name,'apexTherapy_')]")
+                for (carrier in carriers) {
+                    val name = carrier.need("Reference").attr("name")
+                    val predicate = carrier.need("Transform[@target='alpha']").attr("value")
+                        .removePrefix("(").removeSuffix(") ? 255 : 0")
+                    for (expression in expressions.filter { it.textContent == "[REFERENCE.$name] == 255" }) {
+                        expression.textContent = predicate
+                    }
+                    carrier.remove()
+                }
+                continue
+            }
+            val predicates = expressions
                 .filterNot { it.textContent.startsWith("[REFERENCE.") }
                 .groupBy { it.textContent }
             for ((index, entry) in predicates.entries.withIndex()) {

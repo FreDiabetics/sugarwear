@@ -409,7 +409,7 @@ class ApexProgressPresentationTest {
     }
 
     @Test fun `editor shares repeated therapy validation within each complication`() {
-        val complications = face.all("Scene/ComplicationSlot/Complication[.//Expression[@name='therapyValue']]")
+        val complications = face.all("Scene/ComplicationSlot[@slotId!='5']/Complication[.//Expression[@name='therapyValue']]")
         assertTrue(complications.isNotEmpty())
         for (complication in complications) {
             val predicates = complication.all(".//Expression[@name='therapyValue']").map { it.textContent }
@@ -421,6 +421,16 @@ class ApexProgressPresentationTest {
                 val validation = carrier.need("Transform[@target='alpha']").attr("value")
                 assertTrue("[COMPLICATION." in validation && validation.endsWith("? 255 : 0"))
             }
+        }
+    }
+
+    @Test fun `right-middle text uses inline provider conditions in both palettes`() {
+        val slot = face.need("Scene/ComplicationSlot[@slotId='5']")
+        for (type in listOf("SHORT_TEXT", "RANGED_VALUE")) {
+            val complication = slot.need("Complication[@type='$type']")
+            val predicates = complication.all(".//Expression[@name='therapyValue']")
+            assertTrue(predicates.isNotEmpty())
+            assertTrue(predicates.all { "[COMPLICATION." in it.textContent && "[REFERENCE." !in it.textContent })
         }
     }
 

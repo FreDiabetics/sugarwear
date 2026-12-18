@@ -1,6 +1,7 @@
 package app.sugarlicious.tools.maintenance.standalone
 
 import app.sugarlicious.tools.maintenance.watchface.all
+import app.sugarlicious.tools.maintenance.watchface.APEX_DEFAULT_METALLIC
 import app.sugarlicious.tools.maintenance.watchface.apexModePalettes
 import app.sugarlicious.tools.maintenance.watchface.attr
 import app.sugarlicious.tools.maintenance.watchface.generateSugarWearEditor
@@ -74,6 +75,9 @@ class SugarWearEditorIntegrationTest {
             assertTrue(config.attr("defaultValue") in options)
         }
         assertTrue(settings.all("*[@id='amoledSage']").isEmpty())
+        assertEquals(APEX_DEFAULT_METALLIC, settings.need("ColorConfiguration[@id='metallicAccent']").attr("defaultValue"))
+        val labels = parseXml(watchfaces.resolve("apex/src/main/res/values/ultra_analog_colors.xml"))
+        assertEquals("Bunt", labels.need("string[@name='$APEX_DEFAULT_METALLIC']").textContent)
         assertEquals("#FFE1ECE9", settings.need("ColorConfiguration[@id='materialAccent']/ColorOption[@id='apex_salbei']").attr("colors").substringBefore(' '))
         assertEquals(20, settings.all("*[@id]").size)
         assertTrue(settings.all("ColorConfiguration[@id='normalAccent']").isEmpty())

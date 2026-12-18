@@ -8,6 +8,7 @@ import kotlin.math.roundToInt
 internal const val APEX_SOLID_ACCENT = "solidAccent"
 internal const val APEX_BLACK_ACCENT = "blackAccent"
 internal const val APEX_METALLIC_ACCENT = "metallicAccent"
+internal const val APEX_DEFAULT_METALLIC = "ultra_analog_metallic_15"
 internal const val APEX_BLACK_SURFACE = "[REFERENCE.apexBlackSurface]"
 private const val APEX_SOLID_SURFACE = "[REFERENCE.apexSolidSurface]"
 internal const val APEX_METALLIC_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"metallic\""
@@ -84,7 +85,12 @@ internal fun configureApexModeColors(face: Element) {
         for ((label, swatches) in choices) {
             config.add("ColorOption", "id" to label, "displayName" to label, "screenReaderText" to label, "colors" to swatches.joinToString(" "))
         }
-        if (config.one("ColorOption[@id='${config.attr("defaultValue")}']") == null) config.set("defaultValue" to choices.first().id)
+        if (id == APEX_METALLIC_ACCENT) {
+            config.need("ColorOption[@id='$APEX_DEFAULT_METALLIC']")
+            config.set("defaultValue" to APEX_DEFAULT_METALLIC)
+        } else if (config.one("ColorOption[@id='${config.attr("defaultValue")}']") == null) {
+            config.set("defaultValue" to choices.first().id)
+        }
     }
 
     val scene = face.need("Scene")
