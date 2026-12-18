@@ -2,7 +2,7 @@ package app.sugarlicious.tools.maintenance.standalone
 
 import app.sugarlicious.tools.maintenance.watchface.ACCENT_ENABLED
 import app.sugarlicious.tools.maintenance.watchface.APEX_INDIVIDUAL_COLORS
-import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_LIGHT_SURFACE
+import app.sugarlicious.tools.maintenance.watchface.APEX_LIGHT_MIDDLE_PROGRESS
 import app.sugarlicious.tools.maintenance.watchface.APEX_MIDDLE_WHITE_TEXT
 import app.sugarlicious.tools.maintenance.watchface.GRAPH_OUTLINE
 import app.sugarlicious.tools.maintenance.watchface.GRAPH_USES_PALETTE
@@ -276,7 +276,7 @@ class ApexProgressPresentationTest {
         assertTrue(normalValueFonts.isNotEmpty())
         val accentPrefix = "$ACCENT_ENABLED ? $EDITOR_ACCENT : "
         val palettePrefix = "$GRAPH_USES_PALETTE && !($APEX_INDIVIDUAL_COLORS) ? $GRAPH_OUTLINE : "
-        val silverPrefix = "$APEX_METALLIC_LIGHT_SURFACE ? #FFFAFAFA : "
+        val silverPrefix = "$APEX_LIGHT_MIDDLE_PROGRESS ? #FFFAFAFA : "
         assertTrue(curve.startsWith(silverPrefix))
         val themedCurve = curve.removePrefix(silverPrefix).removeSurrounding("(", ")")
         assertTrue(themedCurve.startsWith(palettePrefix))

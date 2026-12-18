@@ -29,6 +29,7 @@ internal const val PINK = "#FFFF3174"
 private const val WHITE = "#FFFAFAFA"
 private const val UNAVAILABLE_COLOR = "#FF9E9E9E"
 internal const val APEX_METALLIC_LIGHT_SURFACE = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FFE3E3E3"
+internal const val APEX_LIGHT_MIDDLE_PROGRESS = "$APEX_NORMAL_STYLE || ($APEX_METALLIC_LIGHT_SURFACE)"
 internal const val APEX_METALLIC_MULTICOLOR = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FFB6C620"
 internal const val APEX_MIDDLE_WHITE_TEXT = "$APEX_NORMAL_STYLE || ($APEX_METALLIC_LIGHT_SURFACE) || ($APEX_METALLIC_MULTICOLOR)"
 internal const val EDITOR_ACCENT = "[REFERENCE.apexEditorAccent]"
@@ -37,7 +38,7 @@ internal const val APEX_OUTLINE_THICKNESS = 3
 internal const val APEX_OUTLINE_ALPHA = 90
 // An arc is measured at its stroke center. Its outside edge reaches the backing diameter.
 internal const val APEX_OUTLINE_DIAMETER_INSET = APEX_OUTLINE_THICKNESS
-internal const val APEX_OUTLINE_TINT = "$ACCENT_ENABLED ? $EDITOR_ACCENT : #FFFFFFFF"
+internal const val APEX_OUTLINE_TINT = "$APEX_NORMAL_STYLE ? $GRAPH_OUTLINE : ($ACCENT_ENABLED ? $EDITOR_ACCENT : #FFFFFFFF)"
 private val accentableColor = Regex("#[0-9A-Fa-f]{8}\\b|\\[(?:CONFIGURATION\\.material(?:Accent|SubTheme)\\.[0-9]+|COMPLICATION\\.RANGED_VALUE_COLORS)\\]")
 private val neutralColor = Regex("#[0-9a-f]{2}([0-9a-f]{2})\\1\\1", RegexOption.IGNORE_CASE)
 
@@ -385,8 +386,8 @@ private fun configureApexCenterProgressContrast(scene: Element) {
             val tint = stroke.one("Transform[@target='color']") ?: stroke.add("Transform", "target" to "color")
             val prior = tint.attr("value").ifBlank { stroke.attr("color") }
             val progressInk = if (GRAPH_OUTLINE in prior) prior else "$GRAPH_USES_PALETTE && !($APEX_INDIVIDUAL_COLORS) ? $GRAPH_OUTLINE : ($prior)"
-            if (APEX_METALLIC_LIGHT_SURFACE !in progressInk) {
-                tint.set("value" to "$APEX_METALLIC_LIGHT_SURFACE ? #FFFAFAFA : ($progressInk)")
+            if (APEX_LIGHT_MIDDLE_PROGRESS !in progressInk) {
+                tint.set("value" to "$APEX_LIGHT_MIDDLE_PROGRESS ? #FFFAFAFA : ($progressInk)")
             }
         }
     }
