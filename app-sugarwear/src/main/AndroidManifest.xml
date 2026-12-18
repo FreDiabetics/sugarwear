@@ -22,6 +22,7 @@
     <permission android:name="app.sugarwear.permission.CONFIGURE_G7" android:protectionLevel="signature" />
 
     <queries>
+        <package android:name="app.sugarwear.watchfacepush.apex" />
         <package android:name="app.sugarwear" />
         <package android:name="app.aapswear.g7watch" />
         <package android:name="com.monotype.android.font.samsungone" />

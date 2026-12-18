@@ -166,7 +166,7 @@ class ApeXOrbitPresentationTest {
         }
     }
 
-    @Test fun `ApeX hour lines have four gray minute dots between every pair of hours`() {
+    @Test fun `ApeX hour lines have four minute dots between every pair of hours`() {
         val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
         val dots = face.need("Scene//Group[@name='minute-dots']")
         val positions =
@@ -184,13 +184,15 @@ class ApeXOrbitPresentationTest {
         assertEquals("[CONFIGURATION.indexStyle] == \"1\" ? 255 : 0", additional.need("Transform[@target='alpha']").attr("value"))
     }
 
-    @Test fun `ApeX uses the solid palette for minute dots with a dark gray fallback`() {
+    @Test fun `ApeX uses the active palette for minute dots with a classic AMOLED fallback`() {
         val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
         val dots = face.need("Scene//Group[@name='minute-dots']")
         val options = face.need("UserConfigurations/ListConfiguration[@id='indexColorAreas']").all("ListOption")
         assertEquals(listOf("plain", "large", "outer", "both"), options.map { it.attr("id") })
         assertEquals("#FF404040", dots.attr("tintColor"))
-        assertTrue(dots.need("Transform[@target='tintColor']").attr("value").endsWith(": #FF404040"))
+        val dotInk = dots.need("Transform[@target='tintColor']").attr("value")
+        assertTrue("[REFERENCE.apexReferenceIndex]" in dotInk)
+        assertTrue("[CONFIGURATION.amoledSage] ? #FFE1ECE9 : #FF404040" in dotInk)
         assertTrue(dots.all("PartDraw/Ellipse/Fill").all { it.attr("color") == "#FFFFFFFF" })
         val large = face.need("Scene//PartImage[@name='numeric-dial']/Transform[@target='tintColor']").attr("value")
         assertTrue("[CONFIGURATION.indexInk.2]" in large && "== \"large\"" in large && "== \"outer\"" !in large)

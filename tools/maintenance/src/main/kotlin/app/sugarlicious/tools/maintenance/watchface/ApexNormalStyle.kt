@@ -154,6 +154,7 @@ private fun configureApexEditorAccent(face: Element) {
     val progressPaint =
         face.all("Scene//Complication[@type='RANGED_VALUE' or @type='GOAL_PROGRESS']//*[self::Stroke or self::Fill][@color and not(ancestor::PartDraw[contains(@name,'-local-gradient')]) and not(SweepGradient)]")
     progressPaint.forEach { it.applyEditorAccent("color", wholePaint = true) }
+    configureApexCenterProgressContrast(scene)
     val emptyTracks = face.all("Scene//Group[contains(@name,'-available-track') or contains(@name,'-delta-scale') or contains(@name,'-age-scale')]//Stroke[@color]")
     emptyTracks.forEach { it.applyEditorAccent("color", wholePaint = true) }
     face.one("Scene//Group[@name='battery-graph']")?.all(".//Stroke[@color and not(SweepGradient)]")?.forEach {
@@ -364,6 +365,23 @@ private fun normalColor(slotId: String, type: String, prior: String, glucoseTarg
 private fun titleIs(vararg names: String): String = names.joinToString(" || ") { "$TITLE == \"$it\"" }
 
 private fun shortTextSuffix(length: Int) = "subText($TEXT, clamp(textLength($TEXT) - $length, 0, textLength($TEXT)), textLength($TEXT))"
+
+private fun configureApexCenterProgressContrast(scene: Element) {
+    val middleSlots = scene.all("ComplicationSlot[@slotId='4' or @slotId='5' or @slotId='6']/Complication[@type='RANGED_VALUE' or @type='GOAL_PROGRESS']")
+    for (complication in middleSlots) {
+        val trackDraws = complication.all(".//Group[@name='$NORMAL_ARTWORK' or @name='$APEX_CUSTOM_ARTWORK']/PartDraw[Arc/Stroke[@cap='ROUND']] | .//Group[starts-with(@name,'progress-gap-')]")
+        for (track in trackDraws) {
+            val alpha = track.one("Transform[@target='alpha']") ?: continue
+            alpha.set("value" to alpha.attr("value").replace(Regex("\\b55\\b"), "112"))
+        }
+        val paint = complication.all(".//PartDraw[not(@name='apex-inner-outline')]/Arc/Stroke[not(SweepGradient)]")
+        for (stroke in paint) {
+            val tint = stroke.one("Transform[@target='color']") ?: stroke.add("Transform", "target" to "color")
+            val prior = tint.attr("value").ifBlank { stroke.attr("color") }
+            if (GRAPH_OUTLINE !in prior) tint.set("value" to "$GRAPH_USES_PALETTE && !($APEX_INDIVIDUAL_COLORS) ? $GRAPH_OUTLINE : ($prior)")
+        }
+    }
+}
 
 private fun configureApexWeatherIcons(scene: Element) {
     val weather = "apex_weather_provider_icon"

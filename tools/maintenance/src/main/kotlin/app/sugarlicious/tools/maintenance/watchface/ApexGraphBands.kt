@@ -21,6 +21,12 @@ private const val GRAPH_PLOT_Y = 88
 private const val GRAPH_PLOT_HEIGHT = 89
 private const val GRAPH_PATTERN_OUTSET = 7
 private const val GRAPH_RASTER_PADDING = 2
+private const val GRAPH_ACCENT = "[REFERENCE.apexGraphAccent]"
+internal const val GRAPH_OUTLINE = "[REFERENCE.apexGraphOutline]"
+internal const val GRAPH_USES_PALETTE = "($APEX_REFERENCE_COLORS || [CONFIGURATION.$APEX_COLOR_STYLE] == \"custom\" && [CONFIGURATION.amoledSage])"
+private const val GRAPH_SURFACE = "[REFERENCE.apexGraphSurface]"
+private const val BLACK = "#FF000000"
+private const val WHITE = "#FFFFFFFF"
 private const val GRAPH_CORNER_RADIUS = 19.0
 
 internal fun configureApexGraphBands(face: Element, drawable: Path) {
@@ -32,6 +38,8 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
     val y = GRAPH_PLOT_Y
     val height = GRAPH_PLOT_HEIGHT
     writeApexGraphPanel(drawable, face.need("Scene//Group[@name='background-web']/PartDraw/Ellipse[last()]"))
+    val palette = apexGraphPalette(face)
+    configureGraphPaint(face.need("Scene"), palette)
     val origin = graph.parentNode as Element
     listOf("pivotX", "pivotY", "scaleX", "scaleY").forEach(origin::removeAttribute)
     val panelBounds = arrayOf("x" to x, "y" to GRAPH_PANEL_Y, "width" to width, "height" to GRAPH_PANEL_HEIGHT)
@@ -48,8 +56,7 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
     graph.need("PartImage[@name='graph-panel-mask']").set(*rasterBounds)
     oldBase.need("PartImage").set("x" to x, "y" to y, "width" to width, "height" to height)
     oldRange.need("PartImage").set("x" to x, "y" to y, "width" to width, "height" to height)
-    val plotBacking = oldBase.need("PartDraw").set("x" to x, "y" to y, "width" to width, "height" to height)
-    plotBacking.need("Rectangle").set("width" to width, "height" to height)
+    oldBase.one("PartDraw")?.remove()
     origin.all("PartImage[@name='graph-panel-backing' or @name='graph-panel-outline']").forEach(Element::remove)
     val choice =
         graph.one("Condition[Expressions/Expression[@name='apex_graph_bands']]") ?: graph.add("Condition").also {
@@ -62,29 +69,26 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
         }
     val bands = choice.need("Compare")
     bands.children().forEach { it.remove() }
-    bands.appendChild(oldBase.need("PartDraw").copy())
     val colors = listOf(RED, "#FFFFFFFF", YELLOW)
     for ((index, color) in colors.withIndex()) {
         val layer = bands.add("Group", "name" to "graph-band-$index", "x" to x, "y" to y, "width" to width, "height" to height)
         val mask = layer.add("PartDraw", "x" to 0, "y" to 0, "width" to width, "height" to height, "renderMode" to "MASK")
         mask.add("Rectangle", "x" to 0, "y" to 0, "width" to width, "height" to height).add("Fill", "color" to "#FFFFFFFF")
         val image = layer.add("PartImage", "x" to 0, "y" to -index * height, "width" to width, "height" to colors.size * height, "tintColor" to color)
-        if (color != "#FFFFFFFF") {
-            image.add("Transform", "target" to "tintColor", "value" to "$ACCENT_ENABLED ? $EDITOR_ACCENT : $color")
-        }
+        if (index != 1) image.add("Transform", "target" to "tintColor", "value" to "$GRAPH_USES_PALETTE ? $GRAPH_ACCENT : $color")
         image.add("Image", "resource" to "[COMPLICATION.MONOCHROMATIC_IMAGE]")
     }
     for (legacy in listOf(oldBase, oldRange)) {
         legacy.one("Transform[@target='tintColor']")?.remove()
         legacy.set("tintColor" to "#FFFFFFFF")
     }
-    configureApexGraphPopup(face, graph.need("Group[@name='native-graph-popup-tap']"))
+    configureApexGraphPopup(face, graph.need("Group[@name='native-graph-popup-tap']"), palette)
     val slot = origin.need("ancestor::ComplicationSlot")
     layerApexGraphBelowDialMarks(face, slot)
-    configureGraphFrame(face.need("Scene"), slot, rasterBounds)
+    configureGraphFrame(face.need("Scene"), slot, rasterBounds, palette)
 }
 
-private fun configureGraphFrame(scene: Element, slot: Element, bounds: Array<Pair<String, Int>>) {
+private fun configureGraphFrame(scene: Element, slot: Element, bounds: Array<Pair<String, Int>>, palette: List<ApexGraphColor>) {
     val inset = slot.need("Complication[@type='LONG_TEXT']/Group[@name='inset-complication']")
     val artwork = scene.need("Group[@name='inset-dial-decoration']")
     for (isOutline in listOf(false, true)) {
@@ -96,11 +100,21 @@ private fun configureGraphFrame(scene: Element, slot: Element, bounds: Array<Pai
         inset.all("Transform").forEach { group.appendChild(it.copy()) }
         val image = group.add("PartImage", "name" to name, *bounds, "tintColor" to if (isOutline) "#FFFFFFFF" else "#FF000000")
         image.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
-        if (isOutline) {
-            image.set("alpha" to APEX_OUTLINE_ALPHA)
-            image.add("Transform", "target" to "tintColor", "value" to APEX_OUTLINE_TINT)
-        }
+        if (isOutline) image.set("alpha" to APEX_OUTLINE_ALPHA)
+        image.add("Transform", "target" to "tintColor", "value" to if (isOutline) GRAPH_OUTLINE else GRAPH_SURFACE)
         image.add("Image", "resource" to if (isOutline) "apex_graph_panel_outline" else "apex_graph_panel")
+        if (!isOutline) {
+            val textures = group.add("Group", "name" to "graph-panel-textures", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+            textures.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
+            textures.add("PartImage", *bounds, "renderMode" to "MASK").add("Image", "resource" to "apex_graph_panel")
+            val choice = textures.add("Condition")
+            val expressions = choice.add("Expressions")
+            for (entry in palette.filter { it.texture != null }) {
+                expressions.add("Expression", "name" to entry.id).textContent = entry.selection
+                choice.add("Compare", "expression" to entry.id).add("PartImage", *bounds)
+                    .add("Image", "resource" to "ultra_analog_metal_comp_${entry.texture}_small")
+            }
+        }
     }
 }
 
@@ -126,7 +140,82 @@ private fun layerApexGraphBelowDialMarks(face: Element, slot: Element) {
     scene.insertBefore(slot, dial)
 }
 
-private fun configureApexGraphPopup(face: Element, tap: Element) {
+private data class ApexGraphColor(
+    val id: String,
+    val selection: String,
+    val background: String,
+    val ink: String,
+    val outline: String,
+    val texture: String? = null,
+)
+
+private fun apexGraphPalette(face: Element): List<ApexGraphColor> {
+    val samples = apexRenderedColors()
+    return listOf(APEX_SOLID_ACCENT, APEX_METALLIC_ACCENT).flatMap { id ->
+        face.all("UserConfigurations/ColorConfiguration[@id='$id']/ColorOption").flatMap { option ->
+            val name = option.attr("id")
+            val colors = option.attr("colors").split(' ')
+            val sage = name == "apex_salbei"
+            val modes = when {
+                id == APEX_METALLIC_ACCENT -> listOf("metallic" to APEX_METALLIC_STYLE)
+                sage -> listOf("black" to APEX_BLACK_STYLE, "normal" to APEX_NORMAL_STYLE)
+                "_solid_black_" in name -> listOf("black" to APEX_BLACK_STYLE)
+                else -> listOf("normal" to APEX_NORMAL_STYLE)
+            }
+            modes.map { (mode, style) ->
+                val texture = if (mode == "metallic" && !sage) name.substringAfterLast('_') else null
+                val background = when (mode) {
+                    "normal" -> colors[2]
+                    "metallic" -> samples[name]?.get(3) ?: BLACK
+                    else -> BLACK
+                }
+                val accent = if (mode == "normal") colors[1] else if (sage && mode == "black") colors[0] else colors[2]
+                val graphInk = when (colors[0]) {
+                    "#FFFAFAFA", "#FFFFFFFF" -> "#FFB0B0B0"
+                    else -> colors[0]
+                }
+                val selection = "$style && [CONFIGURATION.$id.0] == ${colors[0]} && [CONFIGURATION.$id.1] == ${colors[1]} && [CONFIGURATION.$id.3] == ${colors[3]}"
+                ApexGraphColor(
+                    "graph_${mode}_$name",
+                    selection,
+                    background,
+                    readableApexInk(graphInk, background, 4.5),
+                    readableApexInk(accent, background, 3.0),
+                    texture,
+                )
+            }
+        }
+    } + ApexGraphColor(
+        "graph_amoled_sage",
+        "[CONFIGURATION.$APEX_COLOR_STYLE] == \"custom\" && [CONFIGURATION.amoledSage]",
+        BLACK, "#FFE1ECE9", "#FFE1ECE9",
+    )
+}
+
+private fun configureGraphPaint(scene: Element, palette: List<ApexGraphColor>) {
+    scene.one("PartDraw[@name='apexGraphDots']")?.remove()
+    val paints = mapOf<String, Pair<String, (ApexGraphColor) -> String>>(
+        "apexGraphAccent" to (WHITE to ApexGraphColor::ink),
+        "apexGraphOutline" to (WHITE to ApexGraphColor::outline),
+        "apexGraphSurface" to (BLACK to ApexGraphColor::background),
+    )
+    for ((name, paint) in paints) {
+        val (fallback, select) = paint
+        scene.one("PartDraw[@name='$name']")?.remove()
+        val part = scene.add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to 1, "height" to 1, "tintColor" to fallback)
+        scene.insertBefore(part, scene.firstChild)
+        val groups = palette.groupBy(select).filterKeys { it != fallback }
+        val expression = groups.entries.toList().foldRight(fallback) { (color, matches), rest ->
+            val predicate = matches.joinToString(" || ") { "(${it.selection})" }
+            "($predicate) ? $color : ($rest)"
+        }
+        part.add("Transform", "target" to "tintColor", "value" to expression)
+        part.add("Reference", "name" to name, "source" to "tintColor", "defaultValue" to fallback)
+        part.add("Rectangle", "x" to 0, "y" to 0, "width" to 1, "height" to 1).add("Fill", "color" to "#01000000")
+    }
+}
+
+private fun configureApexGraphPopup(face: Element, tap: Element, colors: List<ApexGraphColor>) {
     val launch = tap.need(".//PartDraw[Launch]").copy()
     launch.set("x" to GRAPH_PANEL_X, "y" to GRAPH_PANEL_Y, "width" to GRAPH_PANEL_WIDTH, "height" to GRAPH_PANEL_HEIGHT)
     launch.one("Rectangle")?.set("width" to GRAPH_PANEL_WIDTH, "height" to GRAPH_PANEL_HEIGHT)
@@ -134,28 +223,21 @@ private fun configureApexGraphPopup(face: Element, tap: Element) {
     val insetScale = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='inset-complication']/Transform[@target='scaleX']").attr("value")
     val popupLayout = tap.add("Condition")
     popupLayout.add("Expressions").add("Expression", "name" to "apex_graph_popup_inset").textContent = "($insetScale) != 1"
-    val paletteIds = listOf(APEX_SOLID_ACCENT, APEX_METALLIC_ACCENT)
-    val colors =
-        paletteIds
-            .flatMap { face.all("UserConfigurations/ColorConfiguration[@id='$it']/ColorOption[@id!='individual']") }
-            .map { it.attr("colors").split(' ')[2] }
-            .filterNot { it == "#FF000000" }
-            .distinct()
     for (inset in listOf(true, false)) {
         val layout = if (inset) popupLayout.add("Compare", "expression" to "apex_graph_popup_inset") else popupLayout.add("Default")
         val palette = layout.add("Condition")
         val expressions = palette.add("Expressions")
 
-        fun target(low: String, high: String, outline: String): Element =
+        fun target(low: String, high: String, outline: String, background: String = BLACK, texture: String? = null): Element =
             launch.copy().apply {
-                val url = "app://sugarwear.watchface-graph/apex?color=FFFFFFFF&low=${low.drop(1)}&high=${high.drop(1)}&outline=${outline.drop(1)}"
+                val url = "app://sugarwear.watchface-graph/apex?color=FFFFFFFF&low=${low.drop(1)}&high=${high.drop(1)}&outline=${outline.drop(1)}&background=${background.drop(1)}" +
+                    (texture?.let { "&texture=$it" } ?: "")
                 need("Launch").set("target" to if (inset) "$url&inset=1" else url)
             }
 
-        for ((index, color) in colors.withIndex()) {
-            val name = "apex_graph_accent_$index"
-            expressions.add("Expression", "name" to name).textContent = "$ACCENT_ENABLED && $EDITOR_ACCENT == $color"
-            palette.add("Compare", "expression" to name).appendChild(target(color, color, color))
+        for (color in colors) {
+            expressions.add("Expression", "name" to color.id).textContent = color.selection
+            palette.add("Compare", "expression" to color.id).appendChild(target(color.ink, color.ink, color.outline, color.background, color.texture))
         }
         palette.add("Default").appendChild(target(RED, YELLOW, "#FFFFFFFF"))
     }

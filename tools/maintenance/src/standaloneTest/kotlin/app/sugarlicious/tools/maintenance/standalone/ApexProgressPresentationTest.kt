@@ -1,6 +1,9 @@
 package app.sugarlicious.tools.maintenance.standalone
 
 import app.sugarlicious.tools.maintenance.watchface.ACCENT_ENABLED
+import app.sugarlicious.tools.maintenance.watchface.APEX_INDIVIDUAL_COLORS
+import app.sugarlicious.tools.maintenance.watchface.GRAPH_OUTLINE
+import app.sugarlicious.tools.maintenance.watchface.GRAPH_USES_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_BUILT_IN_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_ALPHA
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_THICKNESS
@@ -163,16 +166,16 @@ class ApexProgressPresentationTest {
         assertEquals(6.0, lowerStroke, 0.02)
     }
 
-    @Test fun `the graph tints both out-of-range bands unless the mode uses individual colors`() {
+    @Test fun `the graph tints both out-of-range bands and keeps in-range dots white`() {
         val graph = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='graph-clipped-content']")
         for ((band, fallback) in listOf(0 to "#FFFF4137", 2 to "#FFFEBA18")) {
             val transform = graph.need(".//Group[@name='graph-band-$band']/PartImage/Transform[@target='tintColor']")
-            assertEquals(
-                "[REFERENCE.apexEditorAccent] != #FF000000 ? [REFERENCE.apexEditorAccent] : $fallback",
-                transform.attr("value"),
-            )
+            assertTrue("complicationColorStyle" in transform.attr("value"))
+            assertTrue(transform.attr("value").endsWith("[REFERENCE.apexGraphAccent] : $fallback"))
         }
-        assertTrue(graph.all(".//Group[@name='graph-band-1']/PartImage/Transform").isEmpty())
+        val inRange = graph.need(".//Group[@name='graph-band-1']/PartImage")
+        assertEquals("#FFFFFFFF", inRange.attr("tintColor"))
+        assertTrue(inRange.all("Transform").isEmpty())
     }
 
     @Test fun `the graph and the bottom complication have the same clearance to the sides`() {
@@ -267,10 +270,13 @@ class ApexProgressPresentationTest {
         val normalValueFonts = normal.all(valueFonts)
         assertTrue(normalValueFonts.isNotEmpty())
         val accentPrefix = "$ACCENT_ENABLED ? $EDITOR_ACCENT : "
-        assertTrue(curve.startsWith(accentPrefix))
+        val palettePrefix = "$GRAPH_USES_PALETTE && !($APEX_INDIVIDUAL_COLORS) ? $GRAPH_OUTLINE : "
+        assertTrue(curve.startsWith(palettePrefix))
+        val legacyCurve = curve.removePrefix(palettePrefix).removeSurrounding("(", ")")
+        assertTrue(legacyCurve.startsWith(accentPrefix))
         val withoutAccent = Regex("\\(${Regex.escape(accentPrefix)}(#[0-9A-F]{8})\\)")
         val normalValueFallback =
-            curve
+            legacyCurve
                 .removePrefix(accentPrefix)
                 .removeSurrounding("(", ")")
                 .replace("ApexGlucoseTarget\") ? #FF14DC6F", "ApexGlucoseTarget\") ? #FFFFFFFF")
@@ -389,25 +395,21 @@ class ApexProgressPresentationTest {
         val insetScale = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='inset-complication']/Transform[@target='scaleX']").attr("value")
         assertEquals("($insetScale) != 1", tap.need("Condition/Expressions/Expression[@name='apex_graph_popup_inset']").textContent)
         val paths = mapOf("Condition/Default/Condition" to "", "Condition/Compare[@expression='apex_graph_popup_inset']/Condition" to "&inset=1")
-        val colors =
-            listOf("solidAccent", "metallicAccent")
-                .flatMap { face.all("UserConfigurations/ColorConfiguration[@id='$it']/ColorOption[@id!='individual']") }
-                .map { it.attr("colors").split(' ')[2] }
-                .filterNot { it == "#FF000000" }
-                .toSet()
         for ((path, suffix) in paths) {
             val palette = tap.need(path)
-            assertEquals("$url&low=FFFF4137&high=FFFEBA18&outline=FFFFFFFF$suffix", palette.need("Default/PartDraw/Launch").attr("target"))
-            val targets =
-                palette.all("Compare").associate { compare ->
-                    val expression = palette.need("Expressions/Expression[@name='${compare.attr("expression")}']").textContent
-                    assertTrue(expression.startsWith("[REFERENCE.apexEditorAccent] != #FF000000 && [REFERENCE.apexEditorAccent] == "))
-                    expression.substringAfterLast(" == ") to compare.need("PartDraw/Launch").attr("target")
-                }
-            assertEquals(colors, targets.keys)
-            for ((color, target) in targets) {
-                val hex = color.drop(1)
-                assertEquals("$url&low=$hex&high=$hex&outline=$hex$suffix", target)
+            assertEquals("$url&low=FFFF4137&high=FFFEBA18&outline=FFFFFFFF&background=FF000000$suffix", palette.need("Default/PartDraw/Launch").attr("target"))
+            val targets = palette.all("Compare").associate { it.attr("expression") to it.need("PartDraw/Launch").attr("target") }
+            val themed = targets.filterKeys { !it.endsWith("_individual") }
+            assertEquals(67, themed.size)
+            for ((name, target) in themed) {
+                val expression = palette.need("Expressions/Expression[@name='$name']").textContent
+                assertTrue("complicationColorStyle" in expression, name)
+                val values = java.net.URI(target).rawQuery.split('&').associate { it.substringBefore('=') to it.substringAfter('=') }
+                assertTrue(listOf("color", "low", "high", "outline", "background").all { values[it]?.matches(Regex("FF[0-9A-F]{6}")) == true }, name)
+                assertEquals("FFFFFFFF", values["color"], name)
+                assertEquals(values["low"], values["high"], name)
+                assertEquals(name.startsWith("graph_metallic_ultra_analog_metallic_"), "texture" in values, name)
+                assertEquals(suffix.isNotEmpty(), "inset" in values, name)
             }
         }
     }

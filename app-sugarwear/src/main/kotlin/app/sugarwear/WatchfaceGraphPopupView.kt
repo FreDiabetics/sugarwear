@@ -3,6 +3,8 @@ package app.sugarwear
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -30,6 +32,8 @@ internal data class GraphPopupTarget(
     val outlineArgb: Int? = null,
     val rangeInk: WatchfaceGraphRangeInk? = null,
     val inset: Boolean = false,
+    val backgroundArgb: Int = Color.BLACK,
+    val texture: String? = null,
 ) {
     companion object {
         private val legacyApexRangeInk = WatchfaceGraphRangeInk(Color.WHITE, Color.WHITE, Color.WHITE)
@@ -58,13 +62,18 @@ internal data class GraphPopupTarget(
                 return GraphPopupTarget(profile, Color.WHITE, outlineArgb = Color.WHITE, rangeInk = normalInk)
             }
             val baseKeys = setOf("color", "inRange", "outline")
-            val keys = if (profile == WatchfaceGraphProfile.APEX) baseKeys + setOf("low", "high") else baseKeys
+            val keys = if (profile == WatchfaceGraphProfile.APEX) baseKeys + setOf("low", "high", "background") else baseKeys
             val parameters = mutableMapOf<String, Int>()
             var inset = false
+            var texture: String? = null
             for (name in uri.queryParameterNames) {
                 val value = uri.getQueryParameters(name).singleOrNull() ?: return null
                 if (profile == WatchfaceGraphProfile.APEX && name == "inset" && value == "1") {
                     inset = true
+                    continue
+                }
+                if (profile == WatchfaceGraphProfile.APEX && name == "texture" && Regex("0[1-9]|1[0-5]").matches(value)) {
+                    texture = value
                     continue
                 }
                 if (name !in keys || !opaqueArgb.matches(value)) return null
@@ -77,7 +86,10 @@ internal data class GraphPopupTarget(
             val high = parameters["high"]
             if ((low == null) != (high == null)) return null
             val ink = if (low != null && high != null) WatchfaceGraphRangeInk(low, Color.WHITE, high) else legacyApexRangeInk
-            return GraphPopupTarget(profile, Color.WHITE, outlineArgb = parameters["outline"] ?: Color.LTGRAY, rangeInk = ink, inset = inset)
+            return GraphPopupTarget(
+                profile, Color.WHITE, outlineArgb = parameters["outline"] ?: Color.LTGRAY, rangeInk = ink,
+                inset = inset, backgroundArgb = parameters["background"] ?: Color.BLACK, texture = texture,
+            )
         }
     }
 }
@@ -230,9 +242,24 @@ internal class WatchfaceGraphPopupView(
         canvas.drawRoundRect(inset, inset, width - inset, height - inset, radius, radius, border)
     }
 
+    private val graphTexture: Drawable? by lazy {
+        val texture = target.texture ?: return@lazy null
+        try {
+            val watchface = context.createPackageContext("app.sugarwear.watchfacepush.apex", 0)
+            val resource = watchface.resources.getIdentifier("ultra_analog_metal_comp_${texture}_small", "drawable", watchface.packageName)
+            if (resource == 0) null else watchface.getDrawable(resource)
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        canvas.drawColor(Color.BLACK)
+        canvas.drawColor(target.backgroundArgb)
+        graphTexture?.let { texture ->
+            texture.setBounds(0, 0, width, height)
+            texture.draw(canvas)
+        }
         val graph = presentation ?: return
         WatchfaceCgmGraphRenderer.render(
             canvas,

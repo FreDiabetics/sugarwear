@@ -2,6 +2,7 @@ package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
 import java.nio.file.Files
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 internal const val APEX_SOLID_ACCENT = "solidAccent"
@@ -47,7 +48,20 @@ internal fun configureApexModeColors(face: Element) {
             val tones = row.substringAfter(',').split(' ')
             val inks = renderedColors[label]?.let { listOf(it[1], it[2], it[4], it[5]) }
                 ?: listOf("#FFFAFAFA", tones.first(), "#FFBBF6E6", "#FFBBF6E6")
-            val colors = listOf(tones.first()) + inks
+            val dial = tones.first()
+            val colors =
+                if (label.startsWith("ultra_analog_solid_color_") || label == "apex_salbei" && id == APEX_SOLID_ACCENT) {
+                    val (index, surface, icon, seconds) = inks
+                    listOf(
+                        dial,
+                        readableApexInk(index, dial, 4.5),
+                        readableApexInk(surface, "#FFFAFAFA", 4.5),
+                        icon,
+                        readableApexInk(seconds, dial, 3.0),
+                    )
+                } else {
+                    listOf(dial) + inks
+                }
             config.add("ColorOption", "id" to label, "displayName" to label, "screenReaderText" to label, "colors" to colors.joinToString(" "))
         }
         if (config.one("ColorOption[@id='${config.attr("defaultValue")}']") == null) config.set("defaultValue" to choices.first().substringBefore(','))
@@ -86,20 +100,61 @@ internal fun configureApexModeColors(face: Element) {
                     it.add("Rectangle", "x" to 0, "y" to 0, "width" to 1, "height" to 1).add("Fill", "color" to "#01000000")
                 }
         val index = roles.indexOf(reference) + 1
+        val solidInk = "[CONFIGURATION.$APEX_SOLID_ACCENT.$index]"
+        val blackSage = "$APEX_BLACK_STYLE && [CONFIGURATION.$APEX_SOLID_ACCENT.0] == $SAGE_ACCENT"
+        val solidColor = when (reference) {
+            "apexEditorAccent" -> "$blackSage ? $SAGE_ACCENT : ($APEX_NORMAL_STYLE ? [CONFIGURATION.$APEX_SOLID_ACCENT.1] : $solidInk)"
+            "apexReferenceIndex" -> "$blackSage ? #FFFAFAFA : $solidInk"
+            "apexReferenceSeconds" -> "$blackSage ? #FFBBF6E6 : $solidInk"
+            else -> solidInk
+        }
         val legacyColor = if (reference in setOf("apexEditorAccent", "apexEditorHandAccent")) "($AMOLED_SAGE ? $SAGE_ACCENT : $fallback)" else fallback
         val modeColor =
             if (reference == "apexEditorHandAccent") {
                 "$APEX_REFERENCE_COLORS ? #FFFAFAFA : $legacyColor"
             } else {
                 "$APEX_METALLIC_STYLE ? [CONFIGURATION.$APEX_METALLIC_ACCENT.$index] : " +
-                    "($APEX_SOLID_STYLE ? [CONFIGURATION.$APEX_SOLID_ACCENT.$index] : $legacyColor)"
+                    "($APEX_SOLID_STYLE ? ($solidColor) : $legacyColor)"
             }
         val tint = if (reference in setOf("apexEditorAccent", "apexReferenceIcon")) "$APEX_INDIVIDUAL_COLORS ? $fallback : ($modeColor)" else modeColor
         carrier.need("Transform[@target='tintColor']").set("value" to tint)
     }
 }
 
-private fun apexRenderedColors(): Map<String, List<String>> =
+internal fun blendApexColor(color: String, toward: String, amount: Double): String {
+    val source = color.takeLast(6).toInt(16)
+    val target = toward.takeLast(6).toInt(16)
+    val blended = listOf(16, 8, 0).fold(0) { rgb, shift ->
+        val from = source shr shift and 255
+        val to = target shr shift and 255
+        rgb or ((from + (to - from) * amount).roundToInt() shl shift)
+    }
+    return "#FF" + blended.toString(16).padStart(6, '0').uppercase()
+}
+
+private fun apexLuminance(color: String): Double {
+    val rgb = color.takeLast(6).toInt(16)
+    return listOf(16 to .2126, 8 to .7152, 0 to .0722).sumOf { (shift, weight) ->
+        val channel = (rgb shr shift and 255) / 255.0
+        weight * if (channel <= .04045) channel / 12.92 else ((channel + .055) / 1.055).pow(2.4)
+    }
+}
+
+private fun apexContrast(first: String, second: String): Double {
+    val a = apexLuminance(first)
+    val b = apexLuminance(second)
+    return (maxOf(a, b) + .05) / (minOf(a, b) + .05)
+}
+
+internal fun readableApexInk(ink: String, background: String, minimum: Double): String {
+    val black = "#FF000000"
+    val white = "#FFFFFFFF"
+    val endpoint = if (apexContrast(black, background) > apexContrast(white, background)) black else white
+    return (0..100).asSequence().map { blendApexColor(ink, endpoint, it / 100.0) }
+        .firstOrNull { apexContrast(it, background) >= minimum } ?: endpoint
+}
+
+internal fun apexRenderedColors(): Map<String, List<String>> =
     Files.readAllLines(watchfaceRepositoryRoot().resolve("tools/watchface-assets/ultra_analog_rendered_colors.csv"))
         .drop(1)
         .associate { row -> row.substringBefore(',') to row.substringAfter(',').split(',') }

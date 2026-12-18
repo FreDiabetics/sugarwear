@@ -47,7 +47,10 @@ internal fun configureApexIndexColors(face: Element) {
     }
 
     val dots = decoration.need(".//Group[@name='minute-dots']")
-    dots.setApexIndexTint("tintColor", APEX_MINUTE_DOT_TINT, "$APEX_SOLID_STYLE && $ACCENT_ENABLED ? $EDITOR_ACCENT : $APEX_MINUTE_DOT_TINT")
+    val blackAccent = "[CONFIGURATION.$APEX_SOLID_ACCENT.0] == #FFE1ECE9 ? #FFE1ECE9 : [CONFIGURATION.$APEX_SOLID_ACCENT.2]"
+    val amoledAccent = "[CONFIGURATION.amoledSage] ? #FFE1ECE9 : $APEX_MINUTE_DOT_TINT"
+    val minuteInk = "$APEX_BLACK_STYLE ? ($blackAccent) : ($APEX_REFERENCE_COLORS ? $APEX_REFERENCE_INDEX : ($amoledAccent))"
+    dots.setApexIndexTint("tintColor", APEX_MINUTE_DOT_TINT, minuteInk)
 }
 
 internal fun lighterApexIndexInk(rgb: Int): Int {

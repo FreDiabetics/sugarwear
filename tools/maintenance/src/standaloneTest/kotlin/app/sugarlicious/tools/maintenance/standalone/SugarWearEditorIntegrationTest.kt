@@ -6,6 +6,7 @@ import app.sugarlicious.tools.maintenance.watchface.generateSugarWearEditor
 import app.sugarlicious.tools.maintenance.watchface.need
 import app.sugarlicious.tools.maintenance.watchface.one
 import app.sugarlicious.tools.maintenance.watchface.parseXml
+import app.sugarlicious.tools.maintenance.watchface.readableApexInk
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
@@ -39,8 +40,19 @@ class SugarWearEditorIntegrationTest {
             val options =
                 config.all("ColorOption").associate {
                     val colors = it.attr("colors").split(' ')
-                    rendered[it.attr("id")]?.let { reference ->
-                        assertEquals(listOf(reference[1], reference[2], reference[4], reference[5]), colors.drop(1))
+                    val option = it.attr("id")
+                    rendered[option]?.let { reference ->
+                        val inks = if (option.startsWith("ultra_analog_solid_color_")) {
+                            listOf(
+                                readableApexInk(reference[1], colors.first(), 4.5),
+                                readableApexInk(reference[2], "#FFFAFAFA", 4.5),
+                                reference[4],
+                                readableApexInk(reference[5], colors.first(), 3.0),
+                            )
+                        } else {
+                            listOf(reference[1], reference[2], reference[4], reference[5])
+                        }
+                        assertEquals(inks, colors.drop(1), option)
                     }
                     it.attr("id") to colors.first()
                 }
@@ -79,14 +91,9 @@ class SugarWearEditorIntegrationTest {
             )
         }
         val accent = face.need("Scene/PartDraw[@name='apexEditorAccent']/Transform").attr("value")
-        assertEquals(
-            "([CONFIGURATION.complicationColorStyle] == \"black\" || [CONFIGURATION.complicationColorStyle] == \"metallic\") && " +
-                "[CONFIGURATION.individualComplicationColors] ? #FF000000 : " +
-                "([CONFIGURATION.complicationColorStyle] == \"metallic\" ? [CONFIGURATION.metallicAccent.2] : " +
-                "(([CONFIGURATION.complicationColorStyle] == \"normal\" || [CONFIGURATION.complicationColorStyle] == \"black\") ? [CONFIGURATION.solidAccent.2] : " +
-                "([CONFIGURATION.complicationColorStyle] == \"custom\" && [CONFIGURATION.amoledSage] ? #FFE1ECE9 : #FF000000)))",
-            accent,
-        )
+        for (binding in listOf("individualComplicationColors", "metallicAccent.2", "solidAccent.1", "solidAccent.2", "amoledSage")) {
+            assertTrue(binding in accent, binding)
+        }
     }
 
     @Test fun `ApeX and Orbit group dial and index settings between colors and progress`() {

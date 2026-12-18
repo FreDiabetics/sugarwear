@@ -81,7 +81,10 @@ class SugarWearProgressGradientTest {
         assertTrue(APEX_NORMAL_STYLE in apex.need("Scene//Group[@name='fixed-outer-indices']/Transform[@target='tintColor']").attr("value"))
         val dots = apex.need("Scene//Group[@name='minute-dots']")
         assertEquals("#FF404040", dots.attr("tintColor"))
-        assertTrue(EDITOR_ACCENT in dots.need("Transform[@target='tintColor']").attr("value"))
+        val dotInk = dots.need("Transform[@target='tintColor']").attr("value")
+        assertTrue(APEX_REFERENCE_INDEX in dotInk)
+        assertTrue("amoledSage" in dotInk)
+        assertTrue("solidAccent.2" in dotInk)
         val seconds = apex.all("Scene//Group[@name='seconds-color-1' or @name='orbit-custom-seconds-1']/Transform[@target='tintColor']")
         assertTrue(seconds.isNotEmpty() && seconds.all { "[REFERENCE.apexReferenceSeconds]" in it.attr("value") })
     }
