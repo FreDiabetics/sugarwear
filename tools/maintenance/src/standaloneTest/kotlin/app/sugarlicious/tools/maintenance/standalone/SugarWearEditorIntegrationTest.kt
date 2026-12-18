@@ -16,14 +16,14 @@ import kotlin.test.assertTrue
 class SugarWearEditorIntegrationTest {
     private val watchfaces = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces")
 
-    @Test fun `ApeX keeps three independent styles with dedicated solid and metallic colors`() {
+    @Test fun `ApeX includes sage in the solid palettes metallic dial and AMOLED settings`() {
         val source = Files.readAllLines(watchfaces.parent.resolve("tools/watchface-assets/ultra_analog_palette.csv")).drop(1)
         val originals = source.associate { it.substringBefore(',') to it.substringAfter(',').substringBefore(' ') }
         assertEquals(63, originals.size)
         val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
         val settings = face.need("UserConfigurations")
         val (metallic, solid) = originals.entries.partition { "_metallic_" in it.key }
-        val metallicColors = metallic.associate { it.toPair() }
+        val metallicColors = metallic.associate { it.toPair() } + ("apex_salbei" to "#FF729789")
         val expected =
             mapOf(
                 "solidAccent" to solid.associate { it.toPair() } + mapOf("apex_salbei" to "#FFE1ECE9", "individual" to "#FF000000"),
@@ -42,7 +42,7 @@ class SugarWearEditorIntegrationTest {
             assertEquals(choices, options)
             assertTrue(config.attr("defaultValue") in options)
         }
-        assertEquals(15, metallic.size)
+        assertEquals("FALSE", settings.need("BooleanConfiguration[@id='amoledSage']").attr("defaultValue"))
         assertTrue(settings.all("ColorConfiguration[@id='normalAccent']").isEmpty())
         for (id in listOf("materialAccent", "materialSubTheme", "indexInk")) {
             val options = settings.all("ColorConfiguration[@id='$id']/ColorOption").map { it.attr("id") }
@@ -61,7 +61,8 @@ class SugarWearEditorIntegrationTest {
         assertEquals("0", background.need("Variant[@mode='AMBIENT']").attr("value"))
         assertTrue(background.all(".//PartDraw[@blendMode]").isEmpty())
         val gradients = background.all(".//SweepGradient")
-        assertEquals(15, gradients.size)
+        assertEquals(metallicColors.size, gradients.size)
+        background.need(".//PartDraw[@name='apex_dial_apex_salbei']/Ellipse/Fill/SweepGradient")
         for (gradient in gradients) {
             assertEquals("360", gradient.attr("endAngle"))
             assertTrue(
@@ -75,7 +76,8 @@ class SugarWearEditorIntegrationTest {
             "([CONFIGURATION.complicationColorStyle] == \"black\" || [CONFIGURATION.complicationColorStyle] == \"metallic\") && " +
                 "[CONFIGURATION.individualComplicationColors] ? #FF000000 : " +
                 "([CONFIGURATION.complicationColorStyle] == \"metallic\" ? [CONFIGURATION.metallicAccent.0] : " +
-                "(([CONFIGURATION.complicationColorStyle] == \"normal\" || [CONFIGURATION.complicationColorStyle] == \"black\") ? [CONFIGURATION.solidAccent.0] : #FF000000))",
+                "(([CONFIGURATION.complicationColorStyle] == \"normal\" || [CONFIGURATION.complicationColorStyle] == \"black\") ? [CONFIGURATION.solidAccent.0] : " +
+                "([CONFIGURATION.complicationColorStyle] == \"custom\" && [CONFIGURATION.amoledSage] ? #FFE1ECE9 : #FF000000)))",
             accent,
         )
     }
@@ -91,6 +93,7 @@ class SugarWearEditorIntegrationTest {
                 "solidAccent",
                 "metallicAccent",
                 "individualComplicationColors",
+                "amoledSage",
                 "materialAccent",
                 "materialSubTheme",
                 "indexInk",

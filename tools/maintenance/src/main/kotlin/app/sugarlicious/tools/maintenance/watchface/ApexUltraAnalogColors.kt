@@ -8,6 +8,8 @@ internal const val APEX_SOLID_ACCENT = "solidAccent"
 internal const val APEX_METALLIC_ACCENT = "metallicAccent"
 internal const val APEX_METALLIC_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"metallic\""
 private const val METALLIC_PREFIX = "ultra_analog_metallic_"
+private const val SAGE_ACCENT = "#FFE1ECE9"
+private const val AMOLED_SAGE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"custom\" && [CONFIGURATION.amoledSage]"
 private const val METALLIC_COLOR = "[CONFIGURATION.$APEX_METALLIC_ACCENT.0]"
 private const val METALLIC_BACKGROUND = "[CONFIGURATION.$APEX_METALLIC_ACCENT.1]"
 private val metallicPositions = listOf(0.0, .08333, .125, .20833, .25, .29167, .375, .41667, .5, .58333, .625, .70833, .75, .79167, .875, .91667, 1.0)
@@ -20,8 +22,8 @@ internal fun configureApexModeColors(face: Element) {
     val paletteAnchor = settings.need("ColorConfiguration[@id='materialAccent']")
     val palettes =
         mapOf(
-            APEX_SOLID_ACCENT to solid + "apex_salbei,#FFE1ECE9 #FFCCE4DF #FFBBF6E6",
-            APEX_METALLIC_ACCENT to metallic,
+            APEX_SOLID_ACCENT to solid + "apex_salbei,$SAGE_ACCENT #FFCCE4DF #FFBBF6E6",
+            APEX_METALLIC_ACCENT to metallic + "apex_salbei,#FF729789 #FF9FC7B5 #FF527568",
         )
     for ((id, choices) in palettes) {
         val config =
@@ -82,7 +84,7 @@ internal fun configureApexModeColors(face: Element) {
                 }
         val solid = "[CONFIGURATION.$APEX_SOLID_ACCENT.0]"
         val solidColor = if (reference == "apexEditorHandAccent") "($solid == #FF000000 ? [CONFIGURATION.$APEX_SOLID_ACCENT.1] : $solid)" else solid
-        val modeColor = "$APEX_METALLIC_STYLE ? $METALLIC_COLOR : ($APEX_SOLID_STYLE ? $solidColor : $fallback)"
+        val modeColor = "$APEX_METALLIC_STYLE ? $METALLIC_COLOR : ($APEX_SOLID_STYLE ? $solidColor : ($AMOLED_SAGE ? $SAGE_ACCENT : $fallback))"
         val individualColors = "($APEX_BLACK_STYLE || $APEX_METALLIC_STYLE) && [CONFIGURATION.individualComplicationColors]"
         val tint = if (reference == "apexEditorAccent") "$individualColors ? $fallback : ($modeColor)" else modeColor
         carrier.need("Transform[@target='tintColor']").set("value" to tint)
