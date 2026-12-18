@@ -184,13 +184,13 @@ class ApeXOrbitPresentationTest {
         assertEquals("[CONFIGURATION.indexStyle] == \"1\" ? 255 : 0", additional.need("Transform[@target='alpha']").attr("value"))
     }
 
-    @Test fun `ApeX outer indices follow the selected color while minute dots stay dark gray`() {
+    @Test fun `ApeX uses the solid palette for minute dots with a dark gray fallback`() {
         val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
         val dots = face.need("Scene//Group[@name='minute-dots']")
         val options = face.need("UserConfigurations/ListConfiguration[@id='indexColorAreas']").all("ListOption")
         assertEquals(listOf("plain", "large", "outer", "both"), options.map { it.attr("id") })
         assertEquals("#FF404040", dots.attr("tintColor"))
-        assertNull(dots.one("Transform[@target='tintColor']"))
+        assertTrue(dots.need("Transform[@target='tintColor']").attr("value").endsWith(": #FF404040"))
         assertTrue(dots.all("PartDraw/Ellipse/Fill").all { it.attr("color") == "#FFFFFFFF" })
         val large = face.need("Scene//PartImage[@name='numeric-dial']/Transform[@target='tintColor']").attr("value")
         assertTrue("[CONFIGURATION.indexInk.2]" in large && "== \"large\"" in large && "== \"outer\"" !in large)

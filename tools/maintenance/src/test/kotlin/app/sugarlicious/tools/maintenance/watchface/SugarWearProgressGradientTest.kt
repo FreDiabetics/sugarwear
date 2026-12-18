@@ -12,12 +12,10 @@ class SugarWearProgressGradientTest {
     private val customOnly = "not(ancestor::Compare[@expression='$APEX_PALETTE_EXPRESSION'])"
 
     @Test
-    fun apexEinfarbigBuntKeepsIndividualColors() {
+    fun apexIndividualColorsOverrideReferenceAccentsInBlackAndMetallic() {
         val apex = parseXml(root.resolve("watchfaces/apex/src/main/res/raw/watchface.xml"))
-        val palette = apex.need("UserConfigurations/ColorConfiguration[@id='$APEX_SOLID_ACCENT']")
-        val colors = palette.need("ColorOption[@id='individual']").attr("colors").split(' ')
-        assertEquals("#FF000000", colors.first())
-        assertEquals(3, colors.distinct().size)
+        val accent = apex.need("Scene/PartDraw[@name='apexEditorAccent']/Transform").attr("value")
+        assertTrue(accent.startsWith("$APEX_INDIVIDUAL_COLORS ? #FF000000"))
         val enabled = ACCENT_ENABLED
         for (name in listOf("apex-normal-palette", APEX_CUSTOM_ARTWORK)) {
             val artwork = apex.all("Scene//Group[@name='$name']")
@@ -78,15 +76,14 @@ class SugarWearProgressGradientTest {
         val normal = apex.need("Scene//Compare[@expression='$APEX_PALETTE_EXPRESSION']//Group[@name='outer-upper_right-gap']")
         val sweep = normal.need("PartDraw[@name='filled-progress-local-gradient']/Arc/Stroke/SweepGradient")
         assertTrue(shade(sweep.attr("colors").substringBefore(' ')) > shade(sweep.attr("colors").substringAfterLast(' ')))
-        val background = apex.need("Scene//PartDraw[@name='apex-pattern-accent-fill']")
-        assertEquals(EDITOR_ACCENT, background.need("Ellipse/Fill").attr("color"))
-        assertTrue(background.need("Transform[@target='alpha']").attr("value").contains("? 77 : 0"))
+        val background = apex.need("Scene//Compare[@expression='apex_solid_dial_active']")
+        assertEquals("[CONFIGURATION.solidAccent.0]", background.need("PartDraw/Ellipse/Fill").attr("color"))
         assertTrue(APEX_NORMAL_STYLE in apex.need("Scene//Group[@name='fixed-outer-indices']/Transform[@target='tintColor']").attr("value"))
         val dots = apex.need("Scene//Group[@name='minute-dots']")
         assertEquals("#FF404040", dots.attr("tintColor"))
-        assertTrue(dots.all("Transform[@target='tintColor']").isEmpty())
+        assertTrue(EDITOR_ACCENT in dots.need("Transform[@target='tintColor']").attr("value"))
         val seconds = apex.all("Scene//Group[@name='seconds-color-1' or @name='orbit-custom-seconds-1']/Transform[@target='tintColor']")
-        assertTrue(seconds.isNotEmpty() && seconds.all { it.attr("value").startsWith("$ACCENT_ENABLED ? $EDITOR_ACCENT") })
+        assertTrue(seconds.isNotEmpty() && seconds.all { "[REFERENCE.apexReferenceSeconds]" in it.attr("value") })
     }
 
     @Test

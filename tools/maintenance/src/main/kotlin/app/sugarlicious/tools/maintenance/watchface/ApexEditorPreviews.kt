@@ -48,8 +48,9 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
     val graphBacking = tintedPreviewImage(image("apex_graph_panel"), Color.BLACK)
     val graphOutline = image("apex_graph_panel_outline")
     val metallicChoice = configs.need("ColorConfiguration[@id='$APEX_METALLIC_ACCENT']").attr("defaultValue")
-    val metallicGradient = face.need("Scene//PartDraw[@name='apex_dial_$metallicChoice']/Ellipse/Fill/SweepGradient")
-    val metallicPreview = renderMetallicPreview(metallicGradient)
+    val metallicTexture = face.one("Scene//PartImage[@name='apex_dial_$metallicChoice']/Image")
+    val metallicPreview = metallicTexture?.let { image(it.attr("resource")) }
+        ?: renderMetallicPreview(face.need("Scene//PartDraw[@name='apex_dial_$metallicChoice']/Ellipse/Fill/SweepGradient"))
     val solidAccent = defaultPreviewInk(configs, APEX_SOLID_ACCENT)
     val metallicAccent = defaultPreviewInk(configs, APEX_METALLIC_ACCENT)
     for (config in configs.all("ListConfiguration")) {

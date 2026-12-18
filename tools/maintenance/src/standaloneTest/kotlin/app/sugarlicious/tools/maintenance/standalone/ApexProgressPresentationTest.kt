@@ -392,7 +392,8 @@ class ApexProgressPresentationTest {
         val colors =
             listOf("solidAccent", "metallicAccent")
                 .flatMap { face.all("UserConfigurations/ColorConfiguration[@id='$it']/ColorOption[@id!='individual']") }
-                .map { it.attr("colors").substringBefore(' ') }
+                .map { it.attr("colors").split(' ')[2] }
+                .filterNot { it == "#FF000000" }
                 .toSet()
         for ((path, suffix) in paths) {
             val palette = tap.need(path)

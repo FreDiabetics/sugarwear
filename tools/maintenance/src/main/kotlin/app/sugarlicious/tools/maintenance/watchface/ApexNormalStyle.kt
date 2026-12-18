@@ -148,6 +148,9 @@ private fun configureApexEditorAccent(face: Element) {
     scene.all(".//Expression[@name='$APEX_PALETTE_EXPRESSION']").forEach { it.textContent = APEX_BUILT_IN_PALETTE }
     val accentNodes = face.all("Scene//PartText//Font[@color] | Scene//PartImage[@tintColor and not(ancestor::ComplicationSlot[@slotId='7'])]")
     accentNodes.forEach { it.applyEditorAccent(if (it.tagName == "Font") "color" else "tintColor") }
+    val referenceIcons =
+        scene.all("ComplicationSlot[@slotId='4' or @slotId='5' or @slotId='6']//PartImage[@tintColor] | .//PartImage[@tintColor='$EDITOR_ACCENT']")
+    referenceIcons.forEach(Element::applyReferenceIconTint)
     val progressPaint =
         face.all("Scene//Complication[@type='RANGED_VALUE' or @type='GOAL_PROGRESS']//*[self::Stroke or self::Fill][@color and not(ancestor::PartDraw[contains(@name,'-local-gradient')]) and not(SweepGradient)]")
     progressPaint.forEach { it.applyEditorAccent("color", wholePaint = true) }
@@ -160,23 +163,12 @@ private fun configureApexEditorAccent(face: Element) {
         val color =
             when (variant.attr("name").substringAfterLast('-')) {
                 "0" -> "#FFFFFFFF"
-                "1" -> "$ACCENT_ENABLED ? $EDITOR_ACCENT : $RED"
-                else -> "#FFFF4040"
+                "1" -> "$APEX_REFERENCE_COLORS ? $APEX_REFERENCE_SECONDS : ($ACCENT_ENABLED ? $EDITOR_ACCENT : $RED)"
+                else -> "$APEX_REFERENCE_COLORS ? $APEX_REFERENCE_SECONDS : #FFFF4040"
             }
         variant.one("Transform[@target='tintColor']")?.set("value" to color)
     }
-    val pattern = face.need("Scene//Group[@name='background-web']")
-    val dial = pattern.parentNode as Element
-    val fill = dial.one("PartDraw[@name='apex-pattern-accent-fill']")
-    if (fill == null) {
-        val background = dial.add("PartDraw", "name" to "apex-pattern-accent-fill", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
-        dial.insertBefore(background, pattern)
-        background.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
-        background.add("Transform", "target" to "alpha", "value" to "($APEX_NORMAL_STYLE && $ACCENT_ENABLED && [CONFIGURATION.backgroundPattern] != \"0\") ? 77 : 0")
-        val area = pattern.need("PartDraw/Ellipse[last()]")
-        val circle = background.add("Ellipse", *area.attrs().map { it.key to it.value }.toTypedArray())
-        circle.add("Fill", "color" to EDITOR_ACCENT)
-    }
+    face.one("Scene//PartDraw[@name='apex-pattern-accent-fill']")?.remove()
     configureApexMetallicDial(face)
     alignApexMiddleOutlines(face)
     val accentIcon = "apex_use_accent_for_icon"
@@ -186,10 +178,18 @@ private fun configureApexEditorAccent(face: Element) {
         val selection = parent.add("Condition")
         parent.insertBefore(selection, icon)
         selection.add("Expressions").add("Expression", "name" to accentIcon).textContent = ACCENT_ENABLED
-        val tinted = icon.copy().set("tintColor" to EDITOR_ACCENT)
+        val tinted = icon.copy().set("tintColor" to EDITOR_ACCENT).apply { applyReferenceIconTint() }
         selection.add("Compare", "expression" to accentIcon).appendChild(tinted)
         selection.add("Default").appendChild(icon)
     }
+}
+
+private fun Element.applyReferenceIconTint() {
+    val tint = one("Transform[@target='tintColor']")
+    val existing = tint?.attr("value") ?: attr("tintColor")
+    if (APEX_REFERENCE_ICON in existing) return
+    val referenceTint = "$APEX_REFERENCE_COLORS && $APEX_REFERENCE_ICON != #FF000000 ? $APEX_REFERENCE_ICON : ($existing)"
+    (tint ?: add("Transform", "target" to "tintColor").also { insertBefore(it, firstChild) }).set("value" to referenceTint)
 }
 
 private fun alignApexMiddleOutlines(face: Element) {
@@ -215,7 +215,7 @@ private fun alignApexMiddleOutlines(face: Element) {
 private fun Element.applyEditorAccent(attribute: String, wholePaint: Boolean = false) {
     val transform = one("Transform[@target='$attribute']")
     val prior = transform?.attr("value") ?: attr(attribute)
-    if (ACCENT_ENABLED in prior) return
+    if (ACCENT_ENABLED in prior || APEX_REFERENCE_ICON in prior) return
     val value =
         if (wholePaint) {
             if (accentableColor.findAll(prior).none { !neutralColor.matches(it.value) }) return

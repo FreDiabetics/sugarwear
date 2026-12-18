@@ -37,8 +37,8 @@ internal fun configureApexIndexColors(face: Element) {
             scene.all("Group[@name='inset-dial-background']//PartImage[@name='numeric-dial-background']")
     val largeInk = accentIndexInk(LARGE_COLOR)
     val outerInk = accentIndexInk(OUTER_COLOR)
-    val normalAccent = "($APEX_SOLID_STYLE || $APEX_METALLIC_STYLE) && $ACCENT_ENABLED"
-    for (part in large) part.setApexIndexTint("tintColor", "#FFFFFFFF", "$CUSTOM_LARGE ? $largeInk : #FFFFFFFF")
+    val normalAccent = "$APEX_REFERENCE_COLORS && $ACCENT_ENABLED"
+    for (part in large) part.setApexIndexTint("tintColor", "#FFFFFFFF", "$APEX_REFERENCE_COLORS && !($APEX_INDIVIDUAL_COLORS) ? $APEX_REFERENCE_INDEX : ($CUSTOM_LARGE ? $largeInk : #FFFFFFFF)")
 
     val outer = scene.need("Group[@name='fixed-outer-indices']")
     outer.setApexIndexTint("tintColor", "#FF8A8D94", "$normalAccent ? $EDITOR_ACCENT : ($CUSTOM_OUTER ? $outerInk : #FF8A8D94)")
@@ -47,8 +47,7 @@ internal fun configureApexIndexColors(face: Element) {
     }
 
     val dots = decoration.need(".//Group[@name='minute-dots']")
-    dots.set("tintColor" to APEX_MINUTE_DOT_TINT)
-    dots.one("Transform[@target='tintColor']")?.remove()
+    dots.setApexIndexTint("tintColor", APEX_MINUTE_DOT_TINT, "$APEX_SOLID_STYLE && $ACCENT_ENABLED ? $EDITOR_ACCENT : $APEX_MINUTE_DOT_TINT")
 }
 
 internal fun lighterApexIndexInk(rgb: Int): Int {

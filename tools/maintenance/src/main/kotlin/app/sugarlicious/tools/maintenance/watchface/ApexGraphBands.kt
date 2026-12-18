@@ -138,7 +138,8 @@ private fun configureApexGraphPopup(face: Element, tap: Element) {
     val colors =
         paletteIds
             .flatMap { face.all("UserConfigurations/ColorConfiguration[@id='$it']/ColorOption[@id!='individual']") }
-            .map { it.attr("colors").substringBefore(' ') }
+            .map { it.attr("colors").split(' ')[2] }
+            .filterNot { it == "#FF000000" }
             .distinct()
     for (inset in listOf(true, false)) {
         val layout = if (inset) popupLayout.add("Compare", "expression" to "apex_graph_popup_inset") else popupLayout.add("Default")

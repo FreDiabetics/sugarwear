@@ -4,6 +4,7 @@ import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
 import app.sugarlicious.tools.maintenance.watchface.generateSugarWearEditor
 import app.sugarlicious.tools.maintenance.watchface.need
+import app.sugarlicious.tools.maintenance.watchface.one
 import app.sugarlicious.tools.maintenance.watchface.parseXml
 import java.net.URI
 import java.nio.file.Files
@@ -24,9 +25,13 @@ class SugarWearEditorIntegrationTest {
         val settings = face.need("UserConfigurations")
         val (metallic, solid) = originals.entries.partition { "_metallic_" in it.key }
         val metallicColors = metallic.associate { it.toPair() } + ("apex_salbei" to "#FF729789")
+        val rendered =
+            Files.readAllLines(watchfaces.parent.resolve("tools/watchface-assets/ultra_analog_rendered_colors.csv")).drop(1)
+                .associate { it.substringBefore(',') to it.substringAfter(',').split(',') }
+        assertEquals(originals.keys, rendered.keys)
         val expected =
             mapOf(
-                "solidAccent" to solid.associate { it.toPair() } + mapOf("apex_salbei" to "#FFE1ECE9", "individual" to "#FF000000"),
+                "solidAccent" to solid.associate { it.toPair() } + ("apex_salbei" to "#FFE1ECE9"),
                 "metallicAccent" to metallicColors,
             )
         for ((id, choices) in expected) {
@@ -34,10 +39,10 @@ class SugarWearEditorIntegrationTest {
             val options =
                 config.all("ColorOption").associate {
                     val colors = it.attr("colors").split(' ')
-                    if (id == "metallicAccent") {
-                        assertTrue(colors.first() != colors[1])
+                    rendered[it.attr("id")]?.let { reference ->
+                        assertEquals(listOf(reference[1], reference[2], reference[4], reference[5]), colors.drop(1))
                     }
-                    it.attr("id") to if (id == "metallicAccent") colors[1] else colors.first()
+                    it.attr("id") to colors.first()
                 }
             assertEquals(choices, options)
             assertTrue(config.attr("defaultValue") in options)
@@ -61,8 +66,10 @@ class SugarWearEditorIntegrationTest {
         assertEquals("0", background.need("Variant[@mode='AMBIENT']").attr("value"))
         assertTrue(background.all(".//PartDraw[@blendMode]").isEmpty())
         val gradients = background.all(".//SweepGradient")
-        assertEquals(metallicColors.size, gradients.size)
+        assertEquals(1, gradients.size)
         background.need(".//PartDraw[@name='apex_dial_apex_salbei']/Ellipse/Fill/SweepGradient")
+        assertEquals(15, background.all(".//PartImage/Image[starts-with(@resource,'ultra_analog_metal_bg_')]").size)
+        assertEquals(45, scene.all(".//Group[@name='apex-reference-circle-textures']//PartImage").size)
         for (gradient in gradients) {
             assertEquals("360", gradient.attr("endAngle"))
             assertTrue(
@@ -75,8 +82,8 @@ class SugarWearEditorIntegrationTest {
         assertEquals(
             "([CONFIGURATION.complicationColorStyle] == \"black\" || [CONFIGURATION.complicationColorStyle] == \"metallic\") && " +
                 "[CONFIGURATION.individualComplicationColors] ? #FF000000 : " +
-                "([CONFIGURATION.complicationColorStyle] == \"metallic\" ? [CONFIGURATION.metallicAccent.0] : " +
-                "(([CONFIGURATION.complicationColorStyle] == \"normal\" || [CONFIGURATION.complicationColorStyle] == \"black\") ? [CONFIGURATION.solidAccent.0] : " +
+                "([CONFIGURATION.complicationColorStyle] == \"metallic\" ? [CONFIGURATION.metallicAccent.2] : " +
+                "(([CONFIGURATION.complicationColorStyle] == \"normal\" || [CONFIGURATION.complicationColorStyle] == \"black\") ? [CONFIGURATION.solidAccent.2] : " +
                 "([CONFIGURATION.complicationColorStyle] == \"custom\" && [CONFIGURATION.amoledSage] ? #FFE1ECE9 : #FF000000)))",
             accent,
         )
@@ -265,7 +272,9 @@ class SugarWearEditorIntegrationTest {
                             "Scene//Group[@name='$handsGroup']//Group[not(contains(@name,'-shadow'))]/AnalogClock/*[@resource] | " +
                                 "Scene//Group[@name='$handsGroup']//Condition/Default/AnalogClock/*[@resource]",
                         )
-                    val names = indices + handResources.map { it.attr("resource") }
+                    val defaultMetallic = face.one("UserConfigurations/ColorConfiguration[@id='metallicAccent']")?.attr("defaultValue")
+                    val metallicTexture = face.one("Scene//PartImage[@name='apex_dial_$defaultMetallic']/Image")?.attr("resource")
+                    val names = indices + handResources.map { it.attr("resource") } + listOfNotNull(metallicTexture)
                     for (asset in names.distinct()) {
                         val file = "$asset.png"
                         Files.copy(watchfaces.resolve("$module/src/main/res/drawable-nodpi").resolve(file), drawable.resolve(file))

@@ -353,9 +353,13 @@ class StandaloneBuildTest {
             val first =
                 if (apex) {
                     listOf(
+                        "handStyle",
+                        "secondStyle",
                         "complicationColorStyle",
                         "solidAccent",
                         "metallicAccent",
+                        "individualComplicationColors",
+                        "amoledSage",
                         "materialAccent",
                         "materialSubTheme",
                         "indexInk",
@@ -363,8 +367,6 @@ class StandaloneBuildTest {
                         "indexStyle",
                         "outerIndexRing",
                         "backgroundPattern",
-                        "handStyle",
-                        "secondStyle",
                         "hourMinuteColor",
                     )
                 } else {
