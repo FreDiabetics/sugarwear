@@ -31,6 +31,7 @@ private const val UNAVAILABLE_COLOR = "#FF9E9E9E"
 internal const val APEX_METALLIC_LIGHT_SURFACE = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FFE3E3E3"
 internal const val APEX_LIGHT_MIDDLE_PROGRESS = "$APEX_NORMAL_STYLE || ($APEX_METALLIC_LIGHT_SURFACE)"
 internal const val APEX_METALLIC_MULTICOLOR = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FFB6C620"
+internal const val APEX_METALLIC_SAGE = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FF729789"
 internal const val APEX_MIDDLE_WHITE_TEXT = "$APEX_NORMAL_STYLE || ($APEX_METALLIC_LIGHT_SURFACE) || ($APEX_METALLIC_MULTICOLOR)"
 internal const val EDITOR_ACCENT = "[REFERENCE.apexEditorAccent]"
 internal const val ACCENT_ENABLED = "$EDITOR_ACCENT != #FF000000"
@@ -189,6 +190,7 @@ private fun configureApexEditorAccent(face: Element) {
         selection.add("Default").appendChild(icon)
     }
     configureApexMetallicMulticolor(scene)
+    configureApexSageProgressTracks(scene)
 }
 
 private fun Element.applyReferenceIconTint() {
@@ -415,17 +417,39 @@ private fun configureApexMetallicMulticolor(scene: Element) {
     val outerColors = mapOf("10" to "#FF68BFFF", "1" to "#FFFEBA18", "3" to "#FF206FF6", "11" to "#FF14DC6F")
     for ((id, color) in outerColors) {
         val slot = scene.need("ComplicationSlot[@slotId='$id']")
-        val strokes = slot.all(".//Group[starts-with(@name,'outer-')]//Stroke[@color and not(SweepGradient)]")
-        val gradients = slot.all(".//Group[starts-with(@name,'outer-')]//PartDraw[contains(@name,'-local-gradient') and @tintColor]")
+        val strokes = slot.all(".//Group[starts-with(@name,'outer-')]//Stroke[@color and not(SweepGradient) and not(ancestor::PartDraw[contains(@name,'-local-gradient')])]")
         val labels = slot.all(".//PartText//Font[@color]")
         for (paint in (strokes + labels).distinct()) paint.setMetallicMulticolorInk("color", color)
-        for (gradient in gradients.distinct()) gradient.setMetallicMulticolorInk("tintColor", color)
+        val prefix = "$APEX_METALLIC_MULTICOLOR ? $color : ("
+        for (transform in slot.all(".//PartDraw[contains(@name,'-local-gradient')]//Transform[@target='color' or @target='tintColor']")) {
+            val prior = transform.attr("value")
+            if (prior.startsWith(prefix)) {
+                val shade = prior.removePrefix(prefix).removeSuffix(")")
+                if (shade == (transform.parentNode as Element).attr(transform.attr("target"))) transform.remove()
+                else transform.set("value" to shade)
+            }
+        }
     }
     val middleIcons = mapOf("4" to "#FF4B9EFF", "5" to "#FFFFCF50", "6" to "#FFE73F35")
     for ((id, color) in middleIcons) {
-        for (icon in scene.all("ComplicationSlot[@slotId='$id']//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
+        val slot = scene.need("ComplicationSlot[@slotId='$id']")
+        for (icon in slot.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
             if (icon.hasAttribute("tintColor")) icon.setMetallicMulticolorInk("tintColor", color)
         }
+        for (stroke in slot.all(".//Group[starts-with(@name,'progress-solid-') or starts-with(@name,'progress-gradient-')]/PartDraw[not(contains(@name,'-local-gradient'))]/Arc/Stroke[not(SweepGradient)]")) {
+            stroke.setMetallicMulticolorInk("color", color)
+        }
+    }
+}
+
+private fun configureApexSageProgressTracks(scene: Element) {
+    val selector = ".//PartDraw[@name='remainder-after-progress' or @name='progress-track']/Arc/Stroke | " +
+        ".//Group[contains(@name,'-available-track') or starts-with(@name,'progress-gap-')]//Stroke[not(SweepGradient)] | " +
+        ".//ComplicationSlot[@slotId='4' or @slotId='5' or @slotId='6']//PartDraw[@alpha='55']/Arc/Stroke"
+    for (stroke in scene.all(selector)) {
+        val transform = stroke.one("Transform[@target='color']") ?: stroke.add("Transform", "target" to "color")
+        val prior = transform.attr("value").ifBlank { stroke.attr("color") }
+        if (APEX_METALLIC_SAGE !in prior) transform.set("value" to "$APEX_METALLIC_SAGE ? #FF9FC7B5 : ($prior)")
     }
 }
 

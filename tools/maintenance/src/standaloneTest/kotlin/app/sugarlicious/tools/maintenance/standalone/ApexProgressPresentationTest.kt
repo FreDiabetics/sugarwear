@@ -284,8 +284,11 @@ class ApexProgressPresentationTest {
         val accentPrefix = "$ACCENT_ENABLED ? $EDITOR_ACCENT : "
         val palettePrefix = "$GRAPH_USES_PALETTE && !($APEX_INDIVIDUAL_COLORS) ? $GRAPH_OUTLINE : "
         val silverPrefix = "$APEX_LIGHT_MIDDLE_PROGRESS ? #FFFAFAFA : "
-        assertTrue(curve.startsWith(silverPrefix))
-        val themedCurve = curve.removePrefix(silverPrefix).removeSurrounding("(", ")")
+        val multicolorPrefix = "[CONFIGURATION.complicationColorStyle] == \"metallic\" && [CONFIGURATION.metallicAccent.0] == #FFB6C620 ? #FFE73F35 : "
+        assertTrue(curve.startsWith(multicolorPrefix))
+        val solidCurve = curve.removePrefix(multicolorPrefix).removeSurrounding("(", ")")
+        assertTrue(solidCurve.startsWith(silverPrefix))
+        val themedCurve = solidCurve.removePrefix(silverPrefix).removeSurrounding("(", ")")
         assertTrue(themedCurve.startsWith(palettePrefix))
         val legacyCurve = themedCurve.removePrefix(palettePrefix).removeSurrounding("(", ")")
         assertTrue(legacyCurve.startsWith(accentPrefix))
@@ -389,6 +392,18 @@ class ApexProgressPresentationTest {
             assertEquals("[CONFIGURATION.backgroundPattern] == \"$option\" ? 55 : 0", pattern.need("Transform[@target='alpha']").attr("value"))
             assertEquals("$APEX_NORMAL_STYLE ? #FF000000 : #FFFFFFFF", pattern.need("Transform[@target='tintColor']").attr("value"))
         }
+    }
+
+    @Test fun `Metallic Sage colors empty tracks and Bunt keeps separate fill colors`() {
+        val scene = face.need("Scene")
+        val outer = scene.need("ComplicationSlot[@slotId='10']")
+        val track = outer.need(".//PartDraw[@name='remainder-after-progress']/Arc/Stroke/Transform[@target='color']").attr("value")
+        assertTrue("#FF729789 ? #FF9FC7B5" in track)
+        val fill = outer.need(".//PartDraw[@name='filled-progress']/Arc/Stroke/Transform[@target='color']").attr("value")
+        assertTrue("#FFB6C620 ? #FF68BFFF" in fill)
+        val middle = scene.need("ComplicationSlot[@slotId='6']")
+        assertTrue(middle.all(".//Group[@name='progress-solid-6']/PartDraw/Arc/Stroke/Transform[@target='color']").any { "#FFB6C620 ? #FFE73F35" in it.attr("value") })
+        assertTrue(outer.all(".//PartDraw[contains(@name,'-local-gradient')]//Transform").none { "#FFB6C620 ? #FF68BFFF" in it.attr("value") })
     }
 
     @Test fun `UV marks use their own scale and leave the stepped battery profile available`() {
