@@ -37,7 +37,7 @@ internal fun configureApexIndexColors(face: Element) {
             scene.all("Group[@name='inset-dial-background']//PartImage[@name='numeric-dial-background']")
     val largeInk = accentIndexInk(LARGE_COLOR)
     val outerInk = accentIndexInk(OUTER_COLOR)
-    val normalAccent = "($APEX_NORMAL_STYLE || $APEX_METALLIC_STYLE) && $ACCENT_ENABLED"
+    val normalAccent = "($APEX_SOLID_STYLE || $APEX_METALLIC_STYLE) && $ACCENT_ENABLED"
     for (part in large) part.setApexIndexTint("tintColor", "#FFFFFFFF", "$CUSTOM_LARGE ? $largeInk : #FFFFFFFF")
 
     val outer = scene.need("Group[@name='fixed-outer-indices']")

@@ -82,9 +82,10 @@ internal fun configureApexModeColors(face: Element) {
                 }
         val solid = "[CONFIGURATION.$APEX_SOLID_ACCENT.0]"
         val solidColor = if (reference == "apexEditorHandAccent") "($solid == #FF000000 ? [CONFIGURATION.$APEX_SOLID_ACCENT.1] : $solid)" else solid
-        carrier.need("Transform[@target='tintColor']").set(
-            "value" to "$APEX_METALLIC_STYLE ? $METALLIC_COLOR : ($APEX_NORMAL_STYLE ? $solidColor : $fallback)",
-        )
+        val modeColor = "$APEX_METALLIC_STYLE ? $METALLIC_COLOR : ($APEX_SOLID_STYLE ? $solidColor : $fallback)"
+        val individualColors = "($APEX_BLACK_STYLE || $APEX_METALLIC_STYLE) && [CONFIGURATION.individualComplicationColors]"
+        val tint = if (reference == "apexEditorAccent") "$individualColors ? $fallback : ($modeColor)" else modeColor
+        carrier.need("Transform[@target='tintColor']").set("value" to tint)
     }
 }
 

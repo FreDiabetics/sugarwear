@@ -72,8 +72,10 @@ class SugarWearEditorIntegrationTest {
         }
         val accent = face.need("Scene/PartDraw[@name='apexEditorAccent']/Transform").attr("value")
         assertEquals(
-            "[CONFIGURATION.complicationColorStyle] == \"metallic\" ? [CONFIGURATION.metallicAccent.0] : " +
-                "([CONFIGURATION.complicationColorStyle] == \"normal\" ? [CONFIGURATION.solidAccent.0] : #FF000000)",
+            "([CONFIGURATION.complicationColorStyle] == \"black\" || [CONFIGURATION.complicationColorStyle] == \"metallic\") && " +
+                "[CONFIGURATION.individualComplicationColors] ? #FF000000 : " +
+                "([CONFIGURATION.complicationColorStyle] == \"metallic\" ? [CONFIGURATION.metallicAccent.0] : " +
+                "(([CONFIGURATION.complicationColorStyle] == \"normal\" || [CONFIGURATION.complicationColorStyle] == \"black\") ? [CONFIGURATION.solidAccent.0] : #FF000000))",
             accent,
         )
     }
@@ -83,9 +85,12 @@ class SugarWearEditorIntegrationTest {
         val orbit = parseXml(watchfaces.resolve("orbit/src/main/res/raw/watchface.xml")).all("UserConfigurations/*[@id]").map { it.attr("id") }
         assertEquals(
             listOf(
+                "handStyle",
+                "secondStyle",
                 "complicationColorStyle",
                 "solidAccent",
                 "metallicAccent",
+                "individualComplicationColors",
                 "materialAccent",
                 "materialSubTheme",
                 "indexInk",
@@ -94,7 +99,7 @@ class SugarWearEditorIntegrationTest {
                 "outerIndexRing",
                 "backgroundPattern",
             ),
-            apex.takeWhile { it != "handStyle" },
+            apex.takeWhile { it != "hourMinuteColor" },
         )
         assertEquals(
             listOf("tertiary", "dialInk", "outer_progress_upper_left"),

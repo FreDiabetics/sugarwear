@@ -111,12 +111,13 @@ private fun orderDialSettings(
 ) {
     val settings = face.need("UserConfigurations")
     if (module == "apex") {
-        val hands = settings.need("*[@id='handStyle']")
+        val afterHands = settings.need("*[@id='hourMinuteColor']")
         val appearance =
             listOf(
                 APEX_COLOR_STYLE,
                 APEX_SOLID_ACCENT,
                 APEX_METALLIC_ACCENT,
+                "individualComplicationColors",
                 "materialAccent",
                 "materialSubTheme",
                 "indexInk",
@@ -125,7 +126,7 @@ private fun orderDialSettings(
                 "outerIndexRing",
                 "backgroundPattern",
             )
-        for (id in appearance) settings.insertBefore(settings.need("*[@id='$id']"), hands)
+        for (id in appearance) settings.insertBefore(settings.need("*[@id='$id']"), afterHands)
         return
     }
     val beforeProgress = settings.need("*[@id='outer_progress_upper_left']")
@@ -233,6 +234,7 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
                 "secondStyle" to EditorArea("seconds", listOf(secondSweep)),
                 "hourMinuteColor" to EditorArea("hands", listOf(handSweep, secondSweep)),
                 APEX_SOLID_ACCENT to EditorArea("solid_accent", slots + listOf(graph, secondSweep, indices)),
+                "individualComplicationColors" to EditorArea("solid_accent", slots + listOf(graph, secondSweep, indices)),
                 APEX_METALLIC_ACCENT to EditorArea("metallic_theme", listOf(background, graph, secondSweep)),
                 "materialAccent" to EditorArea("accent", slots.take(6) + listOf(graph, secondSweep, indices)),
                 "materialSubTheme" to EditorArea("detail_color", slots.drop(4) + graph),

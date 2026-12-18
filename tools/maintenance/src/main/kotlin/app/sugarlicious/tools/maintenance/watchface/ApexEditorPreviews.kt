@@ -81,7 +81,7 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
             val mode = if (setting == APEX_COLOR_STYLE) id else "custom"
             val modeAccent =
                 when (mode) {
-                    "normal" -> solidAccent
+                    "black", "normal" -> solidAccent
                     "metallic" -> metallicAccent
                     else -> null
                 }

@@ -7,6 +7,8 @@ import kotlin.math.sin
 
 internal const val APEX_COLOR_STYLE = "complicationColorStyle"
 internal const val APEX_NORMAL_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"normal\""
+internal const val APEX_BLACK_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"black\""
+internal const val APEX_SOLID_STYLE = "($APEX_NORMAL_STYLE || $APEX_BLACK_STYLE)"
 internal const val APEX_BUILT_IN_PALETTE = "!($APEX_METALLIC_STYLE)"
 internal const val APEX_PALETTE_EXPRESSION = "apex_normal_palette"
 internal const val APEX_CUSTOM_ARTWORK = "apex-user-palette"
@@ -57,6 +59,13 @@ internal fun configureApexNormalStyle(face: Element) {
     }
     if (choice.one("ListOption[@id='metallic']") == null) {
         choice.add("ListOption", "id" to "metallic", "displayName" to "apex_complication_color_metallic")
+    }
+    val black = choice.one("ListOption[@id='black']") ?: choice.add("ListOption", "id" to "black", "displayName" to "apex_complication_color_black")
+    val amoled = choice.need("ListOption[@id='custom']")
+    choice.insertBefore(black, choice.firstChild)
+    choice.appendChild(amoled)
+    if (settings.one("BooleanConfiguration[@id='individualComplicationColors']") == null) {
+        settings.add("BooleanConfiguration", "id" to "individualComplicationColors", "displayName" to "apex_individual_accent", "defaultValue" to "FALSE")
     }
     settings.insertBefore(choice, settings.one("ColorConfiguration"))
     if (scene.one(".//Expression[@name='$APEX_PALETTE_EXPRESSION']") == null) {
