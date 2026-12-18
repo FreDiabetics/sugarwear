@@ -35,6 +35,7 @@ internal fun generateSugarWearEditor(root: Path) {
             configureApexNormalStyle(face)
             configureApexIndexColors(face)
             configureApexGraphBands(face, source.parent.parent.resolve("drawable-nodpi"))
+            shareApexTherapyPredicates(face)
         }
         if (module == "vigil") writeXml(face, source)
         if (module == "apex" || module == "orbit") {
@@ -78,6 +79,27 @@ internal fun generateSugarWearEditor(root: Path) {
         configureSlotOutlines(face, module, resources)
         face.all(".//SecondHand/Sweep").forEach { it.set("frequency" to "SYNC_TO_DEVICE") }
         writeXml(face, resources.resolve("raw/watchface.xml"))
+    }
+}
+
+private fun shareApexTherapyPredicates(face: Element) {
+    for (slot in face.all("Scene/ComplicationSlot")) {
+        for (complication in slot.all("Complication")) {
+            val predicates = complication.all(".//Expression[@name='therapyValue']")
+                .filterNot { it.textContent.startsWith("[REFERENCE.") }
+                .groupBy { it.textContent }
+            for ((index, entry) in predicates.entries.withIndex()) {
+                val (predicate, consumers) = entry
+                if (consumers.size < 2) continue
+                val name = "apexTherapy_${slot.attr("slotId")}_${complication.attr("type")}_$index"
+                val carrier = complication.add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to 1, "height" to 1, "alpha" to 0)
+                complication.insertBefore(carrier, complication.firstChild)
+                carrier.add("Transform", "target" to "alpha", "value" to "($predicate) ? 255 : 0")
+                carrier.add("Reference", "name" to name, "source" to "alpha", "defaultValue" to 0)
+                carrier.add("Rectangle", "x" to 0, "y" to 0, "width" to 1, "height" to 1).add("Fill", "color" to "#00000000")
+                for (consumer in consumers) consumer.textContent = "[REFERENCE.$name] == 255"
+            }
+        }
     }
 }
 

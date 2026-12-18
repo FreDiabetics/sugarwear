@@ -173,11 +173,16 @@ class ApexProgressPresentationTest {
 
     @Test fun `the graph tints both out-of-range bands and keeps in-range dots white`() {
         val graph = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='graph-clipped-content']")
+        val colors = face.need("Scene/PartDraw[@name='apexGraphRangeInk']/Transform[@target='tintColor']").attr("value")
+        assertTrue("complicationColorStyle" in colors)
+        assertTrue(Regex("#FF[0-9A-F]{6}").findAll(colors).map { it.value }.toSet().size > 15)
         for ((band, fallback) in listOf(0 to "#FFFF4137", 2 to "#FFFEBA18")) {
-            val colors = graph.need(".//Group[@name='graph-band-$band']/Condition")
-            assertEquals(fallback, colors.need("Default/PartImage").attr("tintColor"))
-            assertTrue(colors.all("Expressions/Expression").all { "complicationColorStyle" in it.textContent })
-            assertTrue(colors.all("Compare/PartImage").map { it.attr("tintColor") }.toSet().size > 15)
+            val image = graph.need(".//Group[@name='graph-band-$band']/PartImage")
+            assertEquals(fallback, image.attr("tintColor"))
+            assertEquals(
+                "[REFERENCE.apexGraphRangeInk] == #00000000 ? $fallback : [REFERENCE.apexGraphRangeInk]",
+                image.need("Transform[@target='tintColor']").attr("value"),
+            )
         }
         val inRange = graph.need(".//Group[@name='graph-band-1']/PartImage")
         assertEquals("#FFFFFFFF", inRange.attr("tintColor"))
@@ -397,9 +402,25 @@ class ApexProgressPresentationTest {
         val graph = face.need("Scene/ComplicationSlot[@slotId='7']//Compare[@expression='apex_graph_bands']")
         val offsets = listOf("0", "-89", "-178")
         for ((band, offset) in offsets.withIndex()) {
-            val images = graph.need("Group[@name='graph-band-$band']").all(".//PartImage")
-            assertTrue(images.isNotEmpty())
-            assertTrue(images.all { it.attr("y") == offset && it.attr("height") == "267" })
+            val image = graph.need("Group[@name='graph-band-$band']").all(".//PartImage").single()
+            assertEquals(offset, image.attr("y"))
+            assertEquals("267", image.attr("height"))
+        }
+    }
+
+    @Test fun `editor shares repeated therapy validation within each complication`() {
+        val complications = face.all("Scene/ComplicationSlot/Complication[.//Expression[@name='therapyValue']]")
+        assertTrue(complications.isNotEmpty())
+        for (complication in complications) {
+            val predicates = complication.all(".//Expression[@name='therapyValue']").map { it.textContent }
+            assertTrue(predicates.all { it.startsWith("[REFERENCE.apexTherapy_") })
+            for (predicate in predicates.distinct()) {
+                val name = predicate.substringAfter("[REFERENCE.").substringBefore(']')
+                val carrier = complication.need("PartDraw[Reference/@name='$name']")
+                assertEquals("alpha", carrier.need("Reference").attr("source"))
+                val validation = carrier.need("Transform[@target='alpha']").attr("value")
+                assertTrue("[COMPLICATION." in validation && validation.endsWith("? 255 : 0"))
+            }
         }
     }
 

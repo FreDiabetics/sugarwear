@@ -24,6 +24,7 @@ private const val GRAPH_RASTER_PADDING = 2
 internal const val GRAPH_OUTLINE = "[REFERENCE.apexGraphOutline]"
 internal const val GRAPH_USES_PALETTE = "($APEX_REFERENCE_COLORS || ($APEX_AMOLED_SAGE))"
 private const val GRAPH_SURFACE = "[REFERENCE.apexGraphSurface]"
+private const val GRAPH_OUT_OF_RANGE = "[REFERENCE.apexGraphRangeInk]"
 private const val BLACK = "#FF000000"
 private const val WHITE = "#FFFFFFFF"
 private const val GRAPH_CORNER_RADIUS = 19.0
@@ -73,23 +74,11 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
         val layer = bands.add("Group", "name" to "graph-band-$index", "x" to x, "y" to y, "width" to width, "height" to height)
         val mask = layer.add("PartDraw", "x" to 0, "y" to 0, "width" to width, "height" to height, "renderMode" to "MASK")
         mask.add("Rectangle", "x" to 0, "y" to 0, "width" to width, "height" to height).add("Fill", "color" to "#FFFFFFFF")
-        fun addBandImage(parent: Element, ink: String) {
-            parent.add("PartImage", "x" to 0, "y" to -index * height, "width" to width, "height" to colors.size * height, "tintColor" to ink)
-                .add("Image", "resource" to "[COMPLICATION.MONOCHROMATIC_IMAGE]")
+        val image = layer.add("PartImage", "x" to 0, "y" to -index * height, "width" to width, "height" to colors.size * height, "tintColor" to color)
+        if (index != 1) {
+            image.add("Transform", "target" to "tintColor", "value" to "$GRAPH_OUT_OF_RANGE == #00000000 ? $color : $GRAPH_OUT_OF_RANGE")
         }
-        if (index == 1) {
-            addBandImage(layer, WHITE)
-        } else {
-            val inkChoice = layer.add("Condition")
-            val expressions = inkChoice.add("Expressions")
-            for ((variant, inks) in palette.groupBy(ApexGraphColor::ink).entries.withIndex()) {
-                val (ink, matches) = inks
-                val name = "apex_graph_band_${index}_ink_$variant"
-                expressions.add("Expression", "name" to name).textContent = matches.joinToString(" || ") { "(${it.selection})" }
-                addBandImage(inkChoice.add("Compare", "expression" to name), ink)
-            }
-            addBandImage(inkChoice.add("Default"), color)
-        }
+        image.add("Image", "resource" to "[COMPLICATION.MONOCHROMATIC_IMAGE]")
     }
     for (legacy in listOf(oldBase, oldRange)) {
         legacy.one("Transform[@target='tintColor']")?.remove()
@@ -210,6 +199,7 @@ private fun configureGraphPaint(scene: Element, palette: List<ApexGraphColor>) {
     val paints = mapOf<String, Pair<String, (ApexGraphColor) -> String>>(
         "apexGraphOutline" to (WHITE to ApexGraphColor::outline),
         "apexGraphSurface" to (BLACK to ApexGraphColor::background),
+        "apexGraphRangeInk" to ("#00000000" to ApexGraphColor::ink),
     )
     for ((name, paint) in paints) {
         val (fallback, select) = paint
