@@ -10,7 +10,7 @@ internal const val APEX_METALLIC_ACCENT = "metallicAccent"
 internal const val APEX_METALLIC_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"metallic\""
 private const val METALLIC_PREFIX = "ultra_analog_metallic_"
 private const val SAGE_ACCENT = "#FFE1ECE9"
-private const val AMOLED_SAGE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"custom\" && [CONFIGURATION.amoledSage]"
+internal const val APEX_AMOLED_SAGE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"custom\" && [CONFIGURATION.amoledSage] == \"TRUE\""
 private const val METALLIC_SWATCH = "[CONFIGURATION.$APEX_METALLIC_ACCENT.0]"
 internal const val APEX_REFERENCE_COLORS = "($APEX_SOLID_STYLE || $APEX_METALLIC_STYLE)"
 internal const val APEX_INDIVIDUAL_COLORS = "($APEX_BLACK_STYLE || $APEX_METALLIC_STYLE) && [CONFIGURATION.individualComplicationColors]"
@@ -109,7 +109,7 @@ internal fun configureApexModeColors(face: Element) {
             "apexReferenceSeconds" -> "$blackSage ? #FFBBF6E6 : $solidInk"
             else -> solidInk
         }
-        val legacyColor = if (reference in setOf("apexEditorAccent", "apexEditorHandAccent")) "($AMOLED_SAGE ? $SAGE_ACCENT : $fallback)" else fallback
+        val legacyColor = if (reference in setOf("apexEditorAccent", "apexEditorHandAccent")) "($APEX_AMOLED_SAGE ? $SAGE_ACCENT : $fallback)" else fallback
         val modeColor =
             if (reference == "apexEditorHandAccent") {
                 "$APEX_REFERENCE_COLORS ? #FFFAFAFA : $legacyColor"

@@ -22,7 +22,7 @@ private const val GRAPH_PLOT_HEIGHT = 89
 private const val GRAPH_PATTERN_OUTSET = 7
 private const val GRAPH_RASTER_PADDING = 2
 internal const val GRAPH_OUTLINE = "[REFERENCE.apexGraphOutline]"
-internal const val GRAPH_USES_PALETTE = "($APEX_REFERENCE_COLORS || [CONFIGURATION.$APEX_COLOR_STYLE] == \"custom\" && [CONFIGURATION.amoledSage])"
+internal const val GRAPH_USES_PALETTE = "($APEX_REFERENCE_COLORS || ($APEX_AMOLED_SAGE))"
 private const val GRAPH_SURFACE = "[REFERENCE.apexGraphSurface]"
 private const val BLACK = "#FF000000"
 private const val WHITE = "#FFFFFFFF"
@@ -201,7 +201,7 @@ private fun apexGraphPalette(face: Element): List<ApexGraphColor> {
         }
     } + ApexGraphColor(
         "graph_amoled_sage",
-        "[CONFIGURATION.$APEX_COLOR_STYLE] == \"custom\" && [CONFIGURATION.amoledSage]",
+        APEX_AMOLED_SAGE,
         BLACK, "#FFE1ECE9", "#FFE1ECE9",
     )
 }

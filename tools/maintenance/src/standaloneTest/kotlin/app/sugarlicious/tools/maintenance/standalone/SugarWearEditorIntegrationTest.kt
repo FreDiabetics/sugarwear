@@ -91,7 +91,7 @@ class SugarWearEditorIntegrationTest {
             )
         }
         val accent = face.need("Scene/PartDraw[@name='apexEditorAccent']/Transform").attr("value")
-        for (binding in listOf("individualComplicationColors", "metallicAccent.2", "solidAccent.1", "solidAccent.2", "amoledSage")) {
+        for (binding in listOf("individualComplicationColors", "metallicAccent.2", "solidAccent.1", "solidAccent.2", "[CONFIGURATION.amoledSage] == \"TRUE\"")) {
             assertTrue(binding in accent, binding)
         }
     }

@@ -192,7 +192,7 @@ class ApeXOrbitPresentationTest {
         assertEquals("#FF404040", dots.attr("tintColor"))
         val dotInk = dots.need("Transform[@target='tintColor']").attr("value")
         assertTrue("[REFERENCE.apexReferenceIndex]" in dotInk)
-        assertTrue("[CONFIGURATION.amoledSage] ? #FFE1ECE9 : #FF404040" in dotInk)
+        assertTrue("[CONFIGURATION.amoledSage] == \"TRUE\" ? #FFE1ECE9 : #FF404040" in dotInk)
         assertTrue(dots.all("PartDraw/Ellipse/Fill").all { it.attr("color") == "#FFFFFFFF" })
         val large = face.need("Scene//PartImage[@name='numeric-dial']/Transform[@target='tintColor']").attr("value")
         assertTrue("[CONFIGURATION.indexInk.2]" in large && "== \"large\"" in large && "== \"outer\"" !in large)
