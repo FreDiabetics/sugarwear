@@ -83,6 +83,7 @@ class SugarWearEditorIntegrationTest {
             assertEquals(if (id == "materialAccent") 79 else 78, options.size)
             assertTrue("69" in options)
             assertEquals(listOf("999", "89"), options.take(2), id)
+            assertTrue(colors.take(2).all { it.attr("colors").split(' ').distinct().size == 1 }, id)
             assertTrue(settings.all("Flavors/Flavor/Configuration[@id='$id']").all { it.attr("optionId") in options })
         }
         val scene = face.need("Scene")

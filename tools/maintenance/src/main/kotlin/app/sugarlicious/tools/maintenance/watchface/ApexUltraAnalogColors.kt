@@ -14,7 +14,7 @@ internal const val APEX_METALLIC_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \
 private const val METALLIC_PREFIX = "ultra_analog_metallic_"
 private const val SAGE_ACCENT = "#FFE1ECE9"
 internal const val APEX_AMOLED_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"custom\""
-internal const val APEX_AMOLED_SAGE = "$APEX_AMOLED_STYLE && [CONFIGURATION.materialAccent.0] == $SAGE_ACCENT && [CONFIGURATION.materialAccent.3] == #FF243731"
+internal const val APEX_AMOLED_SAGE = "$APEX_AMOLED_STYLE && [CONFIGURATION.materialAccent.0] == $SAGE_ACCENT && [CONFIGURATION.materialAccent.2] == #FF78A597"
 private const val METALLIC_SWATCH = "[CONFIGURATION.$APEX_METALLIC_ACCENT.0]"
 internal const val APEX_REFERENCE_COLORS = "($APEX_SOLID_STYLE || $APEX_METALLIC_STYLE)"
 internal const val APEX_INDIVIDUAL_COLORS = "($APEX_BLACK_STYLE || $APEX_METALLIC_STYLE) && [CONFIGURATION.individualComplicationColors]"
@@ -90,15 +90,16 @@ internal fun configureApexModeColors(face: Element) {
     val scene = face.need("Scene")
     settings.one("BooleanConfiguration[@id='amoledSage']")?.remove()
     if (paletteAnchor.one("ColorOption[@id='apex_salbei']") == null) {
-        paletteAnchor.add("ColorOption", "id" to "apex_salbei", "displayName" to "apex_salbei", "screenReaderText" to "apex_salbei", "colors" to "$SAGE_ACCENT #FFCCE4DF #FF78A597 #FF243731")
+        paletteAnchor.add("ColorOption", "id" to "apex_salbei", "displayName" to "apex_salbei", "screenReaderText" to "apex_salbei", "colors" to "$SAGE_ACCENT #FFCCE4DF #FF78A597")
     }
     for (id in listOf("materialAccent", "materialSubTheme", "indexInk")) {
         val config = settings.need("ColorConfiguration[@id='$id']")
         val options = config.all("ColorOption")
-        val firstCombination = options.first { it.attr("colors").split(' ').take(3).distinct().size > 1 }
-        // The fourth AMOLED color shades the backing surface and does not determine the foreground swatch.
+        // The legacy fourth entry is not used to render ApeX. Keep the three original foreground colors.
+        for (option in options) option.set("colors" to option.attr("colors").split(' ').take(3).joinToString(" "))
+        val firstCombination = options.first { it.attr("colors").split(' ').distinct().size > 1 }
         for (option in options) {
-            if (option.attr("colors").split(' ').take(3).distinct().size == 1) config.insertBefore(option, firstCombination)
+            if (option.attr("colors").split(' ').distinct().size == 1) config.insertBefore(option, firstCombination)
         }
     }
     scene.all("PartDraw[@name='apexReferenceCircle' or @name='apexReferenceDial']").forEach(Element::remove)
