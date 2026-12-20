@@ -64,10 +64,12 @@ private const val OVERVIEW_GLUCOSE_COMMA_SCALE = 0.50f
 internal const val OVERVIEW_GLUCOSE_MAX_TEXT_SCALE_PERCENT = 115
 private const val OVERVIEW_GLUCOSE_LOW_LIMIT = 41.0
 private const val OVERVIEW_GLUCOSE_HIGH_LIMIT = 399.0
-private val RingStrokeWidth = 8.dp
+private val RingStrokeWidth = 10.dp
+private val TrendTipScale = 8.dp
 private val TrendRingGap = 4.dp
 private val InnerRingGap = 8.dp
 private val TextInset = 7.dp
+private val TextRingInset = 15.dp
 private val ValueInset = 3.dp
 internal val OVERVIEW_GLUCOSE_UNIT_COLOR = 0xFF777777.toInt()
 private val LightOverviewGray = 0xFFA8A8A8.toInt()
@@ -289,7 +291,7 @@ internal fun DrawScope.drawOverviewGlucoseCircle(data: OverviewGlucoseCircleData
         val inkColor = overviewGlucoseInkColor(data.fillColor)
         if (data.showRing) drawOverviewGlucoseRing(data, ringScale)
         val circleScale = size.minDimension / OVERVIEW_GLUCOSE_CIRCLE_DP.dp.toPx()
-        val textRadius = (size.minDimension / 2f - (RingStrokeWidth + InnerRingGap + TextInset).toPx() * ringScale).coerceAtLeast(0f)
+        val textRadius = (size.minDimension / 2f - (TextRingInset + InnerRingGap).toPx() * ringScale).coerceAtLeast(0f)
         if (textRadius <= 0f) return@inset
 
         val valueTypeface =
@@ -434,13 +436,11 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, 
     )
     val ringStroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
     val indicator = data.trend?.toArcIndicator()
-    val trendStrokeWidth = strokeWidth + 2.dp.toPx() * ringScale
     val arcStart = indicator?.let { it.centerAngle - it.sweepAngle / 2 } ?: 0f
     val gapAngle =
         indicator?.let {
             val ringCap = asin((strokeWidth / 2 / ringRadius).coerceAtMost(1f))
-            val trendCap = asin((trendStrokeWidth / 2 / ringRadius).coerceAtMost(1f))
-            ((ringCap + trendCap + ringGap / ringRadius) * 180f / PI.toFloat())
+            ((2 * ringCap + ringGap / ringRadius) * 180f / PI.toFloat())
                 .coerceAtMost((360f - it.sweepAngle) / 2)
         } ?: 0f
     val trendSweep = indicator?.sweepAngle ?: 0f
@@ -476,19 +476,20 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, 
             useCenter = false,
             topLeft = topLeft,
             size = arcSize,
-            style = Stroke(width = trendStrokeWidth, cap = StrokeCap.Round),
+            style = ringStroke,
         )
 
         // Triangles pointing outward, each placed on the circle at its own angle
         val ringCenterX = topLeft.x + arcSize.width / 2
         val ringCenterY = topLeft.y + arcSize.height / 2
-        val triHeight = strokeWidth * 1.9f
-        val triHalfBase = strokeWidth * 2.0f
+        val tipScale = TrendTipScale.toPx() * ringScale
+        val triHeight = tipScale * 1.9f
+        val triHalfBase = tipScale * 2.0f
         val n = indicator.triangleCount
-        val baseDist = ringRadius + strokeWidth * 0.3f
-        val segmentOuterRadius = ringRadius + trendStrokeWidth / 2f
+        val baseDist = ringRadius + tipScale * 0.3f
+        val segmentOuterRadius = ringRadius + strokeWidth / 2f
         // Offset both flanks by the same perpendicular distance, then intersect them at the base.
-        val cutoutBorder = strokeWidth * 0.30f
+        val cutoutBorder = tipScale * 0.30f
         val flankLength = sqrt(triHeight * triHeight + triHalfBase * triHalfBase)
         val cutoutTipInset = cutoutBorder * flankLength / triHalfBase
         val cutoutHeight = baseDist + triHeight - cutoutTipInset - segmentOuterRadius
