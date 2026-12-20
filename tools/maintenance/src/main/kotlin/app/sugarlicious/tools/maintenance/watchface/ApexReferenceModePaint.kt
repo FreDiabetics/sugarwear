@@ -2,12 +2,13 @@ package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
 
-internal const val APEX_REFERENCE_DIAL = "($APEX_SOLID_STYLE || ($APEX_METALLIC_STYLE && !($APEX_METALLIC_MULTICOLOR) && !($APEX_METALLIC_SAGE)))"
-internal const val APEX_OUTER_REFERENCE_INK = "($APEX_BLACK_STYLE ? $EDITOR_ACCENT : $APEX_REFERENCE_INDEX)"
+private const val REFERENCE_DIAL_CONDITION = "($APEX_SOLID_STYLE || ($APEX_METALLIC_STYLE && !($APEX_METALLIC_MULTICOLOR) && !($APEX_METALLIC_SAGE)))"
+internal const val APEX_REFERENCE_DIAL = "[REFERENCE.apexReferencePaintMode] == #FFFFFFFF"
+internal const val APEX_OUTER_REFERENCE_INK = "[REFERENCE.apexOuterReferenceInk]"
 internal const val APEX_TREND_REFERENCE_DIAL = "($APEX_REFERENCE_DIAL || (($APEX_METALLIC_SAGE) && $APEX_GLUCOSE_RANGE))"
-internal const val APEX_MINOR_INDEX_INK = "($APEX_BLACK_STYLE ? $APEX_REFERENCE_ICON : $APEX_REFERENCE_INDEX)"
+internal const val APEX_MINOR_INDEX_INK = "[REFERENCE.apexMinorReferenceInk]"
 private const val INNER_VALUE_INK = "#FFFAFAFA"
-private const val INNER_ICON_INK = "(($APEX_METALLIC_STYLE || $APEX_BLACK_STYLE) ? $APEX_REFERENCE_ICON : $INNER_VALUE_INK)"
+private const val INNER_ICON_INK = "[REFERENCE.apexInnerReferenceIcon]"
 private const val INNER_TREND_INK = "(($APEX_METALLIC_STYLE || $APEX_BLACK_STYLE) && !$APEX_GLUCOSE_RANGE ? $APEX_REFERENCE_ICON : $INNER_VALUE_INK)"
 private const val OUTER_SLOT = "ComplicationSlot[@slotId='1' or @slotId='3' or @slotId='10' or @slotId='11']"
 private const val INNER_SLOT = "ComplicationSlot[@slotId='4' or @slotId='5' or @slotId='6']"
@@ -15,6 +16,11 @@ private const val NON_PROVIDER = "not(ancestor::Group[@name='apex-provider-palet
 private const val SOLID_PAINT = "not(SweepGradient) and not(ancestor::PartDraw[@renderMode='MASK' or @name='apex-inner-outline' or contains(@name,'-local-gradient')])"
 
 internal fun configureApexReferenceModePaint(scene: Element) {
+    scene.setApexColorReference("apexReferencePaintMode", "$REFERENCE_DIAL_CONDITION ? #FFFFFFFF : #FF000000")
+    scene.setApexColorReference("apexOuterReferenceInk", "$APEX_BLACK_STYLE ? $EDITOR_ACCENT : $APEX_REFERENCE_INDEX")
+    scene.setApexColorReference("apexMinorReferenceInk", "$APEX_BLACK_STYLE ? $APEX_REFERENCE_ICON : $APEX_REFERENCE_INDEX")
+    scene.setApexColorReference("apexInnerReferenceIcon", "($APEX_METALLIC_STYLE || $APEX_BLACK_STYLE) ? $APEX_REFERENCE_ICON : $INNER_VALUE_INK")
+
     // The outer scale follows the dial foreground. The inner readouts sit on their own dark or saturated backings.
     for (slot in scene.all("$OUTER_SLOT | $INNER_SLOT")) {
         val inner = slot.attr("slotId") in setOf("4", "5", "6")
@@ -52,6 +58,8 @@ internal fun configureApexReferenceModePaint(scene: Element) {
 }
 
 internal fun clearApexReferenceModePaint(scene: Element) {
+    val carriers = "PartDraw[@name='apexReferencePaintMode' or @name='apexOuterReferenceInk' or @name='apexMinorReferenceInk' or @name='apexInnerReferenceIcon']"
+    scene.all(carriers).forEach(Element::remove)
     for (transform in scene.all(".//Transform[@target='color' or @target='tintColor']")) {
         val value = transform.attr("value")
         if (!value.hasReferenceModeInk()) continue
@@ -65,7 +73,11 @@ internal fun clearApexReferenceModePaint(scene: Element) {
     }
 }
 
-private fun String.hasReferenceModeInk(): Boolean = startsWith("$APEX_REFERENCE_DIAL ? ") || startsWith("$APEX_TREND_REFERENCE_DIAL ? ")
+private fun String.hasReferenceModeInk(): Boolean =
+    startsWith("$APEX_REFERENCE_DIAL ? ") ||
+        startsWith("$APEX_TREND_REFERENCE_DIAL ? ") ||
+        startsWith("$REFERENCE_DIAL_CONDITION ? ") ||
+        startsWith("($REFERENCE_DIAL_CONDITION || (($APEX_METALLIC_SAGE) && $APEX_GLUCOSE_RANGE)) ? ")
 
 private fun Element.applyReferenceModeInk(attribute: String, ink: String, condition: String = APEX_REFERENCE_DIAL) {
     val existing = one("Transform[@target='$attribute']")

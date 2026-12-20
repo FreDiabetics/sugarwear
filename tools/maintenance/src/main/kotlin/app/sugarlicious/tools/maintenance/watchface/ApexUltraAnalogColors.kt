@@ -219,7 +219,7 @@ internal fun configureApexComplicationInks(face: Element) {
     }
 }
 
-private fun Element.setApexColorReference(name: String, tint: String) {
+internal fun Element.setApexColorReference(name: String, tint: String) {
     val carrier =
         one("PartDraw[@name='$name']") ?: add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to 1, "height" to 1, "tintColor" to "#FF000000").also {
             insertBefore(it, firstChild)
