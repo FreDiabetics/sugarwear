@@ -2,10 +2,9 @@ package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
 
-private const val REFERENCE_DIAL_CONDITION = "($APEX_SOLID_STYLE || ($APEX_METALLIC_STYLE && !($APEX_METALLIC_MULTICOLOR) && !($APEX_METALLIC_SAGE)))"
+private const val REFERENCE_DIAL_CONDITION = "($APEX_SOLID_STYLE || ($APEX_METALLIC_STYLE && !($APEX_METALLIC_MULTICOLOR)))"
 internal const val APEX_REFERENCE_DIAL = "[REFERENCE.apexReferencePaintMode] == #FFFFFFFF"
 internal const val APEX_OUTER_REFERENCE_INK = "[REFERENCE.apexOuterReferenceInk]"
-internal const val APEX_TREND_REFERENCE_DIAL = "($APEX_REFERENCE_DIAL || ($APEX_METALLIC_SAGE))"
 internal const val APEX_MINOR_INDEX_INK = "[REFERENCE.apexMinorReferenceInk]"
 private const val INNER_VALUE_INK = "#FFFAFAFA"
 private const val INNER_ICON_INK = "[REFERENCE.apexInnerReferenceIcon]"
@@ -33,7 +32,7 @@ internal fun configureApexReferenceModePaint(scene: Element) {
                     icon.one("ancestor::Complication[@type='RANGED_VALUE']") != null &&
                     icon.one("Image[@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']") != null
             if (bottomRangedIcon) {
-                icon.applyReferenceModeInk("tintColor", INNER_TREND_INK, APEX_TREND_REFERENCE_DIAL)
+                icon.applyReferenceModeInk("tintColor", INNER_TREND_INK)
             } else {
                 icon.applyReferenceModeInk("tintColor", icons)
             }
@@ -75,15 +74,12 @@ internal fun clearApexReferenceModePaint(scene: Element) {
 
 private fun String.hasReferenceModeInk(): Boolean =
     startsWith("$APEX_REFERENCE_DIAL ? ") ||
-        startsWith("$APEX_TREND_REFERENCE_DIAL ? ") ||
-        startsWith("($APEX_REFERENCE_DIAL || (($APEX_METALLIC_SAGE) && $APEX_GLUCOSE_RANGE)) ? ") ||
-        startsWith("$REFERENCE_DIAL_CONDITION ? ") ||
-        startsWith("($REFERENCE_DIAL_CONDITION || (($APEX_METALLIC_SAGE) && $APEX_GLUCOSE_RANGE)) ? ")
+        startsWith("($APEX_REFERENCE_DIAL || ($APEX_METALLIC_SAGE)) ? ")
 
-private fun Element.applyReferenceModeInk(attribute: String, ink: String, condition: String = APEX_REFERENCE_DIAL) {
+private fun Element.applyReferenceModeInk(attribute: String, ink: String) {
     val existing = one("Transform[@target='$attribute']")
     val prior = existing?.attr("value")?.ifBlank { attr(attribute) } ?: attr(attribute)
     if (prior.hasReferenceModeInk()) return
     val transform = existing ?: add("Transform", "target" to attribute).also { insertBefore(it, firstChild) }
-    transform.set("value" to "$condition ? $ink : (${prior.ifBlank { "#FFFFFFFF" }})")
+    transform.set("value" to "$APEX_REFERENCE_DIAL ? $ink : (${prior.ifBlank { "#FFFFFFFF" }})")
 }

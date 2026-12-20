@@ -8,6 +8,7 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_BUILT_IN_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_GLUCOSE_RANGE
 import app.sugarlicious.tools.maintenance.watchface.APEX_LIGHT_MIDDLE_PROGRESS
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_LIGHT_SURFACE
+import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_MULTICOLOR
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_SAGE
 import app.sugarlicious.tools.maintenance.watchface.APEX_MIDDLE_WHITE_TEXT
 import app.sugarlicious.tools.maintenance.watchface.APEX_MINOR_INDEX_INK
@@ -20,7 +21,6 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_TINT
 import app.sugarlicious.tools.maintenance.watchface.APEX_REFERENCE_DIAL
 import app.sugarlicious.tools.maintenance.watchface.APEX_REFERENCE_ICON
 import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_STYLE
-import app.sugarlicious.tools.maintenance.watchface.APEX_TREND_REFERENCE_DIAL
 import app.sugarlicious.tools.maintenance.watchface.EDITOR_ACCENT
 import app.sugarlicious.tools.maintenance.watchface.GRAPH_OUTLINE
 import app.sugarlicious.tools.maintenance.watchface.GRAPH_USES_PALETTE
@@ -515,7 +515,7 @@ class ApexProgressPresentationTest {
         val icon = "PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']"
         for (role in listOf("apex-normal-palette", "apex-user-palette")) {
             val tint = glucose.need(".//Group[@name='$role']/$icon/Transform[@target='tintColor']").attr("value")
-            assertTrue(tint.startsWith("$APEX_TREND_REFERENCE_DIAL ?"), role)
+            assertTrue(tint.startsWith("$APEX_REFERENCE_DIAL ?"), role)
             assertTrue("&& !($APEX_METALLIC_SAGE) && !$APEX_GLUCOSE_RANGE ? $APEX_REFERENCE_ICON : #FFFAFAFA)" in tint, role)
         }
         val native = glucose.need(".//Group[@name='apex-provider-palette']/$icon")
@@ -528,6 +528,15 @@ class ApexProgressPresentationTest {
         assertContains(accent, "$APEX_METALLIC_LIGHT_SURFACE ? #FFFAFAFA")
         val indices = scene.need("PartDraw[@name='apexReferenceIndex']/Transform").attr("value")
         assertContains(indices, "[CONFIGURATION.metallicAccent.0] == #FFE3E3E3) ? #FF3A3A3A")
+    }
+
+    @Test fun `Metallic Sage shares readable text with the other metallic colors`() {
+        val scene = face.need("Scene")
+        val mode = scene.need("PartDraw[@name='apexReferencePaintMode']/Transform").attr("value")
+        assertContains(mode, APEX_METALLIC_MULTICOLOR)
+        assertTrue(APEX_METALLIC_SAGE !in mode)
+        val label = scene.need("ComplicationSlot[@slotId='5']//Group[@name='apex-user-palette']//Font/Transform[@target='color']")
+        assertTrue(label.attr("value").startsWith("$APEX_REFERENCE_DIAL ? #FFFAFAFA"))
     }
 
     private fun String.outsideReferenceDial(): String =
