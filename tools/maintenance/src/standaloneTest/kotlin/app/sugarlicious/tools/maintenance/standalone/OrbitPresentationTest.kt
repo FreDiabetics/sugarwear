@@ -169,12 +169,15 @@ class OrbitPresentationTest {
         }
     }
 
-    @Test fun customSecondsHubGrayMatchesUnfilledProgressSegments() {
-        val track = face.need(".//PartDraw[@name='remainder-after-progress']/Arc/Stroke")
-        val hands = face.need("Scene/Group[@name='hands']")
-        val customDot = hands.need(".//PartImage[@name='custom-hub-4-gray']")
-        assertEquals(track.need("Transform[@target='color']").attr("value"), customDot.need("Transform[@target='tintColor']").attr("value"))
-        assertEquals("$metallicMode ? 255 : 77", customDot.need("Transform[@target='alpha']").attr("value"))
+    @Test fun customHandSetUsesOriginalHubShading() {
+        val hands = face.need("Scene/Group[@name='hands']//Group[@name='hands-3']")
+        val hub = hands.need("PartImage[@name='custom-hub-4']")
+        assertTrue(hub.attr("tintColor").isEmpty())
+        assertTrue(hub.all("Transform").isEmpty())
+        assertTrue(hands.all("PartImage[@name='custom-hub-4-gray']").isEmpty())
+        val resource = hub.need("Image").attr("resource")
+        val image = ImageIO.read(resources.resolve("drawable-nodpi/$resource.png").toFile())
+        assertEquals(0xFFA5A5A5.toInt(), image.getRGB(image.width / 2 + 9, image.height / 2))
     }
 
     @Test fun standardAndTransparentHandsUseIdenticalCenterDots() {
