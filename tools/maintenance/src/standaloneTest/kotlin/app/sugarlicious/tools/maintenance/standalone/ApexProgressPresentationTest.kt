@@ -28,6 +28,7 @@ import app.sugarlicious.tools.maintenance.watchface.complicationArtwork
 import app.sugarlicious.tools.maintenance.watchface.need
 import app.sugarlicious.tools.maintenance.watchface.one
 import app.sugarlicious.tools.maintenance.watchface.parseXml
+import app.sugarlicious.tools.maintenance.watchface.restoreApexComplicationPaint
 import org.w3c.dom.Element
 import java.nio.file.Files
 import java.nio.file.Path
@@ -40,7 +41,7 @@ import kotlin.test.assertTrue
 
 class ApexProgressPresentationTest {
     private val resources = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces/apex/src/main/res")
-    private val face get() = parseXml(resources.resolve("raw/watchface.xml"))
+    private val face get() = parseXml(resources.resolve("raw/watchface.xml")).also(::restoreApexComplicationPaint)
 
     @Test fun `normal weather icons use the provider pixels in every short text slot`() {
         val face = face
