@@ -271,11 +271,13 @@ class OrbitPresentationTest {
         assertEquals(mapOf("gray" to "#FF808080") + accents.filterValues { it != "#FFFFFFFF" }, backgrounds)
         assertEquals("gray", backgrounds.keys.last())
         val layer = face.need("Scene/Group[@name='original-metal-background']/Condition/Compare/PartDraw[@name='metallic-background-color']")
-        val texture = layer.previousSibling as org.w3c.dom.Element
+        val texture = layer.nextSibling as org.w3c.dom.Element
         assertEquals("orbit_metal_10", texture.need("Image").attr("resource"))
-        assertEquals("MULTIPLY", layer.attr("blendMode"))
+        assertTrue(layer.attr("blendMode").isEmpty())
+        assertEquals("SCREEN", texture.attr("blendMode"))
         assertEquals("[CONFIGURATION.metallicBackground.0]", layer.need("Ellipse/Fill").attr("color"))
-        assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 0 : 255", layer.need("Transform[@target='alpha']").attr("value"))
+        assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 0 : 75", layer.need("Transform[@target='alpha']").attr("value"))
+        assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 255 : 96", texture.need("Transform[@target='alpha']").attr("value"))
     }
 
     @Test fun curvedShortTextIconsLeadTheArcAndUseTheComplicationImage() {

@@ -42,6 +42,7 @@ internal fun generateSugarWearEditor(root: Path) {
         if (module == "vigil") writeXml(face, source)
         if (module == "apex" || module == "orbit") {
             if (module == "apex") alignOuterProgressTicks(face, APEX_SHORT_TICK) else alignOrbitProgressTicks(face)
+            if (module == "orbit") configureOrbitMetallicBackground(face)
             orderDialSettings(face, module)
             configureDeltaSignalLossTicker(face)
             if (module == "apex") {
