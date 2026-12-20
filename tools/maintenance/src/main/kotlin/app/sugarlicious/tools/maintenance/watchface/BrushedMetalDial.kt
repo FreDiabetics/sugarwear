@@ -22,25 +22,22 @@ private const val APEX_MAX_HIGHLIGHT_ALPHA = 88.0
 private const val APEX_BRUSH_STRENGTH = 0.66
 private const val ORBIT_BRUSH_PITCH = 3.2
 private const val ORBIT_SHADOW_ALPHA = 157.0
-internal const val BRUSHED_METAL_TILT =
-    "[ACCELEROMETER_IS_SUPPORTED] ? clamp(1.7 * [ACCELEROMETER_ANGLE_X] + 0.8 * [ACCELEROMETER_ANGLE_Y], -90, 90) : 0"
-private const val METAL_ACCEL_X = "[ACCELEROMETER_X]"
-private const val METAL_ACCEL_Y = "[ACCELEROMETER_Y]"
+private const val METAL_TILT_PROJECTION = "([ACCELEROMETER_X] + 0.5 * [ACCELEROMETER_Y])"
 
-// Opposing highlights repeat every 180 degrees, so the slope determines the rotation.
-internal const val ORBIT_BRUSHED_METAL_TILT =
-    "[ACCELEROMETER_IS_SUPPORTED] && abs($METAL_ACCEL_X) + abs($METAL_ACCEL_Y) > 0.35 ? " +
-        "(abs($METAL_ACCEL_X) < 0.02 ? 90 : deg(atan(-$METAL_ACCEL_Y / $METAL_ACCEL_X))) : 0"
+// Ease toward a 32-degree limit without an angular wrap or a jump near the flat position.
+internal const val BRUSHED_METAL_TILT =
+    "[ACCELEROMETER_IS_SUPPORTED] ? 32 * $METAL_TILT_PROJECTION / " +
+        "sqrt(49 + $METAL_TILT_PROJECTION * $METAL_TILT_PROJECTION) : 0"
 internal const val BRUSHED_METAL = "sugarwear_brushed_metal"
 
-internal fun Element.addBrushedMetal(tilt: String = BRUSHED_METAL_TILT): Element {
+internal fun Element.addBrushedMetal(): Element {
     val texture =
         one("PartImage[@name='$BRUSHED_METAL']")
             ?: add("PartImage", "name" to BRUSHED_METAL, "x" to 0, "y" to 0, "width" to DIAL_SIZE, "height" to DIAL_SIZE)
                 .also { it.add("Image", "resource" to BRUSHED_METAL) }
     texture.set("pivotX" to "0.5", "pivotY" to "0.5")
     val gyro = texture.one("Gyro") ?: texture.add("Gyro")
-    gyro.set("angle" to tilt)
+    gyro.set("angle" to BRUSHED_METAL_TILT)
     return texture
 }
 

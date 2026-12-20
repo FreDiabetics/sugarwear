@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.graphics.createBitmap
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ColorBuilders.argb
 import androidx.wear.protolayout.DimensionBuilders.dp
@@ -292,7 +293,7 @@ class CgmCollectorTileService : TileService() {
         density: Float,
     ): Image {
         val pixels = (side * density).roundToInt().coerceAtLeast(1)
-        val bitmap = Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888)
         return try {
             CanvasDrawScope().draw(
                 Density(density),

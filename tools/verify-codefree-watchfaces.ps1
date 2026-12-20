@@ -6,12 +6,7 @@ param(
 $ErrorActionPreference = "Stop"
 $projectRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 if (-not $WatchfaceModules) {
-    if (Test-Path -LiteralPath (Join-Path $projectRoot "app-sugarwear/build.gradle.kts")) {
-        $WatchfaceModules = @('vigil', 'apex', 'orbit')
-    } else {
-        . (Join-Path $PSScriptRoot "watchface-catalog.ps1")
-        $WatchfaceModules = @($ACTIVE_WATCHFACES.Module) + @('test-wff')
-    }
+    $WatchfaceModules = @('vigil', 'apex', 'orbit')
 }
 $apks = @(
     foreach ($module in $WatchfaceModules) {

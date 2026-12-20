@@ -2,6 +2,7 @@ package app.sugarwear
 
 import android.content.Intent
 import android.os.Looper
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -633,7 +634,8 @@ class CgmWatchActivityLayoutTest {
         assertTrue(reopened.isShowing)
         mainLooper.idleFor(java.time.Duration.ofMillis(300))
         measureAndLayout(checkNotNull(reopened.window).decorView)
-        reopened.onBackPressed()
+        reopened.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK))
+        reopened.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK))
         assertTrue(reopened.isShowing)
         mainLooper.idleFor(java.time.Duration.ofMillis(500))
         assertFalse(reopened.isShowing)
@@ -1677,7 +1679,7 @@ class CgmWatchActivityLayoutTest {
 
         assertNotNull(findText(root, "Profil"))
         assertEquals(
-            listOf("alarms", "units", "vigil", "permissions", "about").map { "settings-category-$it" },
+            listOf("alarms", "units", "appearance", "vigil", "permissions", "about").map { "settings-category-$it" },
             headers.map { it.tag.toString() },
         )
         assertTrue(headers.all { it.minimumHeight >= (48 * activity.resources.displayMetrics.density).toInt() })

@@ -20,5 +20,5 @@ internal fun configureOrbitMetallicBackground(face: Element) {
     }
     metallic.need("PartDraw[@name='metallic-background-base']/Ellipse/Fill").set("color" to ORBIT_METALLIC_BASE)
     metallic.one("PartImage[@name='orbit_metal_10']")?.remove()
-    metallic.addBrushedMetal(ORBIT_BRUSHED_METAL_TILT)
+    metallic.addBrushedMetal()
 }

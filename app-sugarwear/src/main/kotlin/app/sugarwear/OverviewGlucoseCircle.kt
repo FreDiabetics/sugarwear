@@ -99,7 +99,18 @@ internal data class OverviewGlucoseCircleData(
     val showRing: Boolean,
     val valueScalePercent: Int = GlucoseTrendSizing.DEFAULT_SCALE_PERCENT,
     val proportionalRing: Boolean = false,
+    val trendColor: Int = Color.White.toArgb(),
+    val backgroundColor: Int = Color.Black.toArgb(),
 )
+
+internal fun OverviewGlucoseCircleData.withAppChrome(palette: CgmAppearancePalette): OverviewGlucoseCircleData {
+    val lightMode = palette.mode == app.sugarlicious.model.AppearanceMode.LIGHT
+    return copy(
+        ringColor = CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb,
+        trendColor = if (lightMode) palette.argb(CgmAppearanceRole.GLUCOSE_TREND) else trendColor,
+        backgroundColor = if (lightMode) palette.argb(CgmAppearanceRole.MENU_BACKGROUND) else backgroundColor,
+    )
+}
 
 private fun overviewGlucoseBoundary(value: Double?): CgmBoundaryDisplay? =
     when {
@@ -229,7 +240,17 @@ internal fun overviewGlucoseForStatus(
 
     return latestOverviewGlucoseReading(snapshot, now)?.let {
         val settings = snapshot.alarmSettings
-        overviewGlucoseCircleData(it, thresholds, now, lowColor, highColor, alarm, displayUnit, targetColor, settings?.forProfile(settings.activeProfile(now).profile))
+        overviewGlucoseCircleData(
+            it,
+            thresholds,
+            now,
+            lowColor,
+            highColor,
+            alarm,
+            displayUnit,
+            targetColor,
+            settings?.forProfile(settings.activeProfile(now).profile),
+        )
     }
 }
 
@@ -431,7 +452,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, 
     val ringRadius = diameter / 2
     val ringGap = TrendRingGap.toPx() * ringScale
     drawCircle(
-        color = data.fillColor?.let { Color(it) } ?: Color.Black,
+        color = Color(data.fillColor ?: data.backgroundColor),
         radius = (ringRadius - strokeWidth / 2f - InnerRingGap.toPx() * ringScale).coerceAtLeast(0f),
     )
     val ringStroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
@@ -448,7 +469,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, 
     if (indicator != null) {
         // Both colored strokes end in round caps over the black separation.
         drawArc(
-            color = Color.Black,
+            color = Color(data.backgroundColor),
             startAngle = arcStart - gapAngle,
             sweepAngle = trendSweep + 2 * gapAngle,
             useCenter = false,
@@ -470,7 +491,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, 
 
     if (indicator != null) {
         drawArc(
-            color = Color.White,
+            color = Color(data.trendColor),
             startAngle = arcStart,
             sweepAngle = indicator.sweepAngle,
             useCenter = false,
@@ -529,7 +550,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, 
                         lineTo(baseX - triHalfBase * perpX, baseY - triHalfBase * perpY)
                         close()
                     },
-                color = Color.White,
+                color = Color(data.trendColor),
             )
             val cutoutBase = Offset(ringCenterX + segmentOuterRadius * dirX, ringCenterY + segmentOuterRadius * dirY)
             val cutoutTip = Offset(tipX - cutoutTipInset * dirX, tipY - cutoutTipInset * dirY)
@@ -554,7 +575,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, 
                         quadraticTo(baseBottom.x, baseBottom.y, end.x, end.y)
                         close()
                     },
-                color = Color.Black,
+                color = Color(data.backgroundColor),
             )
         }
     }

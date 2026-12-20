@@ -1,6 +1,7 @@
 package app.sugarwear
 
 import android.content.Context
+import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ApplicationProvider
 import app.sugarlicious.model.AppearanceMode
 import org.junit.Assert.assertEquals
@@ -60,7 +61,8 @@ class CgmAppearanceStoreTest {
         val store = CgmAppearanceStore(ApplicationProvider.getApplicationContext<Context>())
         listOf(AppearanceMode.DARK, AppearanceMode.LIGHT).forEach { mode ->
             val palette = store.load(mode)
-            assertEquals(0xFF5C5C5C.toInt(), palette.argb(CgmAppearanceRole.GRAPH_TARGET_AREA))
+            val expectedTarget = if (mode == AppearanceMode.LIGHT) 0xFFDCE7DD.toInt() else 0xFF5C5C5C.toInt()
+            assertEquals(expectedTarget, palette.argb(CgmAppearanceRole.GRAPH_TARGET_AREA))
             assertEquals(0xFFFFD040.toInt(), palette.argb(CgmAppearanceRole.GRAPH_HIGH_AREA))
             assertEquals(0xFFFF5C69.toInt(), palette.argb(CgmAppearanceRole.GRAPH_LOW_AREA))
         }
@@ -123,6 +125,20 @@ class CgmAppearanceStoreTest {
         CgmAppearanceStore(context).setActiveMode(AppearanceMode.DARK)
         assertEquals(AppearanceMode.DARK, CgmAppearanceStore(context).activeMode())
         assertEquals(AppearanceMode.DARK, CgmAppearanceStore(context).load().mode)
+    }
+
+    @Test fun `light mode persists and settings text contrasts with the light surfaces`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        CgmAppearanceStore(context).setActiveMode(AppearanceMode.LIGHT)
+        val palette = CgmAppearanceStore(context).load()
+        assertEquals(AppearanceMode.LIGHT, palette.mode)
+        val background = palette.settingsArgb(CgmAppearanceRole.MENU_BACKGROUND)
+        val surface = palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)
+        assertEquals(CgmAppearanceRole.MENU_BACKGROUND.lightArgb, background)
+        val text = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)
+        assertTrue(ColorUtils.calculateContrast(text, background) >= 4.5)
+        assertTrue(ColorUtils.calculateContrast(text, surface) >= 4.5)
+        assertTrue(ColorUtils.calculateContrast(palette.settingsHeadingArgb, background) >= 4.5)
     }
 
     @Test fun `glucose and trend scales persist independently through 200 percent`() {

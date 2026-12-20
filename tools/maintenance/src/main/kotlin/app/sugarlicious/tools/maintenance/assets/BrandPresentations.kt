@@ -1,5 +1,6 @@
 package app.sugarlicious.tools.maintenance.assets
 
+import java.nio.file.Files
 import java.nio.file.Path
 
 internal data class BrandSymbolFit(
@@ -36,13 +37,20 @@ internal fun brandPresentations(args: List<String>, defaultRoot: Path) {
     path.removeAttribute("class")
     path.setAttribute("fill", source.getAttribute("fill").ifBlank { "#ffffff" })
     group.appendChild(path)
-    writeXml(directory.resolve("readme.svg"), combined)
-    svgPng(
-        java.nio.file.Files
-            .readString(directory.resolve("readme.svg")),
-        root.resolve("build/reports/brand-presentations/$product.png"),
-        324,
-    )
+    val readmeSvg = directory.resolve("readme.svg")
+    val readmePreview = root.resolve("build/reports/brand-presentations/$product.png")
+    writeXml(readmeSvg, combined)
+    val markup = Files.readString(readmeSvg)
+    svgPng(markup, readmePreview, 324)
+    if (wear) {
+        val normalizedMarkup =
+            markup
+                .lineSequence()
+                .filter(String::isNotBlank)
+                .joinToString("\n", postfix = "\n")
+        Files.writeString(readmeSvg, normalizedMarkup)
+        copy(readmePreview, directory.resolve("readme.png"))
+    }
 
     val drawables = root.resolve("${if (wear) "app-sugarwear" else "app-wear"}/src/main/res/drawable")
     writeBrandGlyph(drawables.resolve("ic_tile_brand.xml"), data, fit)

@@ -258,7 +258,7 @@ object WearSettingsUi {
             text = label
             textSize = 15f
             includeFontPadding = false
-            setTextColor(Color.WHITE)
+            setTextColor(graphTextContrast(surface))
             SystemTypography.apply(this, false)
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(context, 48)

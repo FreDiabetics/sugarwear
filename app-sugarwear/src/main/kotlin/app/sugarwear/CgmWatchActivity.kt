@@ -330,6 +330,7 @@ class CgmWatchActivity : ComponentActivity() {
     ) {
         activePalette = palette
         val background = palette.argb(CgmAppearanceRole.MENU_BACKGROUND)
+        screenHost.setBackgroundColor(background)
         applyCgmSystemChrome(window, background)
         val content = CgmPairingTileLayout(this)
         val step = pairingStep ?: CgmPairingScreenStep.ENTER_CODE
@@ -574,7 +575,8 @@ class CgmWatchActivity : ComponentActivity() {
             ImageView(this).apply {
                 tag = "glucose-wordmark"
                 setImageResource(R.drawable.sugarwear_wordmark)
-                imageTintList = ColorStateList.valueOf(GLUCOSE_WORDMARK_TINT)
+                val ink = if (palette.mode == app.sugarlicious.model.AppearanceMode.LIGHT) palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY) else GLUCOSE_WORDMARK_TINT
+                imageTintList = ColorStateList.valueOf(ink)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },
@@ -669,7 +671,7 @@ class CgmWatchActivity : ComponentActivity() {
                 alarm.type == SugarWearAlarmType.URGENT_LOW_SOON -> R.drawable.ic_artwork_low_soon
                 else -> R.drawable.ic_artwork_low
             }
-        val data = alarmGlucoseCircleData(alarm, directSettings.glucoseUnit(), fill, ink)
+        val data = alarmGlucoseCircleData(alarm, directSettings.glucoseUnit(), fill, ink).withAppChrome(palette)
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -1268,8 +1270,8 @@ class CgmWatchActivity : ComponentActivity() {
                 highColor = palette.argb(CgmAppearanceRole.GLUCOSE_HIGH),
                 alarm = alarm,
                 displayUnit = directSettings.glucoseUnit(),
-                targetColor = palette.argb(CgmAppearanceRole.MENU_SURFACE),
-            )?.copy(valueScalePercent = appearanceStore.tileGlucoseScalePercent())
+                targetColor = palette.argb(CgmAppearanceRole.GRAPH_BACKGROUND),
+            )?.withAppChrome(palette)?.copy(valueScalePercent = appearanceStore.tileGlucoseScalePercent())
         if (renderedPairingStep == null && renderedGlucoseData == data && (data != null || glucoseHost.childCount == 1)) return
         if (glucoseHost.childCount > 1) glucoseHost.removeViewAt(1)
         renderedPairingStep = null

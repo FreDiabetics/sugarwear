@@ -1,6 +1,5 @@
 package app.sugarwear
 
-import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -45,7 +44,8 @@ class CgmShareSettingsActivity : CgmSettingsHostActivity() {
 
     private fun render() {
         val palette = CgmAppearanceStore(this).load()
-        applyCgmSystemChrome(window, Color.BLACK)
+        val background = palette.settingsArgb(CgmAppearanceRole.MENU_BACKGROUND)
+        applyCgmSystemChrome(window, background)
         val white = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)
         val gray = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY)
         val ui = settings.state.value
@@ -57,7 +57,7 @@ class CgmShareSettingsActivity : CgmSettingsHostActivity() {
                 gravity = Gravity.CENTER_HORIZONTAL
                 app.sugarlicious.uishared.WearSettingsUi
                     .pagePadding(this)
-                setBackgroundColor(Color.BLACK)
+                setBackgroundColor(background)
             }
         root.addView(cgmSettingsHeader("Follower Funktion", palette))
 

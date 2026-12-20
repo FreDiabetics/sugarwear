@@ -8,6 +8,7 @@ import javax.imageio.ImageIO
 
 private val mobileTargets = listOf("drawable/ic_launcher_monochrome.xml", "drawable/ic_foreground.xml", "drawable/ic_sugarlicious_monochrome.xml", "drawable/ic_notification.xml", "drawable/ic_notification_outlined.xml", "drawable-anydpi/ic_notification.xml", "drawable-anydpi/ic_notification_outlined.xml")
 private val wearTargets = listOf("drawable/ic_foreground.xml", "drawable/ic_monochrome_outlined.xml", "drawable/ic_notification.xml")
+private const val sugarWearLauncherScale = 0.8
 
 private fun serialized(node: org.w3c.dom.Node): String =
     java.io
@@ -62,13 +63,22 @@ private fun background(path: Path, gradient: Element?, shape: String = "M0,0H66V
     writeXml(path, doc)
 }
 
-private fun foreground(path: Path, data: String, color: String = "#FFFFFFFF") {
+private fun foreground(path: Path, data: String, color: String = "#FFFFFFFF", sugarWear: Boolean = false) {
     val doc = vector()
     val root = doc.documentElement
     root.android("viewportWidth", 108)
     root.android("viewportHeight", 108)
     val group = root.add("group")
-    listOf("scaleX" to 66.0 / 108, "scaleY" to 66.0 / 108, "translateX" to 21.0, "translateY" to 21.0).forEach { (k, v) -> group.android(k, v) }
+    val scale = if (sugarWear) sugarWearLauncherScale else 66.0 / 108
+    group.android("scaleX", scale)
+    group.android("scaleY", scale)
+    if (sugarWear) {
+        group.android("pivotX", 54)
+        group.android("pivotY", 54)
+    } else {
+        group.android("translateX", 21.0)
+        group.android("translateY", 21.0)
+    }
     symbol(group, data, color)
     writeXml(path, doc)
 }
@@ -148,7 +158,13 @@ internal fun brandTool(command: String, args: List<String>, defaultRoot: Path) {
     copy(bgPath, directory.resolve("background.svg"))
     val combined = parse(bgPath)
     val group = combined.createElementNS("http://www.w3.org/2000/svg", "g")
-    group.setAttribute("transform", "translate(21.0 21.0) scale(${66.0 / 108})")
+    val transform =
+        if (wear) {
+            "translate(54 54) scale($sugarWearLauncherScale) translate(-54 -54)"
+        } else {
+            "translate(21.0 21.0) scale(${66.0 / 108})"
+        }
+    group.setAttribute("transform", transform)
     combined.documentElement.appendChild(group)
     val p = combined.importNode(paths.single(), true) as Element
     p.removeAttribute("class")
@@ -181,11 +197,12 @@ internal fun brandTool(command: String, args: List<String>, defaultRoot: Path) {
     for (module in if (wear) listOf("app-sugarwear") else listOf("app-mobile", "app-wear")) {
         val res = root.resolve("$module/src/main/res")
         val mono = if (wear) "ic_sensor_launcher_monochrome" else "ic_launcher_monochrome"
-        foreground(res.resolve("drawable/$mono.xml"), data)
+        foreground(res.resolve("drawable/$mono.xml"), data, sugarWear = wear)
         foreground(
             res.resolve("drawable/" + if (wear) "ic_sensor_launcher_foreground.xml" else "ic_launcher_foreground.xml"),
             data,
             "#FF${foregroundColor.removePrefix("#")}",
+            sugarWear = wear,
         )
         Files.newDirectoryStream(res, "mipmap-anydpi-*").use { dirs ->
             dirs.forEach { dir ->
@@ -204,6 +221,8 @@ internal fun brandTool(command: String, args: List<String>, defaultRoot: Path) {
         if (raster) {
             svgPng(Files.readString(bgPath), res.resolve("drawable-nodpi/${bgName}_art.png"), 432)
             writeXml(res.resolve("drawable/$bgName.xml"), parseXml("<bitmap xmlns:android=\"$ANDROID\" android:src=\"@drawable/${bgName}_art\" android:gravity=\"fill\" android:filter=\"true\"/>"))
+        } else if (wear) {
+            background(res.resolve("drawable/$bgName.xml"), gradient, "M0,0H108V108H0Z", 108, solidColor)
         } else {
             val radius = rect!!.getAttribute("rx")
             val edge = 108 - radius.toDouble()

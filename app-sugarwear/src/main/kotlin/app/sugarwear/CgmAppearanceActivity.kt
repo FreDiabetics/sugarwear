@@ -34,6 +34,7 @@ class CgmAppearanceActivity : CgmSettingsHostActivity() {
 
     private fun visibleCategory(title: String): Boolean =
         when (intent.getStringExtra(EXTRA_SCOPE)) {
+            SCOPE_THEME -> false
             SCOPE_IN_APP -> !title.startsWith("WearOS-Tile")
             SCOPE_TILES -> title.startsWith("WearOS-Tile") || title == "Glukosekreis"
             else -> true
@@ -43,6 +44,7 @@ class CgmAppearanceActivity : CgmSettingsHostActivity() {
         internal const val EXTRA_SCOPE = "sugarwear.appearance.scope"
         internal const val SCOPE_IN_APP = "in_app"
         internal const val SCOPE_TILES = "tiles"
+        internal const val SCOPE_THEME = "theme"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -92,6 +94,11 @@ class CgmAppearanceActivity : CgmSettingsHostActivity() {
                 setBackgroundColor(palette.settingsArgb(CgmAppearanceRole.MENU_BACKGROUND))
             }
         content.addView(topBar(palette))
+        if (intent.getStringExtra(EXTRA_SCOPE) == SCOPE_THEME) {
+            content.addView(themeSelector(palette), params(top = 8))
+            scrollView.setBackgroundColor(palette.settingsArgb(CgmAppearanceRole.MENU_BACKGROUND))
+            return
+        }
         if (selectedCategory != null) content.addView(themeSelector(palette), params(top = 8))
 
         fun card(title: String): LinearLayout =
@@ -416,6 +423,7 @@ class CgmAppearanceActivity : CgmSettingsHostActivity() {
             selectedCategory ?: when (intent.getStringExtra(EXTRA_SCOPE)) {
                 SCOPE_IN_APP -> "In-App"
                 SCOPE_TILES -> "Tiles"
+                SCOPE_THEME -> "Darstellung"
                 else -> "Anzeige"
             },
             palette,
@@ -602,10 +610,10 @@ class CgmAppearanceActivity : CgmSettingsHostActivity() {
             orientation = LinearLayout.VERTICAL
             listOf(AppearanceMode.LIGHT to "Hell", AppearanceMode.DARK to "Dunkel").forEach { (mode, title) ->
                 addView(
-                    app.sugarlicious.uishared.WearSettingsUi.choice(this@CgmAppearanceActivity, title, selectedMode == mode, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)) {
-                        store.setActiveMode(mode)
-                        render()
-                    },
+                    app.sugarlicious.uishared.WearSettingsUi
+                        .choice(this@CgmAppearanceActivity, title, selectedMode == mode, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)) {
+                            store.setActiveMode(mode)
+                        }.apply { setTextColor(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)) },
                 )
             }
         }

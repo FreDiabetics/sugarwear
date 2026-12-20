@@ -34,6 +34,7 @@ internal enum class CgmSettingsSection(
 ) {
     ALARMS("Alarme", "Glukosealarme, Ruhemodi und Wiederholung"),
     UNITS("Einheiten", "Glukoseeinheit"),
+    APPEARANCE("Darstellung", "Hell oder Dunkel"),
     IN_APP("In-App", "Glukose, Trend, Graph und Darstellung", requiresSugarstyleMode = true),
     TILES("Tiles", "Glukose- und Graph-Tiles", requiresSugarstyleMode = true),
     VIGIL("Vigil", "Watchface und dessen Unterkategorien"),
@@ -74,7 +75,7 @@ internal class CgmProfileAppearanceViewModel
             if (versionTaps == SUGARSTYLE_UNLOCK_TAPS) {
                 worker.submit(
                     action = {
-                        if (!preferences.edit().putBoolean(SUGARSTYLE_MODE_ENABLED, true).commit()) {
+                        if (!preferences.commitSynchronously { putBoolean(SUGARSTYLE_MODE_ENABLED, true) }) {
                             throw IOException("Could not save Sugarstyle mode")
                         }
                     },
@@ -136,7 +137,7 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
         val groups =
             listOf(
                 listOf(CgmSettingsSection.ALARMS),
-                listOf(CgmSettingsSection.UNITS, CgmSettingsSection.IN_APP, CgmSettingsSection.TILES, CgmSettingsSection.VIGIL),
+                listOf(CgmSettingsSection.UNITS, CgmSettingsSection.APPEARANCE, CgmSettingsSection.IN_APP, CgmSettingsSection.TILES, CgmSettingsSection.VIGIL),
                 listOf(CgmSettingsSection.PERMISSIONS, CgmSettingsSection.ABOUT),
             )
         groups.forEach { sections ->
@@ -264,6 +265,8 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
         val intent =
             when (section) {
                 CgmSettingsSection.ALARMS -> Intent(this, CgmAlarmSettingsActivity::class.java)
+                CgmSettingsSection.APPEARANCE ->
+                    Intent(this, CgmAppearanceActivity::class.java).putExtra(CgmAppearanceActivity.EXTRA_SCOPE, CgmAppearanceActivity.SCOPE_THEME)
                 CgmSettingsSection.IN_APP ->
                     Intent(this, CgmAppearanceActivity::class.java)
                         .putExtra(CgmAppearanceActivity.EXTRA_SCOPE, CgmAppearanceActivity.SCOPE_IN_APP)

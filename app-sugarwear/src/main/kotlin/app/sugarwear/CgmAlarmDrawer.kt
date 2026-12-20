@@ -1,5 +1,6 @@
 package app.sugarwear
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.view.Gravity
 import android.view.MotionEvent
@@ -17,6 +18,7 @@ private const val DRAWER_HEIGHT_FRACTION = 0.75f
 private const val DRAWER_OPEN_DURATION_MS = 240L
 
 /** Bottom overlay showing one alarm episode. */
+@SuppressLint("ViewConstructor") // Created in code with the required alarm content and surface.
 internal class CgmAlarmDrawer(
     context: Context,
     private val alarm: View,
@@ -57,6 +59,7 @@ internal class CgmAlarmDrawer(
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean = isClosing || super.onInterceptTouchEvent(event)
 
+    @SuppressLint("ClickableViewAccessibility") // Closing blocks input; clicks are handled by the native child views.
     override fun onTouchEvent(event: MotionEvent): Boolean = isClosing || super.onTouchEvent(event)
 
     fun restoreScroll(position: Int) {

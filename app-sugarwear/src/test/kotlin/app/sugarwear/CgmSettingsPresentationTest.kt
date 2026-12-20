@@ -273,10 +273,12 @@ class CgmSettingsPresentationTest {
         store.save(AppearanceMode.LIGHT, CgmAppearanceRole.MENU_SURFACE, Color.WHITE)
         val palette = store.load(AppearanceMode.LIGHT)
 
-        assertEquals(Color.WHITE, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY))
-        assertEquals(0xFF202020.toInt(), palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE))
-        assertEquals(Color.BLACK, palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY))
-        assertEquals(Color.WHITE, palette.argb(CgmAppearanceRole.MENU_SURFACE))
+        assertEquals(Color.BLACK, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY))
+        assertEquals(Color.WHITE, palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE))
+
+        val darkPalette = store.load(AppearanceMode.DARK)
+        assertEquals(WearSettingsUi.MENU_TEXT, darkPalette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY))
+        assertEquals(WearSettingsUi.MENU_SURFACE, darkPalette.settingsArgb(CgmAppearanceRole.MENU_SURFACE))
     }
 
     @Test

@@ -11,6 +11,7 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.view.View
 import androidx.compose.ui.geometry.Rect
+import androidx.core.content.ContextCompat
 import app.sugarlicious.complications.COMPLICATION_CGM_THRESHOLD_PREFERENCES
 import app.sugarlicious.complications.DirectToWatchPreferences
 import app.sugarlicious.complications.WatchfaceGraphProfile
@@ -248,11 +249,15 @@ internal class WatchfaceGraphPopupView(
     }
 
     private val graphTexture: Drawable? by lazy {
-        val texture = target.texture ?: return@lazy null
+        // Older ApeX links may still request the duplicate texture 15.
+        val texture = target.texture?.let { if (it == "15") "13" else it } ?: return@lazy null
         try {
             val watchface = context.createPackageContext("app.sugarwear.watchfacepush.apex", 0)
+
+            // ApeX is installed separately, so only its resource name is stable across APKs.
+            @SuppressLint("DiscouragedApi")
             val resource = watchface.resources.getIdentifier("ultra_analog_metal_comp_${texture}_small", "drawable", watchface.packageName)
-            if (resource == 0) null else watchface.getDrawable(resource)
+            if (resource == 0) null else ContextCompat.getDrawable(watchface, resource)
         } catch (_: PackageManager.NameNotFoundException) {
             null
         }

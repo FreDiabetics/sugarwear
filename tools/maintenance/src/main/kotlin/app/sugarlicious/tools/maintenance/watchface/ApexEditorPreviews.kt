@@ -183,7 +183,7 @@ private fun apexPreviewOptions(configs: Element, defaultHands: String): List<Ape
                     "backgroundPattern", "indexStyle" -> id == "0"
                     "outerIndexRing" -> id == "off"
                     APEX_HOUR_STYLE -> id == defaultHands
-                    "secondStyle" -> id == "2"
+                    "secondStyle", APEX_COLOR_STYLE -> id == config.attr("defaultValue")
                     else -> false
                 }
             val resource = if (isDefaultDial) shared else individual

@@ -19,7 +19,7 @@ The `test` task includes the maintenance suite that checks the standalone
 module and product contracts. Run Lint in a fresh process after the tests
 to release the test and renderer memory first.
 
-Maintenance raster tests require Cairo 1.18.4 and its native dependencies;
+Maintenance raster tests require Cairo 1.18.6 and its native dependencies;
 see `tools/maintenance/README.md`. Project-owned tools and tests use Kotlin.
 
 ## Pull-request gate

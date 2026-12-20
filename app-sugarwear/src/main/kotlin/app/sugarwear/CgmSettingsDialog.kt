@@ -80,6 +80,7 @@ internal fun Activity.showCgmSettingsDialog(
     onConfirm: ((Dialog) -> Unit)? = null,
 ): Dialog {
     val palette = CgmAppearanceStore(this).load()
+    val background = palette.settingsArgb(CgmAppearanceRole.MENU_BACKGROUND)
     val foreground = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)
     val surface = palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)
     val drawer = drawerCloseLabel?.let { CgmSlidingDrawerDialog(this) }
@@ -89,7 +90,7 @@ internal fun Activity.showCgmSettingsDialog(
     val page =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(background)
             WearSettingsUi.pagePadding(this)
             if (centeredConfirmation) gravity = Gravity.CENTER
             addView(header)
@@ -130,11 +131,11 @@ internal fun Activity.showCgmSettingsDialog(
     val scroll =
         CgmEdgeFadeScrollView(this)
             .apply {
-                setBackgroundColor(Color.BLACK)
+                setBackgroundColor(background)
                 isFillViewport = true
                 addView(page)
             }.applyCgmEdgeFade()
-    if (drawer != null && drawerCloseLabel != null) header.enableCgmDrawerDismiss(scroll, drawerCloseLabel, drawer)
+    if (drawer != null) header.enableCgmDrawerDismiss(scroll, drawerCloseLabel, drawer)
     ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
         val safeArea = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
         view.updatePadding(safeArea.left, safeArea.top, safeArea.right, safeArea.bottom)
@@ -142,7 +143,7 @@ internal fun Activity.showCgmSettingsDialog(
     }
     if (drawer != null) drawer.setDrawerContent(scroll) else dialog.setContentView(scroll)
     dialog.window?.apply {
-        setBackgroundDrawable((if (drawerCloseLabel == null) Color.BLACK else Color.TRANSPARENT).toDrawable())
+        setBackgroundDrawable((if (drawerCloseLabel == null) background else Color.TRANSPARENT).toDrawable())
         WindowCompat.setDecorFitsSystemWindows(this, false)
         if (secure) addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)

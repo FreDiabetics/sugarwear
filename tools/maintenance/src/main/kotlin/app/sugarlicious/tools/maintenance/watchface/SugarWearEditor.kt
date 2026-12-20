@@ -45,6 +45,7 @@ internal fun generateSugarWearEditor(root: Path) {
             if (module == "orbit") configureOrbitMetallicBackground(face)
             orderDialSettings(face, module)
             configureDeltaSignalLossTicker(face)
+            configureEditorPresets(face, module)
             if (module == "apex") {
                 configureApexReferenceModePaint(face.need("Scene"))
                 shareApexComplicationPaint(face)
@@ -59,6 +60,7 @@ internal fun generateSugarWearEditor(root: Path) {
         if (module == "orbit") {
             writeOrbitBrushedMetal(drawable)
             configureOrbitGraphPanel(face, drawable)
+            generateOrbitEditorPreview(face, drawable)
         }
         val width = face.attr("width").toInt()
         val height = face.attr("height").toInt()

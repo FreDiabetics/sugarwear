@@ -134,6 +134,22 @@ class CgmCollectorTilePresentationTest {
     }
 
     @Test
+    fun `app ring uses dark graph tile gray in both themes and during a range alarm`() {
+        for (mode in AppearanceMode.entries) {
+            val palette = CgmAppearancePalette(emptyMap(), mode)
+            val targetColor = palette.argb(CgmAppearanceRole.GRAPH_BACKGROUND)
+            val inRange = overviewGlucoseCircleData(reading(123.0), CgmThresholds.DEFAULT, now, targetColor = targetColor)
+            val alarm = SugarWearAlarmInstance(SugarWearAlarmType.HIGH, SugarWearAlarmState.ACTIVE)
+            val high = overviewGlucoseCircleData(reading(181.0), CgmThresholds.DEFAULT, now, alarm = alarm, targetColor = targetColor)
+
+            assertEquals(CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb, inRange.withAppChrome(palette).ringColor)
+            assertEquals(CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb, high.withAppChrome(palette).ringColor)
+            assertEquals(targetColor, inRange.withAppChrome(palette).fillColor)
+            assertEquals(CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb, high.withAppChrome(palette).fillColor)
+        }
+    }
+
+    @Test
     fun `circle stays gray with both limits disabled and follows enabled limits after acknowledgment`() {
         val high = SugarWearAlarmDefaults.defaultRule(SugarWearAlarmType.HIGH).copy(enabled = false, thresholdMgDl = 150.0)
         val low = SugarWearAlarmDefaults.defaultRule(SugarWearAlarmType.LOW).copy(enabled = false)

@@ -4,7 +4,6 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_MULTICOLOR
 import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL
 import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL_TILT
 import app.sugarlicious.tools.maintenance.watchface.HAND_FILL_CONDITION
-import app.sugarlicious.tools.maintenance.watchface.ORBIT_BRUSHED_METAL_TILT
 import app.sugarlicious.tools.maintenance.watchface.OriginalUltraHands
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
@@ -107,12 +106,25 @@ class ApeXOrbitPresentationTest {
                 for ((part, tag) in listOf("hour" to "HourHand", "minute" to "MinuteHand")) {
                     val asset = variant.resource(part)
                     val mainClock = if (variant == OriginalUltraHands.PROGRESS) "Condition/Default/AnalogClock/$tag" else "AnalogClock/$tag"
-                    assertEquals(asset, style.need(mainClock).attr("resource"))
+                    val hand = style.need(mainClock)
+                    assertEquals(asset, hand.attr("resource"))
                     val ambientAsset = if (variant == OriginalUltraHands.PROGRESS) "${asset}_metallic" else asset
                     assertEquals(ambientAsset, ambient.need("AnalogClock/$tag").attr("resource"))
                     val shadow = style.need("Group[@name='original-$part-shadow']")
                     assertEquals("0", shadow.need("Variant[@mode='AMBIENT']").attr("value"))
-                    assertEquals("${asset}_shadow", shadow.need("AnalogClock/$tag").attr("resource"))
+                    assertEquals(4.0 * 512 / 360, shadow.need("Transform[@target='y']").attr("value").toDouble(), 0.000001)
+                    val handLayer =
+                        if (variant == OriginalUltraHands.PROGRESS) {
+                            style.need("Condition[Default/AnalogClock/$tag]")
+                        } else {
+                            hand.parentNode as org.w3c.dom.Element
+                        }
+                    assertEquals(style.children().indexOf(shadow) + 1, style.children().indexOf(handLayer))
+                    val shadowHand = shadow.need("AnalogClock/$tag")
+                    assertEquals("${asset}_shadow", shadowHand.attr("resource"))
+                    for (attribute in listOf("x", "y", "width", "height", "pivotX", "pivotY")) {
+                        assertEquals(hand.attr(attribute), shadowHand.attr(attribute))
+                    }
                     val drawing = ImageIO.read(res.resolve("drawable-nodpi/$asset.png").toFile())
                     val shadowArt = ImageIO.read(res.resolve("drawable-nodpi/${asset}_shadow.png").toFile())
                     assertEquals(480, drawing.width)
@@ -179,7 +191,7 @@ class ApeXOrbitPresentationTest {
         val images = orbit.all("Scene/Group[@name='original-metal-background']//Image").map { it.attr("resource") }
         assertEquals(listOf(BRUSHED_METAL), images)
         val orbitLayer = orbit.need("Scene/Group[@name='original-metal-background']//PartImage[@name='$BRUSHED_METAL']")
-        assertEquals(ORBIT_BRUSHED_METAL_TILT, orbitLayer.need("Gyro").attr("angle"))
+        assertEquals(BRUSHED_METAL_TILT, orbitLayer.need("Gyro").attr("angle"))
         assertEquals(listOf("0.5", "0.5"), listOf(orbitLayer.attr("pivotX"), orbitLayer.attr("pivotY")))
         for (module in listOf(apex, orbit)) assertEquals(listOf(BRUSHED_METAL), module.all("Scene//PartImage[Gyro]").map { it.attr("name") })
         assertNull(orbit.one("UserConfigurations/ListConfiguration[@id='originalMetalBackground']"))

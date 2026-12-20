@@ -3,7 +3,6 @@ package app.sugarwear
 import android.app.Dialog
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
@@ -21,6 +20,7 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.activity.viewModels
+import androidx.core.graphics.drawable.toDrawable
 import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.uishared.ScrollSafeSeekBar
 import app.sugarlicious.uishared.WearSettingsUi
@@ -235,7 +235,7 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
 
     private fun destructiveTextAction(title: String, palette: CgmAppearancePalette, action: () -> Unit): Button =
         actionButton(title, palette, action).apply {
-            background = RippleDrawable(ColorStateList.valueOf(0x22777777), null, ColorDrawable(Color.WHITE))
+            background = RippleDrawable(ColorStateList.valueOf(0x22777777), null, Color.WHITE.toDrawable())
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             setTextColor(palette.settingsArgb(CgmAppearanceRole.GLUCOSE_LOW))
         }
@@ -332,7 +332,7 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
         dialog.setDrawerContent(panel)
         dialog.show()
         dialog.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
             setGravity(Gravity.BOTTOM)
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
@@ -608,7 +608,7 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                             }.apply {
                                 contentDescription = "$name bearbeiten"
                                 textSize = 22f
-                                background = RippleDrawable(ColorStateList.valueOf(0x22777777), null, ColorDrawable(Color.WHITE))
+                                background = RippleDrawable(ColorStateList.valueOf(0x22777777), null, Color.WHITE.toDrawable())
                             },
                             LinearLayout.LayoutParams(46.dp, -2),
                         )

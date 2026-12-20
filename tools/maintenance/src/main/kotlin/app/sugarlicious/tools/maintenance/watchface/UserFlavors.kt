@@ -62,3 +62,39 @@ internal fun replaceUserFlavors(root: Element, strings: Element, face: String, r
         root.all("Scene/ComplicationSlot[@isCustomizable='TRUE']").forEach { actual -> actual.one("DefaultProviderPolicy")?.let { flavor.add("ComplicationSlot", "slotId" to actual.attr("slotId")).appendChild(it.copy()) } }
     }
 }
+
+private const val SAMSUNG_WEATHER_PROVIDER =
+    "com.samsung.android.watch.weather/com.samsung.android.watch.weather.complication.WeatherComplicationService"
+
+internal fun configureEditorPresets(face: Element, module: String) {
+    val flavors = face.all("UserConfigurations/Flavors/Flavor")
+    val orbitColors =
+        mapOf(
+            "profile_standard" to ("gray" to "70"),
+            "profile_ultra" to ("70" to "70"),
+            "profile_military" to ("sage" to "sage"),
+            "profile_polar" to ("gray" to "999"),
+            "profile_aurora" to ("18" to "18"),
+            "profile_solar" to ("7" to "7"),
+        )
+    if (module == "orbit") {
+        for (flavor in flavors) {
+            val (surface, accent) = orbitColors[flavor.attr("id")] ?: continue
+            for ((id, value) in mapOf("orbitDisplayMode" to "normal", "metallicBackground" to surface, "normalAccent" to accent)) {
+                val config = flavor.one("Configuration[@id='$id']") ?: flavor.add("Configuration", "id" to id)
+                config.set("optionId" to value)
+            }
+        }
+    }
+
+    fun useWeather(policy: Element) {
+        val existing = policy.attr("primaryProvider")
+        if (existing.isNotBlank() && existing != SAMSUNG_WEATHER_PROVIDER) {
+            policy.set("secondaryProvider" to existing, "secondaryProviderType" to policy.attr("primaryProviderType"))
+        }
+        policy.set("primaryProvider" to SAMSUNG_WEATHER_PROVIDER, "primaryProviderType" to "SHORT_TEXT")
+    }
+    for (flavor in flavors) {
+        flavor.one("ComplicationSlot[@slotId='5']/DefaultProviderPolicy")?.let(::useWeather)
+    }
+}

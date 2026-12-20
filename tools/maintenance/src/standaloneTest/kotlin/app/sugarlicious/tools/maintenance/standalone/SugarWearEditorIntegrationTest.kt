@@ -327,7 +327,18 @@ class SugarWearEditorIntegrationTest {
                     val drawable = Files.createDirectories(destination.parent.parent.resolve("drawable-nodpi"))
                     val face = parseXml(destination)
                     val handsGroup = if (module == "apex") "hand-variants" else "hands"
-                    val indices = if (module == "apex") listOf("hour_indices", "original_outer_indices") else emptyList()
+                    val previewInputs =
+                        if (module == "apex") {
+                            listOf("hour_indices", "original_outer_indices")
+                        } else {
+                            listOf(
+                                "hour_indices",
+                                "orbit_weather_google_ic_partly_cloudy_day_2",
+                                "orbit_custom_hour_4",
+                                "orbit_custom_minute_4",
+                                "orbit_custom_second_4",
+                            )
+                        }
                     val handResources =
                         face.all(
                             "Scene//Group[@name='$handsGroup']//Group[not(contains(@name,'-shadow'))]/AnalogClock/*[@resource] | " +
@@ -336,7 +347,7 @@ class SugarWearEditorIntegrationTest {
                     val defaultMetallic = face.one("UserConfigurations/ColorConfiguration[@id='metallicAccent']")?.attr("defaultValue")
                     val metallicTexture = face.one("Scene//PartImage[@name='apex_dial_$defaultMetallic']/Image")?.attr("resource")
                     val originalLayers = face.all("Scene//Group[@name='$handsGroup']//AnalogClock/*[starts-with(@resource,'ultra_')]")
-                    val names = indices + (handResources + originalLayers).map { it.attr("resource") } + listOfNotNull(metallicTexture)
+                    val names = previewInputs + (handResources + originalLayers).map { it.attr("resource") } + listOfNotNull(metallicTexture)
                     for (asset in names.distinct()) {
                         val file = "$asset.png"
                         Files.copy(watchfaces.resolve("$module/src/main/res/drawable-nodpi").resolve(file), drawable.resolve(file))
@@ -359,9 +370,9 @@ class SugarWearEditorIntegrationTest {
         val resources = watchfaces.resolve("apex/src/main/res")
         val metadata = parseXml(resources.resolve("xml/watch_face_info.xml"))
         val catalogue = metadata.need("Preview").attr("value").removePrefix("@drawable/")
-        val previews =
-            listOf(catalogue, "apex_option_default_dial") +
-                listOf("black", "normal", "metallic", "custom").map { "apex_option_complicationcolorstyle_$it" }
+        val face = parseXml(resources.resolve("raw/watchface.xml"))
+        val modes = face.all("UserConfigurations/ListConfiguration[@id='complicationColorStyle']/ListOption")
+        val previews = (listOf(catalogue, "apex_option_default_dial") + modes.map { it.attr("icon") }).distinct()
         for (resource in previews) {
             val image = ImageIO.read(resources.resolve("drawable-nodpi/$resource.png").toFile())
             assertEquals(if (resource == catalogue) 480 else 160, image.width, resource)

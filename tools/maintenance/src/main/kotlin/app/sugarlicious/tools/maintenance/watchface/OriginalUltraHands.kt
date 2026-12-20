@@ -11,6 +11,9 @@ import javax.imageio.ImageIO
 
 private const val HAND_CANVAS = 512
 private const val HAND_CENTER = HAND_CANVAS / 2.0
+private const val SAMSUNG_DIAL_SIZE = 360
+private const val SAMSUNG_HAND_SHADOW_DROP = 4.0
+private const val HAND_SHADOW_DROP = SAMSUNG_HAND_SHADOW_DROP * HAND_CANVAS / SAMSUNG_DIAL_SIZE
 internal const val ORIGINAL_APEX_HOUR_MINUTE = "original-apex-hour-minute"
 
 internal enum class OriginalUltraHands(
@@ -55,10 +58,9 @@ internal fun configureOriginalUltraHands(face: Element, styles: Element, module:
     for (style in OriginalUltraHands.entries) {
         config.addOriginalHandOption(style, apex)
         val name = "${if (apex) "hand-style" else "hands"}-${style.id}"
-        if (sharedStyle.one("Group[@name='$name']") == null) {
-            val group = sharedStyle.addOriginalHours(name, style, apex, configId, sourceClock)
-            sharedStyle.insertBefore(group, anchor)
-        }
+        val previous = sharedStyle.one("Group[@name='$name']")
+        val group = sharedStyle.addOriginalHours(name, style, apex, configId, sourceClock)
+        if (previous == null) sharedStyle.insertBefore(group, anchor) else sharedStyle.replaceChild(group, previous)
         ambient.addAmbientHandOption(style, configId, sourceExpression)
     }
 }
@@ -98,22 +100,12 @@ private fun Element.addOriginalHours(
 ): Element {
     val group = addHandGroup(name)
     group.handVisibility("[CONFIGURATION.$configId] == \"${style.id}\"")
-    if (style == OriginalUltraHands.PROGRESS) {
-        // Ultra Performance draws both prepared shadows beneath the hands.
-        ClockHand.entries.forEach { group.addOriginalShadow(sourceClock, style, it) }
-        val selector = group.add("Condition")
-        val metallic = if (apex) APEX_METALLIC_STYLE else "[CONFIGURATION.orbitDisplayMode] == \"normal\""
-        selector.add("Expressions").add("Expression", "name" to "ultra_progress_metallic").textContent = metallic
-        val metal = selector.add("Compare", "expression" to "ultra_progress_metallic")
-        val flat = selector.add("Default")
-        for (part in ClockHand.entries) {
-            metal.addHandLayer(sourceClock, part, style.resource("${part.asset}_metallic"))
-            flat.addHandLayer(sourceClock, part, style.resource(part.asset))
-        }
-    } else {
-        // Ultra Analog interleaves each native shadow, body and inset before drawing the next hand.
-        for (part in ClockHand.entries) {
-            group.addOriginalShadow(sourceClock, style, part)
+    for (part in ClockHand.entries) {
+        group.addOriginalShadow(sourceClock, style, part)
+        if (style == OriginalUltraHands.PROGRESS) {
+            val metallic = if (apex) APEX_METALLIC_STYLE else "[CONFIGURATION.orbitDisplayMode] == \"normal\""
+            group.addProgressHand(sourceClock, part, metallic)
+        } else {
             group.addHandLayer(sourceClock, part, style.resource(part.asset))
             group.addHandLayer(sourceClock, part, style.resource("${part.asset}_inset"), "#FF000000")
         }
@@ -128,6 +120,15 @@ private fun Element.addOriginalHours(
     return group
 }
 
+private fun Element.addProgressHand(sourceClock: Element, part: ClockHand, metallic: String) {
+    val selector = add("Condition")
+    val expression = "ultra_progress_${part.asset}_metallic"
+    val asset = OriginalUltraHands.PROGRESS.resource(part.asset)
+    selector.add("Expressions").add("Expression", "name" to expression).textContent = metallic
+    selector.add("Compare", "expression" to expression).addHandLayer(sourceClock, part, "${asset}_metallic")
+    selector.add("Default").addHandLayer(sourceClock, part, asset)
+}
+
 private fun Element.addHandPaint(mode: String, value: String): Element {
     val bounds = arrayOf("x" to 0, "y" to 0, "width" to HAND_CANVAS, "height" to HAND_CANVAS)
     return add("PartDraw", mode to value, *bounds).add("Rectangle", *bounds).add("Fill", "color" to "#FFFFFFFF")
@@ -135,8 +136,9 @@ private fun Element.addHandPaint(mode: String, value: String): Element {
 
 private fun Element.addOriginalShadow(sourceClock: Element, style: OriginalUltraHands, part: ClockHand) {
     val shadow = addHandGroup("original-${part.asset}-shadow")
+    // Samsung translates the shadow in dial coordinates while keeping its rotation pivot centered.
+    shadow.add("Transform", "target" to "y", "value" to HAND_SHADOW_DROP)
     shadow.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
-    // The supplied shadow bitmap is registered to the same center as the hand.
     shadow.addHandLayer(sourceClock, part, style.resource("${part.asset}_shadow"))
 }
 
@@ -167,8 +169,9 @@ private fun Element.addAmbientHandOption(style: OriginalUltraHands, config: Stri
     appendChild(compare)
 }
 
-internal fun Graphics2D.drawRotatedHand(image: BufferedImage, angle: Double) {
+internal fun Graphics2D.drawRotatedHand(image: BufferedImage, angle: Double, drop: Double = 0.0) {
     val original = transform
+    translate(0.0, drop)
     rotate(Math.toRadians(angle), HAND_CENTER, HAND_CENTER)
     drawImage(image, 0, 0, HAND_CANVAS, HAND_CANVAS, null)
     transform = original
@@ -203,12 +206,11 @@ internal fun Graphics2D.drawOriginalHands(style: OriginalUltraHands, drawables: 
 
     fun layer(part: ClockHand, suffix: String): BufferedImage = ImageIO.read(drawables.resolve("${style.resource(part.asset + suffix)}.png").toFile())
 
-    if (style == OriginalUltraHands.PROGRESS) {
-        for ((part, angle) in angles) drawRotatedHand(layer(part, "_shadow"), angle)
-        for ((part, angle) in angles) drawRotatedHand(layer(part, "_metallic"), angle)
-    } else {
-        for ((part, angle) in angles) {
-            drawRotatedHand(layer(part, "_shadow"), angle)
+    for ((part, angle) in angles) {
+        drawRotatedHand(layer(part, "_shadow"), angle, drop = HAND_SHADOW_DROP)
+        if (style == OriginalUltraHands.PROGRESS) {
+            drawRotatedHand(layer(part, "_metallic"), angle)
+        } else {
             drawRotatedHand(layer(part, ""), angle)
             val inset = layer(part, "_inset")
             val paint = inset.createGraphics()

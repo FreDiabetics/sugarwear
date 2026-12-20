@@ -1,4 +1,12 @@
-<?xml version='1.0' encoding='UTF-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <svg xmlns="http://www.w3.org/2000/svg" id="icon" viewBox="0 0 108 108">
-  <rect x="0" y="0" width="108" height="108" rx="40.01" ry="40.01" fill="#b7d9a5" />
+    <defs>
+        <linearGradient id="Unbenannter_Verlauf_124" data-name="Unbenannter Verlauf 124" x1="54" y1="0" x2="54" y2="108" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#a3b69e" />
+            <stop offset=".15" stop-color="#a3b69e" />
+            <stop offset=".83" stop-color="#5f785e" />
+            <stop offset="1" stop-color="#5f785e" />
+        </linearGradient>
+    </defs>
+    <rect x="0" y="0" width="108" height="108" rx="40.01" ry="40.01" fill="url(#Unbenannter_Verlauf_124)" />
 </svg>
