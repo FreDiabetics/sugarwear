@@ -7,6 +7,7 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_BLACK_STYLE
 import app.sugarlicious.tools.maintenance.watchface.APEX_BUILT_IN_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_GLUCOSE_RANGE
 import app.sugarlicious.tools.maintenance.watchface.APEX_LIGHT_MIDDLE_PROGRESS
+import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_LIGHT_SURFACE
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_SAGE
 import app.sugarlicious.tools.maintenance.watchface.APEX_MIDDLE_WHITE_TEXT
 import app.sugarlicious.tools.maintenance.watchface.APEX_MINOR_INDEX_INK
@@ -519,6 +520,14 @@ class ApexProgressPresentationTest {
         }
         val native = glucose.need(".//Group[@name='apex-provider-palette']/$icon")
         assertTrue(native.all("Transform[@target='tintColor']").isEmpty())
+    }
+
+    @Test fun `Metallic Silver uses a readable complication accent independent of the outer index`() {
+        val scene = face.need("Scene")
+        val accent = scene.need("PartDraw[@name='apexEditorAccent']/Transform").attr("value")
+        assertContains(accent, "$APEX_METALLIC_LIGHT_SURFACE ? #FFFAFAFA")
+        val indices = scene.need("PartDraw[@name='apexReferenceIndex']/Transform").attr("value")
+        assertContains(indices, "[CONFIGURATION.metallicAccent.0] == #FFE3E3E3) ? #FF3A3A3A")
     }
 
     private fun String.outsideReferenceDial(): String =

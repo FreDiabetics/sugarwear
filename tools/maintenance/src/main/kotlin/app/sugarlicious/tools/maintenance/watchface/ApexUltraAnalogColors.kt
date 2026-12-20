@@ -194,7 +194,10 @@ internal fun configureApexModeColors(face: Element) {
                 "$APEX_NATIVE_PALETTE || $APEX_REFERENCE_COLORS ? #FFFAFAFA : $legacyColor"
             } else {
                 val solidIndex = if (reference == "apexEditorAccent") 1 else index
-                "$APEX_METALLIC_STYLE ? (${ink(APEX_METALLIC_ACCENT, index, fallback)}) : " +
+                val metallicInk = ink(APEX_METALLIC_ACCENT, index, fallback)
+                // Samsung's editor can render complication samples using the base accent.
+                val metallicPaint = if (reference == "apexEditorAccent") "$APEX_METALLIC_LIGHT_SURFACE ? #FFFAFAFA : ($metallicInk)" else metallicInk
+                "$APEX_METALLIC_STYLE ? ($metallicPaint) : " +
                     "($APEX_BLACK_STYLE ? (${ink(APEX_BLACK_ACCENT, index, fallback)}) : ($APEX_NORMAL_STYLE ? (${ink(APEX_SOLID_ACCENT, solidIndex, solidFallback)}) : $legacyColor))"
             }
         val tint = if (reference in setOf("apexEditorAccent", "apexReferenceIcon")) "$APEX_NATIVE_PALETTE ? $fallback : ($modeColor)" else modeColor
