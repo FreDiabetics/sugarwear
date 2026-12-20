@@ -55,8 +55,11 @@ internal fun generateSugarWearEditor(root: Path) {
         val configs = face.all("UserConfigurations/*[@id]")
         require(configs.map { it.attr("id") }.toSet() == masks.keys) { "Missing editor geometry for $module" }
         val drawable = Files.createDirectories(resources.resolve("drawable-nodpi"))
-        if (module == "apex" || module == "orbit") writeBrushedMetal(drawable)
-        if (module == "orbit") configureOrbitGraphPanel(face, drawable)
+        if (module == "apex") writeApexBrushedMetal(drawable)
+        if (module == "orbit") {
+            writeOrbitBrushedMetal(drawable)
+            configureOrbitGraphPanel(face, drawable)
+        }
         val width = face.attr("width").toInt()
         val height = face.attr("height").toInt()
         for (config in configs) {

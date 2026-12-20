@@ -122,7 +122,7 @@ class ApeXOrbitPresentationTest {
         }
     }
 
-    @Test fun `ApeX and Orbit use the translucent brushed finish on metallic dials`() {
+    @Test fun `Orbit has stronger direction and visible grooves beneath its reflections`() {
         val apexResources = watchfaces.resolve("apex/src/main/res")
         val apex = parseXml(apexResources.resolve("raw/watchface.xml"))
         assertNull(apex.one("UserConfigurations/ListConfiguration[@id='originalMetalBackground']"))
@@ -136,15 +136,28 @@ class ApeXOrbitPresentationTest {
         val images = orbit.all("Scene/Group[@name='original-metal-background']//Image").map { it.attr("resource") }
         assertEquals(listOf(BRUSHED_METAL), images)
         assertNull(orbit.one("UserConfigurations/ListConfiguration[@id='originalMetalBackground']"))
-        val texture = res.resolve("drawable-nodpi/$BRUSHED_METAL.png")
         val apexTexture = apexResources.resolve("drawable-nodpi/$BRUSHED_METAL.png")
-        assertEquals(-1L, Files.mismatch(texture, apexTexture))
-        val image = ImageIO.read(texture.toFile())
+        val apexImage = ImageIO.read(apexTexture.toFile())
+        val apexBrush = (425..500).map { x -> apexImage.getRGB(x, 256) }
+        assertTrue(apexBrush.all { it ushr 24 < 32 })
+
+        val image = ImageIO.read(res.resolve("drawable-nodpi/$BRUSHED_METAL.png").toFile())
         assertEquals(0, image.getRGB(0, 0) ushr 24)
-        val radialBrush = (425..500).map { x -> image.getRGB(x, 256) }.filter { it ushr 24 > 0 }
-        assertTrue(radialBrush.all { it ushr 24 < 32 })
-        val brightAndDark = radialBrush.map { (it and 0xFFFFFF) != 0 }
-        assertTrue(brightAndDark.zipWithNext().count { (a, b) -> a != b } > 12)
+
+        fun signedOpacity(pixel: Int): Int {
+            val alpha = pixel ushr 24
+            return if (pixel and 0xFFFFFF == 0) -alpha else alpha
+        }
+
+        val glint = (416..488).map { x -> signedOpacity(image.getRGB(x, 207)) }
+        val shadow = (416..488).map { y -> signedOpacity(image.getRGB(303, y)) }
+        assertTrue(glint.average() > 35)
+        assertTrue(shadow.average() < 0)
+        assertTrue(glint.max() - glint.min() >= 30)
+        assertTrue(shadow.max() - shadow.min() >= 25)
+        assertTrue(shadow.zipWithNext().count { (a, b) -> (a < 0) != (b < 0) } > 12)
+        val pixels = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
+        assertTrue(pixels.all { signedOpacity(it) in -40..88 })
     }
 
     @Test fun `ApeX keeps an opaque backing below its inner complications`() {
