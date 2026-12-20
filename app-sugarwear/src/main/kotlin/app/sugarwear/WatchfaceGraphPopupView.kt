@@ -4,10 +4,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
-import android.graphics.drawable.Drawable
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.view.View
 import androidx.compose.ui.geometry.Rect
@@ -87,8 +87,13 @@ internal data class GraphPopupTarget(
             if ((low == null) != (high == null)) return null
             val ink = if (low != null && high != null) WatchfaceGraphRangeInk(low, Color.WHITE, high) else legacyApexRangeInk
             return GraphPopupTarget(
-                profile, Color.WHITE, outlineArgb = parameters["outline"] ?: Color.LTGRAY, rangeInk = ink,
-                inset = inset, backgroundArgb = parameters["background"] ?: Color.BLACK, texture = texture,
+                profile,
+                Color.WHITE,
+                outlineArgb = parameters["outline"] ?: Color.LTGRAY,
+                rangeInk = ink,
+                inset = inset,
+                backgroundArgb = parameters["background"] ?: Color.BLACK,
+                texture = texture,
             )
         }
     }
@@ -255,10 +260,7 @@ internal class WatchfaceGraphPopupView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        canvas.drawColor(
-            if (target.texture != null) Color.DKGRAY
-            else target.backgroundArgb
-        )
+        canvas.drawColor(if (target.texture != null) Color.DKGRAY else target.backgroundArgb)
         val graph = presentation ?: return
         WatchfaceCgmGraphRenderer.render(
             canvas,
