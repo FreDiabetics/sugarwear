@@ -335,7 +335,8 @@ class SugarWearEditorIntegrationTest {
                         )
                     val defaultMetallic = face.one("UserConfigurations/ColorConfiguration[@id='metallicAccent']")?.attr("defaultValue")
                     val metallicTexture = face.one("Scene//PartImage[@name='apex_dial_$defaultMetallic']/Image")?.attr("resource")
-                    val names = indices + handResources.map { it.attr("resource") } + listOfNotNull(metallicTexture)
+                    val originalLayers = face.all("Scene//Group[@name='$handsGroup']//AnalogClock/*[starts-with(@resource,'ultra_')]")
+                    val names = indices + (handResources + originalLayers).map { it.attr("resource") } + listOfNotNull(metallicTexture)
                     for (asset in names.distinct()) {
                         val file = "$asset.png"
                         Files.copy(watchfaces.resolve("$module/src/main/res/drawable-nodpi").resolve(file), drawable.resolve(file))

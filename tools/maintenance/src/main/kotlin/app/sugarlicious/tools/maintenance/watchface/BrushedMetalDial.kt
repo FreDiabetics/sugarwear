@@ -15,21 +15,30 @@ import kotlin.math.sin
 
 private const val DIAL_SIZE = 512
 private const val DIAL_RADIUS = DIAL_SIZE / 2.0
-private const val APEX_BRUSH_PITCH = 3.8
 private const val ORBIT_BRUSH_PITCH = 4.55
 private const val ORBIT_REFLECTION_ANGLE = -PI / 12
 private const val ORBIT_MAX_SHADE_ALPHA = 40.0
 private const val ORBIT_MAX_HIGHLIGHT_ALPHA = 88.0
+private const val APEX_BRUSH_STRENGTH = 0.66
+internal const val BRUSHED_METAL_TILT =
+    "[ACCELEROMETER_IS_SUPPORTED] ? clamp(1.7 * [ACCELEROMETER_ANGLE_X] + 0.8 * [ACCELEROMETER_ANGLE_Y], -90, 90) : 0"
 internal const val BRUSHED_METAL = "sugarwear_brushed_metal"
 
-internal fun Element.addBrushedMetal(): Element =
-    add("PartImage", "name" to BRUSHED_METAL, "x" to 0, "y" to 0, "width" to DIAL_SIZE, "height" to DIAL_SIZE).also {
-        it.add("Image", "resource" to BRUSHED_METAL)
-    }
+internal fun Element.addBrushedMetal(): Element {
+    val texture =
+        one("PartImage[@name='$BRUSHED_METAL']")
+            ?: add("PartImage", "name" to BRUSHED_METAL, "x" to 0, "y" to 0, "width" to DIAL_SIZE, "height" to DIAL_SIZE)
+                .also { it.add("Image", "resource" to BRUSHED_METAL) }
+    texture.set("pivotX" to "0.5", "pivotY" to "0.5")
+    val gyro = texture.one("Gyro") ?: texture.add("Gyro")
+    gyro.set("angle" to BRUSHED_METAL_TILT)
+    return texture
+}
 
-internal fun writeApexBrushedMetal(drawable: Path) = writeBrushedMetal(drawable, ::apexMetalOpacity)
+internal fun writeApexBrushedMetal(drawable: Path) =
+    writeBrushedMetal(drawable) { radius, angle -> brushedMetalOpacity(radius, angle) * APEX_BRUSH_STRENGTH }
 
-internal fun writeOrbitBrushedMetal(drawable: Path) = writeBrushedMetal(drawable, ::orbitMetalOpacity)
+internal fun writeOrbitBrushedMetal(drawable: Path) = writeBrushedMetal(drawable, ::brushedMetalOpacity)
 
 private fun writeBrushedMetal(drawable: Path, opacity: (radius: Double, angle: Double) -> Double) {
     val texture = BufferedImage(DIAL_SIZE, DIAL_SIZE, BufferedImage.TYPE_INT_ARGB)
@@ -50,16 +59,7 @@ private fun writeBrushedMetal(drawable: Path, opacity: (radius: Double, angle: D
     ImageIO.write(texture, "png", drawable.resolve("$BRUSHED_METAL.png").toFile())
 }
 
-private fun apexMetalOpacity(radius: Double, angle: Double): Double {
-    val outerBand = smoothFade((radius / DIAL_RADIUS - 0.51) / 0.42)
-    val centerFade = smoothFade(radius / (DIAL_RADIUS * 0.37))
-    val reflection = cos(2 * (angle - PI * 0.18))
-    val phase = radius * (2 * PI / APEX_BRUSH_PITCH)
-    val groove = sin(phase + 0.64 * sin(radius * 0.11)) + 0.34 * sin(phase * 0.69)
-    return centerFade * (groove * (4 + 11 * outerBand) * (0.83 + reflection * 0.17) + reflection * (4 + 5 * outerBand))
-}
-
-private fun orbitMetalOpacity(radius: Double, angle: Double): Double {
+private fun brushedMetalOpacity(radius: Double, angle: Double): Double {
     val relativeRadius = radius / DIAL_RADIUS
     val outerBand = smoothFade((relativeRadius - 0.39) / 0.56)
     val centerFade = smoothFade(relativeRadius / 0.29)

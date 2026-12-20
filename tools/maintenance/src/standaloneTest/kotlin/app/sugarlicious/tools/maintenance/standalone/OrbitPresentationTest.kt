@@ -184,8 +184,9 @@ class OrbitPresentationTest {
         val hands = face.need("Scene/Group[@name='hands']")
         val transparentHands = hands.need(".//Group[@name='hands-1']")
         val standardHands = hands.need(".//Group[@name='hands-0']")
-        val standardLayers = standardHands.all("*[not(@name='hour-minute-color')]")
-        val transparentLayers = transparentHands.all("*[not(@name='hour-minute-color')]")
+        val sharedLayers = "*[not(@name='hour-minute-color' or starts-with(@name,'hands-ultra_'))]"
+        val standardLayers = standardHands.all(sharedLayers)
+        val transparentLayers = transparentHands.all(sharedLayers)
         assertEquals(transparentLayers.map { it.tagName }, standardLayers.map { it.tagName })
         for ((standard, transparent) in standardLayers.zip(transparentLayers)) {
             if (standard.tagName != "Condition") assertTrue(standard.isEqualNode(transparent))
@@ -212,7 +213,7 @@ class OrbitPresentationTest {
             val document = parseXml(Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces/$module/src/main/res/raw/watchface.xml"))
             val settings = document.need("UserConfigurations")
             assertEquals(
-                listOf("0", "15", "1", "2", "3"),
+                listOf("0", "15", "1", "2", "3", "ultra_progress", "ultra_analog"),
                 settings.all("ListConfiguration[@id='$handSetting']/ListOption").map { it.attr("id") },
             )
             assertEquals("TRUE", settings.need("BooleanConfiguration[@id='hourMinuteColor']").attr("defaultValue"))

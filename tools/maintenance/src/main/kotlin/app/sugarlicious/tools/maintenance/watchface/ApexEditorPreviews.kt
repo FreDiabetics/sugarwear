@@ -137,10 +137,16 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
             canvas.drawColorStyleSample(foreground, modeAccent, progressAngles[setting])
             progressAngles[setting]?.let { angle -> canvas.drawProgressSample(id, angle) }
             val hands = if (setting == APEX_HOUR_STYLE) id else defaultHands
-            val style = face.need("Scene//Group[@name='hand-style-$hands']")
-            val clock = style.need("AnalogClock[HourHand and MinuteHand] | $HAND_FILL_CONDITION/Default/AnalogClock")
-            canvas.drawRotatedHand(image(clock.need("HourHand").attr("resource")), 304.0)
-            canvas.drawRotatedHand(image(clock.need("MinuteHand").attr("resource")), 48.0)
+            val original = OriginalUltraHands.entries.firstOrNull { it.id == hands }
+            if (original != null) {
+                canvas.drawOriginalHands(original, drawable)
+            } else {
+                val style = face.need("Scene//Group[@name='hand-style-$hands']")
+                val hourMinute = style.one("Group[@name='$ORIGINAL_APEX_HOUR_MINUTE']") ?: style
+                val clock = hourMinute.need("AnalogClock[HourHand and MinuteHand] | $HAND_FILL_CONDITION/Default/AnalogClock")
+                canvas.drawRotatedHand(image(clock.need("HourHand").attr("resource")), 304.0)
+                canvas.drawRotatedHand(image(clock.need("MinuteHand").attr("resource")), 48.0)
+            }
             if (setting != "secondStyle" || id != "2") {
                 canvas.color =
                     when (id.takeIf { setting == "secondStyle" }) {
@@ -337,13 +343,6 @@ private fun Graphics2D.drawWeatherSample(x: Double, y: Double, ink: Color) {
     fill(Ellipse2D.Double(x - 15, y - 3, 18.0, 17.0))
     fill(Ellipse2D.Double(x - 8, y - 10, 22.0, 23.0))
     fillRoundRect((x - 11).toInt(), (y + 3).toInt(), 31, 11, 10, 10)
-}
-
-private fun Graphics2D.drawRotatedHand(image: BufferedImage, angle: Double) {
-    val original = transform
-    rotate(Math.toRadians(angle), DIAL_CENTER, DIAL_CENTER)
-    drawImage(image, 0, 0, DIAL_SIZE, DIAL_SIZE, null)
-    transform = original
 }
 
 private fun Graphics2D.drawColorStyleSample(foreground: Color, accent: Color?, excludedAngle: Double?) {

@@ -2,7 +2,9 @@ package app.sugarlicious.tools.maintenance.standalone
 
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_MULTICOLOR
 import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL
+import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL_TILT
 import app.sugarlicious.tools.maintenance.watchface.HAND_FILL_CONDITION
+import app.sugarlicious.tools.maintenance.watchface.OriginalUltraHands
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
 import app.sugarlicious.tools.maintenance.watchface.children
@@ -82,6 +84,44 @@ class ApeXOrbitPresentationTest {
         }
     }
 
+    @Test fun `original Ultra hour and minute styles share Hand set 1 seconds and use prepared shadows`() {
+        for (face in listOf("apex", "orbit")) {
+            val res = watchfaces.resolve("$face/src/main/res")
+            val root = parseXml(res.resolve("raw/watchface.xml"))
+            val apex = face == "apex"
+            val config = if (apex) "handStyle" else "apexHands"
+            val sharedName = if (apex) "hand-style-0" else "hands-0"
+            val shared = root.need("Scene//Group[@name='$sharedName']")
+            val compare = shared.parentNode as org.w3c.dom.Element
+            val selector = (compare.parentNode as org.w3c.dom.Element).need("Expressions/Expression[@name='${compare.attr("expression")}']")
+            assertEquals(setOf("second_hand", "second_hand_shadow"), shared.all(".//SecondHand").map { it.attr("resource") }.toSet())
+            for (variant in OriginalUltraHands.entries) {
+                assertTrue("[CONFIGURATION.$config] == \"${variant.id}\"" in selector.textContent)
+                val option = root.need("UserConfigurations/ListConfiguration[@id='$config']/ListOption[@id='${variant.id}']")
+                assertTrue(Files.isRegularFile(res.resolve("drawable-nodpi/${option.attr("icon")}.png")))
+                val prefix = if (apex) "hand-style" else "hands"
+                val style = shared.need("Group[@name='$prefix-${variant.id}']")
+                assertTrue(style.all(".//SecondHand").isEmpty())
+                val ambient = root.need("Scene/Group[@name='ambient-native-clock']/Condition/Compare[@expression='ambient_hand_${variant.id}']")
+                for ((part, tag) in listOf("hour" to "HourHand", "minute" to "MinuteHand")) {
+                    val asset = variant.resource(part)
+                    val mainClock = if (variant == OriginalUltraHands.PROGRESS) "Condition/Default/AnalogClock/$tag" else "AnalogClock/$tag"
+                    assertEquals(asset, style.need(mainClock).attr("resource"))
+                    val ambientAsset = if (variant == OriginalUltraHands.PROGRESS) "${asset}_metallic" else asset
+                    assertEquals(ambientAsset, ambient.need("AnalogClock/$tag").attr("resource"))
+                    val shadow = style.need("Group[@name='original-$part-shadow']")
+                    assertEquals("0", shadow.need("Variant[@mode='AMBIENT']").attr("value"))
+                    assertEquals("${asset}_shadow", shadow.need("AnalogClock/$tag").attr("resource"))
+                    val drawing = ImageIO.read(res.resolve("drawable-nodpi/$asset.png").toFile())
+                    val shadowArt = ImageIO.read(res.resolve("drawable-nodpi/${asset}_shadow.png").toFile())
+                    assertEquals(480, drawing.width)
+                    assertEquals(drawing.width, shadowArt.width)
+                    assertEquals(drawing.height, shadowArt.height)
+                }
+            }
+        }
+    }
+
     @Test fun `seconds shadows follow the same enabled style and movement`() {
         for ((face, count) in mapOf("apex" to 12, "orbit" to 24)) {
             val root = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
@@ -130,16 +170,22 @@ class ApeXOrbitPresentationTest {
         Files.newDirectoryStream(apexResources.resolve("drawable-nodpi"), "orbit_metal_*").use { assertTrue(it.none()) }
         val layer = apex.need("Scene/Group[@name='apex-metallic-background']/PartImage[@name='$BRUSHED_METAL']")
         assertTrue("!($APEX_METALLIC_MULTICOLOR)" in layer.need("Transform[@target='alpha']").attr("value"))
+        assertEquals(BRUSHED_METAL_TILT, layer.need("Gyro").attr("angle"))
+        assertEquals(listOf("0.5", "0.5"), listOf(layer.attr("pivotX"), layer.attr("pivotY")))
 
         val res = watchfaces.resolve("orbit/src/main/res")
         val orbit = parseXml(res.resolve("raw/watchface.xml"))
         val images = orbit.all("Scene/Group[@name='original-metal-background']//Image").map { it.attr("resource") }
         assertEquals(listOf(BRUSHED_METAL), images)
+        val orbitLayer = orbit.need("Scene/Group[@name='original-metal-background']//PartImage[@name='$BRUSHED_METAL']")
+        assertEquals(BRUSHED_METAL_TILT, orbitLayer.need("Gyro").attr("angle"))
+        assertEquals(listOf("0.5", "0.5"), listOf(orbitLayer.attr("pivotX"), orbitLayer.attr("pivotY")))
+        for (module in listOf(apex, orbit)) assertEquals(listOf(BRUSHED_METAL), module.all("Scene//PartImage[Gyro]").map { it.attr("name") })
         assertNull(orbit.one("UserConfigurations/ListConfiguration[@id='originalMetalBackground']"))
         val apexTexture = apexResources.resolve("drawable-nodpi/$BRUSHED_METAL.png")
         val apexImage = ImageIO.read(apexTexture.toFile())
-        val apexBrush = (425..500).map { x -> apexImage.getRGB(x, 256) }
-        assertTrue(apexBrush.all { it ushr 24 < 32 })
+        val apexBrush = (416..488).map { x -> apexImage.getRGB(x, 207) ushr 24 }
+        assertTrue(apexBrush.max() in 45..60)
 
         val image = ImageIO.read(res.resolve("drawable-nodpi/$BRUSHED_METAL.png").toFile())
         assertEquals(0, image.getRGB(0, 0) ushr 24)

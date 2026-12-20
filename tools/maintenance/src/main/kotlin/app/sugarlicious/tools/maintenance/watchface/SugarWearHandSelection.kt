@@ -13,6 +13,7 @@ internal fun configureSugarWearHandSelection(face: Element, module: String, draw
             styles.all(".//Group[@name='hand-style-3']").single().selectHands("orbit-custom-seconds-")
             styles.selectHands("hand-style-")
             styles.addNativeHandShadows(drawables)
+            configureOriginalUltraHands(face, styles, module)
         }
         "orbit" -> {
             face.need("Scene/Group[@name='original-metal-background']").selectParts("PartImage", "orbit_metal_")
@@ -22,6 +23,8 @@ internal fun configureSugarWearHandSelection(face: Element, module: String, draw
             for (style in 0..3) hands.need(".//Group[@name='hands-$style']").selectHands("seconds-$style-")
             hands.selectHands("hands-")
             hands.addNativeHandShadows(drawables)
+            configureOriginalUltraHands(face, hands, module)
+            writeOriginalOrbitHandPreviews(drawables)
         }
         "vigil" -> {
             val hands = face.need("Scene//Group[@name='vigil-native-hands']")

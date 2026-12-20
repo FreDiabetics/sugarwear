@@ -19,5 +19,5 @@ internal fun configureOrbitMetallicBackground(face: Element) {
         metallic.insertBefore(base, color)
     }
     metallic.one("PartImage[@name='orbit_metal_10']")?.remove()
-    if (metallic.one("PartImage[@name='$BRUSHED_METAL']") == null) metallic.addBrushedMetal()
+    metallic.addBrushedMetal()
 }
