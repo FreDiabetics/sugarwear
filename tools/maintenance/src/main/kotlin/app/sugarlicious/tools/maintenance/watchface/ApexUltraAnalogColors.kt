@@ -32,7 +32,7 @@ internal const val APEX_REFERENCE_ICON = "[REFERENCE.apexReferenceIcon]"
 internal const val APEX_REFERENCE_SECONDS = "[REFERENCE.apexReferenceSeconds]"
 internal val apexComplicationPaletteInk = Regex("""\[(?:CONFIGURATION\.material(?:Accent|SubTheme)\.|REFERENCE\.apexComplicationInk)([012])\](\s*(?:==|!=))?""")
 private val metallicPositions = listOf(0.0, .08333, .125, .20833, .25, .29167, .375, .41667, .5, .58333, .625, .70833, .75, .79167, .875, .91667, 1.0)
-private val metallicLight = listOf(42, 43, 30, 18, 16, 18, 30, 42, 42, 42, 30, 19, 17, 19, 31, 43, 42)
+private val sageMetallicLight = listOf(.34, .41, .40, .31, .26, .29, .41, .43, .34, .41, .40, .31, .26, .29, .41, .43, .34)
 
 internal data class ApexPaletteChoice(
     val id: String,
@@ -307,7 +307,6 @@ internal fun configureApexMetallicDial(face: Element) {
                 .add("Image", "resource" to "ultra_analog_metal_bg_${apexMetallicTexture(number)}")
             continue
         }
-        val tones = listOf(swatch, "#FF9FC7B5", "#FF527568")
         val part = choice.add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to 512, "height" to 512)
         val ellipse = part.add("Ellipse", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
         // Keep the entire dark reflection in one paint, including the first frame after ambient.
@@ -317,7 +316,7 @@ internal fun configureApexMetallicDial(face: Element) {
             "centerY" to 256,
             "startAngle" to 0,
             "endAngle" to 360,
-            "colors" to metallicPositions.zip(metallicLight).joinToString(" ") { (position, light) -> metallicStop(tones, position, light) },
+            "colors" to sageMetallicLight.joinToString(" ") { light -> blendApexColor("#FF000000", swatch, light) },
             "positions" to metallicPositions.joinToString(" "),
         )
     }
@@ -384,20 +383,4 @@ private fun Element.addApexDialFill(color: String) {
     add("PartDraw", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
         .add("Ellipse", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
         .add("Fill", "color" to color)
-}
-
-private fun metallicStop(tones: List<String>, position: Double, light: Int): String {
-    val progress = position * tones.size
-    val index = progress.toInt()
-    val fraction = progress - index
-    val from = tones[index % tones.size].takeLast(6).toInt(16)
-    val to = tones[(index + 1) % tones.size].takeLast(6).toInt(16)
-    val rgb =
-        listOf(16, 8, 0).fold(0) { rgb, shift ->
-            val start = (from shr shift) and 255
-            val end = (to shr shift) and 255
-            val channel = ((start + (end - start) * fraction) * light / 255).roundToInt()
-            rgb or (channel shl shift)
-        }
-    return "#FF" + rgb.toString(16).padStart(6, '0').uppercase()
 }

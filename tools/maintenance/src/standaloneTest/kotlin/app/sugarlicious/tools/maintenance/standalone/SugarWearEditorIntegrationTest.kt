@@ -20,6 +20,21 @@ import kotlin.test.assertTrue
 class SugarWearEditorIntegrationTest {
     private val watchfaces = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces")
 
+    @Test fun `ApeX Metallic Sage reflections keep the selected hue`() {
+        val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
+        val fill = face.need("Scene//PartDraw[@name='apex_dial_apex_salbei']/Ellipse/Fill/SweepGradient")
+        val colors = fill.attr("colors").split(' ').map { it.takeLast(6).toInt(16) }
+        val positions = fill.attr("positions").split(' ')
+        assertEquals(positions.size, colors.size)
+        assertEquals(colors.first(), colors.last())
+        val green = colors.map { (it shr 8) and 255 }
+        assertTrue(green.min() >= 38 && green.max() >= 62)
+        for ((color, g) in colors.zip(green)) {
+            assertTrue(kotlin.math.abs((color shr 16) / g.toDouble() - 114.0 / 151) < .02)
+            assertTrue(kotlin.math.abs((color and 255) / g.toDouble() - 137.0 / 151) < .02)
+        }
+    }
+
     @Test fun `ApeX includes sage in the solid palettes metallic dial and AMOLED settings`() {
         val source = Files.readAllLines(watchfaces.parent.resolve("tools/watchface-assets/ultra_analog_palette.csv")).drop(1)
         val originals = source.associate { it.substringBefore(',') to it.substringAfter(',') }
@@ -118,11 +133,7 @@ class SugarWearEditorIntegrationTest {
         assertEquals(45, scene.all(".//Group[@name='apex-reference-circle-textures']//PartImage").size)
         for (gradient in gradients) {
             assertEquals("360", gradient.attr("endAngle"))
-            assertTrue(
-                gradient.attr("colors").split(' ').all { color ->
-                    color.startsWith("#FF") && color.takeLast(6).chunked(2).all { it.toInt(16) <= 43 }
-                },
-            )
+            assertTrue(gradient.attr("colors").split(' ').all { it.startsWith("#FF") })
         }
         val accent = face.need("Scene/PartDraw[@name='apexEditorAccent']/Transform").attr("value")
         for (binding in listOf("metallicAccent.0", "solidAccent.0", "blackAccent.0", "[CONFIGURATION.materialAccent.0]")) {
