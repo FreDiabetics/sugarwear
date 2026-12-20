@@ -496,6 +496,7 @@ private fun configureApexSlotText(scene: Element) {
         val prior = color.attr("value")
         if (weekdayCase !in prior) color.set("value" to "$weekdayCase$RED : ($prior)")
     }
+    configureApexWeatherValueFallback(scene)
 
     val glucose = scene.need("ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']")
     glucose.all(".//PartText[.//Parameter[contains(@expression,'$TITLE')]]").forEach { it.remove() }
@@ -504,6 +505,31 @@ private fun configureApexSlotText(scene: Element) {
     val valueColor = normalColor(slotId = "6", type = "RANGED_VALUE", prior = WHITE, glucoseTargetColor = "#FFFFFFFF")
     for (font in normalGlucose.all(".//PartText//Font[.//Parameter[contains(@expression,'$TEXT')]]")) {
         font.need("Transform[@target='color']").set("value" to valueColor)
+    }
+}
+
+private fun configureApexWeatherValueFallback(scene: Element) {
+    val right = scene.need("ComplicationSlot[@slotId='5']/Complication[@type='SHORT_TEXT']")
+    val titleDegree = "subText($TITLE, clamp(textLength($TITLE) - 1, 0, textLength($TITLE)), textLength($TITLE))"
+    val titleUnit = "subText($TITLE, clamp(textLength($TITLE) - 2, 0, textLength($TITLE)), textLength($TITLE))"
+    val titleTemperature = "textLength($TITLE) > 1 && ($titleDegree == \"°\" || $titleUnit == \"°C\" || $titleUnit == \"°F\")"
+    val weatherAvailable = "(${titleIs("Wetter", "Weather")}) && [WEATHER.IS_AVAILABLE] && ![WEATHER.IS_ERROR]"
+    val missingText = "textLength($TEXT) == 0"
+    for (palette in right.all(".//Group[@name='$NORMAL_ARTWORK' or @name='$APEX_CUSTOM_ARTWORK' or @name='apex-provider-palette']")) {
+        palette.one("Condition[Expressions/Expression[@name='apex_weather_value_in_title']]")?.remove()
+        val text = palette.need(".//Compare[@expression='hasIcon']//PartText[.//Parameter[@expression='$TEXT']]")
+        val fallback = palette.add("Condition")
+        val expressions = fallback.add("Expressions")
+        expressions.add("Expression", "name" to "apex_weather_value_in_title").textContent = "$missingText && ($titleTemperature)"
+        expressions.add("Expression", "name" to "apex_weather_value_from_system").textContent = "$missingText && ($weatherAvailable)"
+        val title = text.copy()
+        title.need(".//Parameter").set("expression" to TITLE)
+        fallback.add("Compare", "expression" to "apex_weather_value_in_title").appendChild(title)
+        val system = text.copy()
+        val template = system.need(".//Template")
+        template.firstChild.nodeValue = "%s°"
+        template.need("Parameter").set("expression" to "numberFormat(\"0\", [WEATHER.TEMPERATURE])")
+        fallback.add("Compare", "expression" to "apex_weather_value_from_system").appendChild(system)
     }
 }
 

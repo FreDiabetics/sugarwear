@@ -342,4 +342,40 @@ class SugarWearEditorIntegrationTest {
             temporary.toFile().deleteRecursively()
         }
     }
+
+    @Test fun `ApeX catalogue and mode previews show the right-hand temperature sample`() {
+        val resources = watchfaces.resolve("apex/src/main/res")
+        val metadata = parseXml(resources.resolve("xml/watch_face_info.xml"))
+        val catalogue = metadata.need("Preview").attr("value").removePrefix("@drawable/")
+        val previews =
+            listOf(catalogue, "apex_option_default_dial") +
+                listOf("black", "normal", "metallic", "custom").map { "apex_option_complicationcolorstyle_$it" }
+        for (resource in previews) {
+            val image = ImageIO.read(resources.resolve("drawable-nodpi/$resource.png").toFile())
+            assertEquals(if (resource == catalogue) 480 else 160, image.width, resource)
+            assertEquals(image.width, image.height, resource)
+            val temperaturePixels =
+                (image.width * 67 / 100 until image.width * 78 / 100).sumOf { x ->
+                    (image.height * 51 / 100 until image.height * 56 / 100).count { y ->
+                        val rgb = image.getRGB(x, y)
+                        (rgb ushr 24) == 255 && listOf(16, 8, 0).all { shift -> ((rgb ushr shift) and 255) >= 215 }
+                    }
+                }
+            assertTrue(temperaturePixels > 10, resource)
+        }
+    }
+
+    @Test fun `ApeX weather fallback keeps provider text and requires available weather data`() {
+        val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
+        val right = face.need("Scene/ComplicationSlot[@slotId='5']/Complication[@type='SHORT_TEXT']")
+        val fallbacks = right.all(".//Condition[Expressions/Expression[@name='apex_weather_value_in_title']]")
+        assertEquals(3, fallbacks.size)
+        for (fallback in fallbacks) {
+            val titleGate = fallback.need("Expressions/Expression[@name='apex_weather_value_in_title']").textContent
+            assertTrue(titleGate.startsWith("textLength([COMPLICATION.TEXT]) == 0"))
+            assertEquals("[COMPLICATION.TITLE]", fallback.need("Compare[@expression='apex_weather_value_in_title']//Parameter").attr("expression"))
+            val systemGate = fallback.need("Expressions/Expression[@name='apex_weather_value_from_system']").textContent
+            assertTrue("[WEATHER.IS_AVAILABLE] && ![WEATHER.IS_ERROR]" in systemGate)
+        }
+    }
 }
