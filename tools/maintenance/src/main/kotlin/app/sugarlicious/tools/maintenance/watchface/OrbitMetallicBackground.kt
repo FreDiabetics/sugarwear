@@ -2,8 +2,8 @@ package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
 
-private const val ORBIT_METALLIC_BASE = "#FF373737"
-private const val ORBIT_METALLIC_TINT_ALPHA = 96
+private const val ORBIT_METALLIC_BASE = "#FF303030"
+private const val ORBIT_METALLIC_TINT_ALPHA = 124
 
 internal fun configureOrbitMetallicBackground(face: Element) {
     val selectedGray = "[CONFIGURATION.metallicBackground.0] == #FF808080"
@@ -18,6 +18,7 @@ internal fun configureOrbitMetallicBackground(face: Element) {
         base.add("Ellipse", *bounds).add("Fill", "color" to ORBIT_METALLIC_BASE)
         metallic.insertBefore(base, color)
     }
+    metallic.need("PartDraw[@name='metallic-background-base']/Ellipse/Fill").set("color" to ORBIT_METALLIC_BASE)
     metallic.one("PartImage[@name='orbit_metal_10']")?.remove()
-    metallic.addBrushedMetal()
+    metallic.addBrushedMetal(ORBIT_BRUSHED_METAL_TILT)
 }

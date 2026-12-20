@@ -4,6 +4,7 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_MULTICOLOR
 import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL
 import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL_TILT
 import app.sugarlicious.tools.maintenance.watchface.HAND_FILL_CONDITION
+import app.sugarlicious.tools.maintenance.watchface.ORBIT_BRUSHED_METAL_TILT
 import app.sugarlicious.tools.maintenance.watchface.OriginalUltraHands
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
@@ -178,7 +179,7 @@ class ApeXOrbitPresentationTest {
         val images = orbit.all("Scene/Group[@name='original-metal-background']//Image").map { it.attr("resource") }
         assertEquals(listOf(BRUSHED_METAL), images)
         val orbitLayer = orbit.need("Scene/Group[@name='original-metal-background']//PartImage[@name='$BRUSHED_METAL']")
-        assertEquals(BRUSHED_METAL_TILT, orbitLayer.need("Gyro").attr("angle"))
+        assertEquals(ORBIT_BRUSHED_METAL_TILT, orbitLayer.need("Gyro").attr("angle"))
         assertEquals(listOf("0.5", "0.5"), listOf(orbitLayer.attr("pivotX"), orbitLayer.attr("pivotY")))
         for (module in listOf(apex, orbit)) assertEquals(listOf(BRUSHED_METAL), module.all("Scene//PartImage[Gyro]").map { it.attr("name") })
         assertNull(orbit.one("UserConfigurations/ListConfiguration[@id='originalMetalBackground']"))
@@ -197,13 +198,13 @@ class ApeXOrbitPresentationTest {
 
         val glint = (416..488).map { x -> signedOpacity(image.getRGB(x, 207)) }
         val shadow = (416..488).map { y -> signedOpacity(image.getRGB(303, y)) }
-        assertTrue(glint.average() > 35)
-        assertTrue(shadow.average() < 0)
-        assertTrue(glint.max() - glint.min() >= 30)
-        assertTrue(shadow.max() - shadow.min() >= 25)
-        assertTrue(shadow.zipWithNext().count { (a, b) -> (a < 0) != (b < 0) } > 12)
+        assertTrue(glint.average() in -8.0..8.0)
+        assertTrue(shadow.average() < -130)
+        assertTrue(glint.max() - glint.min() in 14..32)
+        assertTrue(shadow.max() - shadow.min() in 14..32)
+        assertTrue(shadow.all { it < 0 })
         val pixels = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
-        assertTrue(pixels.all { signedOpacity(it) in -40..88 })
+        assertTrue(pixels.all { signedOpacity(it) in -172..15 })
     }
 
     @Test fun `ApeX keeps an opaque backing below its inner complications`() {

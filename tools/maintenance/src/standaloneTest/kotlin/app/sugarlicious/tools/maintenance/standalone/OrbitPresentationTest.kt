@@ -274,13 +274,31 @@ class OrbitPresentationTest {
         val base = layer.previousSibling as org.w3c.dom.Element
         val texture = layer.nextSibling as org.w3c.dom.Element
         assertEquals("metallic-background-base", base.attr("name"))
-        assertEquals("#FF373737", base.need("Ellipse/Fill").attr("color"))
+        assertEquals("#FF303030", base.need("Ellipse/Fill").attr("color"))
         assertEquals(BRUSHED_METAL, texture.need("Image").attr("resource"))
         assertTrue(layer.attr("blendMode").isEmpty())
         assertTrue(texture.attr("blendMode").isEmpty())
         assertEquals("[CONFIGURATION.metallicBackground.0]", layer.need("Ellipse/Fill").attr("color"))
-        assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 0 : 96", layer.need("Transform[@target='alpha']").attr("value"))
+        assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 0 : 124", layer.need("Transform[@target='alpha']").attr("value"))
         assertTrue(texture.all("Transform").isEmpty())
+    }
+
+    @Test fun metallicTextureHasBroadHighlightsDeepShadowsAndFineBrushing() {
+        val image = ImageIO.read(resources.resolve("drawable-nodpi/$BRUSHED_METAL.png").toFile())
+        val center = image.width / 2
+        val sampleRadius = 180
+
+        fun grayAt(x: Int, y: Int): Int {
+            val pixel = image.getRGB(x, y)
+            val alpha = pixel ushr 24
+            return (48 * (255 - alpha) + (pixel and 0xFF) * alpha + 127) / 255
+        }
+        assertTrue(grayAt(center, center - sampleRadius) in 14..25)
+        assertTrue(grayAt(center, center + sampleRadius) in 14..25)
+        assertTrue(grayAt(center + 156, center + 90) in 43..60)
+        assertTrue(grayAt(center - 156, center - 90) in 43..60)
+        val brushedBand = (160..200).map { grayAt(center + it, center) }
+        assertTrue(brushedBand.max() - brushedBand.min() in 4..15)
     }
 
     @Test fun curvedShortTextIconsLeadTheArcAndUseTheComplicationImage() {
