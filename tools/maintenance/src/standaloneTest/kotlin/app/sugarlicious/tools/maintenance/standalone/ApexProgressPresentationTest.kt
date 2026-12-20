@@ -5,8 +5,10 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_AMOLED_MULTICOLOR
 import app.sugarlicious.tools.maintenance.watchface.APEX_AMOLED_SAGE
 import app.sugarlicious.tools.maintenance.watchface.APEX_BLACK_STYLE
 import app.sugarlicious.tools.maintenance.watchface.APEX_BUILT_IN_PALETTE
+import app.sugarlicious.tools.maintenance.watchface.APEX_GLUCOSE_RANGE
 import app.sugarlicious.tools.maintenance.watchface.APEX_LIGHT_MIDDLE_PROGRESS
 import app.sugarlicious.tools.maintenance.watchface.APEX_MIDDLE_WHITE_TEXT
+import app.sugarlicious.tools.maintenance.watchface.APEX_MINOR_INDEX_INK
 import app.sugarlicious.tools.maintenance.watchface.APEX_NATIVE_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_NORMAL_STYLE
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTER_REFERENCE_INK
@@ -16,6 +18,7 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_TINT
 import app.sugarlicious.tools.maintenance.watchface.APEX_REFERENCE_DIAL
 import app.sugarlicious.tools.maintenance.watchface.APEX_REFERENCE_ICON
 import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_STYLE
+import app.sugarlicious.tools.maintenance.watchface.APEX_TREND_REFERENCE_DIAL
 import app.sugarlicious.tools.maintenance.watchface.EDITOR_ACCENT
 import app.sugarlicious.tools.maintenance.watchface.GRAPH_OUTLINE
 import app.sugarlicious.tools.maintenance.watchface.GRAPH_USES_PALETTE
@@ -498,6 +501,22 @@ class ApexProgressPresentationTest {
         val icons = inner.all(".//Group[@name='apex-normal-palette']//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
         assertTrue(icons.isNotEmpty())
         assertTrue(icons.all { it.need("Transform[@target='tintColor']").attr("value").startsWith("$APEX_REFERENCE_DIAL ?") })
+        for (name in listOf("fixed-outer-indices", "minute-dots")) {
+            val tint = scene.need(".//Group[@name='$name']/Transform[@target='tintColor']").attr("value")
+            assertTrue(tint.startsWith("$APEX_REFERENCE_DIAL ? $APEX_MINOR_INDEX_INK :"), name)
+        }
+    }
+
+    @Test fun `bottom glucose trend uses white without recoloring other complication icons`() {
+        val glucose = face.need("Scene/ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']")
+        val icon = "PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']"
+        for (role in listOf("apex-normal-palette", "apex-user-palette")) {
+            val tint = glucose.need(".//Group[@name='$role']/$icon/Transform[@target='tintColor']").attr("value")
+            assertTrue(tint.startsWith("$APEX_TREND_REFERENCE_DIAL ?"), role)
+            assertTrue("&& !$APEX_GLUCOSE_RANGE ? $APEX_REFERENCE_ICON : #FFFAFAFA)" in tint, role)
+        }
+        val native = glucose.need(".//Group[@name='apex-provider-palette']/$icon")
+        assertTrue(native.all("Transform[@target='tintColor']").isEmpty())
     }
 
     private fun String.outsideReferenceDial(): String =

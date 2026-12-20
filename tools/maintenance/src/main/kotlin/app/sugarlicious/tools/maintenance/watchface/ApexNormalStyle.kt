@@ -19,6 +19,7 @@ private const val TEXT = "[COMPLICATION.TEXT]"
 private const val MIN = "[COMPLICATION.RANGED_VALUE_MIN]"
 private const val MAX = "[COMPLICATION.RANGED_VALUE_MAX]"
 private const val GLUCOSE_STATUS = "subText($TITLE, 0, 11) == \"ApexGlucose\""
+internal const val APEX_GLUCOSE_RANGE = "($GLUCOSE_STATUS || ($MIN == 40 && $MAX >= 200))"
 internal const val GREEN = "#FF14DC6F"
 private const val BLUE = "#FF42B9E1"
 internal const val ORANGE = "#FFFD861D"
@@ -295,7 +296,7 @@ private fun applyNormalColors(content: Element, slotId: String, type: String) {
     val paletteColor = normalColor(slotId, type, WHITE)
     val outlineColor =
         if (slotId == "6" && type == "RANGED_VALUE") {
-            "($GLUCOSE_STATUS || ($MIN == 40 && $MAX >= 200)) ? #FFFFFFFF : ($paletteColor)"
+            "$APEX_GLUCOSE_RANGE ? #FFFFFFFF : ($paletteColor)"
         } else {
             paletteColor
         }
