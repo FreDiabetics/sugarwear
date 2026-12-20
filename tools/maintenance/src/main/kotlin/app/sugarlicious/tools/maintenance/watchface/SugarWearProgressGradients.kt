@@ -9,6 +9,7 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 private const val GRADIENT_ENABLED = "[CONFIGURATION.progressGradient] == \"TRUE\""
+private const val APEX_GRADIENT_ENABLED = "($APEX_BLACK_STYLE || $APEX_AMOLED_STYLE) && $GRADIENT_ENABLED"
 private const val ORBIT_METALLIC_MODE = "[CONFIGURATION.orbitDisplayMode] == \"normal\""
 private const val OVERLAY_SUFFIX = "-local-gradient"
 private const val METALLIC_SUFFIX = "-metallic-gradient"
@@ -47,7 +48,7 @@ private enum class SweepProfile {
 /** Rebuilds the SugarWear overlays from the actual solid progress geometry. */
 internal fun configureSugarWearProgressGradients(root: Element) {
     val orbitModes = root.one("UserConfigurations/ListConfiguration[@id='orbitDisplayMode']") != null
-    val gradientEnabled = GRADIENT_ENABLED
+    val gradientEnabled = if (root.one("UserConfigurations/ListConfiguration[@id='$APEX_COLOR_STYLE']") != null) "($APEX_GRADIENT_ENABLED)" else GRADIENT_ENABLED
     val contents = root.all("Scene/ComplicationSlot/Complication[@type='RANGED_VALUE' or @type='GOAL_PROGRESS']")
     for (complication in contents) {
         val content = complication.complicationArtwork()
@@ -75,6 +76,13 @@ internal fun configureSugarWearProgressGradients(root: Element) {
         }
     }
     root.one("Scene//Group[@name='battery-graph']")?.let { configureBatteryProgress(it, gradientEnabled, orbitModes) }
+}
+
+internal fun configureApexGradientModes(face: Element) {
+    fun gate(value: String) = if (APEX_GRADIENT_ENABLED in value) value else value.replace(GRADIENT_ENABLED, "($APEX_GRADIENT_ENABLED)")
+    val scene = face.need("Scene")
+    scene.rewriteAttributes(::gate)
+    scene.all(".//Expression").forEach { it.textContent = gate(it.textContent) }
 }
 
 private fun configureOuterProgress(group: Element, gradientEnabled: String, orbitModes: Boolean) {

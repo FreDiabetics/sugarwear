@@ -328,7 +328,7 @@ class StandaloneBuildTest {
             val markers = groups.flatMap { it.all("PartDraw[@name='value-indicator' or @name='cgm-value-indicator']/Ellipse") }
             val diameter = if (name == "apex") "20.984" else "19.528"
             val stroke = if (name == "apex") "4.964" else "4.506"
-            assertEquals(if (name == "apex") 14 else 6, markers.size)
+            assertEquals(if (name == "apex") 21 else 6, markers.size)
             for (marker in markers) {
                 assertEquals(diameter, marker.attr("width"))
                 assertEquals(diameter, marker.attr("height"))
@@ -359,11 +359,7 @@ class StandaloneBuildTest {
                         "solidAccent",
                         "blackAccent",
                         "metallicAccent",
-                        "indexInk",
-                        "materialSubTheme",
                         "materialAccent",
-                        "individualComplicationColors",
-                        "indexColorAreas",
                         "indexStyle",
                         "outerIndexRing",
                         "backgroundPattern",

@@ -24,7 +24,6 @@ private const val DIAL_CENTER = 256.0
 private const val APEX_HOUR_STYLE = "handStyle"
 private val previewAccent = Color(255, 156, 102)
 private val previewIndexStrong = Color(0xFF5F0D)
-private val previewIndexLight = Color(lighterApexIndexInk(previewIndexStrong.rgb))
 private val progressAngles =
     mapOf(
         "outer_progress_upper_left" to 280.0,
@@ -49,8 +48,9 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
     val graphOutline = image("apex_graph_panel_outline")
     val metallicChoice = configs.need("ColorConfiguration[@id='$APEX_METALLIC_ACCENT']").attr("defaultValue")
     val metallicTexture = face.one("Scene//PartImage[@name='apex_dial_$metallicChoice']/Image")
-    val metallicPreview = metallicTexture?.let { image(it.attr("resource")) }
-        ?: renderMetallicPreview(face.need("Scene//PartDraw[@name='apex_dial_$metallicChoice']/Ellipse/Fill/SweepGradient"))
+    val metallicPreview =
+        metallicTexture?.let { image(it.attr("resource")) }
+            ?: renderMetallicPreview(face.need("Scene//PartDraw[@name='apex_dial_$metallicChoice']/Ellipse/Fill/SweepGradient"))
     val solidAccent = defaultPreviewInk(configs, APEX_SOLID_ACCENT)
     val blackAccent = defaultPreviewInk(configs, APEX_BLACK_ACCENT)
     val metallicAccent = defaultPreviewInk(configs, APEX_METALLIC_ACCENT)
@@ -62,11 +62,7 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                 .all("ListOption")
                 .map { option ->
                     option to "apex_option_${setting.lowercase()}_${option.attr("id")}"
-                }.filter { (option, individual) ->
-                    // The authored compass thumbnail keeps the same lettering on every platform.
-                    val authoredCompass = setting == "outerIndexRing" && option.attr("id") == "compass"
-                    !authoredCompass && option.attr("icon", individual) in setOf(individual, shared)
-                }
+                }.filter { (option, individual) -> option.attr("icon", individual) in setOf(individual, shared) }
         for ((option, individual) in options) {
             val id = option.attr("id")
             val isDefaultDial =
@@ -89,7 +85,8 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                     else -> null
                 }
             val preview = BufferedImage(THUMBNAIL_SIZE, THUMBNAIL_SIZE, BufferedImage.TYPE_INT_ARGB)
-            val coloredOuterIndices = setting == APEX_INDEX_AREAS && id in setOf("outer", "both")
+            val coloredHours = setting == "indexStyle" && id in setOf("numbers_colored", "lines_colored")
+            val lineHours = setting == "indexStyle" && id in setOf("1", "lines_colored")
             val canvas = preview.createGraphics()
             try {
                 canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
@@ -106,30 +103,27 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                     canvas.drawBackgroundSample(face.need("Scene//Group[@name='$pattern']/PartDraw"))
                 }
                 canvas.drawGraphSample(graph, graphBacking, graphOutline, modeAccent)
-                if (setting == "indexStyle" && id == "1") {
-                    canvas.color = Color.WHITE
+                if (lineHours) {
+                    canvas.color = if (coloredHours) previewIndexStrong else Color.WHITE
                     canvas.stroke = roundedStroke(7f)
                     for (line in hourLines) {
                         canvas.draw(Line2D.Double(line.attr("startX").toDouble(), line.attr("startY").toDouble(), line.attr("endX").toDouble(), line.attr("endY").toDouble()))
                     }
                 } else {
                     val numerals = image("hour_indices")
-                    if (setting == APEX_INDEX_AREAS && id in setOf("large", "both")) {
+                    if (coloredHours) {
                         canvas.drawTintedIndices(numerals, previewIndexStrong)
                     } else {
                         canvas.drawImage(numerals, 0, 0, DIAL_SIZE, DIAL_SIZE, null)
                     }
                 }
-                val dotPath = if (setting == "indexStyle" && id == "1") "PartDraw/Ellipse" else "PartDraw[not(@name)]/Ellipse"
+                val dotPath = if (lineHours) "PartDraw/Ellipse" else "PartDraw[not(@name)]/Ellipse"
                 canvas.color = Color(APEX_MINUTE_DOT_TINT.takeLast(6).toInt(16))
                 for (dot in minuteDots.all(dotPath)) {
                     canvas.fill(Ellipse2D.Double(dot.attr("x").toDouble(), dot.attr("y").toDouble(), dot.attr("width").toDouble(), dot.attr("height").toDouble()))
                 }
                 if (setting == "outerIndexRing" && id != "off") {
-                    canvas.drawImage(image("original_outer_indices"), 0, 0, DIAL_SIZE, DIAL_SIZE, null)
-                }
-                if (setting == APEX_INDEX_AREAS) {
-                    val ink = if (coloredOuterIndices) previewIndexLight else Color(0x8A8D94)
+                    val ink = if (id == "colored") previewIndexStrong else Color(0x8A8D94)
                     canvas.drawTintedIndices(image("original_outer_indices"), ink)
                 }
                 canvas.drawMiddleSamples(middleBackings, modeAccent ?: Color.WHITE)

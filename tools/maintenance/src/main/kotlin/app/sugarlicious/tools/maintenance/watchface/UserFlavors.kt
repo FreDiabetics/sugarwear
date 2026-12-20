@@ -15,7 +15,12 @@ internal fun watchfaceRepositoryRoot(): Path {
 internal fun replaceUserFlavors(root: Element, strings: Element, face: String, repositoryRoot: Path = watchfaceRepositoryRoot()) {
     val configs = root.need("UserConfigurations")
     val captured = Json.parseToJsonElement(Files.readString(repositoryRoot.resolve("tools/watchface-assets/captured_native_defaults.json"))).jsonObject[face]?.jsonObject
-    captured?.get("configurations")?.jsonObject?.forEach { (identity, value) -> configs.need("*[@id='$identity']").set("defaultValue" to value.jsonPrimitive.content) }
+    captured?.get("configurations")?.jsonObject?.forEach { (identity, value) ->
+        val removedApexSettings = setOf("materialSubTheme", "progressBars", "glucoseColor")
+        val setting = configs.one("*[@id='$identity']")
+        if (face == "apex" && identity in removedApexSettings && setting == null) return@forEach
+        requireNotNull(setting) { "Missing $face setting $identity" }.set("defaultValue" to value.jsonPrimitive.content)
+    }
     captured?.get("providers")?.jsonObject?.forEach { (identity, attributes) ->
         root.need("Scene/ComplicationSlot[@slotId='$identity']/DefaultProviderPolicy").apply {
             clear()
@@ -49,7 +54,9 @@ internal fun replaceUserFlavors(root: Element, strings: Element, face: String, r
         if (face == "orbit" && orbitColor != null) {
             values.putAll(mapOf("primary" to orbitColor, "secondary" to orbitColor, "tertiary" to orbitColor, "arcContent" to arc!!, "progressBars" to bars!!))
         } else if (face == "apex" && apexColor != null) {
-            values.putAll(mapOf("materialAccent" to apexColor, "materialSubTheme" to apexColor, "progressBars" to bars!!))
+            values["materialAccent"] = apexColor
+            if ("progressBars" in values) values["progressBars"] = bars!!
+            if ("materialSubTheme" in values) values["materialSubTheme"] = apexColor
         }
         values.forEach { (key, value) -> flavor.add("Configuration", "id" to key, "optionId" to value) }
         root.all("Scene/ComplicationSlot[@isCustomizable='TRUE']").forEach { actual -> actual.one("DefaultProviderPolicy")?.let { flavor.add("ComplicationSlot", "slotId" to actual.attr("slotId")).appendChild(it.copy()) } }

@@ -181,37 +181,29 @@ class ApeXOrbitPresentationTest {
         val additional = dots.need("PartDraw[@name='minute-dots-between-hour-lines']")
         assertEquals(26, shared.all("Ellipse").size)
         assertNull(shared.one("Transform"))
-        assertEquals("[CONFIGURATION.indexStyle] == \"1\" ? 255 : 0", additional.need("Transform[@target='alpha']").attr("value"))
+        assertEquals("([CONFIGURATION.indexStyle] == \"1\" || [CONFIGURATION.indexStyle] == \"lines_colored\") ? 255 : 0", additional.need("Transform[@target='alpha']").attr("value"))
     }
 
-    @Test fun `ApeX uses the active palette for minute dots with a classic AMOLED fallback`() {
+    @Test fun `ApeX hour and outer index styles independently select the active mode ink`() {
         val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
-        val dots = face.need("Scene//Group[@name='minute-dots']")
-        val options = face.need("UserConfigurations/ListConfiguration[@id='indexColorAreas']").all("ListOption")
-        assertEquals(listOf("plain", "large", "outer", "both"), options.map { it.attr("id") })
+        val settings = face.need("UserConfigurations")
+        assertEquals(listOf("0", "numbers_colored", "1", "lines_colored"), settings.all("ListConfiguration[@id='indexStyle']/ListOption").map { it.attr("id") })
+        assertEquals(listOf("off", "fixed", "colored"), settings.all("ListConfiguration[@id='outerIndexRing']/ListOption").map { it.attr("id") })
+        val scene = face.need("Scene")
+        assertNull(scene.one("Group[@name='compass-indices']"))
+        val numberInk = scene.need(".//PartImage[@name='numeric-dial']/Transform[@target='tintColor']").attr("value")
+        val lineInk = scene.need(".//Group[@name='hour-lines']/Transform[@target='tintColor']").attr("value")
+        assertEquals(numberInk, lineInk)
+        assertTrue(listOf("numbers_colored", "lines_colored", "[REFERENCE.apexEditorAccent]", "[CONFIGURATION.materialAccent.2]").all { it in numberInk })
+        val outer = scene.need("Group[@name='fixed-outer-indices']/Transform[@target='tintColor']").attr("value")
+        assertTrue("outerIndexRing] == \"colored\"" in outer && "[REFERENCE.apexEditorAccent]" in outer)
+        assertTrue(outer.endsWith(": #FF8A8D94"))
+
+        val dots = scene.need(".//Group[@name='minute-dots']")
         assertEquals("#FF404040", dots.attr("tintColor"))
         val dotInk = dots.need("Transform[@target='tintColor']").attr("value")
         assertTrue("[REFERENCE.apexReferenceIndex]" in dotInk)
         assertTrue("[CONFIGURATION.materialAccent.0] == #FFE1ECE9" in dotInk)
         assertTrue(dots.all("PartDraw/Ellipse/Fill").all { it.attr("color") == "#FFFFFFFF" })
-        val large = face.need("Scene//PartImage[@name='numeric-dial']/Transform[@target='tintColor']").attr("value")
-        assertTrue("[CONFIGURATION.indexInk.2]" in large && "== \"large\"" in large && "== \"outer\"" !in large)
-        val outer = face.need("Scene/Group[@name='fixed-outer-indices']/Transform[@target='tintColor']").attr("value")
-        assertTrue("[CONFIGURATION.indexInk.1]" in outer && "== \"outer\"" in outer && "== \"large\"" !in outer)
-        assertTrue("[REFERENCE.apexEditorAccent]" in outer)
-    }
-
-    @Test fun `ApeX AMOLED index swatches keep the original color pairs`() {
-        val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
-        val options = face.need("UserConfigurations/ColorConfiguration[@id='indexInk']")
-        val red = options.need("ColorOption[@id='99']").attr("colors").split(' ')
-        assertEquals("#FFFF0F0F", red[2])
-        assertEquals("#FFFF0F0F", red[1])
-        val original = face.need("UserConfigurations/ColorConfiguration[@id='materialAccent']")
-        for (option in options.all("ColorOption")) {
-            original.one("ColorOption[@id='${option.attr("id")}']")?.let { assertEquals(it.attr("colors"), option.attr("colors")) }
-        }
-        val white = options.need("ColorOption[@id='999']").attr("colors").split(' ')
-        assertEquals(listOf("#FFFFFFFF", "#FFFFFFFF"), white.subList(1, 3))
     }
 }

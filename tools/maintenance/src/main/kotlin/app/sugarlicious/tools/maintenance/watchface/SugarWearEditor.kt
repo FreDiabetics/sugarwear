@@ -19,8 +19,6 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private const val APEX_INDEX_COLOR = "[CONFIGURATION.indexInk.0]"
-
 internal fun generateSugarWearEditor(root: Path) {
     for (module in listOf("vigil", "apex", "orbit")) {
         val source = root.resolve("watchfaces/$module/src/main/res/raw/watchface.xml")
@@ -31,9 +29,9 @@ internal fun generateSugarWearEditor(root: Path) {
             completeApexMinuteDots(face)
             configureApexTickProfiles(face)
             configureApexUvTicks(face)
-            configureApexCompass(face)
             configureApexNormalStyle(face)
             configureApexIndexColors(face)
+            configureApexGradientModes(face)
             configureApexGraphBands(face, source.parent.parent.resolve("drawable-nodpi"))
             shareApexTherapyPredicates(face)
         }
@@ -91,8 +89,12 @@ private fun shareApexTherapyPredicates(face: Element) {
                 val carriers = complication.all("PartDraw[starts-with(@name,'apexTherapy_')]")
                 for (carrier in carriers) {
                     val name = carrier.need("Reference").attr("name")
-                    val predicate = carrier.need("Transform[@target='alpha']").attr("value")
-                        .removePrefix("(").removeSuffix(") ? 255 : 0")
+                    val predicate =
+                        carrier
+                            .need("Transform[@target='alpha']")
+                            .attr("value")
+                            .removePrefix("(")
+                            .removeSuffix(") ? 255 : 0")
                     for (expression in expressions.filter { it.textContent == "[REFERENCE.$name] == 255" }) {
                         expression.textContent = predicate
                     }
@@ -100,9 +102,10 @@ private fun shareApexTherapyPredicates(face: Element) {
                 }
                 continue
             }
-            val predicates = expressions
-                .filterNot { it.textContent.startsWith("[REFERENCE.") }
-                .groupBy { it.textContent }
+            val predicates =
+                expressions
+                    .filterNot { it.textContent.startsWith("[REFERENCE.") }
+                    .groupBy { it.textContent }
             for ((index, entry) in predicates.entries.withIndex()) {
                 val (predicate, consumers) = entry
                 if (consumers.size < 2) continue
@@ -155,11 +158,7 @@ private fun orderDialSettings(
                 APEX_SOLID_ACCENT,
                 APEX_BLACK_ACCENT,
                 APEX_METALLIC_ACCENT,
-                "indexInk",
-                "materialSubTheme",
                 "materialAccent",
-                "individualComplicationColors",
-                APEX_INDEX_AREAS,
                 "indexStyle",
                 "outerIndexRing",
                 "backgroundPattern",
@@ -172,7 +171,7 @@ private fun orderDialSettings(
 }
 
 private fun completeApexOuterIndices(face: Element) {
-    val outerIndices = face.need("Scene/Group[@name='fixed-outer-indices']").set("tintColor" to APEX_INDEX_COLOR)
+    val outerIndices = face.need("Scene/Group[@name='fixed-outer-indices']").set("tintColor" to "#FF8A8D94")
     if (outerIndices.one("PartDraw[@name='outer-hour-ticks']") != null) return
 
     // The existing 480px artwork has a gap at each hour. Match the length and width of its long ticks in WFF coordinates.
@@ -214,14 +213,11 @@ private fun completeApexMinuteDots(face: Element) {
                 (atan2(x, y) / anglePerMinute).roundToInt().mod(60)
             }.toSet()
 
-    // Keep the original gray on the white palette and use the selected index color for all other palettes.
-    val tint = dots.add("Transform", "target" to "tintColor", "value" to "$APEX_INDEX_COLOR == colorRgb(255, 255, 255) ? colorRgb(97, 100, 106) : $APEX_INDEX_COLOR")
-    dots.insertBefore(tint, shared)
     shared.all("Ellipse/Fill").forEach { it.set("color" to "#FFFFFFFF") }
 
     // The numerals still use the existing positions. The line style has room for all minute marks.
     val additional = dots.add("PartDraw", "name" to "minute-dots-between-hour-lines", "x" to 0, "y" to 0, "width" to size, "height" to size)
-    additional.add("Transform", "target" to "alpha", "value" to "[CONFIGURATION.indexStyle] == \"1\" ? 255 : 0")
+    additional.add("Transform", "target" to "alpha", "value" to "$APEX_HOUR_LINES ? 255 : 0")
     for (minute in (1 until 60).filter { it % 5 != 0 && it !in occupied }) {
         val angle = minute * anglePerMinute
         additional
@@ -272,13 +268,9 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
                 "secondStyle" to EditorArea("seconds", listOf(secondSweep)),
                 "hourMinuteColor" to EditorArea("hands", listOf(handSweep, secondSweep)),
                 APEX_SOLID_ACCENT to EditorArea("solid_accent", slots + listOf(graph, secondSweep, indices)),
-                "individualComplicationColors" to EditorArea("solid_accent", slots + listOf(graph, secondSweep, indices)),
                 APEX_BLACK_ACCENT to EditorArea("solid_accent", slots + listOf(graph, secondSweep, indices)),
                 APEX_METALLIC_ACCENT to EditorArea("metallic_theme", listOf(background, graph, secondSweep)),
                 "materialAccent" to EditorArea("accent", slots.take(6) + listOf(graph, secondSweep, indices)),
-                "materialSubTheme" to EditorArea("detail_color", slots.drop(4) + graph),
-                "indexInk" to EditorArea("indices", listOf(indices)),
-                APEX_INDEX_AREAS to EditorArea("indices", listOf(indices)),
                 "outer_progress_upper_left" to EditorArea("upper_left", listOf(slots[0])),
                 "outer_progress_upper_right" to EditorArea("upper_right", listOf(slots[1])),
                 "outer_progress_lower_left" to EditorArea("lower_left", listOf(slots[2])),

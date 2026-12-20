@@ -81,11 +81,11 @@
   <string name="seconds_sweep">Fließend</string>
   <string name="seconds_tick">Tickend</string>
   <string name="index_style">Stunden</string>
-  <string name="index_numeric">Zahlen</string>
-  <string name="index_lines">Striche</string>
+  <string name="index_numeric">Zahlen weiß</string>
+  <string name="index_lines">Striche weiß</string>
   <string name="minute_markers">Minuten</string>
   <string name="markers_dot">Punkte</string>
-  <string name="markers_line">Striche</string>
+  <string name="markers_line">Striche weiß</string>
   <string name="aod_style">Daueranzeige</string>
   <string name="aod_dimmed">Gedimmt</string>
   <string name="aod_hands_index">Zeiger und Stunden</string>

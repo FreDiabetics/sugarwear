@@ -12,20 +12,33 @@ internal const val APEX_DEFAULT_METALLIC = "ultra_analog_metallic_15"
 internal const val APEX_BLACK_SURFACE = "[REFERENCE.apexBlackSurface]"
 private const val APEX_SOLID_SURFACE = "[REFERENCE.apexSolidSurface]"
 internal const val APEX_METALLIC_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"metallic\""
+
+internal fun apexMetallicTexture(number: String): String = if (number == "15") "13" else number
+
 private const val METALLIC_PREFIX = "ultra_analog_metallic_"
 private const val SAGE_ACCENT = "#FFE1ECE9"
 internal const val APEX_AMOLED_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"custom\""
 internal const val APEX_AMOLED_SAGE = "$APEX_AMOLED_STYLE && [CONFIGURATION.materialAccent.0] == $SAGE_ACCENT && [CONFIGURATION.materialAccent.2] == #FF78A597"
 private const val METALLIC_SWATCH = "[CONFIGURATION.$APEX_METALLIC_ACCENT.0]"
 internal const val APEX_REFERENCE_COLORS = "($APEX_SOLID_STYLE || $APEX_METALLIC_STYLE)"
-internal const val APEX_INDIVIDUAL_COLORS = "(($APEX_BLACK_STYLE || $APEX_METALLIC_STYLE) && [CONFIGURATION.individualComplicationColors]) || ($APEX_METALLIC_MULTICOLOR)"
+internal const val APEX_AMOLED_ACCENT = "materialAccent"
+internal const val APEX_AMOLED_BUNT_ID = "apex_amoled_bunt"
+internal const val APEX_AMOLED_BUNT_SWATCH = "#FF000000 #FFFF4137 #FFFEBA18"
+internal const val APEX_METALLIC_MULTICOLOR = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FFB6C620"
+internal const val APEX_AMOLED_MULTICOLOR = "$APEX_AMOLED_STYLE && [CONFIGURATION.$APEX_AMOLED_ACCENT.0] == #FF000000 && [CONFIGURATION.$APEX_AMOLED_ACCENT.1] == #FFFF4137"
+internal const val APEX_NATIVE_PALETTE = "(($APEX_METALLIC_MULTICOLOR) || ($APEX_AMOLED_MULTICOLOR))"
 internal const val APEX_REFERENCE_INDEX = "[REFERENCE.apexReferenceIndex]"
 internal const val APEX_REFERENCE_ICON = "[REFERENCE.apexReferenceIcon]"
 internal const val APEX_REFERENCE_SECONDS = "[REFERENCE.apexReferenceSeconds]"
+internal val apexComplicationPaletteInk = Regex("""\[(?:CONFIGURATION\.material(?:Accent|SubTheme)\.|REFERENCE\.apexComplicationInk)([012])\](\s*(?:==|!=))?""")
 private val metallicPositions = listOf(0.0, .08333, .125, .20833, .25, .29167, .375, .41667, .5, .58333, .625, .70833, .75, .79167, .875, .91667, 1.0)
 private val metallicLight = listOf(42, 43, 30, 18, 16, 18, 30, 42, 42, 42, 30, 19, 17, 19, 31, 43, 42)
 
-internal data class ApexPaletteChoice(val id: String, val swatches: List<String>, val inks: List<String>) {
+internal data class ApexPaletteChoice(
+    val id: String,
+    val swatches: List<String>,
+    val inks: List<String>,
+) {
     fun selectedBy(config: String) = "[CONFIGURATION.$config.0] == ${swatches.first()}"
 }
 
@@ -49,20 +62,25 @@ internal fun apexModePalettes(): Map<String, List<ApexPaletteChoice>> {
             val tones = row.substringAfter(',').split(' ')
             val swatch = tones.first()
             // Samsung has a few identical-looking swatches with distinct dial colors.
-            val selection = if (usedSwatches.add(swatch)) swatch else {
-                val alternate = "#" + (swatch.drop(1).toLong(16) xor 1).toString(16).uppercase()
-                check(usedSwatches.add(alternate)) { "Too many identical ApeX swatches for $id" }
-                alternate
-            }
-            val inks = renderedColors[label]?.let { listOf(it[1], it[2], it[4], it[5]) }
-                ?: listOf("#FFFAFAFA", swatch, "#FFBBF6E6", "#FFBBF6E6")
+            val selection =
+                if (usedSwatches.add(swatch)) {
+                    swatch
+                } else {
+                    val alternate = "#" + (swatch.drop(1).toLong(16) xor 1).toString(16).uppercase()
+                    check(usedSwatches.add(alternate)) { "Too many identical ApeX swatches for $id" }
+                    alternate
+                }
+            val inks =
+                renderedColors[label]?.let { listOf(it[1], it[2], it[4], it[5]) }
+                    ?: listOf("#FFFAFAFA", swatch, "#FFBBF6E6", "#FFBBF6E6")
             val dial = renderedColors[label]?.first() ?: swatch
-            val rendering = if (id == APEX_SOLID_ACCENT) {
-                val (index, surface, icon, seconds) = inks
-                listOf(readableApexInk(index, dial, 4.5), readableApexInk(surface, "#FFFAFAFA", 4.5), icon, readableApexInk(seconds, dial, 3.0))
-            } else {
-                inks
-            }
+            val rendering =
+                if (id == APEX_SOLID_ACCENT) {
+                    val (index, surface, icon, seconds) = inks
+                    listOf(readableApexInk(index, dial, 4.5), readableApexInk(surface, "#FFFAFAFA", 4.5), icon, readableApexInk(seconds, dial, 3.0))
+                } else {
+                    inks
+                }
             ApexPaletteChoice(label, listOf(selection) + tones.drop(1), listOf(swatch) + rendering)
         }
     }
@@ -86,7 +104,7 @@ internal fun configureApexModeColors(face: Element) {
             config.add("ColorOption", "id" to label, "displayName" to label, "screenReaderText" to label, "colors" to swatches.joinToString(" "))
         }
         if (id == APEX_METALLIC_ACCENT) {
-            config.need("ColorOption[@id='$APEX_DEFAULT_METALLIC']")
+            config.appendChild(config.need("ColorOption[@id='$APEX_DEFAULT_METALLIC']"))
             config.set("defaultValue" to APEX_DEFAULT_METALLIC)
         } else if (config.one("ColorOption[@id='${config.attr("defaultValue")}']") == null) {
             config.set("defaultValue" to choices.first().id)
@@ -98,16 +116,37 @@ internal fun configureApexModeColors(face: Element) {
     if (paletteAnchor.one("ColorOption[@id='apex_salbei']") == null) {
         paletteAnchor.add("ColorOption", "id" to "apex_salbei", "displayName" to "apex_salbei", "screenReaderText" to "apex_salbei", "colors" to "$SAGE_ACCENT #FFCCE4DF #FF78A597")
     }
-    for (id in listOf("materialAccent", "materialSubTheme", "indexInk")) {
-        val config = settings.need("ColorConfiguration[@id='$id']")
-        val options = config.all("ColorOption")
-        // The legacy fourth entry is not used to render ApeX. Keep the three original foreground colors.
-        for (option in options) option.set("colors" to option.attr("colors").split(' ').take(3).joinToString(" "))
-        val firstCombination = options.first { it.attr("colors").split(' ').distinct().size > 1 }
-        for (option in options) {
-            if (option.attr("colors").split(' ').distinct().size == 1) config.insertBefore(option, firstCombination)
+    val options = paletteAnchor.all("ColorOption").filter { it.attr("id") != APEX_AMOLED_BUNT_ID }
+    for (option in options) {
+        option.set(
+            "colors" to
+                option
+                    .attr("colors")
+                    .split(' ')
+                    .take(3)
+                    .joinToString(" "),
+        )
+    }
+    val firstCombination =
+        options.first {
+            it
+                .attr("colors")
+                .split(' ')
+                .distinct()
+                .size > 1
+        }
+    for (option in options) {
+        if (option
+                .attr("colors")
+                .split(' ')
+                .distinct()
+                .size == 1
+        ) {
+            paletteAnchor.insertBefore(option, firstCombination)
         }
     }
+    paletteAnchor.one("ColorOption[@id='$APEX_AMOLED_BUNT_ID']")?.remove()
+    paletteAnchor.add("ColorOption", "id" to APEX_AMOLED_BUNT_ID, "displayName" to APEX_AMOLED_BUNT_ID, "screenReaderText" to APEX_AMOLED_BUNT_ID, "colors" to APEX_AMOLED_BUNT_SWATCH)
     scene.all("PartDraw[@name='apexReferenceCircle' or @name='apexReferenceDial']").forEach(Element::remove)
     val legacyAccent = "[CONFIGURATION.normalAccent.0]"
     val legacyHands = "[CONFIGURATION.normalAccent.1]"
@@ -126,49 +165,80 @@ internal fun configureApexModeColors(face: Element) {
     settings.one("ColorConfiguration[@id='normalAccent']")?.remove()
     val roles = listOf("apexReferenceIndex", "apexEditorAccent", "apexReferenceIcon", "apexReferenceSeconds")
     val fallbacks = mapOf("apexReferenceIndex" to "#FFFAFAFA", "apexReferenceSeconds" to "#FFFF0000", "apexEditorHandAccent" to "#FFFF5F0D")
+
     fun ink(config: String, index: Int, fallback: String): String =
         palettes.getValue(config).groupBy { it.inks[index] }.entries.toList().foldRight(fallback) { (color, matches), rest ->
             val selected = matches.joinToString(" || ") { it.selectedBy(config) }
             "($selected) ? $color : ($rest)"
         }
 
-    scene.setApexColorReference("apexSolidSurface", ink(APEX_SOLID_ACCENT, 2, "#FF000000"))
-    scene.setApexColorReference("apexBlackSurface", ink(APEX_BLACK_ACCENT, 2, "#FF000000"))
+    scene.setApexColorReference("apexSolidSurface", "$APEX_NORMAL_STYLE ? (${ink(APEX_SOLID_ACCENT, 2, "#FF494949")}) : #FF000000")
+    scene.setApexColorReference("apexBlackSurface", "$APEX_BLACK_STYLE ? (${ink(APEX_BLACK_ACCENT, 2, "#FF404040")}) : #FF404040")
     for (reference in roles + "apexEditorHandAccent") {
         val fallback = fallbacks[reference] ?: "#FF000000"
         val index = roles.indexOf(reference) + 1
-        val legacyColor = if (reference in setOf("apexEditorAccent", "apexEditorHandAccent")) "($APEX_AMOLED_SAGE ? $SAGE_ACCENT : $fallback)" else fallback
+        val legacyColor =
+            when (reference) {
+                "apexEditorAccent" -> "[CONFIGURATION.$APEX_AMOLED_ACCENT.0]"
+                "apexEditorHandAccent" -> "($APEX_AMOLED_SAGE ? $SAGE_ACCENT : $fallback)"
+                else -> fallback
+            }
+        val solidFallback =
+            when (reference) {
+                "apexEditorAccent" -> "#FF696969"
+                "apexReferenceIcon" -> "#FFFFFFFF"
+                else -> fallback
+            }
         val modeColor =
             if (reference == "apexEditorHandAccent") {
-                "$APEX_REFERENCE_COLORS ? #FFFAFAFA : $legacyColor"
+                "$APEX_NATIVE_PALETTE || $APEX_REFERENCE_COLORS ? #FFFAFAFA : $legacyColor"
             } else {
                 val solidIndex = if (reference == "apexEditorAccent") 1 else index
                 "$APEX_METALLIC_STYLE ? (${ink(APEX_METALLIC_ACCENT, index, fallback)}) : " +
-                    "($APEX_BLACK_STYLE ? (${ink(APEX_BLACK_ACCENT, index, fallback)}) : ($APEX_NORMAL_STYLE ? (${ink(APEX_SOLID_ACCENT, solidIndex, fallback)}) : $legacyColor))"
+                    "($APEX_BLACK_STYLE ? (${ink(APEX_BLACK_ACCENT, index, fallback)}) : ($APEX_NORMAL_STYLE ? (${ink(APEX_SOLID_ACCENT, solidIndex, solidFallback)}) : $legacyColor))"
             }
-        val tint = if (reference in setOf("apexEditorAccent", "apexReferenceIcon")) "($APEX_INDIVIDUAL_COLORS) ? $fallback : ($modeColor)" else modeColor
+        val tint = if (reference in setOf("apexEditorAccent", "apexReferenceIcon")) "$APEX_NATIVE_PALETTE ? $fallback : ($modeColor)" else modeColor
         scene.setApexColorReference(reference, tint)
+    }
+    for (role in 0..2) {
+        scene.setApexColorReference(
+            "apexComplicationInk$role",
+            "$APEX_NATIVE_PALETTE ? #FFFFFFFF : ($APEX_AMOLED_STYLE ? [CONFIGURATION.$APEX_AMOLED_ACCENT.$role] : $EDITOR_ACCENT)",
+        )
+    }
+}
+
+internal fun configureApexComplicationInks(face: Element) {
+    for (slot in face.all("Scene/ComplicationSlot[not(@slotId='7')]")) {
+        slot.rewriteAttributes { value ->
+            apexComplicationPaletteInk.replace(value) { match ->
+                val (role, comparison) = match.destructured
+                if (comparison.isEmpty()) "[REFERENCE.apexComplicationInk$role]" else "[CONFIGURATION.$APEX_AMOLED_ACCENT.$role]$comparison"
+            }
+        }
     }
 }
 
 private fun Element.setApexColorReference(name: String, tint: String) {
-    val carrier = one("PartDraw[@name='$name']") ?: add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to 1, "height" to 1, "tintColor" to "#FF000000").also {
-        insertBefore(it, firstChild)
-        it.add("Transform", "target" to "tintColor")
-        it.add("Reference", "name" to name, "source" to "tintColor", "defaultValue" to "#FF000000")
-        it.add("Rectangle", "x" to 0, "y" to 0, "width" to 1, "height" to 1).add("Fill", "color" to "#01000000")
-    }
+    val carrier =
+        one("PartDraw[@name='$name']") ?: add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to 1, "height" to 1, "tintColor" to "#FF000000").also {
+            insertBefore(it, firstChild)
+            it.add("Transform", "target" to "tintColor")
+            it.add("Reference", "name" to name, "source" to "tintColor", "defaultValue" to "#FF000000")
+            it.add("Rectangle", "x" to 0, "y" to 0, "width" to 1, "height" to 1).add("Fill", "color" to "#01000000")
+        }
     carrier.need("Transform[@target='tintColor']").set("value" to tint)
 }
 
 internal fun blendApexColor(color: String, toward: String, amount: Double): String {
     val source = color.takeLast(6).toInt(16)
     val target = toward.takeLast(6).toInt(16)
-    val blended = listOf(16, 8, 0).fold(0) { rgb, shift ->
-        val from = source shr shift and 255
-        val to = target shr shift and 255
-        rgb or ((from + (to - from) * amount).roundToInt() shl shift)
-    }
+    val blended =
+        listOf(16, 8, 0).fold(0) { rgb, shift ->
+            val from = source shr shift and 255
+            val to = target shr shift and 255
+            rgb or ((from + (to - from) * amount).roundToInt() shl shift)
+        }
     return "#FF" + blended.toString(16).padStart(6, '0').uppercase()
 }
 
@@ -190,12 +260,15 @@ internal fun readableApexInk(ink: String, background: String, minimum: Double): 
     val black = "#FF000000"
     val white = "#FFFFFFFF"
     val endpoint = if (apexContrast(black, background) > apexContrast(white, background)) black else white
-    return (0..100).asSequence().map { blendApexColor(ink, endpoint, it / 100.0) }
+    return (0..100)
+        .asSequence()
+        .map { blendApexColor(ink, endpoint, it / 100.0) }
         .firstOrNull { apexContrast(it, background) >= minimum } ?: endpoint
 }
 
 internal fun apexRenderedColors(): Map<String, List<String>> =
-    Files.readAllLines(watchfaceRepositoryRoot().resolve("tools/watchface-assets/ultra_analog_rendered_colors.csv"))
+    Files
+        .readAllLines(watchfaceRepositoryRoot().resolve("tools/watchface-assets/ultra_analog_rendered_colors.csv"))
         .drop(1)
         .associate { row -> row.substringBefore(',') to row.substringAfter(',').split(',') }
 
@@ -206,7 +279,7 @@ internal fun configureApexMetallicDial(face: Element) {
     scene.insertBefore(metallicDial, scene.need("Group[@name='fixed-outer-indices']"))
     val baseDial = scene.need(".//PartImage[@name='numeric-dial-background']")
     val backgroundOpacity = baseDial.need("Transform[@target='alpha']")
-    backgroundOpacity.set("value" to "$APEX_REFERENCE_COLORS ? 0 : ([CONFIGURATION.indexStyle] == \"0\" ? 255 : 0)")
+    backgroundOpacity.set("value" to "$APEX_REFERENCE_COLORS ? 0 : ($APEX_HOUR_NUMBERS ? 255 : 0)")
     val erasedDots = scene.need(".//PartDraw[@name='remove-baked-minute-dots']")
     val dotOpacity =
         erasedDots.one("Transform[@target='alpha']") ?: erasedDots
@@ -226,8 +299,9 @@ internal fun configureApexMetallicDial(face: Element) {
         val choice = palette.add("Compare", "expression" to name)
         val number = option.attr("id").removePrefix(METALLIC_PREFIX)
         if (number.toIntOrNull() != null) {
-            choice.add("PartImage", "name" to name, "x" to 0, "y" to 0, "width" to 512, "height" to 512)
-                .add("Image", "resource" to "ultra_analog_metal_bg_$number")
+            choice
+                .add("PartImage", "name" to name, "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+                .add("Image", "resource" to "ultra_analog_metal_bg_${apexMetallicTexture(number)}")
             continue
         }
         val tones = listOf(swatch, "#FF9FC7B5", "#FF527568")
@@ -289,14 +363,15 @@ private fun configureApexReferenceSurfaces(face: Element, scene: Element, palett
     val expressions = conditions.add("Expressions")
     for (entry in palette.all("Compare[PartImage]")) {
         val name = entry.attr("expression")
-        val number = name.substringAfterLast('_')
+        val number = apexMetallicTexture(name.substringAfterLast('_'))
         val selected = palette.need("Expressions/Expression[@name='$name']").textContent
         expressions.add("Expression", "name" to name).textContent = "$APEX_METALLIC_STYLE && $selected"
         val group = conditions.add("Compare", "expression" to name)
         for ((index, ellipse) in backing.all("Ellipse").withIndex()) {
             val suffix = if (index < 2) "_small" else ""
             val bounds = listOf("x", "y", "width", "height").map { attribute -> attribute to ellipse.attr(attribute).toDouble().roundToInt() }
-            group.add("PartImage", *bounds.toTypedArray())
+            group
+                .add("PartImage", *bounds.toTypedArray())
                 .add("Image", "resource" to "ultra_analog_metal_comp_${number}$suffix")
         }
     }

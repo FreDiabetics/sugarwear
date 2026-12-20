@@ -39,7 +39,7 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
     val y = GRAPH_PLOT_Y
     val height = GRAPH_PLOT_HEIGHT
     writeApexGraphPanel(drawable, face.need("Scene//Group[@name='background-web']/PartDraw/Ellipse[last()]"))
-    val palette = apexGraphPalette()
+    val palette = apexGraphPalette(face)
     configureGraphPaint(face.need("Scene"), palette)
     val origin = graph.parentNode as Element
     listOf("pivotX", "pivotY", "scaleX", "scaleY").forEach(origin::removeAttribute)
@@ -114,7 +114,9 @@ private fun configureGraphFrame(scene: Element, slot: Element, bounds: Array<Pai
             val expressions = choice.add("Expressions")
             for (entry in palette.filter { it.texture != null }) {
                 expressions.add("Expression", "name" to entry.id).textContent = entry.selection
-                choice.add("Compare", "expression" to entry.id).add("PartImage", *bounds)
+                choice
+                    .add("Compare", "expression" to entry.id)
+                    .add("PartImage", *bounds)
                     .add("Image", "resource" to "ultra_analog_metal_comp_${entry.texture}_small")
             }
         }
@@ -153,57 +155,82 @@ private data class ApexGraphColor(
     val usesCgmRangeColors: Boolean = false,
 )
 
-private fun apexGraphPalette(): List<ApexGraphColor> {
+private fun apexGraphPalette(face: Element): List<ApexGraphColor> {
     val samples = apexRenderedColors()
     val palettes = apexModePalettes()
-    val modes = mapOf(
-        APEX_SOLID_ACCENT to ("normal" to APEX_NORMAL_STYLE),
-        APEX_BLACK_ACCENT to ("black" to APEX_BLACK_STYLE),
-        APEX_METALLIC_ACCENT to ("metallic" to APEX_METALLIC_STYLE),
-    )
+    val modes =
+        mapOf(
+            APEX_SOLID_ACCENT to ("normal" to APEX_NORMAL_STYLE),
+            APEX_BLACK_ACCENT to ("black" to APEX_BLACK_STYLE),
+            APEX_METALLIC_ACCENT to ("metallic" to APEX_METALLIC_STYLE),
+        )
     return modes.flatMap { (id, modeConfig) ->
         val (mode, style) = modeConfig
         palettes.getValue(id).map { option ->
             val name = option.id
             val colors = option.inks
             val sage = name == "apex_salbei"
-            val texture = if (mode == "metallic" && !sage) name.substringAfterLast('_') else null
-            val background = when (mode) {
-                "normal" -> colors[2]
-                "metallic" -> samples[name]?.get(3) ?: BLACK
-                else -> BLACK
-            }
-            val accent = if (mode == "normal") colors[1] else if (sage && mode == "black") colors[0] else colors[2]
+            val texture = if (mode == "metallic" && !sage) apexMetallicTexture(name.substringAfterLast('_')) else null
+            val background =
+                when (mode) {
+                    "normal" -> colors[2]
+                    "metallic" -> samples["ultra_analog_metallic_$texture"]?.get(3) ?: BLACK
+                    else -> BLACK
+                }
+            val accent =
+                if (mode == "normal") {
+                    colors[1]
+                } else if (sage && mode == "black") {
+                    colors[0]
+                } else {
+                    colors[2]
+                }
             val swatch = if (mode == "normal") samples[name]?.first() ?: colors[0] else colors[0]
-            val graphInk = when (swatch) {
-                "#FFFAFAFA", "#FFFFFFFF" -> "#FFB0B0B0"
-                else -> swatch
-            }
+            val graphInk =
+                when (swatch) {
+                    "#FFFAFAFA", "#FFFFFFFF" -> "#FFB0B0B0"
+                    else -> swatch
+                }
             val selection = "$style && ${option.selectedBy(id)}"
             ApexGraphColor(
                 "graph_${mode}_$name",
                 selection,
                 background,
                 readableApexInk(graphInk, background, 4.5),
-                readableApexInk(accent, background, 3.0),
+                if (name == APEX_DEFAULT_METALLIC) WHITE else readableApexInk(accent, background, 3.0),
                 texture,
                 name == APEX_DEFAULT_METALLIC,
             )
         }
-    } + ApexGraphColor(
-        "graph_amoled_sage",
-        APEX_AMOLED_SAGE,
-        BLACK, "#FFE1ECE9", "#FFE1ECE9",
-    )
+    } +
+        face.all("UserConfigurations/ColorConfiguration[@id='$APEX_AMOLED_ACCENT']/ColorOption").map { option ->
+            val id = option.attr("id")
+            val tones = option.attr("colors").split(' ')
+            val bunt = id == APEX_AMOLED_BUNT_ID
+            val selection =
+                tones.withIndex().joinToString(" && ") { (index, color) ->
+                    "[CONFIGURATION.$APEX_AMOLED_ACCENT.$index] == $color"
+                }
+            val ink = if (bunt) WHITE else readableApexInk(tones.first(), BLACK, 4.5)
+            ApexGraphColor(
+                id = "graph_amoled_$id",
+                selection = "$APEX_AMOLED_STYLE && $selection",
+                background = BLACK,
+                ink = ink,
+                outline = ink,
+                usesCgmRangeColors = bunt,
+            )
+        }
 }
 
 private fun configureGraphPaint(scene: Element, palette: List<ApexGraphColor>) {
     scene.all("PartDraw[@name='apexGraphDots' or @name='apexGraphAccent']").forEach(Element::remove)
-    val paints = mapOf<String, Pair<String, (ApexGraphColor) -> String>>(
-        "apexGraphOutline" to (WHITE to ApexGraphColor::outline),
-        "apexGraphSurface" to (BLACK to ApexGraphColor::background),
-        "apexGraphRangeInk" to ("#00000000" to ApexGraphColor::ink),
-    )
+    val paints =
+        mapOf<String, Pair<String, (ApexGraphColor) -> String>>(
+            "apexGraphOutline" to (WHITE to ApexGraphColor::outline),
+            "apexGraphSurface" to (BLACK to ApexGraphColor::background),
+            "apexGraphRangeInk" to ("#00000000" to ApexGraphColor::ink),
+        )
     for ((name, paint) in paints) {
         val (fallback, select) = paint
         scene.one("PartDraw[@name='$name']")?.remove()
@@ -211,10 +238,11 @@ private fun configureGraphPaint(scene: Element, palette: List<ApexGraphColor>) {
         scene.insertBefore(part, scene.firstChild)
         val eligible = if (name == "apexGraphRangeInk") palette.filterNot { it.usesCgmRangeColors } else palette
         val groups = eligible.groupBy(select).filterKeys { it != fallback }
-        val expression = groups.entries.toList().foldRight(fallback) { (color, matches), rest ->
-            val predicate = matches.joinToString(" || ") { "(${it.selection})" }
-            "($predicate) ? $color : ($rest)"
-        }
+        val expression =
+            groups.entries.toList().foldRight(fallback) { (color, matches), rest ->
+                val predicate = matches.joinToString(" || ") { "(${it.selection})" }
+                "($predicate) ? $color : ($rest)"
+            }
         part.add("Transform", "target" to "tintColor", "value" to expression)
         part.add("Reference", "name" to name, "source" to "tintColor", "defaultValue" to fallback)
         part.add("Rectangle", "x" to 0, "y" to 0, "width" to 1, "height" to 1).add("Fill", "color" to "#01000000")

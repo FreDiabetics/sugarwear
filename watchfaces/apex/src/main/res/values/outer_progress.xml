@@ -7,8 +7,6 @@
     <string name="outer_progress_lower_right">Progressbar unten rechts</string>
     <string name="outer_progress_lower_left">Progressbar unten links</string>
     <string name="watchface_color_one">AMOLED Akzent</string>
-    <string name="watchface_color_two">AMOLED Index</string>
-    <string name="watchface_color_three">AMOLED Indizies</string>
     <string name="apex_complication_color_style">Farbmodus</string>
     <string name="apex_complication_color_custom">AMOLED</string>
     <string name="apex_complication_color_black">Schwarz einfarbig</string>
@@ -17,15 +15,8 @@
     <string name="apex_solidaccent">Einfarbig - Farbton</string>
     <string name="apex_blackaccent">Einfarbig schwarz Farbton</string>
     <string name="apex_metallicaccent">Metallic Farbton</string>
-    <string name="apex_index_areas">Farbige Indizes</string>
-    <string name="apex_index_areas_plain">Einfarbig</string>
-    <string name="apex_index_areas_large">Große gefärbt</string>
-    <string name="apex_index_areas_outer">Außen gefärbt</string>
-    <string name="apex_index_areas_both">Beide gefärbt</string>
-    <string name="outer_index_ring_compass">Kompass</string>
     <string name="orbit_hand_set_1_half">Hand set 2</string>
     <string name="orbit_hand_color">Zeiger Farbe</string>
-    <string name="apex_individual_complication_colors">Komplikationen bunt</string>
     <string name="hand_metallic_74">Proto Red</string>
     <string name="hand_metallic_70">Neon Orange</string>
     <string name="hand_metallic_7">Limoncello</string>
@@ -38,4 +29,8 @@
     <string name="hand_metallic_39">Flamingo</string>
     <string name="hand_metallic_40">Verbena</string>
     <string name="hand_metallic_999">Reinweiß</string>
+    <string name="apex_amoled_bunt">Bunt</string>
+    <string name="outer_index_ring_colored">Gefärbt</string>
+    <string name="index_numeric_colored">Zahlen gefärbt</string>
+    <string name="index_lines_colored">Striche gefärbt</string>
 </resources>

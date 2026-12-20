@@ -12,7 +12,6 @@ class ApexInnerComplicationsTest {
     fun shortTextCentersTheCompactProviderIconAboveTheValue() {
         for (id in listOf("4", "5", "6")) {
             val slot = face.need("Scene/ComplicationSlot[@slotId='$id']")
-            val bounds = slot.need("BoundingOval")
             val short = slot.need("Complication[@type='SHORT_TEXT']//Group[@name='apex-user-palette']")
             val icon = short.need("PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
             assertEquals("0", icon.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
@@ -34,13 +33,13 @@ class ApexInnerComplicationsTest {
                 val title = short.need(".//PartText[.//Parameter[@expression='[COMPLICATION.TITLE]']]")
                 val iconCenterY = icon.attr("y").toInt() + icon.attr("height").toInt() / 2.0
                 val titleCenterY = title.attr("y").toInt() + title.attr("height").toInt() / 2.0
-                val expectedY = if (id == "6") titleCenterY * bounds.attr("height").toInt() / 123.0 else titleCenterY
+                val expectedY = if (id == "6") titleCenterY * short.attr("height").toInt() / 123.0 else titleCenterY
                 assertTrue(kotlin.math.abs(iconCenterY - expectedY) <= 1.0)
                 assertEquals(plain.attr("y"), withIcon.attr("y"))
                 assertEquals(plain.attr("height"), withIcon.attr("height"))
                 assertNull(withIcon.one("Transform[@target='y']"))
                 assertEquals(plain.all(".//Parameter").map { it.attr("expression") }, withIcon.all(".//Parameter").map { it.attr("expression") })
-                assertEquals("[CONFIGURATION.materialSubTheme.1]", icon.attr("tintColor"))
+                assertEquals("[REFERENCE.apexComplicationInk1]", icon.attr("tintColor"))
                 assertEquals("TRUE", withIcon.need("Text").attr("isAutoSize"))
                 assertEquals("1", withIcon.need("Text").attr("maxLines"))
                 if (id == "6") {
@@ -58,9 +57,9 @@ class ApexInnerComplicationsTest {
     fun innerGaugeSlotsRetainTheirOwnBoundsDefaultsAndAmbientPolicy() {
         val expected =
             mapOf(
-                "4" to listOf("77", "189", "135", "135", "0", "DateComplication", "SHORT_TEXT"),
-                "5" to listOf("300", "189", "135", "135", "0", "GlucoseDeltaComplication", "SHORT_TEXT"),
-                "6" to listOf("181", "281", "150", "149", "160", "ApexGlucoseRangeComplication", "RANGED_VALUE"),
+                "4" to listOf("74", "186", "141", "141", "0", "DateComplication", "SHORT_TEXT"),
+                "5" to listOf("297", "186", "141", "141", "0", "GlucoseDeltaComplication", "SHORT_TEXT"),
+                "6" to listOf("172", "272", "168", "168", "160", "ApexGlucoseRangeComplication", "RANGED_VALUE"),
             )
         for ((id, policy) in expected) {
             val slot = face.need("Scene/ComplicationSlot[@slotId='$id']")
@@ -69,18 +68,18 @@ class ApexInnerComplicationsTest {
             val bounds = slot.need("BoundingOval")
             for ((offset, axis) in listOf("x", "y").withIndex()) {
                 assertEquals(policy[offset].toInt(), slot.attr(axis).toInt() + bounds.attr(axis).toInt())
-                assertEquals(if (id == "6") 12 else 6, bounds.attr(axis).toInt())
+                assertEquals(3, bounds.attr(axis).toInt())
             }
             assertEquals(policy.subList(2, 4), listOf("width", "height").map(bounds::attr))
             assertEquals(policy[4], slot.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
             assertTrue(slot.need("DefaultProviderPolicy").attr("primaryProvider").endsWith("." + policy[5]))
             assertEquals(policy[6], slot.need("DefaultProviderPolicy").attr("primaryProviderType"))
-            val gauge = slot.need("Complication[@type='RANGED_VALUE']").complicationArtwork()
+            val gauge = slot.need("Complication[@type='RANGED_VALUE']//Group[@name='apex-user-palette']")
             val track = gauge.need("PartDraw/Arc")
             assertEquals("220", track.attr("startAngle"))
             assertEquals("500", track.attr("endAngle"))
             val image = gauge.need("PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
-            assertEquals("[CONFIGURATION.materialSubTheme.1]", image.attr("tintColor"))
+            assertEquals("[REFERENCE.apexComplicationInk1]", image.attr("tintColor"))
             val geometry = image.all("Transform[@target!='tintColor']")
             assertEquals(listOf("x", "y", "width", "height"), geometry.map { it.attr("target") })
             assertTrue(

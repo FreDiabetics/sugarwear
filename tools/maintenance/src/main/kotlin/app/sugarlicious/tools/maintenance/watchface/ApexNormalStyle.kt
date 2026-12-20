@@ -29,18 +29,18 @@ private const val WHITE = "#FFFAFAFA"
 private const val UNAVAILABLE_COLOR = "#FF9E9E9E"
 internal const val APEX_METALLIC_LIGHT_SURFACE = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FFE3E3E3"
 internal const val APEX_LIGHT_MIDDLE_PROGRESS = "$APEX_NORMAL_STYLE || ($APEX_METALLIC_LIGHT_SURFACE)"
-internal const val APEX_METALLIC_MULTICOLOR = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FFB6C620"
-internal const val APEX_BUILT_IN_PALETTE = "(!($APEX_METALLIC_STYLE) || ($APEX_METALLIC_MULTICOLOR))"
+internal const val APEX_BUILT_IN_PALETTE = "!($APEX_METALLIC_STYLE)"
 internal const val APEX_METALLIC_SAGE = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FF729789"
 internal const val APEX_MIDDLE_WHITE_TEXT = "$APEX_NORMAL_STYLE || ($APEX_METALLIC_LIGHT_SURFACE)"
 internal const val EDITOR_ACCENT = "[REFERENCE.apexEditorAccent]"
 internal const val ACCENT_ENABLED = "$EDITOR_ACCENT != #FF000000"
 internal const val APEX_OUTLINE_THICKNESS = 3
 internal const val APEX_OUTLINE_ALPHA = 90
+
 // An arc is measured at its stroke center. Its outside edge reaches the backing diameter.
 internal const val APEX_OUTLINE_DIAMETER_INSET = APEX_OUTLINE_THICKNESS
 internal const val APEX_OUTLINE_TINT = "$APEX_NORMAL_STYLE ? $GRAPH_OUTLINE : ($ACCENT_ENABLED ? $EDITOR_ACCENT : #FFFFFFFF)"
-private val accentableColor = Regex("#[0-9A-Fa-f]{8}\\b|\\[(?:CONFIGURATION\\.material(?:Accent|SubTheme)\\.[0-9]+|COMPLICATION\\.RANGED_VALUE_COLORS)\\]")
+private val accentableColor = Regex("#[0-9A-Fa-f]{8}\\b|\\[(?:CONFIGURATION\\.material(?:Accent|SubTheme)\\.[0-9]+|REFERENCE\\.apexComplicationInk[012]|COMPLICATION\\.RANGED_VALUE_COLORS)\\]")
 private val neutralColor = Regex("#[0-9a-f]{2}([0-9a-f]{2})\\1\\1", RegexOption.IGNORE_CASE)
 
 internal fun configureApexNormalStyle(face: Element) {
@@ -70,9 +70,6 @@ internal fun configureApexNormalStyle(face: Element) {
     val amoled = choice.need("ListOption[@id='custom']")
     choice.insertBefore(black, choice.firstChild)
     choice.appendChild(amoled)
-    val individualColors = settings.one("BooleanConfiguration[@id='individualComplicationColors']")
-        ?: settings.add("BooleanConfiguration", "id" to "individualComplicationColors", "defaultValue" to "FALSE")
-    individualColors.set("displayName" to "apex_individual_complication_colors")
     settings.insertBefore(choice, settings.one("ColorConfiguration"))
     if (scene.one(".//Expression[@name='$APEX_PALETTE_EXPRESSION']") == null) {
         applyApexPalettes(face, hideStatusTitles = true)
@@ -127,7 +124,7 @@ private fun configureInactiveApexScales(scene: Element) {
         for (stroke in scene.all("Group/Group[@name='$name']//Stroke")) {
             val transform = stroke.one("Transform[@target='color']") ?: stroke.add("Transform", "target" to "color")
             stroke.set("color" to color)
-            transform.set("value" to "$ACCENT_ENABLED ? $EDITOR_ACCENT : $color")
+            transform.set("value" to "$APEX_NATIVE_PALETTE ? #FFFFFFFF : ($ACCENT_ENABLED ? $EDITOR_ACCENT : $color)")
         }
     }
 }
@@ -150,6 +147,8 @@ internal fun rebuildApexCustomProgress(face: Element, rebuild: () -> Unit) {
 private fun configureApexEditorAccent(face: Element) {
     configureApexModeColors(face)
     val scene = face.need("Scene")
+    scene.all(".//Compare[@expression='apex_provider_palette']").forEach(Element::remove)
+    scene.all(".//Transform[@target='color' or @target='tintColor']").forEach(Element::removeLegacyMetallicOverride)
     scene.all(".//Expression[@name='$APEX_PALETTE_EXPRESSION']").forEach { it.textContent = APEX_BUILT_IN_PALETTE }
     val accentNodes = face.all("Scene//PartText//Font[@color] | Scene//PartImage[@tintColor and not(ancestor::ComplicationSlot[@slotId='7'])]")
     accentNodes.forEach { it.applyEditorAccent(if (it.tagName == "Font") "color" else "tintColor") }
@@ -161,6 +160,9 @@ private fun configureApexEditorAccent(face: Element) {
     progressPaint.forEach { it.applyEditorAccent("color", wholePaint = true) }
     configureApexCenterProgressContrast(scene)
     configureApexMiddleTextContrast(scene)
+    for (paint in scene.all("ComplicationSlot//PartDraw[@name='value-indicator' or @name='cgm-value-indicator']//Transform[@target='color' and @value='#FF000000']")) {
+        paint.set("value" to "$APEX_NORMAL_STYLE ? $APEX_REFERENCE_ICON : #FF000000")
+    }
     val emptyTracks = face.all("Scene//Group[contains(@name,'-available-track') or contains(@name,'-delta-scale') or contains(@name,'-age-scale')]//Stroke[@color]")
     emptyTracks.forEach { it.applyEditorAccent("color", wholePaint = true) }
     face.one("Scene//Group[@name='battery-graph']")?.all(".//Stroke[@color and not(SweepGradient)]")?.forEach {
@@ -170,7 +172,7 @@ private fun configureApexEditorAccent(face: Element) {
         val color =
             when (variant.attr("name").substringAfterLast('-')) {
                 "0" -> "#FFFFFFFF"
-                "1" -> "$APEX_REFERENCE_COLORS ? $APEX_REFERENCE_SECONDS : ($ACCENT_ENABLED ? $EDITOR_ACCENT : $RED)"
+                "1" -> "$APEX_NATIVE_PALETTE ? #FFFFFFFF : ($APEX_REFERENCE_COLORS ? $APEX_REFERENCE_SECONDS : ($ACCENT_ENABLED ? $EDITOR_ACCENT : $RED))"
                 else -> "$APEX_REFERENCE_COLORS ? $APEX_REFERENCE_SECONDS : #FFFF4040"
             }
         variant.one("Transform[@target='tintColor']")?.set("value" to color)
@@ -189,8 +191,9 @@ private fun configureApexEditorAccent(face: Element) {
         selection.add("Compare", "expression" to accentIcon).appendChild(tinted)
         selection.add("Default").appendChild(icon)
     }
-    configureApexMetallicMulticolor(scene)
     configureApexSageProgressTracks(scene)
+    configureApexProviderPalette(scene)
+    configureApexComplicationInks(face)
 }
 
 private fun Element.applyReferenceIconTint() {
@@ -224,7 +227,7 @@ private fun alignApexMiddleOutlines(face: Element) {
 private fun Element.applyEditorAccent(attribute: String, wholePaint: Boolean = false) {
     val transform = one("Transform[@target='$attribute']")
     val prior = transform?.attr("value") ?: attr(attribute)
-    if (ACCENT_ENABLED in prior || APEX_REFERENCE_ICON in prior || APEX_MIDDLE_WHITE_TEXT in prior || APEX_METALLIC_LIGHT_SURFACE in prior || APEX_METALLIC_MULTICOLOR in prior) return
+    if (ACCENT_ENABLED in prior || APEX_REFERENCE_ICON in prior || APEX_MIDDLE_WHITE_TEXT in prior || APEX_METALLIC_LIGHT_SURFACE in prior) return
     val value =
         if (wholePaint) {
             if (accentableColor.findAll(prior).none { !neutralColor.matches(it.value) }) return
@@ -275,11 +278,11 @@ private fun applyNormalColors(content: Element, slotId: String, type: String) {
         val attribute = if (node.hasAttribute("color")) "color" else "tintColor"
         val existing = node.one("Transform[@target='$attribute']")
         val prior = existing?.attr("value") ?: node.attr(attribute)
-        if ("[CONFIGURATION.materialAccent." !in prior && "[CONFIGURATION.materialSubTheme." !in prior && "[COMPLICATION.RANGED_VALUE_COLORS]" !in prior) continue
+        if (!apexComplicationPaletteInk.containsMatchIn(prior) && "[COMPLICATION.RANGED_VALUE_COLORS]" !in prior) continue
         val transform = existing ?: node.add("Transform", "target" to attribute).also { node.insertBefore(it, node.firstChild) }
         val normal = normalColor(slotId, type, WHITE)
         transform.set("value" to normal)
-        if (node.attr(attribute).contains("[CONFIGURATION.")) node.set(attribute to WHITE)
+        if (apexComplicationPaletteInk.containsMatchIn(node.attr(attribute)) || node.attr(attribute).contains("[CONFIGURATION.")) node.set(attribute to WHITE)
     }
     for (tick in content.all(".//Group[@name='apex-uv-ticks']/PartDraw[Line]")) {
         val index = 9 - tick.attr("name").substringAfterLast('-').toInt()
@@ -327,11 +330,14 @@ private fun configureApexDialColors(scene: Element) {
 private fun configureApexBackgroundPatterns(scene: Element) {
     for ((name, option) in listOf("background-web" to "1", "background-target" to "2")) {
         val pattern = scene.need(".//Group[@name='$name']")
-        pattern.need("Transform[@target='alpha']").set("value" to "[CONFIGURATION.backgroundPattern] == \"$option\" ? 55 : 0")
+        pattern.need("Transform[@target='alpha']").set(
+            "value" to "[CONFIGURATION.backgroundPattern] == \"$option\" ? ($APEX_BLACK_STYLE ? 170 : 55) : 0",
+        )
         pattern.set("tintColor" to "#FFFFFFFF")
-        val tint = pattern.one("Transform[@target='tintColor']")
-            ?: pattern.add("Transform", "target" to "tintColor").also { pattern.insertBefore(it, pattern.need("PartDraw")) }
-        tint.set("value" to "$APEX_NORMAL_STYLE ? #FF000000 : #FFFFFFFF")
+        val tint =
+            pattern.one("Transform[@target='tintColor']")
+                ?: pattern.add("Transform", "target" to "tintColor").also { pattern.insertBefore(it, pattern.need("PartDraw")) }
+        tint.set("value" to "$APEX_SOLID_STYLE ? $EDITOR_ACCENT : #FFFFFFFF")
     }
 }
 
@@ -385,7 +391,13 @@ private fun titleIs(vararg names: String): String = names.joinToString(" || ") {
 private fun shortTextSuffix(length: Int) = "subText($TEXT, clamp(textLength($TEXT) - $length, 0, textLength($TEXT)), textLength($TEXT))"
 
 private fun configureApexCenterProgressContrast(scene: Element) {
-    val legacyIndividual = "($APEX_BLACK_STYLE || $APEX_METALLIC_STYLE) && [CONFIGURATION.individualComplicationColors]"
+    val oldSwitch = "[CONFIGURATION.individualComplicationColors]"
+    val oldGuards =
+        listOf(oldSwitch, "$oldSwitch == \"TRUE\"").flatMap { option ->
+            listOf("$APEX_BLACK_STYLE || $APEX_METALLIC_STYLE", "$APEX_BLACK_STYLE || $APEX_METALLIC_STYLE || $APEX_AMOLED_STYLE").map { modes ->
+                "!((($modes) && $option) || ($APEX_METALLIC_MULTICOLOR))"
+            }
+        }
     val middleSlots = scene.all("ComplicationSlot[@slotId='4' or @slotId='5' or @slotId='6']/Complication[@type='RANGED_VALUE' or @type='GOAL_PROGRESS']")
     for (complication in middleSlots) {
         val trackDraws = complication.all(".//Group[@name='$NORMAL_ARTWORK' or @name='$APEX_CUSTOM_ARTWORK']/PartDraw[Arc/Stroke[@cap='ROUND']] | .//Group[starts-with(@name,'progress-gap-')]")
@@ -397,9 +409,9 @@ private fun configureApexCenterProgressContrast(scene: Element) {
         for (stroke in paint) {
             val tint = stroke.one("Transform[@target='color']") ?: stroke.add("Transform", "target" to "color")
             val original = tint.attr("value").ifBlank { stroke.attr("color") }
-            val prior = original.replace("!($legacyIndividual)", "!($APEX_INDIVIDUAL_COLORS)")
+            val prior = oldGuards.fold(original) { value, guard -> value.replace(guard, "!($APEX_NATIVE_PALETTE)") }
             if (prior != original) tint.set("value" to prior)
-            val progressInk = if (GRAPH_OUTLINE in prior) prior else "$GRAPH_USES_PALETTE && !($APEX_INDIVIDUAL_COLORS) ? $GRAPH_OUTLINE : ($prior)"
+            val progressInk = if (GRAPH_OUTLINE in prior) prior else "$GRAPH_USES_PALETTE && !($APEX_NATIVE_PALETTE) ? $GRAPH_OUTLINE : ($prior)"
             if (APEX_LIGHT_MIDDLE_PROGRESS !in progressInk) {
                 tint.set("value" to "$APEX_LIGHT_MIDDLE_PROGRESS ? #FFFAFAFA : ($progressInk)")
             }
@@ -411,80 +423,43 @@ private fun configureApexMiddleTextContrast(scene: Element) {
     val middleFonts = scene.all("ComplicationSlot[@slotId='4' or @slotId='5' or @slotId='6']//PartText//Font[@color]")
     for (font in middleFonts) {
         val tint = font.one("Transform[@target='color']") ?: font.add("Transform", "target" to "color").also { font.insertBefore(it, font.firstChild) }
-        val prior = tint.attr("value").ifBlank { font.attr("color") }
-            .replace("$APEX_MIDDLE_WHITE_TEXT || ($APEX_METALLIC_MULTICOLOR)", APEX_MIDDLE_WHITE_TEXT)
+        val prior =
+            tint
+                .attr("value")
+                .ifBlank { font.attr("color") }
+                .replace("$APEX_MIDDLE_WHITE_TEXT || ($APEX_METALLIC_MULTICOLOR)", APEX_MIDDLE_WHITE_TEXT)
         tint.set("value" to if (APEX_MIDDLE_WHITE_TEXT in prior) prior else "$APEX_MIDDLE_WHITE_TEXT ? #FFFAFAFA : ($prior)")
     }
-}
-
-private fun configureApexMetallicMulticolor(scene: Element) {
-    val outerColors = mapOf("10" to YELLOW, "1" to ORANGE, "3" to "#FF206FF6", "11" to RED)
-    for ((id, color) in outerColors) {
-        val slot = scene.need("ComplicationSlot[@slotId='$id']")
-        val strokes = slot.all(".//Group[starts-with(@name,'outer-') or @name='apex-uv-ticks']//Stroke[@color and not(SweepGradient) and not(ancestor::PartDraw[contains(@name,'-local-gradient')])]")
-        for (paint in strokes.distinct()) paint.setMetallicMulticolorInk("color", color)
-        slot.all(".//PartText//Font/Transform[@target='color']").forEach(Element::removeMetallicMulticolorOverride)
-        val prefix = "$APEX_METALLIC_MULTICOLOR ? $color : ("
-        for (transform in slot.all(".//PartDraw[contains(@name,'-local-gradient')]//Transform[@target='color' or @target='tintColor']")) {
-            val prior = transform.attr("value")
-            if (prior.startsWith(prefix)) {
-                val shade = prior.removePrefix(prefix).removeSuffix(")")
-                if (shade == (transform.parentNode as Element).attr(transform.attr("target"))) transform.remove()
-                else transform.set("value" to shade)
-            }
-        }
-    }
-    val standaloneScales = mapOf("upper_left" to outerColors.getValue("10"), "lower_right" to outerColors.getValue("11"))
-    for ((position, color) in standaloneScales) {
-        val strokes = scene.all("Group/Group[starts-with(@name,'outer-$position-') and (contains(@name,'-scale') or contains(@name,'-available-track'))]//Stroke")
-        strokes.forEach { it.setMetallicMulticolorInk("color", color) }
-    }
-    val middleFills = mapOf("4" to "#FF4B9EFF", "5" to "#FFFFCF50", "6" to GREEN)
-    for ((id, color) in middleFills) {
-        val slot = scene.need("ComplicationSlot[@slotId='$id']")
-        slot.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']/Transform[@target='tintColor']")
-            .forEach(Element::removeMetallicMulticolorOverride)
-        if (id == "6") {
-            for (icon in slot.all("Complication[@type='RANGED_VALUE']//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
-                val tint = icon.one("Transform[@target='tintColor']") ?: icon.add("Transform", "target" to "tintColor").also { icon.insertBefore(it, icon.firstChild) }
-                val prior = tint.attr("value").ifBlank { icon.attr("tintColor", WHITE) }
-                val glucoseIcon = "($APEX_METALLIC_MULTICOLOR) && ($GLUCOSE_STATUS || ($MIN == 40 && $MAX >= 200))"
-                if (glucoseIcon !in prior) tint.set("value" to "$glucoseIcon ? $GREEN : ($prior)")
-            }
-        }
-        for (stroke in slot.all(".//Group[starts-with(@name,'progress-solid-') or starts-with(@name,'progress-gradient-')]/PartDraw[not(contains(@name,'-local-gradient'))]/Arc/Stroke[not(SweepGradient)]")) {
-            stroke.setMetallicMulticolorInk("color", color)
-        }
+    val right = scene.need("ComplicationSlot[@slotId='5']")
+    val blackTitle = "$APEX_BLACK_STYLE ? $EDITOR_ACCENT : ("
+    for (font in right.all(".//PartText//Font[.//Parameter[contains(@expression,'$TITLE')]]")) {
+        val tint = font.one("Transform[@target='color']") ?: font.add("Transform", "target" to "color").also { font.insertBefore(it, font.firstChild) }
+        val original = tint.attr("value").ifBlank { font.attr("color") }
+        if (!original.startsWith(blackTitle)) tint.set("value" to "$blackTitle$original)")
     }
 }
 
-private fun Element.removeMetallicMulticolorOverride() {
+private fun Element.removeLegacyMetallicOverride() {
     val value = attr("value")
-    val prefix = Regex("^${Regex.escape(APEX_METALLIC_MULTICOLOR)} \\? #[0-9A-F]{8} : \\(")
-    if (prefix.containsMatchIn(value)) set("value" to value.replaceFirst(prefix, "").removeSuffix(")"))
+    val sagePrefix = "$APEX_METALLIC_SAGE ? #FF9FC7B5 : ("
+    val underSage = value.startsWith(sagePrefix)
+    val color = if (underSage) value.removePrefix(sagePrefix).removeSuffix(")") else value
+    val condition = Regex("^(?:${Regex.escape(APEX_METALLIC_MULTICOLOR)}|\\(${Regex.escape(APEX_METALLIC_MULTICOLOR)}\\) && .*?) \\? #[0-9A-F]{8} : \\(")
+    if (!condition.containsMatchIn(color)) return
+    val original = color.replaceFirst(condition, "").removeSuffix(")")
+    set("value" to if (underSage) "$sagePrefix$original)" else original)
 }
 
 private fun configureApexSageProgressTracks(scene: Element) {
-    val selector = ".//PartDraw[@name='remainder-after-progress' or @name='progress-track']/Arc/Stroke | " +
-        ".//Group[contains(@name,'-available-track') or starts-with(@name,'progress-gap-')]//Stroke[not(SweepGradient)] | " +
-        ".//ComplicationSlot[@slotId='4' or @slotId='5' or @slotId='6']//PartDraw[@alpha='55']/Arc/Stroke"
+    val selector =
+        ".//PartDraw[@name='remainder-after-progress' or @name='progress-track']/Arc/Stroke | " +
+            ".//Group[contains(@name,'-available-track') or starts-with(@name,'progress-gap-')]//Stroke[not(SweepGradient)] | " +
+            ".//ComplicationSlot[@slotId='4' or @slotId='5' or @slotId='6']//PartDraw[@alpha='55']/Arc/Stroke"
     for (stroke in scene.all(selector)) {
         val transform = stroke.one("Transform[@target='color']") ?: stroke.add("Transform", "target" to "color")
         val prior = transform.attr("value").ifBlank { stroke.attr("color") }
         if (APEX_METALLIC_SAGE !in prior) transform.set("value" to "$APEX_METALLIC_SAGE ? #FF9FC7B5 : ($prior)")
     }
-}
-
-private fun Element.setMetallicMulticolorInk(attribute: String, color: String) {
-    val transform = one("Transform[@target='$attribute']") ?: add("Transform", "target" to attribute).also { insertBefore(it, firstChild) }
-    val prior = transform.attr("value").ifBlank { attr(attribute) }
-    val prefix = "$APEX_METALLIC_MULTICOLOR ? "
-    val value = if (prefix in prior) {
-        prior.replace(Regex("${Regex.escape(prefix)}#[0-9A-F]{8}")) { "$prefix$color" }
-    } else {
-        "$prefix$color : ($prior)"
-    }
-    transform.set("value" to value)
 }
 
 private fun configureApexWeatherIcons(scene: Element) {

@@ -1,7 +1,7 @@
 package app.sugarlicious.tools.maintenance.standalone
 
-import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.APEX_DEFAULT_METALLIC
+import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.apexModePalettes
 import app.sugarlicious.tools.maintenance.watchface.attr
 import app.sugarlicious.tools.maintenance.watchface.generateSugarWearEditor
@@ -34,7 +34,9 @@ class SugarWearEditorIntegrationTest {
         val combinations = source.filter { ' ' in it.substringAfter(',') }.map { it.substringBefore(',') }.toSet()
         val metallicColors = metallic.associate { it.toPair() } + ("apex_salbei" to "#FF729789")
         val rendered =
-            Files.readAllLines(watchfaces.parent.resolve("tools/watchface-assets/ultra_analog_rendered_colors.csv")).drop(1)
+            Files
+                .readAllLines(watchfaces.parent.resolve("tools/watchface-assets/ultra_analog_rendered_colors.csv"))
+                .drop(1)
                 .associate { it.substringBefore(',') to it.substringAfter(',').split(',') }
         assertEquals(originals.keys, rendered.keys)
         val expected =
@@ -56,16 +58,17 @@ class SugarWearEditorIntegrationTest {
                     assertTrue(kotlin.math.abs(expectedSwatches.first().drop(1).toLong(16) - colors.first().drop(1).toLong(16)) <= 1, option)
                     assertEquals(expectedSwatches.drop(1), colors.drop(1), option)
                     rendered[option]?.let { reference ->
-                        val inks = if (option.startsWith("ultra_analog_solid_color_")) {
-                            listOf(
-                                readableApexInk(reference[1], reference[0], 4.5),
-                                readableApexInk(reference[2], "#FFFAFAFA", 4.5),
-                                reference[4],
-                                readableApexInk(reference[5], reference[0], 3.0),
-                            )
-                        } else {
-                            listOf(reference[1], reference[2], reference[4], reference[5])
-                        }
+                        val inks =
+                            if (option.startsWith("ultra_analog_solid_color_")) {
+                                listOf(
+                                    readableApexInk(reference[1], reference[0], 4.5),
+                                    readableApexInk(reference[2], "#FFFAFAFA", 4.5),
+                                    reference[4],
+                                    readableApexInk(reference[5], reference[0], 3.0),
+                                )
+                            } else {
+                                listOf(reference[1], reference[2], reference[4], reference[5])
+                            }
                         assertEquals(inks, rendering.getValue(option).inks.drop(1), option)
                     }
                     it.attr("id") to colors.first()
@@ -79,17 +82,25 @@ class SugarWearEditorIntegrationTest {
         val labels = parseXml(watchfaces.resolve("apex/src/main/res/values/ultra_analog_colors.xml"))
         assertEquals("Bunt", labels.need("string[@name='$APEX_DEFAULT_METALLIC']").textContent)
         assertEquals("#FFE1ECE9", settings.need("ColorConfiguration[@id='materialAccent']/ColorOption[@id='apex_salbei']").attr("colors").substringBefore(' '))
-        assertEquals(20, settings.all("*[@id]").size)
+        assertEquals(16, settings.all("*[@id]").size)
         assertTrue(settings.all("ColorConfiguration[@id='normalAccent']").isEmpty())
-        for (id in listOf("materialAccent", "materialSubTheme", "indexInk")) {
-            val colors = settings.all("ColorConfiguration[@id='$id']/ColorOption")
-            val options = colors.map { it.attr("id") }
-            assertEquals(if (id == "materialAccent") 79 else 78, options.size)
-            assertTrue("69" in options)
-            assertEquals(listOf("999", "89"), options.take(2), id)
-            assertTrue(colors.take(2).all { it.attr("colors").split(' ').distinct().size == 1 }, id)
-            assertTrue(settings.all("Flavors/Flavor/Configuration[@id='$id']").all { it.attr("optionId") in options })
-        }
+        val amoled = settings.all("ColorConfiguration[@id='materialAccent']/ColorOption")
+        assertEquals(80, amoled.size)
+        assertEquals("apex_amoled_bunt", amoled.last().attr("id"))
+        assertEquals(APEX_DEFAULT_METALLIC, settings.all("ColorConfiguration[@id='metallicAccent']/ColorOption").last().attr("id"))
+        assertEquals(listOf("999", "89"), amoled.take(2).map { it.attr("id") })
+        assertTrue(
+            amoled.take(2).all {
+                it
+                    .attr("colors")
+                    .split(' ')
+                    .distinct()
+                    .size == 1
+            },
+        )
+        val ids = amoled.map { it.attr("id") }
+        assertTrue(settings.all("Flavors/Flavor/Configuration[@id='materialAccent']").all { it.attr("optionId") in ids })
+        assertTrue(settings.all("*[@id='indexInk' or @id='materialSubTheme' or @id='individualComplicationColors' or @id='indexColorAreas']").isEmpty())
         val scene = face.need("Scene")
         val background = scene.need("Group[@name='apex-metallic-background']")
         assertEquals("512", background.attr("width"))
@@ -114,9 +125,11 @@ class SugarWearEditorIntegrationTest {
             )
         }
         val accent = face.need("Scene/PartDraw[@name='apexEditorAccent']/Transform").attr("value")
-        for (binding in listOf("individualComplicationColors", "metallicAccent.0", "solidAccent.0", "blackAccent.0", "[CONFIGURATION.materialAccent.0] == #FFE1ECE9")) {
+        for (binding in listOf("metallicAccent.0", "solidAccent.0", "blackAccent.0", "[CONFIGURATION.materialAccent.0]")) {
             assertTrue(binding in accent, binding)
         }
+        val hand = face.need("Scene/PartDraw[@name='apexEditorHandAccent']/Transform").attr("value")
+        assertTrue("[CONFIGURATION.materialAccent.0] == #FFE1ECE9" in hand)
     }
 
     @Test fun `ApeX and Orbit group dial and index settings between colors and progress`() {
@@ -130,11 +143,7 @@ class SugarWearEditorIntegrationTest {
                 "solidAccent",
                 "blackAccent",
                 "metallicAccent",
-                "indexInk",
-                "materialSubTheme",
                 "materialAccent",
-                "individualComplicationColors",
-                "indexColorAreas",
                 "indexStyle",
                 "outerIndexRing",
                 "backgroundPattern",

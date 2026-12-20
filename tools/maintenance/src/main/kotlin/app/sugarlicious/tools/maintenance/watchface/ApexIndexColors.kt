@@ -2,63 +2,68 @@ package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
 
-internal const val APEX_INDEX_AREAS = "indexColorAreas"
 internal const val APEX_MINUTE_DOT_TINT = "#FF404040"
-private const val INDEX_SELECTION = "[CONFIGURATION.$APEX_INDEX_AREAS]"
-private const val LARGE_COLOR = "[CONFIGURATION.indexInk.2]"
-private const val OUTER_COLOR = "[CONFIGURATION.indexInk.1]"
-private const val CUSTOM_LARGE = "($APEX_AMOLED_STYLE || $APEX_METALLIC_STYLE) && ($INDEX_SELECTION == \"large\" || $INDEX_SELECTION == \"both\")"
-private const val CUSTOM_OUTER = "($APEX_AMOLED_STYLE || $APEX_METALLIC_STYLE) && ($INDEX_SELECTION == \"outer\" || $INDEX_SELECTION == \"both\")"
-
-private fun accentIndexInk(color: String) = "($ACCENT_ENABLED && $color != #FFFFFFFF ? $EDITOR_ACCENT : $color)"
+private const val OUTER_RING = "[CONFIGURATION.outerIndexRing]"
+private const val OUTER_PLAIN = "$OUTER_RING == \"fixed\""
+private const val OUTER_COLORED = "$OUTER_RING == \"colored\""
+private const val OUTER_VISIBLE = "($OUTER_PLAIN || $OUTER_COLORED)"
+private const val HOURS = "[CONFIGURATION.indexStyle]"
+private const val HOUR_NUMBERS_PLAIN = "$HOURS == \"0\""
+private const val HOUR_LINES_PLAIN = "$HOURS == \"1\""
+internal const val APEX_HOUR_NUMBERS = "($HOUR_NUMBERS_PLAIN || $HOURS == \"numbers_colored\")"
+internal const val APEX_HOUR_LINES = "($HOUR_LINES_PLAIN || $HOURS == \"lines_colored\")"
+private const val HOUR_COLORED = "($HOURS == \"numbers_colored\" || $HOURS == \"lines_colored\")"
+private const val INDEX_INK = "($APEX_NATIVE_PALETTE ? #FFFFFFFF : ($APEX_AMOLED_STYLE ? [CONFIGURATION.$APEX_AMOLED_ACCENT.2] : $EDITOR_ACCENT))"
 
 internal fun configureApexIndexColors(face: Element) {
     val settings = face.need("UserConfigurations")
-    val palette = settings.need("ColorConfiguration[@id='indexInk']")
-    val original = settings.need("ColorConfiguration[@id='materialAccent']")
-    for (option in palette.all("ColorOption")) {
-        original.one("ColorOption[@id='${option.attr("id")}']")?.let { option.set("colors" to it.attr("colors")) }
-    }
-    if (settings.one("ListConfiguration[@id='$APEX_INDEX_AREAS']") == null) {
-        val areas = settings.add("ListConfiguration", "id" to APEX_INDEX_AREAS, "displayName" to "apex_index_areas", "defaultValue" to "both")
-        settings.insertBefore(areas, palette)
-        for (value in listOf("plain", "large", "outer", "both")) {
-            areas.add("ListOption", "id" to value, "displayName" to "apex_index_areas_$value")
-        }
+    val removed = setOf("indexColorAreas", "materialSubTheme", "indexInk", "individualComplicationColors")
+    settings.all("*[@id] | Flavors/Flavor/Configuration[@id]").filter { it.attr("id") in removed }.forEach(Element::remove)
+
+    val outerSettings = settings.need("ListConfiguration[@id='outerIndexRing']")
+    outerSettings.one("ListOption[@id='compass']")?.remove()
+    val fixed = outerSettings.need("ListOption[@id='fixed']").set("displayName" to "outer_index_ring_static", "screenReaderText" to "outer_index_ring_static")
+    val colored = outerSettings.one("ListOption[@id='colored']") ?: outerSettings.add("ListOption", "id" to "colored", "displayName" to "outer_index_ring_colored")
+    outerSettings.insertBefore(colored, fixed.nextSibling)
+    val hours = settings.need("ListConfiguration[@id='indexStyle']")
+    for ((id, label) in listOf("0" to "index_numeric", "numbers_colored" to "index_numeric_colored", "1" to "index_lines", "lines_colored" to "index_lines_colored")) {
+        val option = hours.one("ListOption[@id='$id']") ?: hours.add("ListOption", "id" to id)
+        option.set("displayName" to label, "screenReaderText" to label)
+        hours.appendChild(option)
     }
 
     val scene = face.need("Scene")
+    scene.one("Group[@name='compass-indices']")?.remove()
+
+    fun update(value: String): String {
+        var result =
+            value
+                .replace("$OUTER_PLAIN || $OUTER_RING == \"compass\"", "$OUTER_PLAIN || $OUTER_COLORED")
+                .replace(Regex("""\[CONFIGURATION\.materialSubTheme\.(\d)\]"""), "[CONFIGURATION.$APEX_AMOLED_ACCENT.$1]")
+        if (APEX_HOUR_NUMBERS !in result) result = result.replace(HOUR_NUMBERS_PLAIN, APEX_HOUR_NUMBERS)
+        if (APEX_HOUR_LINES !in result) result = result.replace(HOUR_LINES_PLAIN, APEX_HOUR_LINES)
+        return result
+    }
+    scene.rewriteAttributes(::update)
+    scene.all(".//Expression").forEach { it.textContent = update(it.textContent) }
+
     val decoration = scene.need("Group[@name='inset-dial-decoration']")
     val large =
         decoration.all(".//PartImage[@name='numeric-dial' or @name='numeric-dial-background'] | .//Group[@name='hour-lines']") +
             scene.all("Group[@name='inset-dial-background']//PartImage[@name='numeric-dial-background']")
-    val largeInk = accentIndexInk(LARGE_COLOR)
-    val outerInk = accentIndexInk(OUTER_COLOR)
-    val normalAccent = "$APEX_REFERENCE_COLORS && $ACCENT_ENABLED"
-    for (part in large) part.setApexIndexTint("tintColor", "#FFFFFFFF", "$APEX_REFERENCE_COLORS && !($APEX_INDIVIDUAL_COLORS) ? $APEX_REFERENCE_INDEX : ($CUSTOM_LARGE ? $largeInk : #FFFFFFFF)")
-
-    val outer = scene.need("Group[@name='fixed-outer-indices']")
-    outer.setApexIndexTint("tintColor", "#FF8A8D94", "$normalAccent ? $EDITOR_ACCENT : ($CUSTOM_OUTER ? $outerInk : #FF8A8D94)")
-    for (font in scene.all("Group[@name='compass-indices']//Font")) {
-        font.setApexIndexTint("color", "#FFFFFFFF", "$normalAccent ? $EDITOR_ACCENT : ($CUSTOM_OUTER ? $outerInk : #FFFFFFFF)")
-    }
+    for (part in large) part.setIndexTint("#FFFFFFFF", "$HOUR_COLORED ? $INDEX_INK : #FFFFFFFF")
 
     val dots = decoration.need(".//Group[@name='minute-dots']")
-    val amoledAccent = "$APEX_AMOLED_SAGE ? #FFE1ECE9 : $APEX_MINUTE_DOT_TINT"
-    val minuteInk = "$APEX_BLACK_STYLE ? $APEX_BLACK_SURFACE : ($APEX_REFERENCE_COLORS ? $APEX_REFERENCE_INDEX : ($amoledAccent))"
-    dots.setApexIndexTint("tintColor", APEX_MINUTE_DOT_TINT, minuteInk)
+    val minuteInk = "$APEX_NATIVE_PALETTE ? $APEX_MINUTE_DOT_TINT : ($APEX_BLACK_STYLE ? $APEX_BLACK_SURFACE : ($APEX_REFERENCE_COLORS ? $APEX_REFERENCE_INDEX : ($APEX_AMOLED_SAGE ? #FFE1ECE9 : $APEX_MINUTE_DOT_TINT)))"
+    dots.setIndexTint(APEX_MINUTE_DOT_TINT, minuteInk)
+
+    val outer = scene.need("Group[@name='fixed-outer-indices']")
+    outer.need("Transform[@target='alpha']").set("value" to "$OUTER_VISIBLE ? 255 : 0")
+    outer.setIndexTint("#FF8A8D94", "$OUTER_COLORED ? $INDEX_INK : #FF8A8D94")
 }
 
-internal fun lighterApexIndexInk(rgb: Int): Int {
-    fun lighterChannel(shift: Int): Int {
-        val value = (rgb ushr shift) and 255
-        return value + (255 - value + 2) / 3
-    }
-    return (lighterChannel(16) shl 16) or (lighterChannel(8) shl 8) or lighterChannel(0)
-}
-
-private fun Element.setApexIndexTint(attribute: String, base: String, expression: String) {
-    set(attribute to base)
-    val transform = one("Transform[@target='$attribute']") ?: add("Transform", "target" to attribute).also { insertBefore(it, firstChild) }
+private fun Element.setIndexTint(base: String, expression: String) {
+    set("tintColor" to base)
+    val transform = one("Transform[@target='tintColor']") ?: add("Transform", "target" to "tintColor").also { insertBefore(it, firstChild) }
     transform.set("value" to expression)
 }

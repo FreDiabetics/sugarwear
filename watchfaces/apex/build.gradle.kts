@@ -10,10 +10,10 @@ val generateApexWff5Resources =
     tasks.register<Sync>("generateApexWff5Resources") {
         val modeSettings =
             mapOf(
-                "apex_complication_color_custom" to "amoledSage backgroundPattern",
-                "apex_complication_color_black" to "solidAccent individualComplicationColors materialAccent materialSubTheme indexInk",
+                "apex_complication_color_custom" to "materialAccent backgroundPattern progressGradient",
+                "apex_complication_color_black" to "blackAccent backgroundPattern progressGradient",
                 "apex_complication_color_normal" to "solidAccent backgroundPattern",
-                "apex_complication_color_metallic" to "metallicAccent individualComplicationColors materialAccent materialSubTheme indexInk",
+                "apex_complication_color_metallic" to "metallicAccent",
             )
         val modeOption = Regex("""<ListOption\b(?=[^>]*\bdisplayName="(apex_complication_color_(?:custom|black|normal|metallic))")[^>]*?\s*/>""")
         inputs.property("modeSettings", modeSettings)
