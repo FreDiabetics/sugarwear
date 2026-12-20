@@ -23,6 +23,7 @@ internal fun generateSugarWearEditor(root: Path) {
     for (module in listOf("vigil", "apex", "orbit")) {
         val source = root.resolve("watchfaces/$module/src/main/res/raw/watchface.xml")
         val face = parseXml(source, preserveLayout = true)
+        if (module == "apex") clearApexReferenceModePaint(face.need("Scene"))
         configureSugarWearHandSelection(face, module, source.parent.parent.resolve("drawable-nodpi"))
         if (module == "apex") {
             completeApexOuterIndices(face)
@@ -40,6 +41,7 @@ internal fun generateSugarWearEditor(root: Path) {
             if (module == "apex") alignOuterProgressTicks(face, APEX_SHORT_TICK) else alignOrbitProgressTicks(face)
             orderDialSettings(face, module)
             configureDeltaSignalLossTicker(face)
+            if (module == "apex") configureApexReferenceModePaint(face.need("Scene"))
         }
         val resources = if (module == "vigil") root.resolve("watchfaces/vigil/src/wff4/res") else source.parent.parent
         val masks = editorMasks(face, module)

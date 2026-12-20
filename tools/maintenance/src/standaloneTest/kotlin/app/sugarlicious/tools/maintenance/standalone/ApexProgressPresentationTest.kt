@@ -9,9 +9,11 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_LIGHT_MIDDLE_PROGRESS
 import app.sugarlicious.tools.maintenance.watchface.APEX_MIDDLE_WHITE_TEXT
 import app.sugarlicious.tools.maintenance.watchface.APEX_NATIVE_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_NORMAL_STYLE
+import app.sugarlicious.tools.maintenance.watchface.APEX_OUTER_REFERENCE_INK
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_ALPHA
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_THICKNESS
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_TINT
+import app.sugarlicious.tools.maintenance.watchface.APEX_REFERENCE_DIAL
 import app.sugarlicious.tools.maintenance.watchface.APEX_REFERENCE_ICON
 import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_STYLE
 import app.sugarlicious.tools.maintenance.watchface.EDITOR_ACCENT
@@ -61,7 +63,7 @@ class ApexProgressPresentationTest {
                 weatherIcon.all("Variant[@mode='AMBIENT']").map { it.attr("value") },
             )
             assertTrue(weatherIcon.attr("tintColor").isEmpty())
-            assertTrue(weatherIcon.all("Transform[@target='tintColor']").isEmpty())
+            assertEquals("#FFFFFFFF", weatherIcon.need("Transform[@target='tintColor']").attr("value").outsideReferenceDial())
             assertTrue("WEATHER.CONDITION" !in regularIcon.need("Transform[@target='tintColor']").attr("value"))
         }
         val custom = face.all("Scene/ComplicationSlot/Complication[@type='SHORT_TEXT']//Group[@name='apex-user-palette']")
@@ -299,7 +301,7 @@ class ApexProgressPresentationTest {
         val accentPrefix = "$ACCENT_ENABLED ? $EDITOR_ACCENT : "
         val palettePrefix = "$GRAPH_USES_PALETTE && !($APEX_NATIVE_PALETTE) ? $GRAPH_OUTLINE : "
         val silverPrefix = "$APEX_LIGHT_MIDDLE_PROGRESS ? #FFFAFAFA : "
-        val solidCurve = curve
+        val solidCurve = curve.outsideReferenceDial()
         assertTrue(solidCurve.startsWith(silverPrefix))
         val themedCurve = solidCurve.removePrefix(silverPrefix).removeSurrounding("(", ")")
         assertTrue(themedCurve.startsWith(palettePrefix))
@@ -312,7 +314,7 @@ class ApexProgressPresentationTest {
                 .removeSurrounding("(", ")")
                 .replace("ApexGlucoseTarget\") ? #FF14DC6F", "ApexGlucoseTarget\") ? #FFFFFFFF")
         for (font in normalValueFonts) {
-            val displayColor = font.need("Transform[@target='color']").attr("value")
+            val displayColor = font.need("Transform[@target='color']").attr("value").outsideReferenceDial()
             val contrastPrefix = "$APEX_MIDDLE_WHITE_TEXT ? #FFFAFAFA : "
             assertTrue(displayColor.startsWith(contrastPrefix))
             val color = displayColor.removePrefix(contrastPrefix).removeSurrounding("(", ")")
@@ -325,7 +327,10 @@ class ApexProgressPresentationTest {
             customValueFonts.map { it.attr("color") },
         )
         for (font in customValueFonts) {
-            assertEquals("$APEX_MIDDLE_WHITE_TEXT ? #FFFAFAFA : (($accentPrefix${font.attr("color")}))", font.need("Transform[@target='color']").attr("value"))
+            assertEquals(
+                "$APEX_MIDDLE_WHITE_TEXT ? #FFFAFAFA : (($accentPrefix${font.attr("color")}))",
+                font.need("Transform[@target='color']").attr("value").outsideReferenceDial(),
+            )
         }
     }
 
@@ -352,7 +357,7 @@ class ApexProgressPresentationTest {
             assertEquals("[REFERENCE.apexComplicationInk1]", font.attr("color"))
             assertEquals(
                 "$APEX_MIDDLE_WHITE_TEXT ? #FFFAFAFA : (($ACCENT_ENABLED ? $EDITOR_ACCENT : [REFERENCE.apexComplicationInk1]))",
-                font.need("Transform[@target='color']").attr("value"),
+                font.need("Transform[@target='color']").attr("value").outsideReferenceDial(),
             )
         }
     }
@@ -422,7 +427,13 @@ class ApexProgressPresentationTest {
 
     @Test fun `black uses its mode ink for the title on the right`() {
         val title = face.need("Scene/ComplicationSlot[@slotId='5']//Group[@name='apex-normal-palette']//Font[.//Parameter[contains(@expression,'[COMPLICATION.TITLE]')]]")
-        assertTrue(title.need("Transform[@target='color']").attr("value").startsWith("$APEX_BLACK_STYLE ? $EDITOR_ACCENT"))
+        assertTrue(
+            title
+                .need("Transform[@target='color']")
+                .attr("value")
+                .outsideReferenceDial()
+                .startsWith("$APEX_BLACK_STYLE ? $EDITOR_ACCENT"),
+        )
     }
 
     @Test fun `ApeX complication ink only reads the palette of the active mode`() {
@@ -450,7 +461,7 @@ class ApexProgressPresentationTest {
             }
         assertTrue(needles.isNotEmpty())
         assertTrue(needles.none { it.attr("value") == "#FF000000" })
-        assertTrue(needles.any { it.attr("value").startsWith("$APEX_NORMAL_STYLE ? $APEX_REFERENCE_ICON") })
+        assertTrue(needles.any { it.attr("value").outsideReferenceDial().startsWith("$APEX_NORMAL_STYLE ? $APEX_REFERENCE_ICON") })
     }
 
     @Test fun `Apex patterns are selectable in every mode and use the active ink in both solid modes`() {
@@ -466,9 +477,31 @@ class ApexProgressPresentationTest {
             assertEquals("86", extent.attr("y"))
             assertTrue(pattern.all(".//Stroke").all { it.attr("color") == "#FFFFFFFF" })
             assertEquals("[CONFIGURATION.backgroundPattern] == \"$option\" ? ($APEX_BLACK_STYLE ? 170 : 55) : 0", pattern.need("Transform[@target='alpha']").attr("value"))
-            assertEquals("$APEX_SOLID_STYLE ? $EDITOR_ACCENT : #FFFFFFFF", pattern.need("Transform[@target='tintColor']").attr("value"))
+            assertEquals(
+                "$APEX_REFERENCE_DIAL ? $APEX_OUTER_REFERENCE_INK : ($APEX_SOLID_STYLE ? $EDITOR_ACCENT : #FFFFFFFF)",
+                pattern.need("Transform[@target='tintColor']").attr("value"),
+            )
         }
     }
+
+    @Test fun `reference palettes give outer scales and inner readouts distinct inks`() {
+        val scene = face.need("Scene")
+        val outer = scene.need("ComplicationSlot[@slotId='1']/Complication[@type='RANGED_VALUE']")
+        val strokes = outer.all(".//Group[@name='apex-user-palette']//Group[@name='apex-uv-ticks']//Stroke")
+        assertTrue(strokes.isNotEmpty())
+        assertTrue(strokes.all { it.need("Transform[@target='color']").attr("value").startsWith("$APEX_REFERENCE_DIAL ? $APEX_OUTER_REFERENCE_INK :") })
+
+        val inner = scene.need("ComplicationSlot[@slotId='5']/Complication[@type='SHORT_TEXT']")
+        val fonts = inner.all(".//Group[@name='apex-normal-palette']//Font")
+        assertTrue(fonts.isNotEmpty())
+        assertTrue(fonts.all { it.need("Transform[@target='color']").attr("value").startsWith("$APEX_REFERENCE_DIAL ? #FFFAFAFA :") })
+        val icons = inner.all(".//Group[@name='apex-normal-palette']//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
+        assertTrue(icons.isNotEmpty())
+        assertTrue(icons.all { it.need("Transform[@target='tintColor']").attr("value").startsWith("$APEX_REFERENCE_DIAL ?") })
+    }
+
+    private fun String.outsideReferenceDial(): String =
+        if (startsWith("$APEX_REFERENCE_DIAL ? ")) substringAfter(" : (").dropLast(1) else this
 
     @Test fun `Metallic Sage still colors its empty tracks`() {
         val scene = face.need("Scene")

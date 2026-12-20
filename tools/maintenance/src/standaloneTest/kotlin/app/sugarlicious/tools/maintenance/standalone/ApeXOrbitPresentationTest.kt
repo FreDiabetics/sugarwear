@@ -197,7 +197,7 @@ class ApeXOrbitPresentationTest {
         assertTrue(listOf("numbers_colored", "lines_colored", "[REFERENCE.apexEditorAccent]", "[CONFIGURATION.materialAccent.2]").all { it in numberInk })
         val outer = scene.need("Group[@name='fixed-outer-indices']/Transform[@target='tintColor']").attr("value")
         assertTrue("outerIndexRing] == \"colored\"" in outer && "[REFERENCE.apexEditorAccent]" in outer)
-        assertTrue(outer.endsWith(": #FF8A8D94"))
+        assertTrue(outer.endsWith(": #FF8A8D94)"))
 
         val dots = scene.need(".//Group[@name='minute-dots']")
         assertEquals("#FF404040", dots.attr("tintColor"))

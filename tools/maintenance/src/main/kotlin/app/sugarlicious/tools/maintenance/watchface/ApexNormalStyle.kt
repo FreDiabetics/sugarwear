@@ -130,6 +130,7 @@ private fun configureInactiveApexScales(scene: Element) {
 }
 
 internal fun rebuildApexCustomProgress(face: Element, rebuild: () -> Unit) {
+    clearApexReferenceModePaint(face.need("Scene"))
     for (mode in face.all("Scene/ComplicationSlot//Condition[Expressions/Expression[@name='$APEX_PALETTE_EXPRESSION']]")) {
         val artwork = mode.parentNode as Element
         for (child in mode.need("Default/Group[@name='$APEX_CUSTOM_ARTWORK']").children()) artwork.insertBefore(child, mode)
@@ -142,6 +143,7 @@ internal fun rebuildApexCustomProgress(face: Element, rebuild: () -> Unit) {
     configureApexSlotText(scene)
     configureApexEditorAccent(face)
     configureApexIndexColors(face)
+    configureApexReferenceModePaint(scene)
 }
 
 private fun configureApexEditorAccent(face: Element) {
@@ -173,7 +175,7 @@ private fun configureApexEditorAccent(face: Element) {
             when (variant.attr("name").substringAfterLast('-')) {
                 "0" -> "#FFFFFFFF"
                 "1" -> "$APEX_NATIVE_PALETTE ? #FFFFFFFF : ($APEX_REFERENCE_COLORS ? $APEX_REFERENCE_SECONDS : ($ACCENT_ENABLED ? $EDITOR_ACCENT : $RED))"
-                else -> "$APEX_REFERENCE_COLORS ? $APEX_REFERENCE_SECONDS : #FFFF4040"
+                else -> "$APEX_REFERENCE_DIAL ? #FFFF4040 : ($APEX_REFERENCE_COLORS ? $APEX_REFERENCE_SECONDS : #FFFF4040)"
             }
         variant.one("Transform[@target='tintColor']")?.set("value" to color)
     }
