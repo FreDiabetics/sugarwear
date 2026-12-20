@@ -51,8 +51,9 @@ class OrbitPresentationTest {
 
         assertEquals(255, alpha(image.width / 2, bottomRow))
         for (x in listOf(shoulder, image.width - 1 - shoulder)) {
-            assertEquals(0, alpha(x, bottomRow), "The bottom corners round inwards")
-            assertEquals(255, alpha(x, bottomRow - shoulder), "The graph keeps its width above the rounded corners")
+            assertEquals(255, alpha(x, bottomRow), "The graph is full width at the bottom corners")
+            assertEquals(255, alpha(x, bottomRow - shoulder), "The graph is full width above the bottom corners")
+            assertEquals(0, alpha(x, 0), "The upper arc still leaves the shoulders transparent")
         }
         val tapTargets = scene.all("Group[@name='native-graph-popup-tap']//PartDraw[Launch]")
         assertTrue(tapTargets.isNotEmpty())
@@ -92,13 +93,7 @@ class OrbitPresentationTest {
                 assertEquals(bounds.attr(dimension), part.attr(dimension))
             }
         }
-        val cornerMasks = scene.all(".//PartDraw[@name='graph-rounded-corners']")
-        assertEquals(2, cornerMasks.size)
-        for (cornerMask in cornerMasks) {
-            assertEquals("MASK", cornerMask.attr("renderMode"))
-            assertEquals("19", cornerMask.need("RoundRectangle").attr("cornerRadiusX"))
-            assertEquals("19", cornerMask.need("RoundRectangle").attr("cornerRadiusY"))
-        }
+        assertTrue(scene.all(".//PartDraw[@name='graph-rounded-corners']").isEmpty())
     }
 
     @Test fun centerBatteryBackingFollowsTheProgressArc() {
@@ -272,12 +267,15 @@ class OrbitPresentationTest {
         assertEquals(mapOf("gray" to "#FF808080") + accents.filterValues { it != "#FFFFFFFF" }, backgrounds)
         assertEquals("gray", backgrounds.keys.last())
         val layer = face.need("Scene/Group[@name='original-metal-background']/Condition/Compare/PartDraw[@name='metallic-background-color']")
+        val base = layer.previousSibling as org.w3c.dom.Element
         val texture = layer.nextSibling as org.w3c.dom.Element
+        assertEquals("metallic-background-base", base.attr("name"))
+        assertEquals("#FF373737", base.need("Ellipse/Fill").attr("color"))
         assertEquals(BRUSHED_METAL, texture.need("Image").attr("resource"))
         assertTrue(layer.attr("blendMode").isEmpty())
         assertTrue(texture.attr("blendMode").isEmpty())
-        assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? #FF202020 : [CONFIGURATION.metallicBackground.0]", layer.need("Ellipse/Fill/Transform[@target='color']").attr("value"))
-        assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 255 : 75", layer.need("Transform[@target='alpha']").attr("value"))
+        assertEquals("[CONFIGURATION.metallicBackground.0]", layer.need("Ellipse/Fill").attr("color"))
+        assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 0 : 96", layer.need("Transform[@target='alpha']").attr("value"))
         assertTrue(texture.all("Transform").isEmpty())
     }
 
