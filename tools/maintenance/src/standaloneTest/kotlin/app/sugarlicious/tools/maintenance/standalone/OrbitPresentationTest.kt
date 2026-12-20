@@ -1,5 +1,6 @@
 package app.sugarlicious.tools.maintenance.standalone
 
+import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
 import app.sugarlicious.tools.maintenance.watchface.attrs
@@ -126,7 +127,7 @@ class OrbitPresentationTest {
         )
         assertTrue(settings.all("*[@id='originalMetalBackground']").isEmpty())
         val background = face.need("Scene/Group[@name='original-metal-background']/Condition")
-        assertEquals(listOf("orbit_metal_10"), background.all("Compare/PartImage/Image").map { it.attr("resource") })
+        assertEquals(listOf(BRUSHED_METAL), background.all("Compare/PartImage/Image").map { it.attr("resource") })
         assertEquals(metallicMode, background.need("Expressions/Expression").textContent)
         val custom = face.need("Scene/PartDraw[@name='custom-color-background']")
         assertEquals("$customMode ? 24 : 0", custom.need("Transform[@target='alpha']").attr("value"))
@@ -261,7 +262,7 @@ class OrbitPresentationTest {
         }
     }
 
-    @Test fun metallicBackgroundHasItsOwnPaletteAndPreservesTheGrayTexture() {
+    @Test fun metallicBackgroundUsesTheSameBrushOverGrayAndColoredBases() {
         val settings = face.need("UserConfigurations")
         val accent = settings.need("ColorConfiguration[@id='normalAccent']")
         val background = settings.need("ColorConfiguration[@id='metallicBackground']")
@@ -272,12 +273,12 @@ class OrbitPresentationTest {
         assertEquals("gray", backgrounds.keys.last())
         val layer = face.need("Scene/Group[@name='original-metal-background']/Condition/Compare/PartDraw[@name='metallic-background-color']")
         val texture = layer.nextSibling as org.w3c.dom.Element
-        assertEquals("orbit_metal_10", texture.need("Image").attr("resource"))
+        assertEquals(BRUSHED_METAL, texture.need("Image").attr("resource"))
         assertTrue(layer.attr("blendMode").isEmpty())
-        assertEquals("SCREEN", texture.attr("blendMode"))
-        assertEquals("[CONFIGURATION.metallicBackground.0]", layer.need("Ellipse/Fill").attr("color"))
-        assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 0 : 75", layer.need("Transform[@target='alpha']").attr("value"))
-        assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 255 : 96", texture.need("Transform[@target='alpha']").attr("value"))
+        assertTrue(texture.attr("blendMode").isEmpty())
+        assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? #FF202020 : [CONFIGURATION.metallicBackground.0]", layer.need("Ellipse/Fill/Transform[@target='color']").attr("value"))
+        assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 255 : 75", layer.need("Transform[@target='alpha']").attr("value"))
+        assertTrue(texture.all("Transform").isEmpty())
     }
 
     @Test fun curvedShortTextIconsLeadTheArcAndUseTheComplicationImage() {

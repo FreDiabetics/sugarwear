@@ -1,5 +1,7 @@
 package app.sugarlicious.tools.maintenance.standalone
 
+import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_MULTICOLOR
+import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL
 import app.sugarlicious.tools.maintenance.watchface.HAND_FILL_CONDITION
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
@@ -9,6 +11,7 @@ import app.sugarlicious.tools.maintenance.watchface.one
 import app.sugarlicious.tools.maintenance.watchface.parseXml
 import java.nio.file.Files
 import java.nio.file.Path
+import javax.imageio.ImageIO
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -119,21 +122,29 @@ class ApeXOrbitPresentationTest {
         }
     }
 
-    @Test fun `only Orbit ships the shared gray metal background texture`() {
+    @Test fun `ApeX and Orbit use the translucent brushed finish on metallic dials`() {
         val apexResources = watchfaces.resolve("apex/src/main/res")
         val apex = parseXml(apexResources.resolve("raw/watchface.xml"))
         assertNull(apex.one("UserConfigurations/ListConfiguration[@id='originalMetalBackground']"))
         assertNull(apex.one("Scene/Group[@name='original-metal-background']"))
         Files.newDirectoryStream(apexResources.resolve("drawable-nodpi"), "orbit_metal_*").use { assertTrue(it.none()) }
+        val layer = apex.need("Scene/Group[@name='apex-metallic-background']/PartImage[@name='$BRUSHED_METAL']")
+        assertTrue("!($APEX_METALLIC_MULTICOLOR)" in layer.need("Transform[@target='alpha']").attr("value"))
 
         val res = watchfaces.resolve("orbit/src/main/res")
         val orbit = parseXml(res.resolve("raw/watchface.xml"))
         val images = orbit.all("Scene/Group[@name='original-metal-background']//Image").map { it.attr("resource") }
-        assertEquals(listOf("orbit_metal_10"), images)
+        assertEquals(listOf(BRUSHED_METAL), images)
         assertNull(orbit.one("UserConfigurations/ListConfiguration[@id='originalMetalBackground']"))
-        Files.newDirectoryStream(res.resolve("drawable-nodpi"), "orbit_metal_*").use { files ->
-            assertEquals(setOf("orbit_metal_10.png"), files.map { it.fileName.toString() }.toSet())
-        }
+        val texture = res.resolve("drawable-nodpi/$BRUSHED_METAL.png")
+        val apexTexture = apexResources.resolve("drawable-nodpi/$BRUSHED_METAL.png")
+        assertEquals(-1L, Files.mismatch(texture, apexTexture))
+        val image = ImageIO.read(texture.toFile())
+        assertEquals(0, image.getRGB(0, 0) ushr 24)
+        val radialBrush = (425..500).map { x -> image.getRGB(x, 256) }.filter { it ushr 24 > 0 }
+        assertTrue(radialBrush.all { it ushr 24 < 32 })
+        val brightAndDark = radialBrush.map { (it and 0xFFFFFF) != 0 }
+        assertTrue(brightAndDark.zipWithNext().count { (a, b) -> a != b } > 12)
     }
 
     @Test fun `ApeX keeps an opaque backing below its inner complications`() {

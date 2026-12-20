@@ -321,6 +321,11 @@ internal fun configureApexMetallicDial(face: Element) {
         )
     }
     configureApexReferenceSurfaces(face, scene, palette)
+    metallicDial.addBrushedMetal().add(
+        "Transform",
+        "target" to "alpha",
+        "value" to "$APEX_METALLIC_STYLE && !($APEX_METALLIC_MULTICOLOR) ? 255 : 0",
+    )
 }
 
 private fun configureApexReferenceSurfaces(face: Element, scene: Element, palette: Element) {
