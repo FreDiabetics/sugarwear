@@ -7,6 +7,7 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_BLACK_STYLE
 import app.sugarlicious.tools.maintenance.watchface.APEX_BUILT_IN_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_GLUCOSE_RANGE
 import app.sugarlicious.tools.maintenance.watchface.APEX_LIGHT_MIDDLE_PROGRESS
+import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_SAGE
 import app.sugarlicious.tools.maintenance.watchface.APEX_MIDDLE_WHITE_TEXT
 import app.sugarlicious.tools.maintenance.watchface.APEX_MINOR_INDEX_INK
 import app.sugarlicious.tools.maintenance.watchface.APEX_NATIVE_PALETTE
@@ -514,7 +515,7 @@ class ApexProgressPresentationTest {
         for (role in listOf("apex-normal-palette", "apex-user-palette")) {
             val tint = glucose.need(".//Group[@name='$role']/$icon/Transform[@target='tintColor']").attr("value")
             assertTrue(tint.startsWith("$APEX_TREND_REFERENCE_DIAL ?"), role)
-            assertTrue("&& !$APEX_GLUCOSE_RANGE ? $APEX_REFERENCE_ICON : #FFFAFAFA)" in tint, role)
+            assertTrue("&& !($APEX_METALLIC_SAGE) && !$APEX_GLUCOSE_RANGE ? $APEX_REFERENCE_ICON : #FFFAFAFA)" in tint, role)
         }
         val native = glucose.need(".//Group[@name='apex-provider-palette']/$icon")
         assertTrue(native.all("Transform[@target='tintColor']").isEmpty())
