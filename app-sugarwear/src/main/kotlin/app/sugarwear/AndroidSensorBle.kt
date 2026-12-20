@@ -460,6 +460,7 @@ internal data class CgmBackfillTransfer(
     val readings: List<SensorProtocolReading> = emptyList(),
     val responseAt: Long? = null,
     val complete: Boolean = false,
+    val transportErrorCode: String? = null,
 )
 
 internal suspend fun publishCgmLiveBeforeBackfill(
@@ -530,8 +531,9 @@ internal suspend fun receiveCgmBackfillTransfer(
             }
         }
     } catch (error: CgmBleException) {
-        if (error.errorCode != CGM_GATT_DISCONNECTED_ERROR_CODE) throw error
-        // The validated live sample and any received history survive a dropped history link.
+        if (!error.recoverable) throw error
+        // The live sample has already been published. A failed history transfer leaves its gaps open.
+        return CgmBackfillTransfer(historical, responseAt, transportErrorCode = error.errorCode)
     }
     return CgmBackfillTransfer(historical, responseAt, complete && !invalidRecords)
 }
@@ -564,7 +566,7 @@ internal class CgmHardwareCollector(
         onLiveReading: suspend (SensorProtocolReading) -> Unit = {},
         historyAnchor: suspend (CgmSensor, SensorProtocolReading) -> Long? = { _, _ -> null },
         allowFallbackScan: Boolean = true,
-        sameWindowDeadlineElapsedMs: Long? = null,
+        expectedWindowElapsedMs: Long? = null,
         widenRecoveryScan: Boolean = false,
     ): CgmCollectionResult {
         var sensor = initialSensor
@@ -599,6 +601,8 @@ internal class CgmHardwareCollector(
         var absentBondRecoveryAttempted = false
         var gatt133Retries = 0
         var noCallbackRetries = 0
+        var earlyWindowRetryUsed = false
+        val sameWindowDeadlineElapsedMs = expectedWindowElapsedMs?.plus(CgmSensorWindowWatchdog.WINDOW_TOLERANCE_MS)
         var extraGatt133Attempt = false
         var extraLiveReceived = false
         var discoveryRequired = pairingRecoveryRequired || !shouldUseDirectReconnect(reconnectStrategy, sensor.deviceAddress) || (!unconfirmedCandidateAddress.isNullOrBlank() && sensor.deviceAddress.isNullOrBlank())
@@ -840,6 +844,35 @@ internal class CgmHardwareCollector(
                     noCallbackRetries = 0
                     onState(CgmProtocolState.RECOVERING)
                     delay(GATT_133_STACK_SETTLE_DELAY_MS)
+                } else if (
+                    connectedFromScan &&
+                    !earlyWindowRetryUsed &&
+                    !pairingRecoveryRequired &&
+                    reconnectStrategy == CgmReconnectStrategy.BOUNDED_SCAN &&
+                    scanner is SensorScanner &&
+                    initialSensor.deviceAddress?.equals(sensor.deviceAddress, ignoreCase = true) == true &&
+                    expectedWindowElapsedMs != null &&
+                    SystemClock.elapsedRealtime() < expectedWindowElapsedMs &&
+                    (error.errorCode == CGM_GATT_133_ERROR_CODE || error.errorCode == CGM_DIRECT_CONNECT_TIMEOUT_ERROR_CODE)
+                ) {
+                    // A scan wake can claim the slot well before the expected reading. A failed
+                    // early connect must leave a chance to hear the sensor at its normal cadence.
+                    earlyWindowRetryUsed = true
+                    onState(CgmProtocolState.RECOVERING)
+                    val outcome =
+                        probeCgmGattSameWindow(
+                            requireNotNull(sameWindowDeadlineElapsedMs),
+                            SystemClock::elapsedRealtime,
+                            earliestScanElapsedMs = expectedWindowElapsedMs - CGM_DIRECT_PRECONNECT_LEAD_MS,
+                        ) { timeoutMs ->
+                            onState(CgmProtocolState.SCANNING)
+                            scanner.findFreshKnownSensor(sensor, timeoutMs) != null
+                        }
+                    if (outcome != CgmGatt133ExtraOutcome.STARTED) {
+                        scanner.flushTelemetry()
+                        throw error
+                    }
+                    sensorFoundPending = true
                 } else if (shouldRetryNoCallbackDirectly(error.errorCode, noCallbackRetries, fallbackUsed)) {
                     noCallbackRetries += 1
                     discoveryRequired = false
@@ -851,13 +884,17 @@ internal class CgmHardwareCollector(
                     gatt133Retries += 1
                     discoveryRequired = false
                     onState(CgmProtocolState.RECOVERING)
-                    if (connectedFromScan && sameWindowDeadlineElapsedMs != null && scanner is SensorScanner &&
+                    if (
+                        connectedFromScan &&
+                        sameWindowDeadlineElapsedMs != null &&
+                        scanner is SensorScanner &&
                         initialSensor.deviceAddress?.equals(sensor.deviceAddress, ignoreCase = true) == true
                     ) {
-                        val outcome = probeCgmGatt133SameWindow(sameWindowDeadlineElapsedMs, SystemClock::elapsedRealtime) { timeoutMs ->
-                            onState(CgmProtocolState.SCANNING)
-                            scanner.findFreshKnownSensor(sensor, timeoutMs) != null
-                        }
+                        val outcome =
+                            probeCgmGattSameWindow(sameWindowDeadlineElapsedMs, SystemClock::elapsedRealtime) { timeoutMs ->
+                                onState(CgmProtocolState.SCANNING)
+                                scanner.findFreshKnownSensor(sensor, timeoutMs) != null
+                            }
                         scanner.flushTelemetry()
                         if (outcome != CgmGatt133ExtraOutcome.STARTED) throw error
                         sensorFoundPending = true
@@ -877,7 +914,7 @@ internal class CgmHardwareCollector(
                 ) {
                     onState(CgmProtocolState.RECOVERING)
                     val outcome =
-                        probeCgmGatt133SameWindow(sameWindowDeadlineElapsedMs, android.os.SystemClock::elapsedRealtime) { timeoutMs ->
+                        probeCgmGattSameWindow(sameWindowDeadlineElapsedMs, SystemClock::elapsedRealtime) { timeoutMs ->
                             onState(CgmProtocolState.SCANNING)
                             scanner.findFreshKnownSensor(sensor, timeoutMs) != null
                         }
@@ -927,20 +964,24 @@ internal class CgmHardwareCollector(
     }
 }
 
-private const val GATT_133_EXTRA_SETTLE_MS = 1_500L
+private const val GATT_RETRY_SCAN_SETTLE_MS = 1_500L
 private const val GATT_133_EXTRA_SCAN_MS = 6_000L
 
-internal suspend fun probeCgmGatt133SameWindow(
+internal suspend fun probeCgmGattSameWindow(
     deadlineElapsedMs: Long,
     elapsedRealtimeMs: () -> Long,
+    earliestScanElapsedMs: Long? = null,
     awaitFreshAdvertisement: suspend (Long) -> Boolean,
 ): CgmGatt133ExtraOutcome {
     val connectBudget = CGM_DIRECT_CONNECT_CALLBACK_TIMEOUT_MS
-    if (deadlineElapsedMs - elapsedRealtimeMs() <= GATT_133_EXTRA_SETTLE_MS + connectBudget) {
+    val now = elapsedRealtimeMs()
+    val scanAt = maxOf(now + GATT_RETRY_SCAN_SETTLE_MS, earliestScanElapsedMs ?: now)
+    if (deadlineElapsedMs - scanAt <= connectBudget) {
         return CgmGatt133ExtraOutcome.BUDGET_EXPIRED
     }
-    delay(GATT_133_EXTRA_SETTLE_MS)
-    val scanBudget = minOf(GATT_133_EXTRA_SCAN_MS, deadlineElapsedMs - elapsedRealtimeMs() - connectBudget)
+    delay(scanAt - now)
+    val scanLimitMs = if (earliestScanElapsedMs == null) GATT_133_EXTRA_SCAN_MS else CGM_RECONNECT_SCAN_TIMEOUT_MS
+    val scanBudget = minOf(scanLimitMs, deadlineElapsedMs - elapsedRealtimeMs() - connectBudget)
     if (scanBudget <= 0L) return CgmGatt133ExtraOutcome.BUDGET_EXPIRED
     val hasFreshAdvertisement =
         try {

@@ -744,7 +744,7 @@ class CgmCollectorService : Service() {
                             }
                         },
                         allowFallbackScan = CgmCollectorReliability.shouldRunPresenceScan(store.read().health),
-                        sameWindowDeadlineElapsedMs = scheduledCycle?.expectedReadingElapsedMs?.plus(CgmSensorWindowWatchdog.WINDOW_TOLERANCE_MS),
+                        expectedWindowElapsedMs = scheduledCycle?.expectedReadingElapsedMs,
                         onLiveReading = { live ->
                             cycleContext.ensureActive()
                             if (token != cycleToken || !store.read().collectorEnabled) throw CancellationException("Collector paused")
@@ -995,6 +995,7 @@ class CgmCollectorService : Service() {
                             "duplicateOrRejected" to (result.backfill.readings.size - backfillInserted).coerceAtLeast(0),
                             "terminalState" to if (backfillProcessedSuccessfully) "COMPLETE" else "INCOMPLETE",
                             "responseProcessedSuccessfully" to backfillProcessedSuccessfully,
+                            "transportErrorCode" to result.backfill.transportErrorCode,
                         ),
                 )
             }

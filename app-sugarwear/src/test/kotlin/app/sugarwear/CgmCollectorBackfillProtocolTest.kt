@@ -94,6 +94,32 @@ class CgmCollectorBackfillProtocolTest {
             assertFalse(transfer.complete)
             assertNotNull(transfer.responseAt)
             assertEquals(8_200_000L, transfer.readings.single().sensorTimestampEpochMs)
+            assertEquals(CGM_GATT_DISCONNECTED_ERROR_CODE, transfer.transportErrorCode)
+        }
+
+    @Test
+    fun `failed history write retains the published live result and leaves backfill incomplete`() =
+        runTest {
+            val live = livePacket()
+            val published = mutableListOf<SensorProtocolReading>()
+            val (reading, transfer) =
+                publishCgmLiveBeforeBackfill(live, { published.add(it) }) {
+                    receiveCgmBackfillTransfer(
+                        CgmSensor("sensor", "session"),
+                        live,
+                        totalTimeoutMs = 10_000L,
+                        maxRecords = 10,
+                        receiveEvent = { error("No history notifications expected after a failed write") },
+                        sendRequest = { throw CgmBleException("G7-GATT-213", "History write rejected", true) },
+                    )
+                }
+
+            assertEquals(listOf(live), published)
+            assertEquals(live, reading)
+            assertFalse(transfer.complete)
+            assertNull(transfer.responseAt)
+            assertTrue(transfer.readings.isEmpty())
+            assertEquals("G7-GATT-213", transfer.transportErrorCode)
         }
 
     @Test

@@ -26,7 +26,7 @@ class CgmBlePolicyTest {
             var scans = 0
             val windowDeadline = testScheduler.currentTime + 40_000L
             val result =
-                probeCgmGatt133SameWindow(windowDeadline, { testScheduler.currentTime }) {
+                probeCgmGattSameWindow(windowDeadline, { testScheduler.currentTime }) {
                     scans++
                     assertTrue(it in 1L..6_000L)
                     true
@@ -37,14 +37,14 @@ class CgmBlePolicyTest {
 
     @Test fun `133 recovery without a new advertisement does not connect`() =
         runTest {
-            val result = probeCgmGatt133SameWindow(40_000L, { testScheduler.currentTime }) { false }
+            val result = probeCgmGattSameWindow(40_000L, { testScheduler.currentTime }) { false }
             assertEquals(CgmGatt133ExtraOutcome.NO_FRESH_ADVERTISEMENT, result)
         }
 
     @Test fun `expired 133 retry budget skips the recovery scan`() =
         runTest {
             val result =
-                probeCgmGatt133SameWindow(20_000L, { testScheduler.currentTime }) {
+                probeCgmGattSameWindow(20_000L, { testScheduler.currentTime }) {
                     error("a scan would rely on time reserved for the connection")
                 }
             assertEquals(CgmGatt133ExtraOutcome.BUDGET_EXPIRED, result)

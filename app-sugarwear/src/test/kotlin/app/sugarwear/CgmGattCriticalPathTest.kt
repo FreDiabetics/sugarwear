@@ -8,6 +8,7 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.os.Looper
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import app.sugarlicious.sensor.protocol.CgmAuthenticationSession
@@ -17,7 +18,9 @@ import app.sugarlicious.sensor.protocol.CgmSensor
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -28,10 +31,74 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @OptIn(ExperimentalCoroutinesApi::class)
 class CgmGattCriticalPathTest {
+    @Test fun `early advertisement followed by status 133 can still reconnect at the expected reading`() =
+        runTest { assertEarlyScanRetriesAtMeasurement(firstConnectStatus = 133) }
+
+    @Test fun `early advertisement without a connection callback can still reconnect at the expected reading`() =
+        runTest { assertEarlyScanRetriesAtMeasurement(firstConnectStatus = null) }
+
+    private suspend fun TestScope.assertEarlyScanRetriesAtMeasurement(firstConnectStatus: Int?) {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(context).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+        val adapter = context.getSystemService(BluetoothManager::class.java).adapter
+        shadowOf(adapter).setState(BluetoothAdapter.STATE_ON)
+        val device = adapter.getRemoteDevice("AA:BB:CC:DD:EE:13")
+        val scanner = shadowOf(adapter.bluetoothLeScanner)
+        val measuredAtElapsedMs = SystemClock.elapsedRealtime() + 55_000L
+        val collect =
+            async {
+                runCatching {
+                    CgmHardwareCollector(context).collect(
+                        initialSensor = CgmSensor("sensor", deviceAddress = device.address),
+                        credentials = StoredCgmCredentials("1234", null, null, CgmDefaultGKey.parts, null, null),
+                        onState = {},
+                        reconnectStrategy = CgmReconnectStrategy.BOUNDED_SCAN,
+                        expectedWindowElapsedMs = measuredAtElapsedMs,
+                    )
+                }
+            }
+
+        @Suppress("DEPRECATION")
+        fun advertise(atNanos: Long = SystemClock.elapsedRealtimeNanos()) {
+            scanner.scanCallbacks.single().onScanResult(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, ScanResult(device, null, -72, atNanos))
+            runCurrent()
+        }
+
+        fun advanceClocks(ms: Long) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+            advanceTimeBy(ms)
+            runCurrent()
+        }
+
+        runCurrent()
+        advertise()
+        val firstGatt = shadowOf(device).bluetoothGatts.single()
+        if (firstConnectStatus != null) {
+            shadowOf(firstGatt).gattCallback.onConnectionStateChange(firstGatt, firstConnectStatus, BluetoothProfile.STATE_DISCONNECTED)
+            runCurrent()
+        } else {
+            advanceClocks(CGM_DIRECT_CONNECT_CALLBACK_TIMEOUT_MS)
+        }
+        assertTrue(shadowOf(firstGatt).isClosed)
+
+        val scanStartMs = measuredAtElapsedMs - CGM_DIRECT_PRECONNECT_LEAD_MS
+        advanceClocks(scanStartMs - SystemClock.elapsedRealtime())
+        assertEquals("Recovery must still be scanning as the measurement approaches", 1, scanner.scanCallbacks.size)
+        advanceClocks(measuredAtElapsedMs - SystemClock.elapsedRealtime())
+        advertise(scanStartMs * 1_000_000L - 1L)
+        assertEquals(1, shadowOf(device).bluetoothGatts.size)
+        advertise()
+        assertEquals(2, shadowOf(device).bluetoothGatts.size)
+        collect.cancelAndJoin()
+        assertTrue(shadowOf(device).bluetoothGatts.all { shadowOf(it).isClosed })
+        assertTrue(scanner.scanCallbacks.isEmpty())
+    }
+
     @Test fun `four 133 failures allow one more connection only after a new connectable advertisement`() =
         runTest {
             val context = ApplicationProvider.getApplicationContext<Application>()
@@ -50,7 +117,7 @@ class CgmGattCriticalPathTest {
                             credentials = credentials,
                             onState = {},
                             onTelemetry = { if (it is CgmGatt133ExtraTelemetry) statuses += it.outcome },
-                            sameWindowDeadlineElapsedMs = SystemClock.elapsedRealtime() + 45_000L,
+                            expectedWindowElapsedMs = SystemClock.elapsedRealtime(),
                         )
                     }
                 }
