@@ -147,8 +147,8 @@ class OrbitPresentationTest {
         assertEquals(primary.attr("defaultValue"), accent.attr("defaultValue"))
         val strongColors = primary.all("ColorOption").associate { it.attr("id") to it.attr("colors").split(" ").last() }
         val metallicColors = accent.all("ColorOption").associate { it.attr("id") to it.attr("colors") }
-        assertEquals(listOf("74", "70", "7", "72", "18", "26", "58", "34", "36", "39", "40", "999"), metallicColors.keys.toList())
-        assertEquals(strongColors.filterKeys { it in metallicColors }, metallicColors)
+        assertEquals(listOf("74", "70", "7", "72", "18", "26", "58", "34", "36", "39", "40", "sage", "999"), metallicColors.keys.toList())
+        assertEquals(strongColors.filterKeys { it in metallicColors } + ("sage" to "#FFCCE4DF"), metallicColors)
         assertEquals("#FFB7F297", metallicColors["72"])
         assertEquals("#FFFF5F0D", metallicColors["70"])
         val seconds = face.all("Scene/Group[@name='hands']//Group[starts-with(@name,'seconds-motion-') and AnalogClock/SecondHand]")
@@ -264,7 +264,7 @@ class OrbitPresentationTest {
         val accents = accent.all("ColorOption").associate { it.attr("id") to it.attr("colors") }
         val backgrounds = background.all("ColorOption").associate { it.attr("id") to it.attr("colors") }
         assertEquals("gray", background.attr("defaultValue"))
-        assertEquals(mapOf("gray" to "#FF808080") + accents.filterValues { it != "#FFFFFFFF" }, backgrounds)
+        assertEquals(mapOf("gray" to "#FF808080", "sage" to "#FF729789") + accents.filterKeys { it != "999" && it != "sage" }, backgrounds)
         assertEquals("gray", backgrounds.keys.last())
         val layer = face.need("Scene/Group[@name='original-metal-background']/Condition/Compare/PartDraw[@name='metallic-background-color']")
         val base = layer.previousSibling as org.w3c.dom.Element
