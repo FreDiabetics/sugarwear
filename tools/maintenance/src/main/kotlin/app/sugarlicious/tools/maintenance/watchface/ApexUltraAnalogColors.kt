@@ -1,7 +1,11 @@
 package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
+import java.awt.Color
+import java.awt.image.BufferedImage
 import java.nio.file.Files
+import java.nio.file.Path
+import javax.imageio.ImageIO
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -16,6 +20,9 @@ internal const val APEX_METALLIC_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \
 internal fun apexMetallicTexture(number: String): String = if (number == "15") "13" else number
 
 private const val METALLIC_PREFIX = "ultra_analog_metallic_"
+private const val APEX_SAGE_METALLIC_ID = "apex_salbei"
+private const val APEX_SAGE_METALLIC_SWATCH = "#FF729789"
+private const val APEX_SAGE_INSET_FLOOR = 12
 private const val SAGE_ACCENT = "#FFE1ECE9"
 internal const val APEX_AMOLED_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"custom\""
 internal const val APEX_AMOLED_SAGE = "$APEX_AMOLED_STYLE && [CONFIGURATION.materialAccent.0] == $SAGE_ACCENT && [CONFIGURATION.materialAccent.2] == #FF78A597"
@@ -56,7 +63,7 @@ internal fun apexModePalettes(): Map<String, List<ApexPaletteChoice>> {
         mapOf(
             APEX_SOLID_ACCENT to solid + sage,
             APEX_BLACK_ACCENT to black + sage,
-            APEX_METALLIC_ACCENT to metallic + "apex_salbei,#FF729789",
+            APEX_METALLIC_ACCENT to metallic + "$APEX_SAGE_METALLIC_ID,$APEX_SAGE_METALLIC_SWATCH",
         )
     return palettes.mapValues { (id, palette) ->
         val usedSwatches = mutableSetOf<String>()
@@ -387,9 +394,9 @@ internal fun configureApexMetallicDial(face: Element) {
         val choice = palette.add("Compare", "expression" to name)
         val number = option.attr("id").removePrefix(METALLIC_PREFIX)
         if (number.toIntOrNull() != null) {
-            choice
-                .add("PartImage", "name" to name, "x" to 0, "y" to 0, "width" to 512, "height" to 512)
-                .add("Image", "resource" to "ultra_analog_metal_bg_${apexMetallicTexture(number)}")
+            val image = choice.add("PartImage", "name" to name, "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+            image.add("Image", "resource" to "ultra_analog_metal_bg_${apexMetallicTexture(number)}")
+            if (option.attr("id") != APEX_DEFAULT_METALLIC) image.addApexMetallicRotation()
             continue
         }
         val part = choice.add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to 512, "height" to 512)
@@ -409,7 +416,7 @@ internal fun configureApexMetallicDial(face: Element) {
     metallicDial.addBrushedMetal().add(
         "Transform",
         "target" to "alpha",
-        "value" to "$APEX_METALLIC_STYLE && !($APEX_METALLIC_MULTICOLOR) ? 255 : 0",
+        "value" to "$APEX_METALLIC_SAGE ? 255 : 0",
     )
 }
 
@@ -453,19 +460,52 @@ private fun configureApexReferenceSurfaces(face: Element, scene: Element, palett
     textures.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
     val conditions = textures.add("Condition")
     val expressions = conditions.add("Expressions")
-    for (entry in palette.all("Compare[PartImage]")) {
+    for (entry in palette.all("Compare")) {
         val name = entry.attr("expression")
-        val number = apexMetallicTexture(name.substringAfterLast('_'))
+        val id = name.removePrefix("apex_dial_")
         val selected = palette.need("Expressions/Expression[@name='$name']").textContent
         expressions.add("Expression", "name" to name).textContent = "$APEX_METALLIC_STYLE && $selected"
         val group = conditions.add("Compare", "expression" to name)
+        val texture = apexMetallicInsetTexture(id)
         for ((index, ellipse) in backing.all("Ellipse").withIndex()) {
             val suffix = if (index < 2) "_small" else ""
             val bounds = listOf("x", "y", "width", "height").map { attribute -> attribute to ellipse.attr(attribute).toDouble().roundToInt() }
-            group
-                .add("PartImage", *bounds.toTypedArray())
-                .add("Image", "resource" to "ultra_analog_metal_comp_${number}$suffix")
+            val image = group.add("PartImage", *bounds.toTypedArray())
+            image.add("Image", "resource" to "$texture$suffix")
+            if (id != APEX_DEFAULT_METALLIC) image.addApexMetallicRotation()
         }
+    }
+}
+
+internal fun Element.addApexMetallicRotation() {
+    set("pivotX" to "0.5", "pivotY" to "0.5")
+    add("Gyro", "angle" to BRUSHED_METAL_TILT)
+}
+
+internal fun apexMetallicInsetTexture(id: String): String =
+    if (id == APEX_SAGE_METALLIC_ID) {
+        "apex_metal_comp_sage"
+    } else {
+        "ultra_analog_metal_comp_${apexMetallicTexture(id.substringAfterLast('_'))}"
+    }
+
+internal fun writeApexSageMetallicInsets(drawable: Path) {
+    val tint = Color(APEX_SAGE_METALLIC_SWATCH.takeLast(6).toInt(16))
+    val target = apexMetallicInsetTexture(APEX_SAGE_METALLIC_ID)
+    for (suffix in listOf("", "_small")) {
+        val source = ImageIO.read(drawable.resolve("ultra_analog_metal_comp_13$suffix.png").toFile())
+        val result = BufferedImage(source.width, source.height, BufferedImage.TYPE_INT_ARGB)
+        for (y in 0 until source.height) {
+            for (x in 0 until source.width) {
+                val pixel = source.getRGB(x, y)
+                val green = ((pixel and 0xFF) + APEX_SAGE_INSET_FLOOR).coerceAtMost(255)
+                val light = green.toDouble() / tint.green
+                val red = (tint.red * light).roundToInt()
+                val blue = (tint.blue * light).roundToInt()
+                result.setRGB(x, y, (pixel and 0xFF000000.toInt()) or (red shl 16) or (green shl 8) or blue)
+            }
+        }
+        ImageIO.write(result, "png", drawable.resolve("$target$suffix.png").toFile())
     }
 }
 

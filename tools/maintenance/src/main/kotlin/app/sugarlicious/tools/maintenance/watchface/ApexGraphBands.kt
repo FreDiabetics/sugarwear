@@ -21,6 +21,7 @@ private const val GRAPH_PLOT_Y = 88
 private const val GRAPH_PLOT_HEIGHT = 89
 private const val GRAPH_PATTERN_OUTSET = 7
 private const val GRAPH_RASTER_PADDING = 2
+private const val GRAPH_METALLIC_TEXTURE_SIZE = 392
 internal const val GRAPH_OUTLINE = "[REFERENCE.apexGraphOutline]"
 internal const val GRAPH_USES_PALETTE = "($APEX_REFERENCE_COLORS || ($APEX_AMOLED_SAGE))"
 private const val GRAPH_SURFACE = "[REFERENCE.apexGraphSurface]"
@@ -39,6 +40,7 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
     val y = GRAPH_PLOT_Y
     val height = GRAPH_PLOT_HEIGHT
     writeApexGraphPanel(drawable, face.need("Scene//Group[@name='background-web']/PartDraw/Ellipse[last()]"))
+    writeApexSageMetallicInsets(drawable)
     val palette = apexGraphPalette(face)
     configureGraphPaint(face.need("Scene"), palette)
     val origin = graph.parentNode as Element
@@ -114,13 +116,21 @@ private fun configureGraphFrame(scene: Element, slot: Element, bounds: Array<Pai
             val expressions = choice.add("Expressions")
             for (entry in palette.filter { it.texture != null }) {
                 expressions.add("Expression", "name" to entry.id).textContent = entry.selection
-                choice
-                    .add("Compare", "expression" to entry.id)
-                    .add("PartImage", *bounds)
-                    .add("Image", "resource" to "ultra_analog_metal_comp_${entry.texture}_small")
+                val option = choice.add("Compare", "expression" to entry.id)
+                val rotate = !entry.usesCgmRangeColors
+                val texture = if (rotate) option.addMaskedMetallicTexture() else option.add("PartImage", *bounds)
+                texture.add("Image", "resource" to "${entry.texture}_small")
+                if (rotate) texture.addApexMetallicRotation()
             }
         }
     }
+}
+
+private fun Element.addMaskedMetallicTexture(): Element {
+    // Crop a full circle with the fixed panel mask. The opaque radius exceeds the panel's diagonal radius.
+    val x = GRAPH_PANEL_X + (GRAPH_PANEL_WIDTH - GRAPH_METALLIC_TEXTURE_SIZE) / 2
+    val y = GRAPH_PANEL_Y + (GRAPH_PANEL_HEIGHT - GRAPH_METALLIC_TEXTURE_SIZE) / 2
+    return add("PartImage", "x" to x, "y" to y, "width" to GRAPH_METALLIC_TEXTURE_SIZE, "height" to GRAPH_METALLIC_TEXTURE_SIZE)
 }
 
 private fun layerApexGraphBelowDialMarks(face: Element, slot: Element) {
@@ -170,11 +180,14 @@ private fun apexGraphPalette(face: Element): List<ApexGraphColor> {
             val name = option.id
             val colors = option.inks
             val sage = name == "apex_salbei"
-            val texture = if (mode == "metallic" && !sage) apexMetallicTexture(name.substringAfterLast('_')) else null
+            val texture = if (mode == "metallic") apexMetallicInsetTexture(name) else null
             val background =
                 when (mode) {
                     "normal" -> colors[2]
-                    "metallic" -> samples["ultra_analog_metallic_$texture"]?.get(3) ?: BLACK
+                    "metallic" -> {
+                        val number = apexMetallicTexture(name.substringAfterLast('_'))
+                        samples["ultra_analog_metallic_$number"]?.get(3) ?: BLACK
+                    }
                     else -> BLACK
                 }
             val accent =

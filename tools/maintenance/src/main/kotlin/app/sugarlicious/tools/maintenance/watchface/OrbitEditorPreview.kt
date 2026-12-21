@@ -1,12 +1,17 @@
 package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
+import java.awt.AlphaComposite
 import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Font
 import java.awt.Graphics2D
 import java.awt.RenderingHints
+import java.awt.Shape
+import java.awt.geom.Arc2D
+import java.awt.geom.Area
 import java.awt.geom.Ellipse2D
+import java.awt.geom.Rectangle2D
 import java.awt.image.BufferedImage
 import java.nio.file.Path
 import javax.imageio.ImageIO
@@ -27,8 +32,11 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
         val base = face.need("Scene/Group[@name='original-metal-background']//PartDraw[@name='metallic-background-base']/Ellipse/Fill")
         graphics.color = Color(base.attr("color").takeLast(6).toInt(16))
         graphics.fillRect(0, 0, ORBIT_PREVIEW_SIDE, ORBIT_PREVIEW_SIDE)
-        graphics.drawImage(ImageIO.read(drawable.resolve("$BRUSHED_METAL.png").toFile()), 0, 0, null)
-        graphics.drawOrbitDialSample(drawable)
+        val brush = ImageIO.read(drawable.resolve("$BRUSHED_METAL.png").toFile())
+        val light = ImageIO.read(drawable.resolve("$ULTRA_METALLIC_LIGHT.png").toFile())
+        graphics.drawImage(brush, 0, 0, null)
+        graphics.drawImage(light, 0, 0, null)
+        graphics.drawOrbitDialSample(drawable, brush, light)
     } finally {
         graphics.dispose()
     }
@@ -45,7 +53,11 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
     ImageIO.write(icon, "png", drawable.resolve("orbit_option_orbitdisplaymode_normal.png").toFile())
 }
 
-private fun Graphics2D.drawOrbitDialSample(drawable: Path) {
+private fun Graphics2D.drawOrbitDialSample(
+    drawable: Path,
+    brush: BufferedImage,
+    light: BufferedImage,
+) {
     val accent = Color(0xFFFF5F0D.toInt())
     val track = Color(0x242424)
     val center = ORBIT_PREVIEW_CENTER
@@ -65,9 +77,9 @@ private fun Graphics2D.drawOrbitDialSample(drawable: Path) {
         drawArc(34, 34, 444, 444, start, progress)
     }
 
-    color = Color.BLACK
-    fillArc(91, 91, 330, 330, 0, 180)
-    fillRect(91, 244, 330, 12)
+    val graph = Area(Ellipse2D.Double(91.0, 91.0, 330.0, 330.0))
+    graph.intersect(Area(Rectangle2D.Double(91.0, 91.0, 330.0, 153.0)))
+    drawOrbitSurface(graph, ORBIT_GRAPH_SURFACE, brush, light, ORBIT_GRAPH_LIGHT_ALPHA)
     color = Color(0x535353)
     stroke = BasicStroke(2f)
     drawLine(133, 154, 379, 154)
@@ -77,8 +89,8 @@ private fun Graphics2D.drawOrbitDialSample(drawable: Path) {
         fillOval(154 + index * 13, y, 7, 7)
     }
 
-    color = Color.BLACK
-    fillOval(67, 287, 162, 162)
+    val roundSlot = Ellipse2D.Double(67.0, 287.0, 162.0, 162.0)
+    drawOrbitSurface(roundSlot, ORBIT_COMPLICATION_SURFACE, brush, light, ORBIT_COMPLICATION_LIGHT_ALPHA)
     color = Color(0x414141)
     stroke = BasicStroke(9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
     drawArc(80, 300, 136, 136, 137, 265)
@@ -88,10 +100,12 @@ private fun Graphics2D.drawOrbitDialSample(drawable: Path) {
     orbitPreviewLabel("123", 148, 371, 44)
     orbitPreviewLabel("→", 148, 405, 24)
 
-    stroke = BasicStroke(36f)
-    color = Color.BLACK
-    drawArc(174, 174, 164, 164, -87, 87)
-    drawArc(133, 133, 246, 246, -87, 87)
+    val band = BasicStroke(40.96f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER)
+    for (diameter in listOf(191.14, 289.0)) {
+        val start = center - diameter / 2
+        val arc = Arc2D.Double(start, start, diameter, diameter, 0.0, -90.0, Arc2D.OPEN)
+        drawOrbitSurface(band.createStrokedShape(arc), ORBIT_COMPLICATION_SURFACE, brush, light, ORBIT_COMPLICATION_LIGHT_ALPHA)
+    }
     val weather = ImageIO.read(drawable.resolve("orbit_weather_google_ic_partly_cloudy_day_2.png").toFile())
     drawImage(weather, 314, 297, 23, 23, null)
     color = Color.WHITE
@@ -104,6 +118,29 @@ private fun Graphics2D.drawOrbitDialSample(drawable: Path) {
         val image = ImageIO.read(drawable.resolve("orbit_custom_${hand}_4.png").toFile())
         drawImage(image, 0, 0, ORBIT_PREVIEW_SIDE, ORBIT_PREVIEW_SIDE, null)
         transform = previous
+    }
+}
+
+private fun Graphics2D.drawOrbitSurface(
+    shape: Shape,
+    baseColor: String,
+    brush: BufferedImage,
+    light: BufferedImage,
+    lightAlpha: Int,
+) {
+    val previousClip = clip
+    val previousComposite = composite
+    try {
+        clip(shape)
+        color = Color(baseColor.takeLast(6).toInt(16))
+        fill(shape)
+        composite = AlphaComposite.SrcOver.derive(ORBIT_SURFACE_BRUSH_ALPHA / 255f)
+        drawImage(brush, 0, 0, null)
+        composite = AlphaComposite.SrcOver.derive(lightAlpha / 255f)
+        drawImage(light, 0, 0, null)
+    } finally {
+        composite = previousComposite
+        clip = previousClip
     }
 }
 

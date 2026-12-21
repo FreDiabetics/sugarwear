@@ -1,10 +1,13 @@
 package app.sugarlicious.tools.maintenance.standalone
 
 import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL
+import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL_TILT
 import app.sugarlicious.tools.maintenance.watchface.SECONDS_CENTER_CONDITION
+import app.sugarlicious.tools.maintenance.watchface.ULTRA_METALLIC_LIGHT
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
 import app.sugarlicious.tools.maintenance.watchface.attrs
+import app.sugarlicious.tools.maintenance.watchface.children
 import app.sugarlicious.tools.maintenance.watchface.copy
 import app.sugarlicious.tools.maintenance.watchface.need
 import app.sugarlicious.tools.maintenance.watchface.one
@@ -130,7 +133,7 @@ class OrbitPresentationTest {
         )
         assertTrue(settings.all("*[@id='originalMetalBackground']").isEmpty())
         val background = face.need("Scene/Group[@name='original-metal-background']/Condition")
-        assertEquals(listOf(BRUSHED_METAL), background.all("Compare/PartImage/Image").map { it.attr("resource") })
+        assertEquals(listOf(BRUSHED_METAL, ULTRA_METALLIC_LIGHT), background.all("Compare/PartImage/Image").map { it.attr("resource") })
         assertEquals(metallicMode, background.need("Expressions/Expression").textContent)
         val custom = face.need("Scene/PartDraw[@name='custom-color-background']")
         assertEquals("$customMode ? 24 : 0", custom.need("Transform[@target='alpha']").attr("value"))
@@ -307,6 +310,64 @@ class OrbitPresentationTest {
         assertEquals("[CONFIGURATION.metallicBackground.0]", layer.need("Ellipse/Fill").attr("color"))
         assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 0 : 144", layer.need("Transform[@target='alpha']").attr("value"))
         assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 255 : 147", texture.need("Transform[@target='alpha']").attr("value"))
+    }
+
+    @Test fun metallicLightMovesAcrossTheDialAndClippedSurfacesBelowTheirContent() {
+        val scene = face.need("Scene")
+        val background = scene.need("Group[@name='original-metal-background']/Condition/Compare")
+        val graph = scene.need("Group[@name='dial']/Group[@name='upper-graph']")
+        val graphLight = graph.need("Group[@name='metallic-graph-light']")
+        val graphMask = graphLight.need("PartImage[@renderMode='MASK']")
+        val panel = graph.need("PartImage[@name='graph-panel']")
+        assertEquals(panel.need("Image").attrs(), graphMask.need("Image").attrs())
+        for (attribute in listOf("x", "y", "width", "height")) {
+            assertEquals(panel.attr(attribute), graphMask.attr(attribute))
+        }
+        assertEquals(panel, graphLight.previousSibling)
+        val sceneLayers = scene.children()
+        val dial = scene.need("Group[@name='dial']")
+        assertTrue(sceneLayers.indexOf(dial) < sceneLayers.indexOf(scene.need("ComplicationSlot[@slotId='18']")))
+
+        val slots = scene.all("ComplicationSlot[@slotId='3' or @slotId='4' or @slotId='5']")
+        val complicationLights =
+            slots.flatMap { slot ->
+                assertTrue(slot.all("Complication[@type='EMPTY']/Group[@name='metallic-complication-light']").isEmpty())
+                slot.all("Complication[@type!='EMPTY']").map { complication ->
+                    val light = complication.need("Group[@name='metallic-complication-light']")
+                    val backing = complication.need("*[1]")
+                    val shape = if (backing.tagName == "Group") backing.need("PartDraw") else backing
+                    val original = shape.need("Ellipse | Arc")
+                    val mask = light.need("PartDraw[@renderMode='MASK']/" + original.tagName)
+                    assertEquals(backing, light.previousSibling)
+                    assertEquals(original.attrs(), mask.attrs())
+                    light
+                }
+            }
+
+        val dialLight = background.need("PartImage[@name='$ULTRA_METALLIC_LIGHT']")
+        assertEquals(BRUSHED_METAL_TILT, dialLight.need("Gyro").attr("angle"))
+        val graphAlpha = graphLight.need("PartImage[@name='$ULTRA_METALLIC_LIGHT']").attr("alpha").toInt()
+        val complicationAlpha =
+            complicationLights
+                .first()
+                .need("PartImage[@name='$ULTRA_METALLIC_LIGHT']")
+                .attr("alpha")
+                .toInt()
+        assertTrue(graphAlpha < complicationAlpha)
+        for (surface in complicationLights + graphLight) {
+            assertEquals("$metallicMode ? 255 : 0", surface.need("Transform[@target='alpha']").attr("value"))
+            assertEquals("0", surface.need("Variant[@mode='AMBIENT' and @target='alpha']").attr("value"))
+            val tint = surface.need("PartDraw[@name='metallic-surface-tint']")
+            val tintAlpha = if (surface == graphLight) 20 else 72
+            assertEquals("[CONFIGURATION.metallicBackground.0]", tint.need("Rectangle/Fill").attr("color"))
+            assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 0 : $tintAlpha", tint.need("Transform[@target='alpha']").attr("value"))
+            val reflection = surface.need("PartImage[@name='$ULTRA_METALLIC_LIGHT']")
+            assertEquals(BRUSHED_METAL_TILT, reflection.need("Gyro").attr("angle"))
+            assertEquals(dialLight.need("Image").attrs(), reflection.need("Image").attrs())
+            for (attribute in listOf("x", "y", "width", "height", "pivotX", "pivotY")) {
+                assertEquals(dialLight.attr(attribute), reflection.attr(attribute))
+            }
+        }
     }
 
     @Test fun metallicTextureKeepsNeutralDepthAndSubtleContinuousColorReflections() {

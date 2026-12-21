@@ -60,6 +60,7 @@ internal fun generateSugarWearEditor(root: Path) {
         if (module == "apex") writeApexBrushedMetal(drawable)
         if (module == "orbit") {
             writeOrbitBrushedMetal(drawable)
+            writeUltraMetallicLight(drawable)
             configureOrbitGraphPanel(face, drawable)
             generateOrbitEditorPreview(face, drawable)
         }

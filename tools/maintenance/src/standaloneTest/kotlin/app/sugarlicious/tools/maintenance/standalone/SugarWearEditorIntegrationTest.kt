@@ -149,7 +149,7 @@ class SugarWearEditorIntegrationTest {
         assertEquals(1, gradients.size)
         background.need(".//PartDraw[@name='apex_dial_apex_salbei']/Ellipse/Fill/SweepGradient")
         assertEquals(15, background.all(".//PartImage/Image[starts-with(@resource,'ultra_analog_metal_bg_')]").size)
-        assertEquals(45, scene.all(".//Group[@name='apex-reference-circle-textures']//PartImage").size)
+        assertEquals(48, scene.all(".//Group[@name='apex-reference-circle-textures']//PartImage").size)
         for (gradient in gradients) {
             assertEquals("360", gradient.attr("endAngle"))
             assertTrue(gradient.attr("colors").split(' ').all { it.startsWith("#FF") })
@@ -350,7 +350,12 @@ class SugarWearEditorIntegrationTest {
                     val handsGroup = if (module == "apex") "hand-variants" else "hands"
                     val previewInputs =
                         if (module == "apex") {
-                            listOf("hour_indices", "original_outer_indices")
+                            listOf(
+                                "hour_indices",
+                                "original_outer_indices",
+                                "ultra_analog_metal_comp_13",
+                                "ultra_analog_metal_comp_13_small",
+                            )
                         } else {
                             listOf(
                                 "hour_indices",

@@ -1,12 +1,15 @@
 package app.sugarlicious.tools.maintenance.standalone
 
-import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_MULTICOLOR
+import app.sugarlicious.tools.maintenance.watchface.APEX_DEFAULT_METALLIC
+import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_ACCENT
+import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_SAGE
 import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL
 import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL_TILT
 import app.sugarlicious.tools.maintenance.watchface.HAND_FILL_CONDITION
 import app.sugarlicious.tools.maintenance.watchface.OPEN_CENTER_SECOND_HAND
 import app.sugarlicious.tools.maintenance.watchface.OriginalUltraHands
 import app.sugarlicious.tools.maintenance.watchface.SECONDS_CENTER_CONDITION
+import app.sugarlicious.tools.maintenance.watchface.ULTRA_METALLIC_LIGHT
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
 import app.sugarlicious.tools.maintenance.watchface.attrs
@@ -246,18 +249,17 @@ class ApeXOrbitPresentationTest {
         assertNull(apex.one("Scene/Group[@name='original-metal-background']"))
         Files.newDirectoryStream(apexResources.resolve("drawable-nodpi"), "orbit_metal_*").use { assertTrue(it.none()) }
         val layer = apex.need("Scene/Group[@name='apex-metallic-background']/PartImage[@name='$BRUSHED_METAL']")
-        assertTrue("!($APEX_METALLIC_MULTICOLOR)" in layer.need("Transform[@target='alpha']").attr("value"))
+        assertEquals("$APEX_METALLIC_SAGE ? 255 : 0", layer.need("Transform[@target='alpha']").attr("value"))
         assertEquals(BRUSHED_METAL_TILT, layer.need("Gyro").attr("angle"))
         assertEquals(listOf("0.5", "0.5"), listOf(layer.attr("pivotX"), layer.attr("pivotY")))
 
         val res = watchfaces.resolve("orbit/src/main/res")
         val orbit = parseXml(res.resolve("raw/watchface.xml"))
         val images = orbit.all("Scene/Group[@name='original-metal-background']//Image").map { it.attr("resource") }
-        assertEquals(listOf(BRUSHED_METAL), images)
+        assertEquals(listOf(BRUSHED_METAL, ULTRA_METALLIC_LIGHT), images)
         val orbitLayer = orbit.need("Scene/Group[@name='original-metal-background']//PartImage[@name='$BRUSHED_METAL']")
         assertEquals(BRUSHED_METAL_TILT, orbitLayer.need("Gyro").attr("angle"))
         assertEquals(listOf("0.5", "0.5"), listOf(orbitLayer.attr("pivotX"), orbitLayer.attr("pivotY")))
-        for (module in listOf(apex, orbit)) assertEquals(listOf(BRUSHED_METAL), module.all("Scene//PartImage[Gyro]").map { it.attr("name") })
         assertNull(orbit.one("UserConfigurations/ListConfiguration[@id='originalMetalBackground']"))
 
         val image = ImageIO.read(res.resolve("drawable-nodpi/$BRUSHED_METAL.png").toFile())
@@ -279,7 +281,48 @@ class ApeXOrbitPresentationTest {
         assertTrue(pixels.all { signedOpacity(it) in -156..17 })
     }
 
-    @Test fun `ApeX has three gentle reflections with fine radial grooves`() {
+    @Test fun `ApeX rotates each single color metallic surface beneath its stationary foreground`() {
+        val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
+        val scene = face.need("Scene")
+        val background = scene.need("Group[@name='apex-metallic-background']")
+        val insets = scene.need("Group[@name='inset-erase-baked-circles']/Group[@name='apex-reference-circle-textures']")
+        val graphBacking = scene.need("Group[@name='inset-graph-panel-backing']")
+        val graph = graphBacking.need("Group[@name='graph-panel-textures']")
+        val mask = graph.need("PartImage[@renderMode='MASK']")
+        assertNull(mask.one("Gyro"))
+        assertEquals("apex_graph_panel", mask.need("Image").attr("resource"))
+
+        val palette = face.all("UserConfigurations/ColorConfiguration[@id='$APEX_METALLIC_ACCENT']/ColorOption")
+        assertEquals(16, palette.size)
+        for (color in palette) {
+            val id = color.attr("id")
+            val dial = background.one(".//PartImage[@name='apex_dial_$id']")
+            if (id == "apex_salbei") assertNull(dial)
+            val plates = insets.all("Condition/Compare[@expression='apex_dial_$id']/PartImage")
+            assertEquals(3, plates.size, id)
+            val graphTexture = graph.need("Condition/Compare[@expression='graph_metallic_$id']/PartImage")
+            for (surface in listOfNotNull(dial, graphTexture) + plates) {
+                if (id == APEX_DEFAULT_METALLIC) {
+                    assertNull(surface.one("Gyro"))
+                } else {
+                    assertEquals(BRUSHED_METAL_TILT, surface.need("Gyro").attr("angle"), id)
+                    assertEquals(listOf("0.5", "0.5"), listOf(surface.attr("pivotX"), surface.attr("pivotY")))
+                }
+            }
+            if (id != APEX_DEFAULT_METALLIC) {
+                val textureSize = graphTexture.attr("width").toInt()
+                val maskRadius = hypot(mask.attr("width").toDouble(), mask.attr("height").toDouble()) / 2
+                assertEquals(textureSize.toString(), graphTexture.attr("height"))
+                assertTrue(textureSize / 2.0 > maskRadius)
+            }
+        }
+        for (group in listOf(background, insets, graph)) {
+            assertEquals("0", group.need("Variant[@mode='AMBIENT']").attr("value"))
+        }
+        assertTrue(scene.children().indexOf(graphBacking) < scene.children().indexOf(scene.need("ComplicationSlot[@slotId='7']")))
+    }
+
+    @Test fun `ApeX Sage has three gentle reflections with fine radial grooves`() {
         val image = ImageIO.read(watchfaces.resolve("apex/src/main/res/drawable-nodpi/$BRUSHED_METAL.png").toFile())
         val center = image.width / 2.0
 
