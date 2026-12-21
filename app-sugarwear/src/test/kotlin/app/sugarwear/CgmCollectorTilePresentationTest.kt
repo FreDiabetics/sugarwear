@@ -134,18 +134,27 @@ class CgmCollectorTilePresentationTest {
     }
 
     @Test
-    fun `app ring uses dark graph tile gray in both themes and during a range alarm`() {
+    fun `dark app ring matches the tile through the trend segment and during a range alarm`() {
         for (mode in AppearanceMode.entries) {
-            val palette = CgmAppearancePalette(emptyMap(), mode)
+            val palette = CgmAppearancePalette(mapOf(CgmAppearanceRole.GRAPH_BACKGROUND to 0xFF2C2C2C.toInt()), mode)
             val targetColor = palette.argb(CgmAppearanceRole.GRAPH_BACKGROUND)
             val inRange = overviewGlucoseCircleData(reading(123.0), CgmThresholds.DEFAULT, now, targetColor = targetColor)
             val alarm = SugarWearAlarmInstance(SugarWearAlarmType.HIGH, SugarWearAlarmState.ACTIVE)
             val high = overviewGlucoseCircleData(reading(181.0), CgmThresholds.DEFAULT, now, alarm = alarm, targetColor = targetColor)
+            val inRangeApp = inRange.withAppChrome(palette)
+            val highApp = high.withAppChrome(palette)
+            val dark = mode == AppearanceMode.DARK
+            val expectedRing = if (dark) targetColor else CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb
 
-            assertEquals(CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb, inRange.withAppChrome(palette).ringColor)
-            assertEquals(CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb, high.withAppChrome(palette).ringColor)
-            assertEquals(targetColor, inRange.withAppChrome(palette).fillColor)
-            assertEquals(CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb, high.withAppChrome(palette).fillColor)
+            for (circle in listOf(inRangeApp, highApp)) {
+                assertEquals(expectedRing, circle.ringColor)
+                assertEquals(targetColor.takeIf { dark }, circle.trendArcColor)
+                assertEquals(palette.argb(CgmAppearanceRole.GLUCOSE_TREND), circle.trendColor)
+            }
+            assertEquals(targetColor, inRangeApp.fillColor)
+            assertEquals(CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb, highApp.fillColor)
+            assertEquals(null, inRange.trendArcColor)
+            assertEquals(0xFFFFFFFF.toInt(), inRange.ringColor)
         }
     }
 
