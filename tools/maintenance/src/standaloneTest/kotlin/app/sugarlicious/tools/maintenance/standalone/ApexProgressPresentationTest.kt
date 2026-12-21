@@ -3,6 +3,7 @@ package app.sugarlicious.tools.maintenance.standalone
 import app.sugarlicious.tools.maintenance.watchface.ACCENT_ENABLED
 import app.sugarlicious.tools.maintenance.watchface.APEX_AMOLED_MULTICOLOR
 import app.sugarlicious.tools.maintenance.watchface.APEX_AMOLED_SAGE
+import app.sugarlicious.tools.maintenance.watchface.APEX_AMOLED_STYLE
 import app.sugarlicious.tools.maintenance.watchface.APEX_BLACK_STYLE
 import app.sugarlicious.tools.maintenance.watchface.APEX_BUILT_IN_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_GLUCOSE_RANGE
@@ -329,12 +330,18 @@ class ApexProgressPresentationTest {
         }
         val customValueFonts = ranged.need(".//Group[@name='apex-user-palette']").all(valueFonts)
         assertEquals(
-            listOf("[REFERENCE.apexComplicationInk0]", "[COMPLICATION.RANGED_VALUE_COLORS]", "[REFERENCE.apexComplicationInk0]"),
+            listOf("[REFERENCE.apexAmoledDetailInk0]", "[COMPLICATION.RANGED_VALUE_COLORS]", "[REFERENCE.apexAmoledDetailInk0]"),
             customValueFonts.map { it.attr("color") },
         )
         for (font in customValueFonts) {
+            val prefix =
+                if (font.attr("color").startsWith("[REFERENCE.apexAmoledDetailInk")) {
+                    "($ACCENT_ENABLED && !($APEX_AMOLED_STYLE)) ? $EDITOR_ACCENT : "
+                } else {
+                    accentPrefix
+                }
             assertEquals(
-                "$APEX_MIDDLE_WHITE_TEXT ? #FFFAFAFA : (($accentPrefix${font.attr("color")}))",
+                "$APEX_MIDDLE_WHITE_TEXT ? #FFFAFAFA : (($prefix${font.attr("color")}))",
                 font.need("Transform[@target='color']").attr("value").outsideReferenceDial(),
             )
         }
@@ -360,9 +367,9 @@ class ApexProgressPresentationTest {
         val weekdayTransforms = normal.all(".//Transform[@target='color' and contains(@value, 'FRE')]")
         assertEquals(normalTitles.size, weekdayTransforms.size)
         for (font in mode.need("Default/Group").all(titleFonts)) {
-            assertEquals("[REFERENCE.apexComplicationInk1]", font.attr("color"))
+            assertEquals("[REFERENCE.apexAmoledDetailInk1]", font.attr("color"))
             assertEquals(
-                "$APEX_MIDDLE_WHITE_TEXT ? #FFFAFAFA : (($ACCENT_ENABLED ? $EDITOR_ACCENT : [REFERENCE.apexComplicationInk1]))",
+                "$APEX_MIDDLE_WHITE_TEXT ? #FFFAFAFA : ((($ACCENT_ENABLED && !($APEX_AMOLED_STYLE)) ? $EDITOR_ACCENT : [REFERENCE.apexAmoledDetailInk1]))",
                 font.need("Transform[@target='color']").attr("value").outsideReferenceDial(),
             )
         }
@@ -459,6 +466,28 @@ class ApexProgressPresentationTest {
             assertEquals(
                 "$APEX_NATIVE_PALETTE ? #FFFFFFFF : ([CONFIGURATION.complicationColorStyle] == \"custom\" ? [CONFIGURATION.materialAccent.$role] : $EDITOR_ACCENT)",
                 ink,
+            )
+        }
+        for (role in 0..1) {
+            assertEquals(
+                "($APEX_AMOLED_STYLE && !($APEX_AMOLED_MULTICOLOR)) ? [CONFIGURATION.materialSubTheme.$role] : [REFERENCE.apexComplicationInk$role]",
+                scene.need("PartDraw[@name='apexAmoledDetailInk$role']/Transform").attr("value"),
+            )
+        }
+        assertEquals(
+            "($APEX_AMOLED_STYLE && !($APEX_AMOLED_MULTICOLOR)) ? [CONFIGURATION.materialSubTheme.1] : $EDITOR_ACCENT",
+            scene.need("PartDraw[@name='apexAmoledDetailAccent']/Transform").attr("value"),
+        )
+        val outerIndices = scene.need("Group[@name='fixed-outer-indices']/Transform[@target='tintColor']")
+        val hourLines = scene.need("Group[@name='inset-dial-decoration']//Group[@name='hour-lines']/Transform[@target='tintColor']")
+        assertTrue("$APEX_AMOLED_STYLE ? [CONFIGURATION.indexInk.1]" in outerIndices.attr("value"))
+        assertTrue("$APEX_AMOLED_STYLE ? [CONFIGURATION.indexInk.2]" in hourLines.attr("value"))
+        for (slot in listOf("4", "5")) {
+            val middle = scene.need("ComplicationSlot[@slotId='$slot']/Complication[@type='SHORT_TEXT']")
+            assertTrue(
+                middle.all(".//Group[@name='apex-normal-palette']//Transform").any {
+                    "[REFERENCE.apexAmoledDetailAccent]" in it.attr("value")
+                },
             )
         }
         val needles =

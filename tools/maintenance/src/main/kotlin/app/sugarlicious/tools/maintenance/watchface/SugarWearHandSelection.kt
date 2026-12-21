@@ -12,8 +12,10 @@ internal fun configureSugarWearHandSelection(face: Element, module: String, draw
             styles.all(".//Group[@name='seconds-variants']").forEach { it.selectHands("seconds-color-") }
             styles.all(".//Group[@name='hand-style-3']").single().selectHands("orbit-custom-seconds-")
             styles.selectHands("hand-style-")
+            styles.need(".//Group[@name='hand-style-1']").configureSetThreeSecondsArtwork("handStyle", drawables)
             styles.addNativeHandShadows(drawables)
             configureOriginalUltraHands(face, styles, module)
+            face.configureTransparentHandCenter("hand-style", "handStyle", "secondStyle", "2")
         }
         "orbit" -> {
             face.need("Scene/Group[@name='original-metal-background']").selectParts("PartImage", "orbit_metal_")
@@ -22,8 +24,10 @@ internal fun configureSugarWearHandSelection(face: Element, module: String, draw
             colors.forEach { it.selectHands("seconds-motion-") }
             for (style in 0..3) hands.need(".//Group[@name='hands-$style']").selectHands("seconds-$style-")
             hands.selectHands("hands-")
+            hands.need(".//Group[@name='hands-1']").configureSetThreeSecondsArtwork("apexHands", drawables)
             hands.addNativeHandShadows(drawables)
             configureOriginalUltraHands(face, hands, module)
+            face.configureTransparentHandCenter("hands", "apexHands", "secondSweep", "3")
             writeOriginalOrbitHandPreviews(drawables)
         }
         "vigil" -> {
@@ -32,6 +36,41 @@ internal fun configureSugarWearHandSelection(face: Element, module: String, draw
             hands.selectHands("vigil-transparent-hands", "vigil-orbit-hands")
         }
         else -> error("Unknown SugarWear face: $module")
+    }
+}
+
+private fun Element.configureTransparentHandCenter(styleName: String, handSetting: String, secondsSetting: String, secondsOff: String) {
+    val active = need("Scene//Group[@name='$styleName-1']")
+    val expression = styleName.replace('-', '_') + "_1"
+    val ambient = need("Scene/Group[@name='ambient-native-clock']/Condition/Compare[@expression='$expression']")
+    // The transparent artwork is also used by Hand Set 2. This setting only changes Hand Set 3.
+    val otherHandSet = "[CONFIGURATION.$handSetting] != \"1\""
+    val secondsDisabled = "[CONFIGURATION.$secondsSetting] == \"$secondsOff\""
+    for (layer in listOf(active, ambient)) {
+        val center = layer.need("PartImage[@name='transparent-center-black']")
+        val gate =
+            center.one("Transform[@target='alpha']")
+                ?: center.add("Transform", "target" to "alpha").also { center.insertBefore(it, center.firstChild) }
+        gate.set("value" to "($otherHandSet || $secondsDisabled) ? 255 : 0")
+    }
+    active
+        .need("PartDraw[@name='transparent-second-hand-black-dot']/Transform[@target='alpha']")
+        .set("value" to "($otherHandSet && [CONFIGURATION.$secondsSetting] != \"$secondsOff\") ? 255 : 0")
+}
+
+internal fun configureApexHandSetTwoFill(face: Element) {
+    val scene = face.need("Scene")
+    val tint =
+        "$APEX_METALLIC_STYLE ? [CONFIGURATION.$APEX_METALLIC_ACCENT.0] : " +
+            "($APEX_BLACK_STYLE ? [CONFIGURATION.$APEX_BLACK_ACCENT.0] : " +
+            "($APEX_NORMAL_STYLE ? [REFERENCE.apexSolidSurface] : [CONFIGURATION.$APEX_AMOLED_ACCENT.2]))"
+    scene.setApexColorReference("apexHandSetTwoFill", tint)
+    val solidSurface = scene.need("PartDraw[@name='apexSolidSurface']")
+    val fillColor = scene.need("PartDraw[@name='apexHandSetTwoFill']")
+    if (solidSurface.nextSibling != fillColor) scene.insertBefore(fillColor, solidSurface.nextSibling)
+    val clock = scene.need(".//Group[@name='hand-style-1']/$HAND_FILL_CONDITION/Compare/AnalogClock")
+    for (tag in listOf("HourHand", "MinuteHand")) {
+        clock.need("$tag[contains(@resource,'_metallic_fill')]").set("tintColor" to "[REFERENCE.apexHandSetTwoFill]")
     }
 }
 

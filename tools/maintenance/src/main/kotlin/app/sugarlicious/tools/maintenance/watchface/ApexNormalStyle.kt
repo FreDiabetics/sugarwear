@@ -41,7 +41,7 @@ internal const val APEX_OUTLINE_ALPHA = 90
 // An arc is measured at its stroke center. Its outside edge reaches the backing diameter.
 internal const val APEX_OUTLINE_DIAMETER_INSET = APEX_OUTLINE_THICKNESS
 internal const val APEX_OUTLINE_TINT = "$APEX_NORMAL_STYLE ? $GRAPH_OUTLINE : ($ACCENT_ENABLED ? $EDITOR_ACCENT : #FFFFFFFF)"
-private val accentableColor = Regex("#[0-9A-Fa-f]{8}\\b|\\[(?:CONFIGURATION\\.material(?:Accent|SubTheme)\\.[0-9]+|REFERENCE\\.apexComplicationInk[012]|COMPLICATION\\.RANGED_VALUE_COLORS)\\]")
+private val accentableColor = Regex("#[0-9A-Fa-f]{8}\\b|\\[(?:CONFIGURATION\\.material(?:Accent|SubTheme)\\.[0-9]+|REFERENCE\\.apex(?:ComplicationInk[012]|AmoledDetailInk[01])|COMPLICATION\\.RANGED_VALUE_COLORS)\\]")
 private val neutralColor = Regex("#[0-9a-f]{2}([0-9a-f]{2})\\1\\1", RegexOption.IGNORE_CASE)
 
 internal fun configureApexNormalStyle(face: Element) {

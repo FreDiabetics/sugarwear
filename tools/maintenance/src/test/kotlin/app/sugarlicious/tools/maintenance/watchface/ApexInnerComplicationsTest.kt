@@ -39,7 +39,7 @@ class ApexInnerComplicationsTest {
                 assertEquals(plain.attr("height"), withIcon.attr("height"))
                 assertNull(withIcon.one("Transform[@target='y']"))
                 assertEquals(plain.all(".//Parameter").map { it.attr("expression") }, withIcon.all(".//Parameter").map { it.attr("expression") })
-                assertEquals("[REFERENCE.apexComplicationInk1]", icon.attr("tintColor"))
+                assertEquals("[REFERENCE.apexAmoledDetailInk1]", icon.attr("tintColor"))
                 assertEquals("TRUE", withIcon.need("Text").attr("isAutoSize"))
                 assertEquals("1", withIcon.need("Text").attr("maxLines"))
                 if (id == "6") {
@@ -79,7 +79,7 @@ class ApexInnerComplicationsTest {
             assertEquals("220", track.attr("startAngle"))
             assertEquals("500", track.attr("endAngle"))
             val image = gauge.need("PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
-            assertEquals("[REFERENCE.apexComplicationInk1]", image.attr("tintColor"))
+            assertEquals("[REFERENCE.apexAmoledDetailInk1]", image.attr("tintColor"))
             val geometry = image.all("Transform[@target!='tintColor']")
             assertEquals(listOf("x", "y", "width", "height"), geometry.map { it.attr("target") })
             assertTrue(

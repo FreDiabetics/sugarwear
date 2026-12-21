@@ -4,9 +4,12 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_MULTICOLOR
 import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL
 import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL_TILT
 import app.sugarlicious.tools.maintenance.watchface.HAND_FILL_CONDITION
+import app.sugarlicious.tools.maintenance.watchface.OPEN_CENTER_SECOND_HAND
 import app.sugarlicious.tools.maintenance.watchface.OriginalUltraHands
+import app.sugarlicious.tools.maintenance.watchface.SECONDS_CENTER_CONDITION
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
+import app.sugarlicious.tools.maintenance.watchface.attrs
 import app.sugarlicious.tools.maintenance.watchface.children
 import app.sugarlicious.tools.maintenance.watchface.need
 import app.sugarlicious.tools.maintenance.watchface.one
@@ -136,7 +139,7 @@ class ApeXOrbitPresentationTest {
     }
 
     @Test fun `seconds shadows follow the same enabled style and movement`() {
-        for ((face, count) in mapOf("apex" to 12, "orbit" to 24)) {
+        for ((face, count) in mapOf("apex" to 15, "orbit" to 30)) {
             val root = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
             val styles = root.all("Scene//Group[AnalogClock[SecondHand] and not(@name='native-second-hand-shadow')]")
             assertEquals(count, styles.size, face)
@@ -169,9 +172,68 @@ class ApeXOrbitPresentationTest {
                 assertTrue(rim.all("Transform").isEmpty())
                 assertEquals("14", layer.need("PartImage[@name='transparent-center-black']").attr("width"))
             }
-            val transparent = root.need("Scene//Group[@name='$style-1']/PartDraw[@name='transparent-second-hand-black-dot']")
-            val darkCap = dark.need("PartDraw[@name='transparent-second-hand-black-dot']")
-            assertTrue(darkCap.isEqualNode(transparent))
+            val secondsEnabled =
+                if (face == "apex") "[CONFIGURATION.secondStyle] != \"2\"" else "[CONFIGURATION.secondSweep] != \"3\""
+            val darkCap = dark.need("PartDraw[@name='transparent-second-hand-black-dot']/Transform[@target='alpha']")
+            assertEquals("$secondsEnabled ? 255 : 0", darkCap.attr("value"))
+        }
+    }
+
+    @Test fun `hand set three only shows its black center with seconds disabled`() {
+        for (face in listOf("apex", "orbit")) {
+            val root = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
+            val apex = face == "apex"
+            val style = if (apex) "hand-style" else "hands"
+            val expression = style.replace('-', '_') + "_1"
+            val handSetting = if (apex) "handStyle" else "apexHands"
+            val secondsSetting = if (apex) "secondStyle" else "secondSweep"
+            val off = if (apex) "2" else "3"
+            val option = root.need("UserConfigurations/ListConfiguration[@id='$secondsSetting']/ListOption[@id='$off']")
+            assertEquals(if (apex) "option_off" else "secondSweep_3", option.attr("displayName"))
+
+            val active = root.need("Scene//Group[@name='$style-1']")
+            val ambient = root.need("Scene/Group[@name='ambient-native-clock']/Condition/Compare[@expression='$expression']")
+            val otherHandSet = "[CONFIGURATION.$handSetting] != \"1\""
+            for (layer in listOf(active, ambient)) {
+                val center = layer.need("PartImage[@name='transparent-center-black']")
+                assertEquals("14", center.attr("width"), face)
+                assertEquals(
+                    "($otherHandSet || [CONFIGURATION.$secondsSetting] == \"$off\") ? 255 : 0",
+                    center.need("Transform[@target='alpha']").attr("value"),
+                    face,
+                )
+            }
+            val cap = active.need("PartDraw[@name='transparent-second-hand-black-dot']/Transform[@target='alpha']")
+            assertEquals("($otherHandSet && [CONFIGURATION.$secondsSetting] != \"$off\") ? 255 : 0", cap.attr("value"), face)
+
+            val artwork = active.all(".//$SECONDS_CENTER_CONDITION")
+            assertEquals(if (apex) 3 else 6, artwork.size, face)
+            for (selection in artwork) {
+                val predicate = selection.need("Expressions/Expression")
+                assertEquals("[CONFIGURATION.$handSetting] == \"1\"", predicate.textContent, face)
+                val open = selection.need("Compare[@expression='${predicate.attr("name")}']/Group/AnalogClock/SecondHand")
+                val original = selection.need("Default/Group/AnalogClock/SecondHand")
+                assertEquals(OPEN_CENTER_SECOND_HAND, open.attr("resource"), face)
+                assertEquals("second_hand_transparent", original.attr("resource"), face)
+                assertEquals(original.attrs().minus("resource"), open.attrs().minus("resource"), face)
+                assertTrue(original.children().zip(open.children()).all { (left, right) -> left.isEqualNode(right) }, face)
+            }
+
+            val assets = watchfaces.resolve("$face/src/main/res/drawable-nodpi")
+            val original = ImageIO.read(assets.resolve("second_hand_transparent.png").toFile())
+            val open = ImageIO.read(assets.resolve("$OPEN_CENTER_SECOND_HAND.png").toFile())
+            assertEquals(original.width, open.width)
+            assertEquals(original.height, open.height)
+            val centerX = original.width / 2
+            val centerY = original.height / 2
+            assertEquals(0xFF000000.toInt(), original.getRGB(centerX, centerY), face)
+            assertEquals(0, open.getRGB(centerX, centerY) ushr 24, face)
+            for (y in 0 until original.height) {
+                for (x in 0 until original.width) {
+                    if (x in centerX - 6 until centerX + 6 && y in centerY - 6 until centerY + 6) continue
+                    assertEquals(original.getRGB(x, y), open.getRGB(x, y), "$face pixel ($x, $y)")
+                }
+            }
         }
     }
 
@@ -277,9 +339,9 @@ class ApeXOrbitPresentationTest {
         val numberInk = scene.need(".//PartImage[@name='numeric-dial']/Transform[@target='tintColor']").attr("value")
         val lineInk = scene.need(".//Group[@name='hour-lines']/Transform[@target='tintColor']").attr("value")
         assertEquals(numberInk, lineInk)
-        assertTrue(listOf("numbers_colored", "lines_colored", "[REFERENCE.apexEditorAccent]", "[CONFIGURATION.materialAccent.2]").all { it in numberInk })
+        assertTrue(listOf("numbers_colored", "lines_colored", "[REFERENCE.apexEditorAccent]", "[CONFIGURATION.indexInk.2]").all { it in numberInk })
         val outer = scene.need("Group[@name='fixed-outer-indices']/Transform[@target='tintColor']").attr("value")
-        assertTrue("outerIndexRing] == \"colored\"" in outer && "[REFERENCE.apexEditorAccent]" in outer)
+        assertTrue(listOf("outerIndexRing] == \"colored\"", "[REFERENCE.apexEditorAccent]", "[CONFIGURATION.indexInk.1]").all { it in outer })
         assertTrue(outer.endsWith(": #FF8A8D94)"))
 
         val dots = scene.need(".//Group[@name='minute-dots']")

@@ -360,6 +360,8 @@ class StandaloneBuildTest {
                         "blackAccent",
                         "metallicAccent",
                         "materialAccent",
+                        "materialSubTheme",
+                        "indexInk",
                         "indexStyle",
                         "outerIndexRing",
                         "backgroundPattern",

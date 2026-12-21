@@ -22,15 +22,18 @@ internal const val APEX_AMOLED_SAGE = "$APEX_AMOLED_STYLE && [CONFIGURATION.mate
 private const val METALLIC_SWATCH = "[CONFIGURATION.$APEX_METALLIC_ACCENT.0]"
 internal const val APEX_REFERENCE_COLORS = "($APEX_SOLID_STYLE || $APEX_METALLIC_STYLE)"
 internal const val APEX_AMOLED_ACCENT = "materialAccent"
+internal const val APEX_AMOLED_DETAIL = "materialSubTheme"
+internal const val APEX_AMOLED_INDEX = "indexInk"
 internal const val APEX_AMOLED_BUNT_ID = "apex_amoled_bunt"
 internal const val APEX_AMOLED_BUNT_SWATCH = "#FF000000 #FFFF4137 #FFFEBA18"
 internal const val APEX_METALLIC_MULTICOLOR = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FFB6C620"
 internal const val APEX_AMOLED_MULTICOLOR = "$APEX_AMOLED_STYLE && [CONFIGURATION.$APEX_AMOLED_ACCENT.0] == #FF000000 && [CONFIGURATION.$APEX_AMOLED_ACCENT.1] == #FFFF4137"
+private const val APEX_AMOLED_DETAIL_ENABLED = "($APEX_AMOLED_STYLE && !($APEX_AMOLED_MULTICOLOR))"
 internal const val APEX_NATIVE_PALETTE = "(($APEX_METALLIC_MULTICOLOR) || ($APEX_AMOLED_MULTICOLOR))"
 internal const val APEX_REFERENCE_INDEX = "[REFERENCE.apexReferenceIndex]"
 internal const val APEX_REFERENCE_ICON = "[REFERENCE.apexReferenceIcon]"
 internal const val APEX_REFERENCE_SECONDS = "[REFERENCE.apexReferenceSeconds]"
-internal val apexComplicationPaletteInk = Regex("""\[(?:CONFIGURATION\.material(?:Accent|SubTheme)\.|REFERENCE\.apexComplicationInk)([012])\](\s*(?:==|!=))?""")
+internal val apexComplicationPaletteInk = Regex("""\[(?:CONFIGURATION\.material(?:Accent|SubTheme)\.|REFERENCE\.apex(?:ComplicationInk|AmoledDetailInk))([012])\](\s*(?:==|!=))?""")
 private val metallicPositions = listOf(0.0, .08333, .125, .20833, .25, .29167, .375, .41667, .5, .58333, .625, .70833, .75, .79167, .875, .91667, 1.0)
 private val sageMetallicLight = listOf(.34, .41, .40, .31, .26, .29, .41, .43, .34, .41, .40, .31, .26, .29, .41, .43, .34)
 
@@ -147,6 +150,7 @@ internal fun configureApexModeColors(face: Element) {
     }
     paletteAnchor.one("ColorOption[@id='$APEX_AMOLED_BUNT_ID']")?.remove()
     paletteAnchor.add("ColorOption", "id" to APEX_AMOLED_BUNT_ID, "displayName" to APEX_AMOLED_BUNT_ID, "screenReaderText" to APEX_AMOLED_BUNT_ID, "colors" to APEX_AMOLED_BUNT_SWATCH)
+    configureApexAmoledColorSettings(settings, paletteAnchor)
     scene.all("PartDraw[@name='apexReferenceCircle' or @name='apexReferenceDial']").forEach(Element::remove)
     val legacyAccent = "[CONFIGURATION.normalAccent.0]"
     val legacyHands = "[CONFIGURATION.normalAccent.1]"
@@ -209,18 +213,99 @@ internal fun configureApexModeColors(face: Element) {
             "$APEX_NATIVE_PALETTE ? #FFFFFFFF : ($APEX_AMOLED_STYLE ? [CONFIGURATION.$APEX_AMOLED_ACCENT.$role] : $EDITOR_ACCENT)",
         )
     }
+    for (role in 0..1) {
+        scene.setApexColorReference(
+            "apexAmoledDetailInk$role",
+            "$APEX_AMOLED_DETAIL_ENABLED ? [CONFIGURATION.$APEX_AMOLED_DETAIL.$role] : [REFERENCE.apexComplicationInk$role]",
+        )
+    }
+    scene.setApexColorReference(
+        "apexAmoledDetailAccent",
+        "$APEX_AMOLED_DETAIL_ENABLED ? [CONFIGURATION.$APEX_AMOLED_DETAIL.1] : $EDITOR_ACCENT",
+    )
+}
+
+private fun configureApexAmoledColorSettings(settings: Element, paletteAnchor: Element) {
+    val choices = paletteAnchor.all("ColorOption").filter { it.attr("id").toIntOrNull() != null }
+    val settingsToRestore =
+        listOf(
+            Triple(APEX_AMOLED_DETAIL, "watchface_color_two", "61"),
+            Triple(APEX_AMOLED_INDEX, "watchface_color_three", "999"),
+        )
+    for ((id, label, default) in settingsToRestore) {
+        val existing = settings.one("ColorConfiguration[@id='$id']")
+        if (existing == null) {
+            val config = settings.add("ColorConfiguration", "id" to id, "displayName" to label, "defaultValue" to default)
+            choices.forEach { config.appendChild(it.copy()) }
+        }
+        for (flavor in settings.all("Flavors/Flavor")) {
+            if (flavor.one("Configuration[@id='$id']") != null) continue
+            val preset =
+                if (id == APEX_AMOLED_DETAIL && flavor.attr("id") != "profile_standard") {
+                    flavor.one("Configuration[@id='$APEX_AMOLED_ACCENT']")?.attr("optionId")
+                } else {
+                    null
+                }
+            val choice = choices.firstOrNull { it.attr("id") == preset }?.attr("id") ?: default
+            flavor.add("Configuration", "id" to id, "optionId" to choice)
+        }
+    }
 }
 
 internal fun configureApexComplicationInks(face: Element) {
     for (slot in face.all("Scene/ComplicationSlot[not(@slotId='7')]")) {
-        slot.rewriteAttributes { value ->
-            apexComplicationPaletteInk.replace(value) { match ->
-                val (role, comparison) = match.destructured
-                if (comparison.isEmpty()) "[REFERENCE.apexComplicationInk$role]" else "[CONFIGURATION.$APEX_AMOLED_ACCENT.$role]$comparison"
+        val slotId = slot.attr("slotId")
+        for (element in slot.all("descendant-or-self::*")) {
+            val paint = if (element.tagName == "Transform") (element.parentNode as Element).tagName else element.tagName
+            for ((attribute, value) in element.attrs()) {
+                val mapped =
+                    apexComplicationPaletteInk.replace(value) { match ->
+                        val (role, comparison) = match.destructured
+                        when {
+                            comparison.isNotEmpty() -> "[CONFIGURATION.$APEX_AMOLED_ACCENT.$role]$comparison"
+                            usesApexAmoledDetail(slotId, paint, role) -> "[REFERENCE.apexAmoledDetailInk$role]"
+                            else -> "[REFERENCE.apexComplicationInk$role]"
+                        }
+                    }
+                // Switch only the fallback whose selected detail color would be hidden by this accent.
+                val paintValue =
+                    mapped.replace(
+                        "$ACCENT_ENABLED ? $EDITOR_ACCENT : [REFERENCE.apexAmoledDetailInk",
+                        "($ACCENT_ENABLED && !($APEX_AMOLED_STYLE)) ? $EDITOR_ACCENT : [REFERENCE.apexAmoledDetailInk",
+                    )
+                if (paintValue != value) element.set(attribute to paintValue)
             }
+        }
+        if (slotId in setOf("4", "5")) applyApexAmoledMiddleDetail(slot)
+    }
+}
+
+private fun applyApexAmoledMiddleDetail(slot: Element) {
+    // AMOLED normally shows the built-in artwork. Keep its semantic colors and recolor only its accents.
+    for (artwork in slot.all(".//Group[@name='apex-normal-palette']")) {
+        val icons = artwork.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']/Transform[@target='tintColor']")
+        val titles = artwork.all(".//Font[.//Parameter[contains(@expression,'[COMPLICATION.TITLE]')]]/Transform[@target='color']")
+        for (paint in icons + titles) {
+            val value = paint.attr("value")
+            val accent = "$ACCENT_ENABLED ? $EDITOR_ACCENT"
+            val detail = "$ACCENT_ENABLED ? [REFERENCE.apexAmoledDetailAccent]"
+            // The date title deliberately keeps a separate weekday accent.
+            val renamed =
+                value
+                    .replace("$ACCENT_ENABLED ? [REFERENCE.apexAmoledDetailInk1]", detail)
+                    .replace(accent, detail)
+                    .replace("$detail : #FFFF4137", "$accent : #FFFF4137")
+            if (renamed != value) paint.set("value" to renamed)
         }
     }
 }
+
+private fun usesApexAmoledDetail(slot: String, paint: String, role: String): Boolean =
+    when (slot) {
+        "4", "5" -> role == "1" && paint in setOf("Font", "PartImage")
+        "6" -> (role == "0" && paint == "Font") || (role == "1" && paint in setOf("Font", "PartImage", "Stroke"))
+        else -> false
+    }
 
 internal fun Element.setApexColorReference(name: String, tint: String) {
     val carrier =

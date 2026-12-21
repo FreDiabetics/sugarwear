@@ -34,6 +34,7 @@ internal fun generateSugarWearEditor(root: Path) {
             configureApexTickProfiles(face)
             configureApexUvTicks(face)
             configureApexNormalStyle(face)
+            configureApexHandSetTwoFill(face)
             configureApexIndexColors(face)
             configureApexGradientModes(face)
             configureApexGraphBands(face, source.parent.parent.resolve("drawable-nodpi"))
@@ -174,7 +175,9 @@ private fun orderDialSettings(
                 APEX_SOLID_ACCENT,
                 APEX_BLACK_ACCENT,
                 APEX_METALLIC_ACCENT,
-                "materialAccent",
+                APEX_AMOLED_ACCENT,
+                APEX_AMOLED_DETAIL,
+                APEX_AMOLED_INDEX,
                 "indexStyle",
                 "outerIndexRing",
                 "backgroundPattern",
@@ -286,7 +289,9 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
                 APEX_SOLID_ACCENT to EditorArea("solid_accent", slots + listOf(graph, secondSweep, indices)),
                 APEX_BLACK_ACCENT to EditorArea("solid_accent", slots + listOf(graph, secondSweep, indices)),
                 APEX_METALLIC_ACCENT to EditorArea("metallic_theme", listOf(background, graph, secondSweep)),
-                "materialAccent" to EditorArea("accent", slots.take(6) + listOf(graph, secondSweep, indices)),
+                APEX_AMOLED_ACCENT to EditorArea("accent", slots.take(6) + listOf(graph, secondSweep, indices)),
+                APEX_AMOLED_DETAIL to EditorArea("detail_color", slots.drop(4) + graph),
+                APEX_AMOLED_INDEX to EditorArea("indices", listOf(indices)),
                 "outer_progress_upper_left" to EditorArea("upper_left", listOf(slots[0])),
                 "outer_progress_upper_right" to EditorArea("upper_right", listOf(slots[1])),
                 "outer_progress_lower_left" to EditorArea("lower_left", listOf(slots[2])),

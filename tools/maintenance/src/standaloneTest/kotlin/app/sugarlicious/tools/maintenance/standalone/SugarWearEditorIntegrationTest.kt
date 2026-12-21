@@ -97,7 +97,7 @@ class SugarWearEditorIntegrationTest {
         val labels = parseXml(watchfaces.resolve("apex/src/main/res/values/ultra_analog_colors.xml"))
         assertEquals("Bunt", labels.need("string[@name='$APEX_DEFAULT_METALLIC']").textContent)
         assertEquals("#FFE1ECE9", settings.need("ColorConfiguration[@id='materialAccent']/ColorOption[@id='apex_salbei']").attr("colors").substringBefore(' '))
-        assertEquals(16, settings.all("*[@id]").size)
+        assertEquals(18, settings.all("*[@id]").size)
         assertTrue(settings.all("ColorConfiguration[@id='normalAccent']").isEmpty())
         val amoled = settings.all("ColorConfiguration[@id='materialAccent']/ColorOption")
         assertEquals(80, amoled.size)
@@ -115,7 +115,26 @@ class SugarWearEditorIntegrationTest {
         )
         val ids = amoled.map { it.attr("id") }
         assertTrue(settings.all("Flavors/Flavor/Configuration[@id='materialAccent']").all { it.attr("optionId") in ids })
-        assertTrue(settings.all("*[@id='indexInk' or @id='materialSubTheme' or @id='individualComplicationColors' or @id='indexColorAreas']").isEmpty())
+        for ((id, expectedDefault) in listOf("materialSubTheme" to "61", "indexInk" to "999")) {
+            val color = settings.need("ColorConfiguration[@id='$id']")
+            assertEquals(expectedDefault, color.attr("defaultValue"))
+            val ordinary = amoled.filter { it.attr("id").toIntOrNull() != null }
+            assertEquals(78, ordinary.size)
+            assertEquals(
+                ordinary.map { it.attr("id") to it.attr("colors") },
+                color.all("ColorOption").map { it.attr("id") to it.attr("colors") },
+            )
+            for (flavor in settings.all("Flavors/Flavor")) {
+                val expected =
+                    if (id == "materialSubTheme" && flavor.attr("id") != "profile_standard") {
+                        flavor.need("Configuration[@id='materialAccent']").attr("optionId")
+                    } else {
+                        expectedDefault
+                    }
+                assertEquals(expected, flavor.need("Configuration[@id='$id']").attr("optionId"))
+            }
+        }
+        assertTrue(settings.all("*[@id='individualComplicationColors' or @id='indexColorAreas']").isEmpty())
         val scene = face.need("Scene")
         val background = scene.need("Group[@name='apex-metallic-background']")
         assertEquals("512", background.attr("width"))
@@ -155,6 +174,8 @@ class SugarWearEditorIntegrationTest {
                 "blackAccent",
                 "metallicAccent",
                 "materialAccent",
+                "materialSubTheme",
+                "indexInk",
                 "indexStyle",
                 "outerIndexRing",
                 "backgroundPattern",
@@ -234,9 +255,9 @@ class SugarWearEditorIntegrationTest {
             if (face == "orbit") {
                 val config = document.need("UserConfigurations/ListConfiguration[@id='secondSweep']")
                 assertEquals(setOf("0", "1", "2", "3", "0_tick", "1_tick", "2_tick"), config.all("ListOption").map { it.attr("id") }.toSet())
-                val ticks = document.all(".//Group[starts-with(@name,'seconds-motion-')]/AnalogClock/SecondHand/Tick")
+                val ticks = document.all(".//Group[starts-with(@name,'seconds-motion-')]//AnalogClock[not(parent::Group[@name='native-second-hand-shadow'])]/SecondHand/Tick")
                 val shadowTicks = document.all(".//Group[@name='native-second-hand-shadow']/AnalogClock/SecondHand/Tick")
-                assertEquals(12, ticks.size)
+                assertEquals(15, ticks.size)
                 assertEquals(ticks.size, shadowTicks.size)
                 assertTrue((ticks + shadowTicks).all { it.attr("duration") == "0.1" && it.attr("strength") == "0.2" })
             }

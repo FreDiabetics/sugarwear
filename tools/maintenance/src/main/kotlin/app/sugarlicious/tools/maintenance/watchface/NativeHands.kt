@@ -113,7 +113,11 @@ internal fun installAmbientNativeClock(root: Element, family: String) {
         } else {
             for (source in hubs) {
                 val hub = source.cloneNode(true) as Element
-                hub.children().filterNot { it.tagName == "Image" }.forEach { it.remove() }
+                val preserveBlackCenterVisibility =
+                    hub.attr("name") == "transparent-center-black" &&
+                        interactiveOption.attr("expression") in setOf("hand_style_1", "hands_1")
+                val visibility = if (preserveBlackCenterVisibility) hub.one("Transform[@target='alpha']") else null
+                hub.children().filter { it.tagName != "Image" && it != visibility }.forEach(Element::remove)
                 option.appendChild(hub)
             }
         }

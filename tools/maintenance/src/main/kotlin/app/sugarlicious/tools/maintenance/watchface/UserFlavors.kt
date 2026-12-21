@@ -56,7 +56,7 @@ internal fun replaceUserFlavors(root: Element, strings: Element, face: String, r
         } else if (face == "apex" && apexColor != null) {
             values["materialAccent"] = apexColor
             if ("progressBars" in values) values["progressBars"] = bars!!
-            if ("materialSubTheme" in values) values["materialSubTheme"] = apexColor
+            if (APEX_AMOLED_DETAIL in values) values[APEX_AMOLED_DETAIL] = apexColor
         }
         values.forEach { (key, value) -> flavor.add("Configuration", "id" to key, "optionId" to value) }
         root.all("Scene/ComplicationSlot[@isCustomizable='TRUE']").forEach { actual -> actual.one("DefaultProviderPolicy")?.let { flavor.add("ComplicationSlot", "slotId" to actual.attr("slotId")).appendChild(it.copy()) } }
