@@ -1,11 +1,9 @@
 package app.sugarwear.debug.playground.demo
 
-import app.sugarlicious.model.DataSourceId
 import app.sugarlicious.model.Trend
-import app.sugarlicious.sensor.protocol.CgmReading
-import app.sugarlicious.sensor.protocol.CgmReadingOrigin
-import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import app.sugarwear.CgmAlarmScreenState
+import app.sugarwear.SugarWearAlarmInstance
+import app.sugarwear.SugarWearAlarmState
 import app.sugarwear.SugarWearAlarmType
 
 /**
@@ -18,29 +16,19 @@ object DemoAlarmFactory {
         glucoseMgDl: Double = 60.0,
         trend: Trend = Trend.SINGLE_DOWN,
         nowEpochMs: Long = System.currentTimeMillis(),
-    ): CgmAlarmScreenState {
-        val testReading =
-            CgmReading(
-                id = "DEMO-ALARM-READING",
-                source = DataSourceId.DEXCOM_G7_WATCH,
-                sensorId = "DEMO-SENSOR",
-                sessionId = "DEMO-SESSION",
-                glucoseMgDl = glucoseMgDl,
-                timestampEpochMs = nowEpochMs - 60_000L,
-                receivedAtEpochMs = nowEpochMs,
-                deltaMgDl = -3.0,
-                trend = trend,
-                status = CgmReadingStatus.VALID,
-                origin = CgmReadingOrigin.LIVE,
-            )
-
-        return CgmAlarmScreenState(
+    ): CgmAlarmScreenState =
+        CgmAlarmScreenState(
             type = type,
             visible = true,
-            active = true,
-            triggerGlucose = glucoseMgDl,
-            triggeredAtEpochMs = nowEpochMs - 2 * 60_000L,
-            triggerTrend = testReading.trend,
+            alarm =
+                SugarWearAlarmInstance(
+                    type = type,
+                    state = SugarWearAlarmState.ACTIVE,
+                    sensorId = "DEMO-SENSOR",
+                    sessionId = "DEMO-SESSION",
+                    triggeredAtEpochMs = nowEpochMs - 2 * 60_000L,
+                    triggerGlucoseMgDl = glucoseMgDl.takeIf { type.usesGlucoseReading },
+                    triggerTrend = trend.name.takeIf { type.usesGlucoseReading },
+                ),
         )
-    }
 }

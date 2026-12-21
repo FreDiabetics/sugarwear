@@ -36,7 +36,6 @@ import androidx.core.view.isNotEmpty
 import androidx.core.view.updatePadding
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import app.sugarlicious.model.Trend
 import app.sugarlicious.model.WearGlucoseCardStyle
 import app.sugarlicious.sensor.protocol.CgmPersistedState
 import app.sugarlicious.sensor.protocol.CgmReading
@@ -612,139 +611,6 @@ class CgmWatchActivity : ComponentActivity() {
         }
     }
 
-    private fun systemAlarmNoticeContent(
-        alarm: SugarWearAlarmInstance,
-        palette: CgmAppearancePalette,
-        description: String,
-        icon: Int?,
-    ): ViewGroup =
-        LinearLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            tag = "glucose-tile-alarm"
-            minimumHeight = WearGlucoseCardStyle.CARD_HEIGHT_DP.dp
-            setPadding(16.dp, 14.dp, 16.dp, 12.dp)
-            if (icon != null) {
-                addView(
-                    cgmNoticeIcon(this@CgmWatchActivity, icon, redAccent = palette.argb(CgmAppearanceRole.GLUCOSE_LOW)),
-                    LinearLayout.LayoutParams(CGM_NOTICE_ICON_SIZE_DP.dp, CGM_NOTICE_ICON_SIZE_DP.dp),
-                )
-            }
-            addView(
-                label(alarm.type.titleGerman, 18f, palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true).apply {
-                    gravity = Gravity.CENTER
-                },
-            )
-            addView(
-                label(description, 12f, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY)).apply {
-                    gravity = Gravity.CENTER
-                    setPadding(0, 4.dp, 0, 6.dp)
-                },
-            )
-            addView(
-                pill("OK") {
-                    confirmOverviewAlarm(alarm)
-                }.apply { tag = "alarm-acknowledge" },
-            )
-        }
-
-    private fun glucoseAlarmContent(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette): ViewGroup {
-        val high = alarm.type == SugarWearAlarmType.HIGH || alarm.type == SugarWearAlarmType.RAPID_RISE
-        val fill = palette.argb(if (high) CgmAppearanceRole.GLUCOSE_HIGH else CgmAppearanceRole.GLUCOSE_LOW)
-        val ink = if (high) Color.BLACK else Color.WHITE
-        val name =
-            when (alarm.type) {
-                SugarWearAlarmType.LOW -> "Tiefer Glukosewert"
-                SugarWearAlarmType.HIGH -> "Hoher Glukosewert"
-                else -> cgmAlarmTitle(alarm.type)
-            }
-        val title = if (alarm.state == SugarWearAlarmState.RESOLVED) getString(R.string.cgm_overview_alarm_resolved, name) else name
-        val titleView =
-            label(title, 14f, ink, true).apply {
-                includeFontPadding = false
-                setPadding(0, 0, 0, 0)
-            }
-        val icon =
-            when {
-                high -> R.drawable.ic_artwork_high
-                alarm.type == SugarWearAlarmType.URGENT_LOW_SOON -> R.drawable.ic_artwork_low_soon
-                else -> R.drawable.ic_artwork_low
-            }
-        val data = alarmGlucoseCircleData(alarm, directSettings.glucoseUnit(), fill, ink).withAppChrome(palette)
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            tag = "glucose-tile-alarm"
-            setPadding(14.dp, 5.dp, 14.dp, 0)
-            addView(
-                LinearLayout(context).apply {
-                    gravity = Gravity.CENTER
-                    tag = "glucose-alarm-title"
-                    setPadding(8.dp, 4.dp, 8.dp, 4.dp)
-                    background = rounded(fill, Color.TRANSPARENT, 12f)
-                    val iconSize = titleView.textSize.roundToInt()
-                    addView(
-                        cgmNoticeIcon(context, icon, ink).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO },
-                        LinearLayout.LayoutParams(iconSize, iconSize).apply { marginEnd = 5.dp },
-                    )
-                    addView(titleView)
-                },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
-            )
-            addView(
-                ComposeView(context).apply {
-                    tag = "glucose-alarm-circle"
-                    setContent { OverviewGlucoseCircle(data) }
-                },
-                LinearLayout.LayoutParams(100.dp, 0, 1f),
-            )
-            addView(
-                pill("OK") {
-                    confirmOverviewAlarm(alarm)
-                }.apply { tag = "alarm-acknowledge" },
-            )
-        }
-    }
-
-    private fun buildAlarmContent(alarm: SugarWearAlarmInstance, palette: CgmAppearancePalette): ViewGroup {
-        if (alarm.type.usesGlucoseReading) return glucoseAlarmContent(alarm, palette)
-        if (alarm.type.isSensorLifetime) {
-            return systemAlarmNoticeContent(alarm, palette, requireNotNull(alarm.type.lifetimeDescription), R.drawable.ic_sensorend.takeIf { alarm.type == SugarWearAlarmType.SENSOR_END_24H })
-        }
-        if (alarm.type == SugarWearAlarmType.TECHNICAL_WARNING && !alarm.isBluetoothOffAlarm && !alarm.isCalibrationRejectedAlarm) {
-            return systemAlarmNoticeContent(alarm, palette, alarm.technicalProblemDetail ?: "Bitte den Systemstatus prüfen.", R.drawable.ic_artwork_low)
-        }
-        val trigger = alarm.triggerGlucoseMgDl?.takeIf(Double::isFinite)
-        val thresholds = CgmGraphColorStore(this).readThresholds()
-        val role = cgmAlarmColorRole(alarm.type, trigger?.let(thresholds::classify))
-        return CgmAlarmFullBleedView(
-            this,
-            if (alarm.isBluetoothOffAlarm) CgmAlarmArtwork.BLUETOOTH else cgmAlarmArtwork(alarm.type) ?: CgmAlarmArtwork.SENSOR_ERROR,
-            glucoseColor = palette.argb(role),
-            trendStyle = appearanceStore.trendArrowStyle().renderSpec(),
-            frozenGlucoseMgDl = trigger,
-            frozenTrend = alarm.triggerTrend?.let { name -> Trend.entries.firstOrNull { it.name == name } },
-            titleOverride =
-                if (alarm.isBluetoothOffAlarm) {
-                    "Bluetooth aus"
-                } else if (alarm.type == SugarWearAlarmType.TECHNICAL_WARNING) {
-                    cgmAlarmHeadline(alarm.type)
-                } else {
-                    null
-                },
-            calibrationFailure = alarm.isCalibrationRejectedAlarm,
-            redAccent = palette.argb(CgmAppearanceRole.GLUCOSE_LOW),
-            onAcknowledge = {
-                confirmOverviewAlarm(alarm)
-            },
-        ).apply {
-            tag = "glucose-tile-alarm"
-            minimumHeight = WearGlucoseCardStyle.CARD_HEIGHT_DP.dp
-            background = null
-        }
-    }
-
     private fun connectionCodeLabel(code: String, color: Int) =
         label(code, 24f, color, true).apply {
             gravity = Gravity.CENTER
@@ -1193,8 +1059,9 @@ class CgmWatchActivity : ComponentActivity() {
         val drawer =
             CgmAlarmDrawer(
                 this,
-                buildAlarmContent(alarm, palette),
-                palette.argb(CgmAppearanceRole.MENU_SURFACE),
+                buildCgmAlarmDrawerContent(this, alarm, palette, directSettings.glucoseUnit(), appearanceStore.tileGlucoseScalePercent()) {
+                    confirmOverviewAlarm(alarm)
+                },
                 animateOpening = !sameEpisode || requested != null,
             )
         alarmDrawer = drawer

@@ -99,7 +99,17 @@ class CgmDeviceScenarioInstrumentation : Instrumentation() {
                         else -> 202.0
                     }
                 val sample = reading(value, trend)
-                val alarm = SugarWearAlarmInstance(type, SugarWearAlarmState.ACTIVE, sensor.sensorId, sensor.sessionId, triggeredAtEpochMs = now, conditionFirstMetAtEpochMs = now)
+                val alarm =
+                    SugarWearAlarmInstance(
+                        type,
+                        SugarWearAlarmState.ACTIVE,
+                        sensor.sensorId,
+                        sensor.sessionId,
+                        triggeredAtEpochMs = now,
+                        conditionFirstMetAtEpochMs = now,
+                        triggerGlucoseMgDl = value.takeIf { type.usesGlucoseReading },
+                        triggerTrend = trend.name.takeIf { type.usesGlucoseReading },
+                    )
                 captureOverview("alarm-${type.id}", snapshot(base.copy(lastReading = sample), alarms = listOf(alarm)))
             }
             for (artwork in CgmAlarmArtwork.entries) {

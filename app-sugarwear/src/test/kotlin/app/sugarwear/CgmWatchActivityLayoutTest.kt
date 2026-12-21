@@ -1,6 +1,8 @@
 package app.sugarwear
 
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Looper
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -149,7 +151,7 @@ class CgmWatchActivityLayoutTest {
 
     @Test
     @Config(shadows = [PausedOverviewCredentialShadow::class])
-    fun `Now Bar opens the alarm on a three-quarter bottom overlay`() {
+    fun `Now Bar opens the alarm in a black bottom drawer with aligned controls`() {
         val context =
             androidx.test.core.app.ApplicationProvider
                 .getApplicationContext<android.content.Context>()
@@ -184,17 +186,28 @@ class CgmWatchActivityLayoutTest {
         assertNull(alarmView.background)
         val title = alarmView.findViewWithTag<ViewGroup>("glucose-alarm-title")
         val circle = alarmView.findViewWithTag<View>("glucose-alarm-circle")
+        val card = alarmView.findViewWithTag<View>("alarm-content-card")
+        val ok = alarmView.findViewWithTag<View>("alarm-acknowledge")
         val titleText = title.getChildAt(1) as android.widget.TextView
         assertEquals("Tiefer Glukosewert", titleText.text.toString())
-        assertEquals(android.graphics.Color.WHITE, titleText.currentTextColor)
         assertTrue(circle.height > 0)
-        assertTrue(title.bottom <= circle.top)
+        assertTrue(title.bottom <= card.top)
+        assertTrue(card.bottom <= ok.top)
+        assertEquals(title.left, card.left)
+        assertEquals(title.left, ok.left)
+        assertEquals(title.width, card.width)
+        assertEquals(title.width, ok.width)
+        val cardColor = (card.background as GradientDrawable).color!!.defaultColor
+        assertTrue(Color.red(cardColor) in 16..56)
+        assertEquals(Color.red(cardColor), Color.green(cardColor))
+        assertEquals(Color.red(cardColor), Color.blue(cardColor))
         val panel = drawer.findViewWithTag<View>("overview-alarm-panel")
         val frame = panel.layoutParams as android.widget.FrameLayout.LayoutParams
         assertEquals(android.view.Gravity.BOTTOM, frame.gravity)
-        assertEquals(drawer.height * .75f, panel.height.toFloat(), 1f)
+        assertEquals(drawer.height * .85f, panel.height.toFloat(), 1f)
+        assertEquals(Color.BLACK, (panel.background as GradientDrawable).color?.defaultColor)
         assertTrue(panel.top > 0)
-        alarmView.findViewWithTag<View>("alarm-acknowledge").performClick()
+        ok.performClick()
         awaitCondition(activity) { root.findViewWithTag<View>("overview-alarm-drawer") == null }
         assertFalse(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.LOW))
     }
@@ -286,14 +299,53 @@ class CgmWatchActivityLayoutTest {
         awaitCondition(activity) { drawerShows("Signalverlust") }
         assertFalse(drawerShows("Sensorfehler"))
         val firstDrawer = root.findViewWithTag<View>("overview-alarm-drawer")
+        assertNull(firstDrawer.findViewWithTag<View>("glucose-alarm-circle"))
+        assertNotNull(findText(firstDrawer.findViewWithTag<View>("alarm-content-card"), "Bleiben Sie in Reichweite des Sensors"))
         assertNull(page.findViewWithTag<View>("glucose-tile-alarm"))
         root.findViewWithTag<View>("alarm-acknowledge").performClick()
         awaitCondition(activity) { !drawerShows("Signalverlust") && drawerShows("Sensorfehler") }
-        assertFalse(firstDrawer === root.findViewWithTag<View>("overview-alarm-drawer"))
+        val sensorErrorDrawer = root.findViewWithTag<View>("overview-alarm-drawer")
+        assertFalse(firstDrawer === sensorErrorDrawer)
+        assertNull(sensorErrorDrawer.findViewWithTag<View>("glucose-alarm-circle"))
+        assertNotNull(findText(sensorErrorDrawer.findViewWithTag<View>("alarm-content-card"), "Diese Phase kann bis zu 3h dauern."))
         assertTrue(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM))
         root.findViewWithTag<View>("alarm-acknowledge").performClick()
         awaitCondition(activity) { root.findViewWithTag<View>("overview-alarm-drawer") == null }
         assertFalse(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM))
+    }
+
+    @Test
+    @Config(qualifiers = "w192dp-h192dp-round-notnight-xhdpi")
+    fun `technical alarm variants keep their own text inside the common dark drawer`() {
+        val context =
+            androidx.test.core.app.ApplicationProvider
+                .getApplicationContext<android.content.Context>()
+        val light = CgmAppearancePalette(emptyMap(), AppearanceMode.LIGHT)
+        val technical = SugarWearAlarmInstance(SugarWearAlarmType.TECHNICAL_WARNING, SugarWearAlarmState.ACTIVE)
+        val cases =
+            listOf(
+                technical to "Bitte den Systemstatus prüfen.",
+                technical.copy(technicalErrorSignature = CGM_BLUETOOTH_OFF_CODE) to "Bitte aktivieren Sie Ihr Bluetooth in den Einstellungen",
+                technical.copy(technicalErrorSignature = G7_CALIBRATION_REJECTED_CODE) to context.getString(R.string.fingerstick_calibration_retry_later),
+            )
+        for ((notice, description) in cases) {
+            var confirmed = false
+            val content = buildCgmAlarmDrawerContent(context, notice, light, GlucoseUnit.MG_DL, 100) { confirmed = true }
+            val drawer = CgmAlarmDrawer(context, content, animateOpening = false)
+            measureAndLayout(drawer)
+
+            val panel = drawer.findViewWithTag<View>("overview-alarm-panel")
+            val banner = drawer.findViewWithTag<View>("glucose-alarm-title")
+            val card = drawer.findViewWithTag<TextView>("alarm-content-card")
+            val button = drawer.findViewWithTag<Button>("alarm-acknowledge")
+            assertEquals(Color.BLACK, (panel.background as GradientDrawable).color?.defaultColor)
+            assertNull(drawer.findViewWithTag<View>("glucose-alarm-circle"))
+            assertEquals(description, card.text.toString())
+            assertEquals(banner.width, card.width)
+            assertEquals(banner.width, button.width)
+            assertTrue(button.performClick())
+            assertTrue(confirmed)
+        }
     }
 
     @Test

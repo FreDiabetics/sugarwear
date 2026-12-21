@@ -17,6 +17,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.sugarlicious.model.GlucoseTrendSizing
 import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.Trend
 import app.sugarlicious.sensor.protocol.CgmReading
@@ -132,14 +133,10 @@ internal fun cgmAlarmColorRole(
 internal data class CgmAlarmScreenState(
     val type: SugarWearAlarmType? = null,
     val visible: Boolean = false,
-    val active: Boolean = false,
-    val triggerGlucose: Double? = null,
-    val triggerTrend: Trend? = null,
-    val triggeredAtEpochMs: Long = 0L,
-    val episode: String? = null,
-    val glucoseColor: Int = android.graphics.Color.WHITE,
-    val trendStyle: app.sugarlicious.model.TrendArrowRenderSpec? = null,
-    val calibrationFailure: Boolean = false,
+    val alarm: SugarWearAlarmInstance? = null,
+    val palette: CgmAppearancePalette = CgmAppearancePalette(emptyMap()),
+    val unit: GlucoseUnit = GlucoseUnit.MG_DL,
+    val glucoseScalePercent: Int = GlucoseTrendSizing.DEFAULT_SCALE_PERCENT,
 )
 
 @dagger.hilt.android.lifecycle.HiltViewModel
@@ -175,35 +172,28 @@ class CgmAlarmViewModel
                 val next =
                     withContext(Dispatchers.IO) {
                         val pending = CgmAlarmCoordinator.pendingNotices(context).firstOrNull { it.type == type }
-                        val active = CgmAlarmCoordinator.isActive(context, type)
                         val visible = pending != null && (selection == null || selection == cgmAlarmEpisodeKey(pending))
                         val appearance = CgmAppearanceStore(context)
-                        val palette = appearance.load()
-                        val thresholds = CgmGraphColorStore(context).readThresholds()
-                        val role = cgmAlarmColorRole(type, pending?.triggerGlucoseMgDl?.takeIf(Double::isFinite)?.let(thresholds::classify))
                         CgmAlarmScreenState(
                             type = type,
-                            episode = pending?.let(::cgmAlarmEpisodeKey),
-                            glucoseColor = palette.argb(role),
-                            trendStyle = appearance.trendArrowStyle().renderSpec(),
                             visible = visible,
-                            active = active,
-                            triggerGlucose = pending?.triggerGlucoseMgDl,
-                            triggerTrend = pending?.triggerTrend?.let { name -> Trend.entries.firstOrNull { it.name == name } },
-                            triggeredAtEpochMs = pending?.triggeredAtEpochMs ?: 0L,
-                            calibrationFailure = pending?.isCalibrationRejectedAlarm == true,
+                            alarm = pending.takeIf { visible },
+                            palette = appearance.load(),
+                            unit = CgmDirectToWatchSettingsStore(context).glucoseUnit(),
+                            glucoseScalePercent = appearance.tileGlucoseScalePercent(),
                         )
                     }
                 if (selected == type && selectedEpisode == selection && revision == refreshRevision) mutable.value = next
             }
         }
 
-        internal fun snoozeCurrentEpisode(): Boolean {
+        internal fun confirmCurrentEpisode(): Boolean {
             if (!state.value.visible) return false
             val type = selected ?: return false
-            val episode = state.value.episode ?: return false
+            val episode = state.value.alarm?.let(::cgmAlarmEpisodeKey) ?: return false
+            val action = if (type.isSensorLifetime) "ack" else "snooze_configured"
             return try {
-                CgmAlarmDelivery.pending(getApplication(), type, "snooze_configured", episode).send()
+                CgmAlarmDelivery.pending(getApplication(), type, action, episode).send()
                 true
             } catch (error: PendingIntent.CanceledException) {
                 android.util.Log.e("CgmAlarmAction", "Alarm action could not be delivered", error)
@@ -233,23 +223,17 @@ internal fun CgmAlarmScreenContent(
     state: CgmAlarmScreenState,
     onSnooze: () -> Unit,
 ) {
-    val type = state.type ?: return
-    val artwork = cgmAlarmArtwork(type) ?: return
+    val alarm = state.alarm?.takeIf { state.visible } ?: return
     val currentSnooze = androidx.compose.runtime.rememberUpdatedState(onSnooze)
-    androidx.compose.runtime.key(type, artwork, state.triggerGlucose, state.triggerTrend, state.glucoseColor, state.trendStyle, state.calibrationFailure) {
+    androidx.compose.runtime.key(alarm, state.palette, state.unit, state.glucoseScalePercent) {
         androidx.compose.ui.viewinterop.AndroidView(
             factory = {
-                CgmAlarmFullBleedView(
+                val content = buildCgmAlarmDrawerContent(it, alarm, state.palette, state.unit, state.glucoseScalePercent) { currentSnooze.value() }
+                CgmAlarmDrawer(
                     it,
-                    artwork,
-                    glucoseColor = state.glucoseColor,
-                    trendStyle = state.trendStyle,
-                    onAcknowledge = { currentSnooze.value() },
-                    titleOverride = if (type == SugarWearAlarmType.TECHNICAL_WARNING) cgmAlarmHeadline(type) else null,
-                    frozenGlucoseMgDl = state.triggerGlucose,
-                    frozenTrend = state.triggerTrend,
-                    calibrationFailure = state.calibrationFailure,
-                )
+                    content,
+                    animateOpening = false,
+                ).apply { setBackgroundColor(android.graphics.Color.BLACK) }
             },
             modifier = Modifier.fillMaxSize(),
         )
@@ -286,7 +270,7 @@ class CgmAlarmActivity : ComponentActivity() {
             } else {
                 CgmAlarmScreenContent(
                     state = state,
-                    onSnooze = { if (model.snoozeCurrentEpisode()) finish() },
+                    onSnooze = { if (model.confirmCurrentEpisode()) finish() },
                 )
             }
         }
