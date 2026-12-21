@@ -101,7 +101,6 @@ internal data class OverviewGlucoseCircleData(
     val proportionalRing: Boolean = false,
     val trendColor: Int = Color.White.toArgb(),
     val backgroundColor: Int = Color.Black.toArgb(),
-    val trendArcColor: Int? = null,
 )
 
 internal fun OverviewGlucoseCircleData.withAppChrome(palette: CgmAppearancePalette): OverviewGlucoseCircleData {
@@ -111,7 +110,6 @@ internal fun OverviewGlucoseCircleData.withAppChrome(palette: CgmAppearancePalet
         ringColor = ring,
         trendColor = if (lightMode) palette.argb(CgmAppearanceRole.GLUCOSE_TREND) else trendColor,
         backgroundColor = if (lightMode) palette.argb(CgmAppearanceRole.MENU_BACKGROUND) else backgroundColor,
-        trendArcColor = if (lightMode) trendArcColor else ring,
     )
 }
 
@@ -494,7 +492,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, 
 
     if (indicator != null) {
         drawArc(
-            color = Color(data.trendArcColor ?: data.trendColor),
+            color = Color(data.trendColor),
             startAngle = arcStart,
             sweepAngle = indicator.sweepAngle,
             useCenter = false,
