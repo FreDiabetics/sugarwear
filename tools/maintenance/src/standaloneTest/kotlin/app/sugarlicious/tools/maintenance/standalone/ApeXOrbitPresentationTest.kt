@@ -6,7 +6,6 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_SAGE
 import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL
 import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL_TILT
 import app.sugarlicious.tools.maintenance.watchface.HAND_FILL_CONDITION
-import app.sugarlicious.tools.maintenance.watchface.HAND_SET_FOUR_OPEN_CENTER
 import app.sugarlicious.tools.maintenance.watchface.HAND_SET_FOUR_SECOND_HAND
 import app.sugarlicious.tools.maintenance.watchface.OriginalUltraHands
 import app.sugarlicious.tools.maintenance.watchface.all
@@ -174,15 +173,20 @@ class ApeXOrbitPresentationTest {
             val style = if (apex) "hand-style" else "hands"
             val expression = style.replace('-', '_')
             val ambient = root.need("Scene/Group[@name='ambient-native-clock']/Condition")
-            val standard = ambient.need("Compare[@expression='${expression}_0']").all("PartDraw | PartImage")
+            val standardCenter = ambient.need("Compare[@expression='${expression}_0']")
+            val standard = standardCenter.all("PartDraw | PartImage")
             val originalCustom = ambient.need("Compare[@expression='${expression}_3']/PartImage[Image[@resource='orbit_custom_hub_4']]")
             for (id in listOf("ultra_progress", "ultra_analog")) {
                 val original = ambient.need("Compare[@expression='ambient_hand_$id']/PartImage")
                 assertTrue(originalCustom.isEqualNode(original), face)
             }
-            for (name in listOf("${expression}_1", "${expression}_2")) {
-                assertSameArtwork(standard, ambient.need("Compare[@expression='$name']").all("PartDraw | PartImage"))
-            }
+            assertSameArtwork(standard, ambient.need("Compare[@expression='${expression}_1']").all("PartDraw | PartImage"))
+            val fourthCenter = ambient.need("Compare[@expression='${expression}_2']/PartDraw[@name='hand-set-four-hub']")
+            assertEquals(listOf("24", "14"), fourthCenter.all("Ellipse").map { it.attr("width") }, face)
+            assertEquals(listOf("#FFB3B3B3", "#FF000000"), fourthCenter.all("Ellipse/Fill").map { it.attr("color") }, face)
+            val standardCircles = if (apex) standardCenter.all("PartDraw/Ellipse") else standard
+            val bounds = listOf("x", "y", "width", "height")
+            assertEquals(fourthCenter.all("Ellipse").map { dot -> bounds.map(dot::attr) }, standardCircles.map { dot -> bounds.map(dot::attr) }, face)
 
             val secondsSetting = if (apex) "secondStyle" else "secondSweep"
             val off = if (apex) "2" else "3"
@@ -192,7 +196,7 @@ class ApeXOrbitPresentationTest {
             val cap = "PartDraw[@name='transparent-second-hand-black-dot']"
             for (variant in listOf(shared, transparent, dark)) {
                 val hub = variant.need("Group[@name='hand-hub-without-seconds']")
-                assertSameArtwork(standard, hub.all("PartDraw | PartImage"))
+                assertSameArtwork(if (variant == dark) listOf(fourthCenter) else standard, hub.all("PartDraw | PartImage"))
                 assertContains(hub.need("Transform[@target='alpha']").attr("value"), "[CONFIGURATION.$secondsSetting] == \"$off\"")
                 val secondsGroup = variant.children().last { it.all(".//SecondHand").isNotEmpty() }
                 assertTrue(variant.children().indexOf(secondsGroup) < variant.children().indexOf(hub))
@@ -220,34 +224,22 @@ class ApeXOrbitPresentationTest {
         assertTrue(expected.zip(actual).all { (left, right) -> left.isEqualNode(right) })
     }
 
-    @Test fun `the open center belongs only to hand set four and preserves its moving hand`() {
+    @Test fun `hand set four keeps its original seconds ring separate from the static black cap`() {
         for (face in listOf("apex", "orbit")) {
             val root = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
             val style = if (face == "apex") "hand-style" else "hands"
             val live = ".//SecondHand[not(ancestor::Group[@name='native-second-hand-shadow'])]"
             val restored = root.need("Scene//Group[@name='$style-1']").all(live)
-            val open = root.need("Scene//Group[@name='$style-2']").all(live)
+            val fourth = root.need("Scene//Group[@name='$style-2']")
+            val original = fourth.all(live)
             assertEquals(if (face == "apex") 3 else 6, restored.size, face)
-            assertEquals(restored.size, open.size, face)
+            assertEquals(restored.size, original.size, face)
             assertTrue(restored.all { it.attr("resource") == "second_hand_transparent" }, face)
-            assertTrue(open.all { it.attr("resource") == HAND_SET_FOUR_OPEN_CENTER }, face)
-
-            val assets = watchfaces.resolve("$face/src/main/res/drawable-nodpi")
-            val original = ImageIO.read(assets.resolve("$HAND_SET_FOUR_SECOND_HAND.png").toFile())
-            val generated = ImageIO.read(assets.resolve("$HAND_SET_FOUR_OPEN_CENTER.png").toFile())
-            assertEquals(original.width, generated.width)
-            assertEquals(original.height, generated.height)
-            val centerX = original.width / 2
-            val centerY = original.height / 2
-            assertEquals(original.getRGB(centerX, centerY), generated.getRGB(centerX, centerY))
-            assertEquals(0xFF000000.toInt(), original.getRGB(centerX + 6, centerY), face)
-            assertEquals(0, generated.getRGB(centerX + 6, centerY) ushr 24, face)
-            for (y in 0 until original.height) {
-                for (x in 0 until original.width) {
-                    if (x in centerX - 10 until centerX + 10 && y in centerY - 10 until centerY + 10) continue
-                    assertEquals(original.getRGB(x, y), generated.getRGB(x, y), "$face pixel ($x, $y)")
-                }
-            }
+            assertTrue(original.all { it.attr("resource") == HAND_SET_FOUR_SECOND_HAND }, face)
+            val liveHub = fourth.need("Group[@name='hand-hub-below-seconds']")
+            assertNull(liveHub.one("PartImage[@name='transparent-center-black']"), face)
+            assertEquals(listOf("#FFB3B3B3"), liveHub.all("PartDraw/Ellipse/Fill").map { it.attr("color") }, face)
+            assertNull(fourth.one("PartDraw[@name='transparent-second-hand-black-dot']"), face)
         }
     }
 

@@ -161,10 +161,25 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
             if (hands == "3" || original != null) {
                 canvas.drawImage(image("orbit_custom_hub_4"), 0, 0, null)
             } else if (!secondsEnabled) {
-                canvas.color = Color.WHITE
-                canvas.fill(Ellipse2D.Double(247.0, 247.0, 18.0, 18.0))
-                canvas.color = Color.BLACK
-                canvas.fill(Ellipse2D.Double(253.0, 253.0, 6.0, 6.0))
+                val hub = face.need("Scene/Group[@name='ambient-native-clock']/Condition/Compare[@expression='hand_style_0']/PartDraw[@name='ambient-center-hub']")
+                for (dot in hub.all("Ellipse")) {
+                    canvas.color =
+                        Color(
+                            dot
+                                .need("Fill")
+                                .attr("color")
+                                .takeLast(6)
+                                .toInt(16),
+                        )
+                    canvas.fill(
+                        Ellipse2D.Double(
+                            dot.attr("x").toDouble(),
+                            dot.attr("y").toDouble(),
+                            dot.attr("width").toDouble(),
+                            dot.attr("height").toDouble(),
+                        ),
+                    )
+                }
             } else if (hands != "2") {
                 canvas.color = Color.BLACK
                 canvas.fill(Ellipse2D.Double(251.0, 251.0, 10.0, 10.0))

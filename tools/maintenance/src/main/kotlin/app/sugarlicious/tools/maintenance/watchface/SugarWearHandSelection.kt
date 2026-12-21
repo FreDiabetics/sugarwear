@@ -12,7 +12,7 @@ internal fun configureSugarWearHandSelection(face: Element, module: String, draw
             styles.all(".//Group[@name='seconds-variants']").forEach { it.selectHands("seconds-color-") }
             styles.all(".//Group[@name='hand-style-3']").single().selectHands("orbit-custom-seconds-")
             styles.selectHands("hand-style-")
-            prepareHandCenterArtwork(styles, "hand-style", drawables)
+            restoreHandCenterArtwork(styles, "hand-style")
             styles.addNativeHandShadows(drawables)
             configureOriginalUltraHands(face, styles, module)
             configureHandCenters(face, styles, "hand-style", "handStyle", "secondStyle", "2")
@@ -24,7 +24,7 @@ internal fun configureSugarWearHandSelection(face: Element, module: String, draw
             colors.forEach { it.selectHands("seconds-motion-") }
             for (style in 0..3) hands.need(".//Group[@name='hands-$style']").selectHands("seconds-$style-")
             hands.selectHands("hands-")
-            prepareHandCenterArtwork(hands, "hands", drawables)
+            restoreHandCenterArtwork(hands, "hands")
             hands.addNativeHandShadows(drawables)
             configureOriginalUltraHands(face, hands, module)
             configureHandCenters(face, hands, "hands", "apexHands", "secondSweep", "3")
@@ -39,11 +39,11 @@ internal fun configureSugarWearHandSelection(face: Element, module: String, draw
     }
 }
 
-private fun prepareHandCenterArtwork(styles: Element, styleName: String, drawables: Path) {
+private fun restoreHandCenterArtwork(styles: Element, styleName: String) {
     val setThree = styles.need(".//Group[@name='$styleName-1']")
     setThree.restoreSharedSecondsArtwork()
     setThree.one("PartImage[@name='transparent-center-black']/Transform[@target='alpha']")?.remove()
-    styles.need(".//Group[@name='$styleName-2']").configureSetFourSecondsArtwork(drawables)
+    styles.need(".//Group[@name='$styleName-2']").restoreSetFourSecondsArtwork()
 }
 
 internal fun configureApexHandSetTwoFill(face: Element) {

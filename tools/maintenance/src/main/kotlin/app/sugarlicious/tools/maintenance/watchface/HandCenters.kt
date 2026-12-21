@@ -8,6 +8,9 @@ private const val BLACK_CAP = "transparent-second-hand-black-dot"
 private const val ULTRA_HUB = "ultra-styles-hand-hub"
 private const val CUSTOM_CENTER = "PartImage[Image[@resource='orbit_custom_hub_4']]"
 private const val HAND_CENTER_BOUNDS = 512
+private const val STATIC_HUB_DIAMETER = 24
+private const val STATIC_CAP_DIAMETER = 14
+private const val FOURTH_HAND_OUTLINE = "#FFB3B3B3"
 
 internal fun configureHandCenters(
     face: Element,
@@ -19,7 +22,16 @@ internal fun configureHandCenters(
 ) {
     val ambient = face.need("Scene/Group[@name='ambient-native-clock']/Condition")
     val expression = styleName.replace('-', '_')
-    val standard = ambient.all("Compare[@expression='${expression}_0']/*[self::PartDraw or self::PartImage]")
+    val standardCenter = ambient.need("Compare[@expression='${expression}_0']")
+    if (styleName == "hand-style") {
+        val hub = standardCenter.need("PartDraw[@name='ambient-center-hub']")
+        hub.need("Ellipse[Fill[@color='#FFFFFFFF']]").resizeCenteredCap(STATIC_HUB_DIAMETER)
+        hub.need("Ellipse[Fill[@color='#FF000000']]").resizeCenteredCap(STATIC_CAP_DIAMETER)
+    } else {
+        standardCenter.need("PartImage[@name='transparent-center-white']").resizeCenteredCap(STATIC_HUB_DIAMETER)
+        standardCenter.need("PartImage[@name='transparent-center-black']").resizeCenteredCap(STATIC_CAP_DIAMETER)
+    }
+    val standard = standardCenter.all("PartDraw | PartImage")
     val custom = ambient.need("Compare[@expression='${expression}_3']/$CUSTOM_CENTER")
     val ultra = OriginalUltraHands.entries.joinToString(" || ") { "[CONFIGURATION.$handSetting] == \"${it.id}\"" }
     val withSeconds = "[CONFIGURATION.$secondsSetting] != \"$secondsOff\""
@@ -40,14 +52,30 @@ internal fun configureHandCenters(
     val dark = styles.need(".//Group[@name='$styleName-2']")
     dark.one("PartImage[@name='transparent-center-black']")?.remove()
     dark.keepHubBelowSeconds(withSeconds)
-    dark.addHub(STATIC_HUB, withoutSeconds, standard)
     dark.one("PartDraw[@name='$BLACK_CAP']")?.remove()
+    val activeFourthHub = dark.need("Group[@name='$ACTIVE_HUB']")
+    activeFourthHub.all("PartDraw | PartImage").forEach(Element::remove)
+    val grayHub = activeFourthHub.add("PartDraw", "name" to "hand-set-four-hub", "x" to 0, "y" to 0, "width" to HAND_CENTER_BOUNDS, "height" to HAND_CENTER_BOUNDS)
+    grayHub.addCenteredCap(STATIC_HUB_DIAMETER, FOURTH_HAND_OUTLINE)
+    val staticFourthHub = grayHub.copy().apply { addCenteredCap(STATIC_CAP_DIAMETER, "#FF000000") }
+    dark.addHub(STATIC_HUB, withoutSeconds, listOf(staticFourthHub))
 
-    for (name in listOf("${expression}_1", "${expression}_2")) {
-        ambient.need("Compare[@expression='$name']").replaceAmbientHub(standard)
-    }
+    ambient.need("Compare[@expression='${expression}_1']").replaceAmbientHub(standard)
+    ambient.need("Compare[@expression='${expression}_2']").replaceAmbientHub(listOf(staticFourthHub))
     for (style in OriginalUltraHands.entries) {
         ambient.need("Compare[@expression='ambient_hand_${style.id}']").replaceAmbientHub(listOf(custom))
+    }
+}
+
+private fun Element.resizeCenteredCap(diameter: Int) {
+    val start = (HAND_CENTER_BOUNDS - diameter) / 2
+    set("x" to start, "y" to start, "width" to diameter, "height" to diameter)
+}
+
+private fun Element.addCenteredCap(diameter: Int, color: String) {
+    add("Ellipse").apply {
+        resizeCenteredCap(diameter)
+        add("Fill", "color" to color)
     }
 }
 
@@ -77,7 +105,7 @@ private fun Element.addBlackCap(visible: String) {
     add("PartDraw", "name" to BLACK_CAP, "x" to 0, "y" to 0, "width" to HAND_CENTER_BOUNDS, "height" to HAND_CENTER_BOUNDS).apply {
         add("Transform", "target" to "alpha", "value" to "$visible ? 255 : 0")
         add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
-        add("Ellipse", "x" to 251, "y" to 251, "width" to 10, "height" to 10).add("Fill", "color" to "#FF000000")
+        addCenteredCap(10, "#FF000000")
     }
 }
 
