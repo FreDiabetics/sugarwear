@@ -104,7 +104,7 @@ private fun Graphics2D.drawOrbitDialSample(
     for (diameter in listOf(191.14, 289.0)) {
         val start = center - diameter / 2
         val arc = Arc2D.Double(start, start, diameter, diameter, 0.0, -90.0, Arc2D.OPEN)
-        drawOrbitSurface(band.createStrokedShape(arc), ORBIT_COMPLICATION_SURFACE, brush, light, ORBIT_COMPLICATION_LIGHT_ALPHA)
+        drawOrbitSurface(band.createStrokedShape(arc), ORBIT_CURVED_SURFACE, brush, light, ORBIT_CURVED_LIGHT_ALPHA, ORBIT_CURVED_BRUSH_ALPHA)
     }
     val weather = ImageIO.read(drawable.resolve("orbit_weather_google_ic_partly_cloudy_day_2.png").toFile())
     drawImage(weather, 314, 297, 23, 23, null)
@@ -127,6 +127,7 @@ private fun Graphics2D.drawOrbitSurface(
     brush: BufferedImage,
     light: BufferedImage,
     lightAlpha: Int,
+    brushAlpha: Int = ORBIT_SURFACE_BRUSH_ALPHA,
 ) {
     val previousClip = clip
     val previousComposite = composite
@@ -134,7 +135,7 @@ private fun Graphics2D.drawOrbitSurface(
         clip(shape)
         color = Color(baseColor.takeLast(6).toInt(16))
         fill(shape)
-        composite = AlphaComposite.SrcOver.derive(ORBIT_SURFACE_BRUSH_ALPHA / 255f)
+        composite = AlphaComposite.SrcOver.derive(brushAlpha / 255f)
         drawImage(brush, 0, 0, null)
         composite = AlphaComposite.SrcOver.derive(lightAlpha / 255f)
         drawImage(light, 0, 0, null)

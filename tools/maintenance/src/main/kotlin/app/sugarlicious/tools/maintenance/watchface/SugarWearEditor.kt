@@ -280,8 +280,7 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
         }
         "apex" -> {
             val slots = listOf("10", "1", "3", "11", "4", "5", "6").map { id -> slotShape(face, id, highlightSideArtwork = id == "4" || id == "5") }
-            val bounds = face.need("Scene/ComplicationSlot[@slotId='7']/BoundingBox")
-            val graph = box(bounds.attr("x").toDouble(), bounds.attr("y").toDouble(), bounds.attr("width").toDouble(), bounds.attr("height").toDouble())
+            val graph = box(GRAPH_PANEL_X.toDouble(), GRAPH_PANEL_Y.toDouble(), GRAPH_PANEL_WIDTH.toDouble(), GRAPH_PANEL_HEIGHT.toDouble())
             val indices = band(224.0, 247.0)
             mapOf(
                 "handStyle" to EditorArea("hands", listOf(handSweep, secondSweep)),
@@ -306,7 +305,7 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
         }
         "orbit" -> {
             val slots = listOf("10", "7", "11", "3", "4", "5").map { slotShape(face, it) }
-            val graphBounds = face.need("Scene/ComplicationSlot[Complication/Group[@name='graph-mode-only']]/BoundingBox")
+            val graphBounds = face.need("Scene/Group[@name='dial']/Group[@name='upper-graph']/PartImage[@name='graph-panel']")
             val graph =
                 box(
                     graphBounds.attr("x").toDouble(),

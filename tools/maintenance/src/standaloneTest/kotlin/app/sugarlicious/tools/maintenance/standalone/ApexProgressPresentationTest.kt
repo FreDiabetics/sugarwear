@@ -221,8 +221,8 @@ class ApexProgressPresentationTest {
         val lowerRadius = lower.attr("width").toDouble() / 2
         val lowerX = lower.attr("x").toDouble() + lowerRadius
         val lowerY = lower.attr("y").toDouble() + lowerRadius
-        val graph = face.need("Scene/ComplicationSlot[@slotId='7']/BoundingBox")
-        val graphBottom = graph.attr("y").toDouble() + graph.attr("height").toDouble()
+        val graph = face.need("Scene/Group[@name='inset-graph-panel-backing']/PartImage")
+        val graphBottom = graph.attr("y").toDouble() + graph.attr("height").toDouble() - 2
         for (side in backings.dropLast(1)) {
             val radius = side.attr("width").toDouble() / 2
             val centerX = side.attr("x").toDouble() + radius
@@ -663,6 +663,20 @@ class ApexProgressPresentationTest {
                 assertTrue("texture" !in values, name)
                 assertEquals(suffix.isNotEmpty(), "inset" in values, name)
             }
+        }
+    }
+
+    @Test fun `the graph cannot consume taps on the Delta or age arcs`() {
+        val graph = face.need("Scene/ComplicationSlot[@slotId='7']")
+        val bounds = listOf("x", "y", "width", "height")
+        val touch = graph.need("BoundingBox")
+        assertEquals(listOf("185", "139", "142", "42"), bounds.map(touch::attr))
+        val targets = graph.all(".//Group[@name='native-graph-popup-tap']//PartDraw[Launch]")
+        assertTrue(targets.isNotEmpty())
+        for (target in targets) {
+            assertEquals(bounds.map(touch::attr), bounds.map(target::attr))
+            val rectangle = target.need("Rectangle")
+            assertEquals(listOf("0", "0", "142", "42"), bounds.map(rectangle::attr))
         }
     }
 

@@ -13,10 +13,16 @@ import javax.imageio.ImageIO
 import kotlin.math.asin
 import kotlin.math.sqrt
 
-private const val GRAPH_PANEL_X = 87
-private const val GRAPH_PANEL_Y = 79
-private const val GRAPH_PANEL_WIDTH = 338
-private const val GRAPH_PANEL_HEIGHT = 104
+internal const val GRAPH_PANEL_X = 87
+internal const val GRAPH_PANEL_Y = 79
+internal const val GRAPH_PANEL_WIDTH = 338
+internal const val GRAPH_PANEL_HEIGHT = 104
+
+// The Delta and age arcs sit inside the corners of the wider graph artwork.
+private const val GRAPH_TAP_X = 185
+private const val GRAPH_TAP_Y = 139
+private const val GRAPH_TAP_WIDTH = 142
+private const val GRAPH_TAP_HEIGHT = 42
 private const val GRAPH_PLOT_Y = 88
 private const val GRAPH_PLOT_HEIGHT = 89
 private const val GRAPH_PATTERN_OUTSET = 7
@@ -45,9 +51,11 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
     configureGraphPaint(face.need("Scene"), palette)
     val origin = graph.parentNode as Element
     listOf("pivotX", "pivotY", "scaleX", "scaleY").forEach(origin::removeAttribute)
-    val panelBounds = arrayOf("x" to x, "y" to GRAPH_PANEL_Y, "width" to width, "height" to GRAPH_PANEL_HEIGHT)
     origin.need("ancestor::ComplicationSlot/BoundingBox").set(
-        *panelBounds,
+        "x" to GRAPH_TAP_X,
+        "y" to GRAPH_TAP_Y,
+        "width" to GRAPH_TAP_WIDTH,
+        "height" to GRAPH_TAP_HEIGHT,
     )
     val rasterBounds =
         arrayOf(
@@ -264,8 +272,8 @@ private fun configureGraphPaint(scene: Element, palette: List<ApexGraphColor>) {
 
 private fun configureApexGraphPopup(face: Element, tap: Element, colors: List<ApexGraphColor>) {
     val launch = tap.need(".//PartDraw[Launch]").copy()
-    launch.set("x" to GRAPH_PANEL_X, "y" to GRAPH_PANEL_Y, "width" to GRAPH_PANEL_WIDTH, "height" to GRAPH_PANEL_HEIGHT)
-    launch.one("Rectangle")?.set("width" to GRAPH_PANEL_WIDTH, "height" to GRAPH_PANEL_HEIGHT)
+    launch.set("x" to GRAPH_TAP_X, "y" to GRAPH_TAP_Y, "width" to GRAPH_TAP_WIDTH, "height" to GRAPH_TAP_HEIGHT)
+    launch.one("Rectangle")?.set("width" to GRAPH_TAP_WIDTH, "height" to GRAPH_TAP_HEIGHT)
     tap.all("Condition | PartDraw[Launch]").forEach(Element::remove)
     val insetScale = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='inset-complication']/Transform[@target='scaleX']").attr("value")
     val popupLayout = tap.add("Condition")

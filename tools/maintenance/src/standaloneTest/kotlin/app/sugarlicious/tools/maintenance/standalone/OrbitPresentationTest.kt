@@ -17,6 +17,7 @@ import org.w3c.dom.Element
 import java.nio.file.Path
 import javax.imageio.ImageIO
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.test.Test
@@ -41,15 +42,16 @@ class OrbitPresentationTest {
         val policy = graph.need("DefaultProviderPolicy")
         assertTrue(policy.attr("primaryProvider").endsWith(".NativeOrbitLayeredGraphComplication"))
         assertTrue(policy.attr("secondaryProvider").endsWith(".NativeOrbitGraphComplication"))
-        val bounds = graph.need("BoundingBox")
-        val bottom = bounds.attr("y").toInt() + bounds.attr("height").toInt()
+        val panel = scene.need("Group[@name='dial']/Group[@name='upper-graph']/PartImage[@name='graph-panel']")
+        val dimensions = listOf("x", "y", "width", "height")
+        assertEquals(listOf("91", "91", "330", "153"), dimensions.map(panel::attr))
+        val bottom = panel.attr("y").toInt() + panel.attr("height").toInt()
         for (arc in scene.all("ComplicationSlot[@slotId='4' or @slotId='5']/BoundingArc")) {
             assertTrue(
                 arc.attr("centerY").toInt() - bottom >= 8,
                 "The graph must leave a visible gap above each lower complication",
             )
         }
-        val panel = scene.need("Group[@name='dial']/Group[@name='upper-graph']/PartImage[@name='graph-panel']")
         assertEquals("$metallicMode ? #FF000000 : #FF101010", panel.need("Transform[@target='tintColor']").attr("value"))
         val mask = graph.need(".//PartImage[@renderMode='MASK']")
         val asset = panel.need("Image").attr("resource")
@@ -66,8 +68,6 @@ class OrbitPresentationTest {
             assertEquals(255, alpha(x, bottomRow - shoulder), "The graph is full width above the bottom corners")
             assertEquals(0, alpha(x, 0), "The upper arc still leaves the shoulders transparent")
         }
-        val tapTargets = scene.all("Group[@name='native-graph-popup-tap']//PartDraw[Launch]")
-        assertTrue(tapTargets.isNotEmpty())
         val chartImages = graph.all(".//PartImage[Image[starts-with(@resource,'[COMPLICATION.')]]")
         val layouts =
             mapOf(
@@ -83,13 +83,13 @@ class OrbitPresentationTest {
             )
         val packedImages = chartImages.filter { it.attr("name") in layouts }
         assertEquals(layouts.size, packedImages.size)
-        val packedHeight = bounds.attr("height").toInt()
+        val packedHeight = panel.attr("height").toInt()
         for (image in packedImages) {
-            assertEquals(bounds.attr("x"), image.attr("x"))
-            assertEquals(bounds.attr("width"), image.attr("width"))
+            assertEquals(panel.attr("x"), image.attr("x"))
+            assertEquals(panel.attr("width"), image.attr("width"))
             val (rows, selectedRow) = layouts.getValue(image.attr("name"))
             assertEquals(packedHeight * rows, image.attr("height").toInt())
-            assertEquals(bounds.attr("y").toInt() - selectedRow * packedHeight, image.attr("y").toInt())
+            assertEquals(panel.attr("y").toInt() - selectedRow * packedHeight, image.attr("y").toInt())
         }
         val layered = graph.need(".//Compare[@expression='orbit_layered_normal']")
         val guideInk = layered.need("Group[@name='normal-graph-guide-ink']")
@@ -99,12 +99,38 @@ class OrbitPresentationTest {
         for (image in packedImages.filter { "layered" in it.attr("name") }) {
             assertEquals("[COMPLICATION.MONOCHROMATIC_IMAGE]", image.need("Image").attr("resource"))
         }
-        for (part in tapTargets + listOf(panel, mask) + (chartImages - packedImages.toSet())) {
-            for (dimension in listOf("x", "y", "width", "height")) {
-                assertEquals(bounds.attr(dimension), part.attr(dimension))
-            }
+        for (part in listOf(mask) + (chartImages - packedImages.toSet())) {
+            assertEquals(dimensions.map(panel::attr), dimensions.map(part::attr))
         }
         assertTrue(scene.all(".//PartDraw[@name='graph-rounded-corners']").isEmpty())
+    }
+
+    @Test fun graphTapClearsDeltaStepsAndTheHandsCenter() {
+        val scene = face.need("Scene")
+        val bounds = scene.need("ComplicationSlot[@slotId='18']/BoundingBox")
+        val dimensions = listOf("x", "y", "width", "height")
+        assertEquals(listOf("141", "139", "230", "89"), dimensions.map(bounds::attr))
+        val targets = scene.all("Group[@name='native-graph-popup-tap']//PartDraw[Launch]")
+        assertTrue(targets.isNotEmpty())
+        for (target in targets) {
+            assertEquals(dimensions.map(bounds::attr), dimensions.map(target::attr))
+            val rect = target.need("Rectangle")
+            assertEquals(listOf("0", "0", bounds.attr("width"), bounds.attr("height")), dimensions.map(rect::attr))
+        }
+
+        val left = bounds.attr("x").toDouble()
+        val top = bounds.attr("y").toDouble()
+        val right = left + bounds.attr("width").toDouble()
+        val bottom = top + bounds.attr("height").toDouble()
+        val corners = listOf(left to top, right to top, left to bottom, right to bottom)
+        for (slot in listOf("10", "7")) {
+            val arc = scene.need("ComplicationSlot[@slotId='$slot']/BoundingArc")
+            val innerRadius = arc.attr("width").toDouble() / 2 - arc.attr("thickness").toDouble() - arc.attr("outlinePadding").toDouble()
+            val centerX = arc.attr("centerX").toDouble()
+            val centerY = arc.attr("centerY").toDouble()
+            assertTrue(corners.all { (x, y) -> hypot(x - centerX, y - centerY) < innerRadius }, "The graph tap overlaps slot $slot")
+        }
+        assertTrue(bottom < scene.need(".//PartDraw[@name='native-hands-center-tap']").attr("y").toDouble())
     }
 
     @Test fun centerBatteryBackingFollowsTheProgressArc() {
@@ -357,10 +383,17 @@ class OrbitPresentationTest {
         for (surface in complicationLights + graphLight) {
             assertEquals("$metallicMode ? 255 : 0", surface.need("Transform[@target='alpha']").attr("value"))
             assertEquals("0", surface.need("Variant[@mode='AMBIENT' and @target='alpha']").attr("value"))
-            val tint = surface.need("PartDraw[@name='metallic-surface-tint']")
-            val tintAlpha = if (surface == graphLight) 20 else 72
-            assertEquals("[CONFIGURATION.metallicBackground.0]", tint.need("Rectangle/Fill").attr("color"))
-            assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 0 : $tintAlpha", tint.need("Transform[@target='alpha']").attr("value"))
+            if (surface.one("PartDraw[@renderMode='MASK']/Arc") != null) {
+                assertCurvedMetallicFinish(surface)
+            } else {
+                val tint = surface.need("PartDraw[@name='metallic-surface-tint']")
+                val tintAlpha = if (surface == graphLight) 20 else 72
+                assertEquals("[CONFIGURATION.metallicBackground.0]", tint.need("Rectangle/Fill").attr("color"))
+                assertEquals(
+                    "[CONFIGURATION.metallicBackground.0] == #FF808080 ? 0 : $tintAlpha",
+                    tint.need("Transform[@target='alpha']").attr("value"),
+                )
+            }
             val reflection = surface.need("PartImage[@name='$ULTRA_METALLIC_LIGHT']")
             assertEquals(BRUSHED_METAL_TILT, reflection.need("Gyro").attr("angle"))
             assertEquals(dialLight.need("Image").attrs(), reflection.need("Image").attrs())
@@ -368,6 +401,20 @@ class OrbitPresentationTest {
                 assertEquals(dialLight.attr(attribute), reflection.attr(attribute))
             }
         }
+    }
+
+    private fun assertCurvedMetallicFinish(surface: Element) {
+        assertTrue(surface.all("PartDraw[@name='metallic-surface-tint']").isEmpty())
+        val fill = surface.need("PartDraw/Rectangle/Fill")
+        val color = fill.need("Transform[@target='color']").attr("value")
+        val palette = face.need("UserConfigurations/ColorConfiguration[@id='metallicBackground']")
+        assertEquals("#FF000000", fill.attr("color"))
+        for ((id, base) in mapOf("72" to "#FF171D03", "sage" to "#FF25332D", "70" to "#FF792100")) {
+            val swatch = palette.need("ColorOption[@id='$id']").attr("colors")
+            assertContains(color, "[CONFIGURATION.metallicBackground.0] == $swatch ? $base")
+        }
+        assertEquals("44", surface.need("PartImage[@name='$BRUSHED_METAL']").attr("alpha"))
+        assertEquals("75", surface.need("PartImage[@name='$ULTRA_METALLIC_LIGHT']").attr("alpha"))
     }
 
     @Test fun metallicTextureKeepsNeutralDepthAndSubtleContinuousColorReflections() {

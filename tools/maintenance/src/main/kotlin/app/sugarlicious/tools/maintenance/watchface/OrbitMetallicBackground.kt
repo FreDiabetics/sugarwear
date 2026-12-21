@@ -13,9 +13,29 @@ private const val ORBIT_GRAPH_TINT_ALPHA = 20
 private const val ORBIT_COMPLICATION_TINT_ALPHA = 72
 internal const val ORBIT_GRAPH_LIGHT_ALPHA = 175
 internal const val ORBIT_COMPLICATION_LIGHT_ALPHA = 225
+internal const val ORBIT_CURVED_LIGHT_ALPHA = 75
 internal const val ORBIT_GRAPH_SURFACE = "#FF121212"
 internal const val ORBIT_COMPLICATION_SURFACE = "#FF191919"
+internal const val ORBIT_CURVED_SURFACE = "#FF000000"
 internal const val ORBIT_SURFACE_BRUSH_ALPHA = 104
+internal const val ORBIT_CURVED_BRUSH_ALPHA = 44
+
+// Ultra Fortschritt uses deeper pigments for the insets than for the dial.
+private val curvedMetallicColors =
+    mapOf(
+        "74" to "#FF310403",
+        "70" to "#FF792100",
+        "7" to "#FF382D00",
+        "72" to "#FF171D03",
+        "18" to "#FF063528",
+        "26" to "#FF06303C",
+        "58" to "#FF0C1C43",
+        "34" to "#FF3A4D75",
+        "36" to "#FF1C0E40",
+        "39" to "#FF40003D",
+        "40" to "#FF490E31",
+        "sage" to "#FF25332D",
+    )
 
 internal fun configureOrbitMetallicBackground(face: Element) {
     val metallic = face.need("Scene/Group[@name='original-metal-background']/Condition/Compare")
@@ -36,10 +56,16 @@ internal fun configureOrbitMetallicBackground(face: Element) {
     light.set("value" to "$ORBIT_NEUTRAL_METALLIC ? 255 : $ORBIT_COLORED_BRUSH_ALPHA")
     metallic.one("PartImage[@name='$ULTRA_METALLIC_LIGHT']")?.remove()
     metallic.addUltraMetallicLight(0, 0, ORBIT_DIAL_SIZE)
-    configureOrbitMetallicSurfaces(face.need("Scene"))
+    val swatches = face.all("UserConfigurations/ColorConfiguration[@id='metallicBackground']/ColorOption")
+    val curveColor =
+        swatches.foldRight(ORBIT_CURVED_SURFACE) { option, fallback ->
+            val inset = curvedMetallicColors[option.attr("id")]
+            if (inset == null) fallback else "$ORBIT_BODY_SWATCH == ${option.attr("colors")} ? $inset : ($fallback)"
+        }
+    configureOrbitMetallicSurfaces(face.need("Scene"), curveColor)
 }
 
-private fun configureOrbitMetallicSurfaces(scene: Element) {
+private fun configureOrbitMetallicSurfaces(scene: Element, curveColor: String) {
     val graph = scene.need("Group[@name='dial']/Group[@name='upper-graph']")
     val panel = graph.need("PartImage[@name='graph-panel']")
     val graphLight = graph.addOrbitMetallicSurface("metallic-graph-light")
@@ -55,7 +81,13 @@ private fun configureOrbitMetallicSurfaces(scene: Element) {
         val light = complication.addOrbitMetallicSurface("metallic-complication-light")
         val clip = light.add("PartDraw", "renderMode" to "MASK", *shape.orbitBounds())
         clip.appendChild(artwork.copy())
-        light.addOrbitSurfaceFinish(ORBIT_COMPLICATION_SURFACE, ORBIT_COMPLICATION_TINT_ALPHA, ORBIT_COMPLICATION_LIGHT_ALPHA)
+        if (artwork.tagName == "Arc") {
+            light.addOrbitSurfaceBase(ORBIT_CURVED_SURFACE).add("Transform", "target" to "color", "value" to curveColor)
+            light.addBrushedMetal().set("alpha" to ORBIT_CURVED_BRUSH_ALPHA)
+            light.addUltraMetallicLight(0, 0, ORBIT_DIAL_SIZE, ORBIT_CURVED_LIGHT_ALPHA)
+        } else {
+            light.addOrbitSurfaceFinish(ORBIT_COMPLICATION_SURFACE, ORBIT_COMPLICATION_TINT_ALPHA, ORBIT_COMPLICATION_LIGHT_ALPHA)
+        }
         complication.insertBefore(light, backing.nextSibling)
     }
 }
@@ -71,12 +103,16 @@ private fun Element.addOrbitMetallicSurface(name: String): Element {
     }
 }
 
+private val surfaceBounds = arrayOf("x" to 0, "y" to 0, "width" to ORBIT_DIAL_SIZE, "height" to ORBIT_DIAL_SIZE)
+
+private fun Element.addOrbitSurfaceBase(color: String): Element =
+    add("PartDraw", *surfaceBounds).add("Rectangle", *surfaceBounds).add("Fill", "color" to color)
+
 private fun Element.addOrbitSurfaceFinish(color: String, tintAlpha: Int, lightAlpha: Int) {
-    val bounds = arrayOf("x" to 0, "y" to 0, "width" to ORBIT_DIAL_SIZE, "height" to ORBIT_DIAL_SIZE)
-    add("PartDraw", *bounds).add("Rectangle", *bounds).add("Fill", "color" to color)
-    val tint = add("PartDraw", "name" to "metallic-surface-tint", *bounds)
+    addOrbitSurfaceBase(color)
+    val tint = add("PartDraw", "name" to "metallic-surface-tint", *surfaceBounds)
     tint.add("Transform", "target" to "alpha", "value" to "$ORBIT_NEUTRAL_METALLIC ? 0 : $tintAlpha")
-    tint.add("Rectangle", *bounds).add("Fill", "color" to ORBIT_BODY_SWATCH)
+    tint.add("Rectangle", *surfaceBounds).add("Fill", "color" to ORBIT_BODY_SWATCH)
     addBrushedMetal().set("alpha" to ORBIT_SURFACE_BRUSH_ALPHA)
     addUltraMetallicLight(0, 0, ORBIT_DIAL_SIZE, lightAlpha)
 }
