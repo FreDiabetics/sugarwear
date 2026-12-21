@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import app.sugarlicious.model.CgmBoundaryDisplay
@@ -65,6 +66,7 @@ internal const val OVERVIEW_GLUCOSE_MAX_TEXT_SCALE_PERCENT = 115
 private const val OVERVIEW_GLUCOSE_LOW_LIMIT = 41.0
 private const val OVERVIEW_GLUCOSE_HIGH_LIMIT = 399.0
 private val RingStrokeWidth = 10.dp
+private val AppRingStrokeWidth = 8.dp
 private val TrendTipScale = 8.dp
 private val TrendRingGap = 4.dp
 private val InnerRingGap = 8.dp
@@ -101,6 +103,7 @@ internal data class OverviewGlucoseCircleData(
     val proportionalRing: Boolean = false,
     val trendColor: Int = Color.White.toArgb(),
     val backgroundColor: Int = Color.Black.toArgb(),
+    val ringStrokeWidth: Dp = RingStrokeWidth,
 )
 
 internal fun OverviewGlucoseCircleData.withAppChrome(palette: CgmAppearancePalette): OverviewGlucoseCircleData {
@@ -108,6 +111,7 @@ internal fun OverviewGlucoseCircleData.withAppChrome(palette: CgmAppearancePalet
     val ring = if (lightMode) CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb else palette.argb(CgmAppearanceRole.MENU_SURFACE)
     return copy(
         ringColor = ring,
+        ringStrokeWidth = AppRingStrokeWidth,
         trendColor = if (lightMode) palette.argb(CgmAppearanceRole.GLUCOSE_TREND) else trendColor,
         backgroundColor = if (lightMode) palette.argb(CgmAppearanceRole.MENU_BACKGROUND) else backgroundColor,
     )
@@ -487,7 +491,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, 
         useCenter = false,
         topLeft = topLeft,
         size = arcSize,
-        style = ringStroke,
+        style = Stroke(width = data.ringStrokeWidth.toPx() * ringScale, cap = StrokeCap.Round),
     )
 
     if (indicator != null) {

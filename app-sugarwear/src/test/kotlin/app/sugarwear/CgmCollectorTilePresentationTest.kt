@@ -1,6 +1,7 @@
 package app.sugarwear
 
 import android.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import app.sugarlicious.model.AppearanceMode
 import app.sugarlicious.model.CgmThresholds
@@ -148,11 +149,13 @@ class CgmCollectorTilePresentationTest {
 
             for (circle in listOf(inRangeApp, highApp)) {
                 assertEquals(expectedRing, circle.ringColor)
+                assertEquals(8.dp, circle.ringStrokeWidth)
                 assertEquals(palette.argb(CgmAppearanceRole.GLUCOSE_TREND), circle.trendColor)
             }
             assertEquals(targetColor, inRangeApp.fillColor)
             assertEquals(CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb, highApp.fillColor)
             assertEquals(0xFFFFFFFF.toInt(), inRange.ringColor)
+            assertEquals(10.dp, inRange.ringStrokeWidth)
         }
     }
 
