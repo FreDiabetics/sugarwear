@@ -361,6 +361,8 @@ class SugarWearEditorIntegrationTest {
                                 "hour_indices",
                                 "orbit_weather_google_ic_partly_cloudy_day_2",
                                 "orbit_custom_hour_4",
+                                "ultra_metal_bg_10",
+                                "sugarwear_ultra_metallic_light",
                                 "orbit_custom_minute_4",
                                 "orbit_custom_second_4",
                             )

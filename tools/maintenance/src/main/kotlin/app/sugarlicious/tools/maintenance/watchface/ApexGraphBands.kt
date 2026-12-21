@@ -128,7 +128,7 @@ private fun configureGraphFrame(scene: Element, slot: Element, bounds: Array<Pai
                 val rotate = !entry.usesCgmRangeColors
                 val texture = if (rotate) option.addMaskedMetallicTexture() else option.add("PartImage", *bounds)
                 texture.add("Image", "resource" to "${entry.texture}_small")
-                if (rotate) texture.addApexMetallicRotation()
+                if (rotate) texture.addApexMetallicRotation(entry.id.removePrefix("graph_metallic_"), inset = true)
             }
         }
     }

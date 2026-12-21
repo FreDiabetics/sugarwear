@@ -22,6 +22,8 @@ internal fun apexMetallicTexture(number: String): String = if (number == "15") "
 private const val METALLIC_PREFIX = "ultra_analog_metallic_"
 private const val APEX_SAGE_METALLIC_ID = "apex_salbei"
 private const val APEX_SAGE_METALLIC_SWATCH = "#FF729789"
+private const val APEX_NATIVE_DIAL_TILT = "[ACCELEROMETER_IS_SUPPORTED] ? -1.33333 * [ACCELEROMETER_ANGLE_XY] : 0"
+private const val APEX_NATIVE_INSET_TILT = "[ACCELEROMETER_IS_SUPPORTED] ? 2.22222 * [ACCELEROMETER_ANGLE_XY] : 0"
 private const val APEX_SAGE_INSET_FLOOR = 12
 private const val SAGE_ACCENT = "#FFE1ECE9"
 internal const val APEX_AMOLED_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"custom\""
@@ -388,15 +390,16 @@ internal fun configureApexMetallicDial(face: Element) {
     val palette = mode.add("Compare", "expression" to "apex_metallic_active").add("Condition")
     val colors = palette.add("Expressions")
     for (option in face.all("UserConfigurations/ColorConfiguration[@id='$APEX_METALLIC_ACCENT']/ColorOption")) {
-        val name = "apex_dial_${option.attr("id")}"
+        val id = option.attr("id")
+        val name = "apex_dial_$id"
         val swatch = option.attr("colors").substringBefore(' ')
         colors.add("Expression", "name" to name).textContent = "$METALLIC_SWATCH == $swatch"
         val choice = palette.add("Compare", "expression" to name)
-        val number = option.attr("id").removePrefix(METALLIC_PREFIX)
+        val number = id.removePrefix(METALLIC_PREFIX)
         if (number.toIntOrNull() != null) {
             val image = choice.add("PartImage", "name" to name, "x" to 0, "y" to 0, "width" to 512, "height" to 512)
             image.add("Image", "resource" to "ultra_analog_metal_bg_${apexMetallicTexture(number)}")
-            if (option.attr("id") != APEX_DEFAULT_METALLIC) image.addApexMetallicRotation()
+            if (id != APEX_DEFAULT_METALLIC) image.addApexMetallicRotation(id)
             continue
         }
         val part = choice.add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to 512, "height" to 512)
@@ -472,14 +475,20 @@ private fun configureApexReferenceSurfaces(face: Element, scene: Element, palett
             val bounds = listOf("x", "y", "width", "height").map { attribute -> attribute to ellipse.attr(attribute).toDouble().roundToInt() }
             val image = group.add("PartImage", *bounds.toTypedArray())
             image.add("Image", "resource" to "$texture$suffix")
-            if (id != APEX_DEFAULT_METALLIC) image.addApexMetallicRotation()
+            if (id != APEX_DEFAULT_METALLIC) image.addApexMetallicRotation(id, inset = true)
         }
     }
 }
 
-internal fun Element.addApexMetallicRotation() {
+internal fun Element.addApexMetallicRotation(metallicId: String, inset: Boolean = false) {
     set("pivotX" to "0.5", "pivotY" to "0.5")
-    add("Gyro", "angle" to BRUSHED_METAL_TILT)
+    val angle =
+        when {
+            metallicId == APEX_SAGE_METALLIC_ID -> BRUSHED_METAL_TILT
+            inset -> APEX_NATIVE_INSET_TILT
+            else -> APEX_NATIVE_DIAL_TILT
+        }
+    add("Gyro", "angle" to angle)
 }
 
 internal fun apexMetallicInsetTexture(id: String): String =

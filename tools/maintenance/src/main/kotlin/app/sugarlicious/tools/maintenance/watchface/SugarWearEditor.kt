@@ -59,10 +59,8 @@ internal fun generateSugarWearEditor(root: Path) {
         val drawable = Files.createDirectories(resources.resolve("drawable-nodpi"))
         if (module == "apex") writeApexBrushedMetal(drawable)
         if (module == "orbit") {
-            writeOrbitBrushedMetal(drawable)
-            writeUltraMetallicLight(drawable)
             configureOrbitGraphPanel(face, drawable)
-            generateOrbitEditorPreview(face, drawable)
+            generateOrbitEditorPreview(drawable)
         }
         val width = face.attr("width").toInt()
         val height = face.attr("height").toInt()

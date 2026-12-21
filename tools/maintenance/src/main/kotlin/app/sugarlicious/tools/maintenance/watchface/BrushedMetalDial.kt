@@ -17,9 +17,6 @@ private const val DIAL_SIZE = 512
 private const val DIAL_RADIUS = DIAL_SIZE / 2.0
 private const val APEX_BRUSH_PITCH = 3.35
 private const val APEX_REFLECTION_ANGLE = PI / 6
-private const val ORBIT_BRUSH_PITCH = 3.2
-private const val ORBIT_SHADOW_ALPHA = 145.0
-private const val ORBIT_HIGHLIGHT_ALPHA = 6.0
 private const val METAL_TILT_PROJECTION = "([ACCELEROMETER_X] + 0.5 * [ACCELEROMETER_Y])"
 
 // Ease toward a 32-degree limit without an angular wrap or a jump near the flat position.
@@ -41,8 +38,6 @@ internal fun Element.addBrushedMetal(): Element {
 
 internal fun writeApexBrushedMetal(drawable: Path) = writeBrushedMetal(drawable, ::apexBrushedMetalOpacity)
 
-internal fun writeOrbitBrushedMetal(drawable: Path) = writeBrushedMetal(drawable, ::orbitBrushedMetalOpacity)
-
 private fun writeBrushedMetal(drawable: Path, opacity: (radius: Double, angle: Double) -> Double) {
     val texture = BufferedImage(DIAL_SIZE, DIAL_SIZE, BufferedImage.TYPE_INT_ARGB)
     for (y in 0 until DIAL_SIZE) {
@@ -60,19 +55,6 @@ private fun writeBrushedMetal(drawable: Path, opacity: (radius: Double, angle: D
         }
     }
     ImageIO.write(texture, "png", drawable.resolve("$BRUSHED_METAL.png").toFile())
-}
-
-private fun orbitBrushedMetalOpacity(radius: Double, angle: Double): Double {
-    val relativeRadius = radius / DIAL_RADIUS
-    val centerBlend = smoothFade(relativeRadius / 0.24)
-    val edgeBlend = smoothFade((relativeRadius - 0.36) / 0.58)
-    // The full cosine range keeps the opposed reflections continuous at the shoulders.
-    val light = smoothFade(0.5 + 0.5 * cos(2 * angle))
-    val shade = -ORBIT_SHADOW_ALPHA * (1.0 - light)
-    val glint = ORBIT_HIGHLIGHT_ALPHA * light.pow(4)
-    val phase = radius * (2 * PI / ORBIT_BRUSH_PITCH)
-    val brushing = (sin(phase + 0.38 * sin(radius * 0.105)) + 0.23 * sin(phase * 1.61)) * (3 + 5 * edgeBlend)
-    return (shade + glint + brushing) * centerBlend - ORBIT_SHADOW_ALPHA * 0.47 * (1.0 - centerBlend)
 }
 
 private fun apexBrushedMetalOpacity(radius: Double, angle: Double): Double {

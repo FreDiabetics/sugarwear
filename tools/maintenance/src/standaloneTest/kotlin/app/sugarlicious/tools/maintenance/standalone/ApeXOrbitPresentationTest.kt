@@ -9,7 +9,6 @@ import app.sugarlicious.tools.maintenance.watchface.HAND_FILL_CONDITION
 import app.sugarlicious.tools.maintenance.watchface.OPEN_CENTER_SECOND_HAND
 import app.sugarlicious.tools.maintenance.watchface.OriginalUltraHands
 import app.sugarlicious.tools.maintenance.watchface.SECONDS_CENTER_CONDITION
-import app.sugarlicious.tools.maintenance.watchface.ULTRA_METALLIC_LIGHT
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
 import app.sugarlicious.tools.maintenance.watchface.attrs
@@ -242,7 +241,7 @@ class ApeXOrbitPresentationTest {
         }
     }
 
-    @Test fun `Orbit has stronger direction and visible grooves beneath its reflections`() {
+    @Test fun `ApeX keeps subtle brushing on the custom Sage dial`() {
         val apexResources = watchfaces.resolve("apex/src/main/res")
         val apex = parseXml(apexResources.resolve("raw/watchface.xml"))
         assertNull(apex.one("UserConfigurations/ListConfiguration[@id='originalMetalBackground']"))
@@ -252,33 +251,6 @@ class ApeXOrbitPresentationTest {
         assertEquals("$APEX_METALLIC_SAGE ? 255 : 0", layer.need("Transform[@target='alpha']").attr("value"))
         assertEquals(BRUSHED_METAL_TILT, layer.need("Gyro").attr("angle"))
         assertEquals(listOf("0.5", "0.5"), listOf(layer.attr("pivotX"), layer.attr("pivotY")))
-
-        val res = watchfaces.resolve("orbit/src/main/res")
-        val orbit = parseXml(res.resolve("raw/watchface.xml"))
-        val images = orbit.all("Scene/Group[@name='original-metal-background']//Image").map { it.attr("resource") }
-        assertEquals(listOf(BRUSHED_METAL, ULTRA_METALLIC_LIGHT), images)
-        val orbitLayer = orbit.need("Scene/Group[@name='original-metal-background']//PartImage[@name='$BRUSHED_METAL']")
-        assertEquals(BRUSHED_METAL_TILT, orbitLayer.need("Gyro").attr("angle"))
-        assertEquals(listOf("0.5", "0.5"), listOf(orbitLayer.attr("pivotX"), orbitLayer.attr("pivotY")))
-        assertNull(orbit.one("UserConfigurations/ListConfiguration[@id='originalMetalBackground']"))
-
-        val image = ImageIO.read(res.resolve("drawable-nodpi/$BRUSHED_METAL.png").toFile())
-        assertEquals(0, image.getRGB(0, 0) ushr 24)
-
-        fun signedOpacity(pixel: Int): Int {
-            val alpha = pixel ushr 24
-            return if (pixel and 0xFFFFFF == 0) -alpha else alpha
-        }
-
-        val glint = (416..488).map { x -> signedOpacity(image.getRGB(x, 207)) }
-        val shadow = (416..488).map { y -> signedOpacity(image.getRGB(303, y)) }
-        assertTrue(glint.average() in -8.0..8.0)
-        assertTrue(shadow.average() < -130)
-        assertTrue(glint.max() - glint.min() in 8..20)
-        assertTrue(shadow.max() - shadow.min() in 8..20)
-        assertTrue(shadow.all { it < 0 })
-        val pixels = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
-        assertTrue(pixels.all { signedOpacity(it) in -156..17 })
     }
 
     @Test fun `ApeX rotates each single color metallic surface beneath its stationary foreground`() {
@@ -305,7 +277,13 @@ class ApeXOrbitPresentationTest {
                 if (id == APEX_DEFAULT_METALLIC) {
                     assertNull(surface.one("Gyro"))
                 } else {
-                    assertEquals(BRUSHED_METAL_TILT, surface.need("Gyro").attr("angle"), id)
+                    val tilt =
+                        when {
+                            id == "apex_salbei" -> BRUSHED_METAL_TILT
+                            surface == dial -> "[ACCELEROMETER_IS_SUPPORTED] ? -1.33333 * [ACCELEROMETER_ANGLE_XY] : 0"
+                            else -> "[ACCELEROMETER_IS_SUPPORTED] ? 2.22222 * [ACCELEROMETER_ANGLE_XY] : 0"
+                        }
+                    assertEquals(tilt, surface.need("Gyro").attr("angle"), id)
                     assertEquals(listOf("0.5", "0.5"), listOf(surface.attr("pivotX"), surface.attr("pivotY")))
                 }
             }
