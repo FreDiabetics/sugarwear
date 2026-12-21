@@ -1,5 +1,6 @@
 package app.sugarlicious.complications
 
+import android.app.PendingIntent
 import android.content.Context
 import android.graphics.drawable.Icon
 import androidx.wear.watchface.complications.data.ComplicationData
@@ -41,7 +42,7 @@ class CgmDeltaRangedComplication : TrackedTimelineComplicationService() {
         ActiveProviderUpdates.activate(this, javaClass, request.complicationInstanceId)
         val now = System.currentTimeMillis()
         val state = DirectSensorReadingResolver.resolveWatchDirect(this, now)
-        return cgmDeltaTimeline(this, state, now)
+        return cgmDeltaTimeline(this, state, now, DirectToWatchActions.collector(this))
     }
 }
 
@@ -65,12 +66,12 @@ class CgmValueAgeRangedComplication : TrackedTimelineComplicationService() {
         val now = System.currentTimeMillis()
         val reading = DirectSensorReadingResolver.resolveWatchDirect(this, now)?.glucose
         val measuredAt = reading?.takeIf { it.quality == CgmQuality.VALID }?.measuredAtEpochMs
-        return cgmAgeTimeline(this, measuredAt, now)
+        return cgmAgeTimeline(this, measuredAt, now, DirectToWatchActions.collector(this))
     }
 }
 
-internal fun cgmDeltaTimeline(context: Context, state: TherapyDisplayState?, nowMs: Long): ComplicationDataTimeline {
-    val current = cgmDeltaForState(context, state, nowMs)
+internal fun cgmDeltaTimeline(context: Context, state: TherapyDisplayState?, nowMs: Long, tap: PendingIntent? = null): ComplicationDataTimeline {
+    val current = cgmDeltaForState(context, state, nowMs, tap)
     val measuredAt = state?.glucose?.measuredAtEpochMs
     val freshness = TherapyDisplayFormatter.freshness(state, nowMs)
     if (measuredAt == null || measuredAt !in 1..nowMs || freshness in setOf(Freshness.NO_DATA, Freshness.ERROR, Freshness.SIGNAL_LOSS)) {
@@ -86,19 +87,19 @@ internal fun cgmDeltaTimeline(context: Context, state: TherapyDisplayState?, now
             .map { (start, end) ->
                 TimelineEntry(
                     TimeInterval(Instant.ofEpochMilli(start), Instant.ofEpochMilli(end)),
-                    cgmDeltaForState(context, state, start),
+                    cgmDeltaForState(context, state, start, tap),
                 )
             }
     return ComplicationDataTimeline(current, entries)
 }
 
-internal fun cgmAgeTimeline(context: Context, measuredAtMs: Long?, nowMs: Long): ComplicationDataTimeline {
+internal fun cgmAgeTimeline(context: Context, measuredAtMs: Long?, nowMs: Long, tap: PendingIntent? = null): ComplicationDataTimeline {
     if (measuredAtMs == null || measuredAtMs !in 1..nowMs) {
         return ComplicationDataTimeline(NoDataComplicationData(), emptyList())
     }
     val interval = CgmReconnectScheduler.EXPECTED_READING_INTERVAL_MS
     val age = nowMs - measuredAtMs
-    val current = cgmAgeProgress(context, age)
+    val current = cgmAgeProgress(context, age, tap = tap)
     if (age >= interval) return ComplicationDataTimeline(current, emptyList())
 
     // Wear OS selects the appropriate half-minute entry when the face is drawn.
@@ -107,23 +108,23 @@ internal fun cgmAgeTimeline(context: Context, measuredAtMs: Long?, nowMs: Long):
         (0L until interval step AGE_TICK_MS).map { offset ->
             TimelineEntry(
                 TimeInterval(measuredAt.plusMillis(offset), measuredAt.plusMillis(offset + AGE_TICK_MS)),
-                cgmAgeProgress(context, offset),
+                cgmAgeProgress(context, offset, tap = tap),
             )
         }
     val completed =
         TimelineEntry(
             TimeInterval(measuredAt.plusMillis(interval), Instant.ofEpochMilli(Long.MAX_VALUE)),
-            cgmAgeProgress(context, interval, minimumAge = true),
+            cgmAgeProgress(context, interval, minimumAge = true, tap = tap),
         )
     return ComplicationDataTimeline(current, entries + completed)
 }
 
-internal fun cgmDeltaForState(context: Context, state: TherapyDisplayState?, nowMs: Long): ComplicationData {
+internal fun cgmDeltaForState(context: Context, state: TherapyDisplayState?, nowMs: Long, tap: PendingIntent? = null): ComplicationData {
     val reading = state?.glucose
     if (reading == null || reading.measuredAtEpochMs !in 1..nowMs || !TherapyDisplayFormatter.isGlucoseDisplayable(state, nowMs)) {
-        return cgmDeltaProgress(context, null)
+        return cgmDeltaProgress(context, null, tap = tap)
     }
-    return cgmDeltaProgress(context, reading.deltaMgDl, TherapyDisplayFormatter.freshness(state, nowMs), reading.displayUnit)
+    return cgmDeltaProgress(context, reading.deltaMgDl, TherapyDisplayFormatter.freshness(state, nowMs), reading.displayUnit, tap)
 }
 
 internal fun cgmDeltaProgress(
@@ -131,6 +132,7 @@ internal fun cgmDeltaProgress(
     deltaMgDl: Double?,
     freshness: Freshness = Freshness.CURRENT,
     unit: GlucoseUnit = GlucoseUnit.MG_DL,
+    tap: PendingIntent? = null,
 ): ComplicationData {
     val delta = deltaMgDl?.takeIf { it.isFinite() && freshness != Freshness.SIGNAL_LOSS }
     val rounded = delta?.roundToInt()
@@ -157,10 +159,11 @@ internal fun cgmDeltaProgress(
         ).setText(PlainComplicationText.Builder(deltaComplicationWireText(text)).build())
         .setTitle(PlainComplicationText.Builder("Delta").build())
         .setMonochromaticImage(metadataIcon(context, R.drawable.ic_delta))
+        .setTapAction(tap)
         .build()
 }
 
-internal fun cgmAgeProgress(context: Context, ageMs: Long?, minimumAge: Boolean = false): ComplicationData {
+internal fun cgmAgeProgress(context: Context, ageMs: Long?, minimumAge: Boolean = false, tap: PendingIntent? = null): ComplicationData {
     if (ageMs == null || ageMs < 0L) return NoDataComplicationData()
     val minutes = ageMs / MINUTE_MS
     val description = if (minimumAge) "Glukosewert vor mindestens $minutes Minuten" else "Glukosewert vor $minutes Minuten"
@@ -174,6 +177,7 @@ internal fun cgmAgeProgress(context: Context, ageMs: Long?, minimumAge: Boolean 
         ).setText(PlainComplicationText.Builder(text).build())
         .setTitle(PlainComplicationText.Builder("Alter").build())
         .setMonochromaticImage(metadataIcon(context, R.drawable.ic_clock))
+        .setTapAction(tap)
         .build()
 }
 

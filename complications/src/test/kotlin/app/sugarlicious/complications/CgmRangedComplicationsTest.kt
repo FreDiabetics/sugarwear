@@ -8,6 +8,7 @@ import app.sugarlicious.model.GlucoseState
 import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.TherapyDisplayState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,6 +18,24 @@ import org.robolectric.RuntimeEnvironment
 @RunWith(RobolectricTestRunner::class)
 class CgmRangedComplicationsTest {
     private val context = RuntimeEnvironment.getApplication()
+
+    @Test fun `delta and age retain the collector tap across live timeline changes`() {
+        val measuredAt = 900_000L
+        val reading = GlucoseState(120.0, GlucoseUnit.MG_DL, measuredAtEpochMs = measuredAt, deltaMgDl = -1.0)
+        val state = TherapyDisplayState(receivedAtEpochMs = measuredAt, glucose = reading)
+        val tap = DirectToWatchActions.collector(context)
+        val delta = cgmDeltaTimeline(context, state, measuredAt, tap)
+        val age = cgmAgeTimeline(context, measuredAt, measuredAt, tap)
+
+        for (timeline in listOf(delta, age)) {
+            assertEquals(tap, timeline.defaultComplicationData.tapAction)
+            assertTrue(timeline.timelineEntries.isNotEmpty())
+            timeline.timelineEntries.forEach { assertEquals(tap, it.complicationData.tapAction) }
+        }
+        assertEquals(tap, cgmDeltaTimeline(context, null, measuredAt, tap).defaultComplicationData.tapAction)
+        assertNull(cgmDeltaProgress(context, 5.0).tapAction)
+        assertNull(cgmAgeProgress(context, 0).tapAction)
+    }
 
     @Test fun `delta is signed and saturates without shifting zero`() {
         for ((delta, expected) in listOf(-12.0 to -10f, -5.0 to -5f, 0.0 to 0f, 5.0 to 5f, 12.0 to 10f)) {

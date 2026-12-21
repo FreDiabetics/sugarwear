@@ -115,6 +115,29 @@ enum class WatchfaceGraphProfile(
     ORBIT(660, 330),
 }
 
+internal fun therapyComplicationTapAction(
+    context: Context,
+    kind: ProviderKind,
+    type: ComplicationType,
+    profile: WatchfaceGraphProfile,
+    now: Long,
+    preview: Boolean,
+): PendingIntent? =
+    when {
+        kind == ProviderKind.GRAPH && type == ComplicationType.LONG_TEXT ->
+            if (context.packageName == DirectToWatchActions.SUGARWEAR_PACKAGE && !preview) DirectToWatchActions.graphPopup(context, profile) else null
+        context.packageName == DirectToWatchActions.SUGARWEAR_PACKAGE ->
+            if (preview) null else DirectToWatchActions.collector(context)
+        kind == ProviderKind.DATE -> calendarComplicationAction(context, now)
+        else ->
+            PendingIntent.getActivity(
+                context,
+                kind.ordinal,
+                context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent(),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+    }
+
 internal fun complicationImageSize(kind: ProviderKind, profile: WatchfaceGraphProfile = WatchfaceGraphProfile.APEX): Pair<Int, Int> =
     when (kind) {
         // Every WFF consumer presents this as a wide chart. Rendering the bitmap in that native
@@ -335,17 +358,7 @@ abstract class TherapyComplicationService(
         }
 
         val description = PlainComplicationText.Builder(presentation?.contentDescription ?: pair.second).build()
-        val tap =
-            if (kind == ProviderKind.DATE) {
-                calendarComplicationAction(this, now)
-            } else {
-                PendingIntent.getActivity(
-                    this,
-                    kind.ordinal,
-                    packageManager.getLaunchIntentForPackage(packageName) ?: Intent(),
-                    PendingIntent.FLAG_IMMUTABLE,
-                )
-            }
+        val tap = therapyComplicationTapAction(this, kind, type, graphProfile, now, previewMode)
 
         if (kind == ProviderKind.LOOP && type == ComplicationType.MONOCHROMATIC_IMAGE) {
             val image = loopComplicationIcon(therapyState)
@@ -424,12 +437,14 @@ abstract class TherapyComplicationService(
                         .Builder(PlainComplicationText.Builder(if (previewMode) "full" else WatchfaceHandsOpacity.text(this, graphProfile)).build(), description)
                         .setTitle(PlainComplicationText.Builder("ApexGraphBands").build())
                         .setMonochromaticImage(MonochromaticImage.Builder(icon).setAmbientImage(icon).build())
+                        .setTapAction(tap)
                         .build()
                 packedOrbit ->
                     LongTextComplicationData
                         .Builder(PlainComplicationText.Builder(if (previewMode) "full" else WatchfaceHandsOpacity.text(this, graphProfile)).build(), description)
                         .setTitle(PlainComplicationText.Builder("OrbitGraphLayers").build())
                         .setMonochromaticImage(MonochromaticImage.Builder(icon).setAmbientImage(icon).build())
+                        .setTapAction(tap)
                         .build()
                 rangeBitmap != null ->
                     LongTextComplicationData
@@ -441,7 +456,8 @@ abstract class TherapyComplicationService(
                                 val rangeIcon = Icon.createWithBitmap(range)
                                 SmallImage.Builder(rangeIcon, SmallImageType.PHOTO).setAmbientImage(rangeIcon).build()
                             },
-                        ).build()
+                        ).setTapAction(tap)
+                        .build()
                 type == ComplicationType.PHOTO_IMAGE ->
                     PhotoImageComplicationData
                         .Builder(icon, description)

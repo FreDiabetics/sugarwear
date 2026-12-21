@@ -1,5 +1,8 @@
 package app.sugarlicious.complications
 
+import android.content.ComponentName
+import android.content.ContextWrapper
+import android.content.Intent
 import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.LongTextComplicationData
 import androidx.wear.watchface.complications.data.PhotoImageComplicationData
@@ -14,12 +17,40 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class TherapyComplicationsTest {
+    @Test
+    fun `SugarWear live graph taps open the matching popup and other providers launch the app`() {
+        val context =
+            object : ContextWrapper(RuntimeEnvironment.getApplication()) {
+                override fun getPackageName() = "app.sugarwear"
+            }
+        val popup = ComponentName("app.sugarwear", "app.sugarwear.WatchfaceGraphActivity")
+        for (profile in WatchfaceGraphProfile.entries) {
+            val tap = therapyComplicationTapAction(context, ProviderKind.GRAPH, ComplicationType.LONG_TEXT, profile, now = 0L, preview = false)
+            val intent = Shadows.shadowOf(requireNotNull(tap)).savedIntent
+            assertEquals(popup, intent.component)
+            assertEquals(Intent.ACTION_VIEW, intent.action)
+            assertEquals("app", intent.data?.scheme)
+            assertEquals("sugarwear.watchface-graph", intent.data?.host)
+            assertEquals("/${profile.name.lowercase()}", intent.data?.path)
+            assertNull(therapyComplicationTapAction(context, ProviderKind.GRAPH, ComplicationType.LONG_TEXT, profile, now = 0L, preview = true))
+        }
+
+        val collector = ComponentName("app.sugarwear", "app.sugarwear.CgmWatchActivity")
+        for (kind in listOf(ProviderKind.TIR, ProviderKind.GLUCOSE_TREND, ProviderKind.GLUCOSE_DELTA, ProviderKind.DATE)) {
+            val tap = therapyComplicationTapAction(context, kind, ComplicationType.SHORT_TEXT, WatchfaceGraphProfile.APEX, now = 0L, preview = false)
+            assertEquals(collector, Shadows.shadowOf(requireNotNull(tap)).savedIntent.component)
+            assertNull(therapyComplicationTapAction(context, kind, ComplicationType.SHORT_TEXT, WatchfaceGraphProfile.APEX, now = 0L, preview = true))
+        }
+    }
+
     @Test
     fun `TIR ranged provider exposes measured percent and icon without changing short provider`() {
         val provider = AllProviders.classes.singleOrNull { it.simpleName == "TirRangedValueComplication" }
