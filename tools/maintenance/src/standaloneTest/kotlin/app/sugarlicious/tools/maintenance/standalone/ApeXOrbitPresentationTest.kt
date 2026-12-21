@@ -6,16 +6,16 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_SAGE
 import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL
 import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL_TILT
 import app.sugarlicious.tools.maintenance.watchface.HAND_FILL_CONDITION
-import app.sugarlicious.tools.maintenance.watchface.OPEN_CENTER_SECOND_HAND
+import app.sugarlicious.tools.maintenance.watchface.HAND_SET_FOUR_OPEN_CENTER
+import app.sugarlicious.tools.maintenance.watchface.HAND_SET_FOUR_SECOND_HAND
 import app.sugarlicious.tools.maintenance.watchface.OriginalUltraHands
-import app.sugarlicious.tools.maintenance.watchface.SECONDS_CENTER_CONDITION
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
-import app.sugarlicious.tools.maintenance.watchface.attrs
 import app.sugarlicious.tools.maintenance.watchface.children
 import app.sugarlicious.tools.maintenance.watchface.need
 import app.sugarlicious.tools.maintenance.watchface.one
 import app.sugarlicious.tools.maintenance.watchface.parseXml
+import org.w3c.dom.Element
 import java.nio.file.Files
 import java.nio.file.Path
 import javax.imageio.ImageIO
@@ -25,6 +25,7 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -80,8 +81,9 @@ class ApeXOrbitPresentationTest {
                 val shadowClock = shadow.need("AnalogClock")
                 assertEquals(listOf("HourHand", "MinuteHand"), shadowClock.children().map { it.tagName })
                 assertEquals(primary.children().map { it.attr("resource") + "_shadow" }, shadowClock.children().map { it.attr("resource") })
-                assertEquals(primary.attr("x").toInt() + 4, shadowClock.attr("x").toInt())
-                assertEquals(primary.attr("y").toInt() + 8, shadowClock.attr("y").toInt())
+                assertEquals(primary.attr("x"), shadowClock.attr("x"))
+                assertEquals(primary.attr("y"), shadowClock.attr("y"))
+                assertEquals(4.0 * 512 / 360, shadow.need("Transform[@target='y']").attr("value").toDouble(), 0.000001)
                 val geometry = listOf("x", "y", "width", "height", "pivotX", "pivotY", "angle")
                 for ((hand, shadowHand) in primary.children().zip(shadowClock.children())) {
                     for (attribute in geometry) assertEquals(hand.attr(attribute), shadowHand.attr(attribute), "${style.attr("name")} $attribute")
@@ -143,7 +145,7 @@ class ApeXOrbitPresentationTest {
     }
 
     @Test fun `seconds shadows follow the same enabled style and movement`() {
-        for ((face, count) in mapOf("apex" to 15, "orbit" to 30)) {
+        for ((face, count) in mapOf("apex" to 12, "orbit" to 24)) {
             val root = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
             val styles = root.all("Scene//Group[AnalogClock[SecondHand] and not(@name='native-second-hand-shadow')]")
             assertEquals(count, styles.size, face)
@@ -153,8 +155,9 @@ class ApeXOrbitPresentationTest {
                 assertEquals(style.children().indexOf(clock) - 1, style.children().indexOf(shadow))
                 assertEquals("0", shadow.need("Variant[@mode='AMBIENT']").attr("value"))
                 val shadowClock = shadow.need("AnalogClock")
-                assertEquals(clock.attr("x").toInt() + 4, shadowClock.attr("x").toInt())
-                assertEquals(clock.attr("y").toInt() + 8, shadowClock.attr("y").toInt())
+                assertEquals(clock.attr("x"), shadowClock.attr("x"))
+                assertEquals(clock.attr("y"), shadowClock.attr("y"))
+                assertEquals(4.0 * 512 / 360, shadow.need("Transform[@target='y']").attr("value").toDouble(), 0.000001)
                 val hand = clock.need("SecondHand")
                 val shadowHand = shadowClock.need("SecondHand")
                 assertEquals(hand.attr("resource") + "_shadow", shadowHand.attr("resource"))
@@ -164,78 +167,85 @@ class ApeXOrbitPresentationTest {
         }
     }
 
-    @Test fun `dark handset uses the white rim and black center in both faces`() {
-        for ((face, style, expression) in listOf(Triple("apex", "hand-style", "hand_style"), Triple("orbit", "hands", "hands"))) {
-            val root = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
-            val dark = root.need("Scene//Group[@name='$style-2']")
-            val ambient = root.need("Scene/Group[@name='ambient-native-clock']//Compare[@expression='${expression}_2']")
-            for (layer in listOf(dark, ambient)) {
-                val rim = layer.need("PartImage[@name='transparent-center-white']")
-                assertEquals("#FFFFFFFF", rim.attr("tintColor"))
-                assertEquals("24", rim.attr("width"))
-                assertTrue(rim.all("Transform").isEmpty())
-                assertEquals("14", layer.need("PartImage[@name='transparent-center-black']").attr("width"))
-            }
-            val secondsEnabled =
-                if (face == "apex") "[CONFIGURATION.secondStyle] != \"2\"" else "[CONFIGURATION.secondSweep] != \"3\""
-            val darkCap = dark.need("PartDraw[@name='transparent-second-hand-black-dot']/Transform[@target='alpha']")
-            assertEquals("$secondsEnabled ? 255 : 0", darkCap.attr("value"))
-        }
-    }
-
-    @Test fun `hand set three only shows its black center with seconds disabled`() {
+    @Test fun `handsets share their top dots and use the same hub in AOD and with seconds off`() {
         for (face in listOf("apex", "orbit")) {
             val root = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
             val apex = face == "apex"
             val style = if (apex) "hand-style" else "hands"
-            val expression = style.replace('-', '_') + "_1"
-            val handSetting = if (apex) "handStyle" else "apexHands"
+            val expression = style.replace('-', '_')
+            val ambient = root.need("Scene/Group[@name='ambient-native-clock']/Condition")
+            val standard = ambient.need("Compare[@expression='${expression}_0']").all("PartDraw | PartImage")
+            val originalCustom = ambient.need("Compare[@expression='${expression}_3']/PartImage[Image[@resource='orbit_custom_hub_4']]")
+            for (id in listOf("ultra_progress", "ultra_analog")) {
+                val original = ambient.need("Compare[@expression='ambient_hand_$id']/PartImage")
+                assertTrue(originalCustom.isEqualNode(original), face)
+            }
+            for (name in listOf("${expression}_1", "${expression}_2")) {
+                assertSameArtwork(standard, ambient.need("Compare[@expression='$name']").all("PartDraw | PartImage"))
+            }
+
             val secondsSetting = if (apex) "secondStyle" else "secondSweep"
             val off = if (apex) "2" else "3"
-            val option = root.need("UserConfigurations/ListConfiguration[@id='$secondsSetting']/ListOption[@id='$off']")
-            assertEquals(if (apex) "option_off" else "secondSweep_3", option.attr("displayName"))
-
-            val active = root.need("Scene//Group[@name='$style-1']")
-            val ambient = root.need("Scene/Group[@name='ambient-native-clock']/Condition/Compare[@expression='$expression']")
-            val otherHandSet = "[CONFIGURATION.$handSetting] != \"1\""
-            for (layer in listOf(active, ambient)) {
-                val center = layer.need("PartImage[@name='transparent-center-black']")
-                assertEquals("14", center.attr("width"), face)
-                assertEquals(
-                    "($otherHandSet || [CONFIGURATION.$secondsSetting] == \"$off\") ? 255 : 0",
-                    center.need("Transform[@target='alpha']").attr("value"),
-                    face,
-                )
+            val shared = root.need("Scene//Group[@name='$style-0']")
+            val transparent = root.need("Scene//Group[@name='$style-1']")
+            val dark = root.need("Scene//Group[@name='$style-2']")
+            val cap = "PartDraw[@name='transparent-second-hand-black-dot']"
+            for (variant in listOf(shared, transparent, dark)) {
+                val hub = variant.need("Group[@name='hand-hub-without-seconds']")
+                assertSameArtwork(standard, hub.all("PartDraw | PartImage"))
+                assertContains(hub.need("Transform[@target='alpha']").attr("value"), "[CONFIGURATION.$secondsSetting] == \"$off\"")
+                val secondsGroup = variant.children().last { it.all(".//SecondHand").isNotEmpty() }
+                assertTrue(variant.children().indexOf(secondsGroup) < variant.children().indexOf(hub))
             }
-            val cap = active.need("PartDraw[@name='transparent-second-hand-black-dot']/Transform[@target='alpha']")
-            assertEquals("($otherHandSet && [CONFIGURATION.$secondsSetting] != \"$off\") ? 255 : 0", cap.attr("value"), face)
+            assertTrue(shared.need("$cap/Ellipse").isEqualNode(transparent.need("$cap/Ellipse")), face)
+            assertEquals("10", shared.need("$cap/Ellipse").attr("width"))
+            assertTrue(transparent.need(cap) == transparent.children().last(), face)
+            assertNull(dark.one(cap), face)
+            val ultraHub = shared.need("Group[@name='ultra-styles-hand-hub']")
+            assertTrue(ultraHub == shared.children().last(), face)
+            assertTrue(originalCustom.isEqualNode(ultraHub.need("PartImage")), face)
+            val setting = if (apex) "handStyle" else "apexHands"
+            assertEquals(
+                "[CONFIGURATION.$setting] == \"ultra_progress\" || [CONFIGURATION.$setting] == \"ultra_analog\" ? 255 : 0",
+                ultraHub.need("Transform[@target='alpha']").attr("value"),
+            )
 
-            val artwork = active.all(".//$SECONDS_CENTER_CONDITION")
-            assertEquals(if (apex) 3 else 6, artwork.size, face)
-            for (selection in artwork) {
-                val predicate = selection.need("Expressions/Expression")
-                assertEquals("[CONFIGURATION.$handSetting] == \"1\"", predicate.textContent, face)
-                val open = selection.need("Compare[@expression='${predicate.attr("name")}']/Group/AnalogClock/SecondHand")
-                val original = selection.need("Default/Group/AnalogClock/SecondHand")
-                assertEquals(OPEN_CENTER_SECOND_HAND, open.attr("resource"), face)
-                assertEquals("second_hand_transparent", original.attr("resource"), face)
-                assertEquals(original.attrs().minus("resource"), open.attrs().minus("resource"), face)
-                assertTrue(original.children().zip(open.children()).all { (left, right) -> left.isEqualNode(right) }, face)
-            }
+            val customStyle = root.need("Scene//Group[@name='$style-3']")
+            assertTrue(originalCustom.isEqualNode(customStyle.children().last()), face)
+        }
+    }
+
+    private fun assertSameArtwork(expected: List<Element>, actual: List<Element>) {
+        assertEquals(expected.size, actual.size)
+        assertTrue(expected.zip(actual).all { (left, right) -> left.isEqualNode(right) })
+    }
+
+    @Test fun `the open center belongs only to hand set four and preserves its moving hand`() {
+        for (face in listOf("apex", "orbit")) {
+            val root = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
+            val style = if (face == "apex") "hand-style" else "hands"
+            val live = ".//SecondHand[not(ancestor::Group[@name='native-second-hand-shadow'])]"
+            val restored = root.need("Scene//Group[@name='$style-1']").all(live)
+            val open = root.need("Scene//Group[@name='$style-2']").all(live)
+            assertEquals(if (face == "apex") 3 else 6, restored.size, face)
+            assertEquals(restored.size, open.size, face)
+            assertTrue(restored.all { it.attr("resource") == "second_hand_transparent" }, face)
+            assertTrue(open.all { it.attr("resource") == HAND_SET_FOUR_OPEN_CENTER }, face)
 
             val assets = watchfaces.resolve("$face/src/main/res/drawable-nodpi")
-            val original = ImageIO.read(assets.resolve("second_hand_transparent.png").toFile())
-            val open = ImageIO.read(assets.resolve("$OPEN_CENTER_SECOND_HAND.png").toFile())
-            assertEquals(original.width, open.width)
-            assertEquals(original.height, open.height)
+            val original = ImageIO.read(assets.resolve("$HAND_SET_FOUR_SECOND_HAND.png").toFile())
+            val generated = ImageIO.read(assets.resolve("$HAND_SET_FOUR_OPEN_CENTER.png").toFile())
+            assertEquals(original.width, generated.width)
+            assertEquals(original.height, generated.height)
             val centerX = original.width / 2
             val centerY = original.height / 2
-            assertEquals(0xFF000000.toInt(), original.getRGB(centerX, centerY), face)
-            assertEquals(0, open.getRGB(centerX, centerY) ushr 24, face)
+            assertEquals(original.getRGB(centerX, centerY), generated.getRGB(centerX, centerY))
+            assertEquals(0xFF000000.toInt(), original.getRGB(centerX + 6, centerY), face)
+            assertEquals(0, generated.getRGB(centerX + 6, centerY) ushr 24, face)
             for (y in 0 until original.height) {
                 for (x in 0 until original.width) {
-                    if (x in centerX - 6 until centerX + 6 && y in centerY - 6 until centerY + 6) continue
-                    assertEquals(original.getRGB(x, y), open.getRGB(x, y), "$face pixel ($x, $y)")
+                    if (x in centerX - 10 until centerX + 10 && y in centerY - 10 until centerY + 10) continue
+                    assertEquals(original.getRGB(x, y), generated.getRGB(x, y), "$face pixel ($x, $y)")
                 }
             }
         }

@@ -257,7 +257,7 @@ class SugarWearEditorIntegrationTest {
                 assertEquals(setOf("0", "1", "2", "3", "0_tick", "1_tick", "2_tick"), config.all("ListOption").map { it.attr("id") }.toSet())
                 val ticks = document.all(".//Group[starts-with(@name,'seconds-motion-')]//AnalogClock[not(parent::Group[@name='native-second-hand-shadow'])]/SecondHand/Tick")
                 val shadowTicks = document.all(".//Group[@name='native-second-hand-shadow']/AnalogClock/SecondHand/Tick")
-                assertEquals(15, ticks.size)
+                assertEquals(12, ticks.size)
                 assertEquals(ticks.size, shadowTicks.size)
                 assertTrue((ticks + shadowTicks).all { it.attr("duration") == "0.1" && it.attr("strength") == "0.2" })
             }
@@ -355,12 +355,14 @@ class SugarWearEditorIntegrationTest {
                                 "original_outer_indices",
                                 "ultra_analog_metal_comp_13",
                                 "ultra_analog_metal_comp_13_small",
+                                "orbit_custom_hub_4",
                             )
                         } else {
                             listOf(
                                 "hour_indices",
                                 "orbit_weather_google_ic_partly_cloudy_day_2",
                                 "orbit_custom_hour_4",
+                                "orbit_custom_hub_4",
                                 "ultra_metal_bg_10",
                                 "sugarwear_ultra_metallic_light",
                                 "orbit_custom_minute_4",
@@ -375,7 +377,9 @@ class SugarWearEditorIntegrationTest {
                     val defaultMetallic = face.one("UserConfigurations/ColorConfiguration[@id='metallicAccent']")?.attr("defaultValue")
                     val metallicTexture = face.one("Scene//PartImage[@name='apex_dial_$defaultMetallic']/Image")?.attr("resource")
                     val originalLayers = face.all("Scene//Group[@name='$handsGroup']//AnalogClock/*[starts-with(@resource,'ultra_')]")
-                    val names = previewInputs + (handResources + originalLayers).map { it.attr("resource") } + listOfNotNull(metallicTexture)
+                    val names =
+                        previewInputs + (handResources + originalLayers).map { it.attr("resource") } +
+                            listOfNotNull(metallicTexture, "second_hand_tblack")
                     for (asset in names.distinct()) {
                         val file = "$asset.png"
                         Files.copy(watchfaces.resolve("$module/src/main/res/drawable-nodpi").resolve(file), drawable.resolve(file))

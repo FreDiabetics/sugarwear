@@ -4,7 +4,6 @@ import org.w3c.dom.Element
 import java.awt.Color
 import java.awt.Graphics2D
 import java.awt.RenderingHints
-import java.awt.geom.Ellipse2D
 import java.awt.image.BufferedImage
 import java.nio.file.Path
 import javax.imageio.ImageIO
@@ -13,7 +12,7 @@ private const val HAND_CANVAS = 512
 private const val HAND_CENTER = HAND_CANVAS / 2.0
 private const val SAMSUNG_DIAL_SIZE = 360
 private const val SAMSUNG_HAND_SHADOW_DROP = 4.0
-private const val HAND_SHADOW_DROP = SAMSUNG_HAND_SHADOW_DROP * HAND_CANVAS / SAMSUNG_DIAL_SIZE
+internal const val HAND_SHADOW_DROP = SAMSUNG_HAND_SHADOW_DROP * HAND_CANVAS / SAMSUNG_DIAL_SIZE
 internal const val ORIGINAL_APEX_HOUR_MINUTE = "original-apex-hour-minute"
 
 internal enum class OriginalUltraHands(
@@ -40,7 +39,7 @@ private enum class ClockHand(
 internal fun configureOriginalUltraHands(face: Element, styles: Element, module: String) {
     val apex = module == "apex"
     val configId = if (apex) "handStyle" else "apexHands"
-    // Both Ultra hour/minute sets share the hub and seconds from Hand set 1.
+    // Both Ultra hour/minute sets share the seconds from Hand set 1.
     val sourceExpression = if (apex) "hand_style_0" else "hands_0"
     val selector = styles.need("Condition[Expressions/Expression[@name='$sourceExpression']]")
     val baseExpression = selector.need("Expressions/Expression[@name='$sourceExpression']")
@@ -190,10 +189,7 @@ internal fun writeOriginalOrbitHandPreviews(drawables: Path) {
             graphic.fillRect(0, 0, HAND_CANVAS, HAND_CANVAS)
             graphic.drawOriginalHands(style, drawables)
             graphic.drawRotatedHand(ImageIO.read(drawables.resolve("second_hand.png").toFile()), 192.0)
-            graphic.color = Color.WHITE
-            graphic.fill(Ellipse2D.Double(244.0, 244.0, 24.0, 24.0))
-            graphic.color = Color.BLACK
-            graphic.fill(Ellipse2D.Double(249.0, 249.0, 14.0, 14.0))
+            graphic.drawImage(ImageIO.read(drawables.resolve("orbit_custom_hub_4.png").toFile()), 0, 0, null)
         } finally {
             graphic.dispose()
         }

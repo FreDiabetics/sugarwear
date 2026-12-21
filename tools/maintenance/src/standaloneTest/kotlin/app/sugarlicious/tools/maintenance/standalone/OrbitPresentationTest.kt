@@ -2,18 +2,14 @@ package app.sugarlicious.tools.maintenance.standalone
 
 import app.sugarlicious.tools.maintenance.watchface.ORBIT_DIAL_LIGHT_ALPHA
 import app.sugarlicious.tools.maintenance.watchface.ORBIT_STOCK_GRAY
-import app.sugarlicious.tools.maintenance.watchface.SECONDS_CENTER_CONDITION
 import app.sugarlicious.tools.maintenance.watchface.ULTRA_METALLIC_LIGHT
 import app.sugarlicious.tools.maintenance.watchface.ULTRA_METALLIC_TILT
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
 import app.sugarlicious.tools.maintenance.watchface.attrs
-import app.sugarlicious.tools.maintenance.watchface.copy
 import app.sugarlicious.tools.maintenance.watchface.need
 import app.sugarlicious.tools.maintenance.watchface.one
 import app.sugarlicious.tools.maintenance.watchface.parseXml
-import app.sugarlicious.tools.maintenance.watchface.remove
-import org.w3c.dom.Element
 import java.nio.file.Path
 import javax.imageio.ImageIO
 import kotlin.math.hypot
@@ -184,7 +180,7 @@ class OrbitPresentationTest {
         assertEquals(strongColors.filterKeys { it in metallicColors } + ("sage" to "#FFCCE4DF"), metallicColors)
         assertEquals("#FFB7F297", metallicColors["72"])
         assertEquals("#FFFF5F0D", metallicColors["70"])
-        val seconds = face.all("Scene/Group[@name='hands']//Group[starts-with(@name,'seconds-motion-') and (AnalogClock/SecondHand or $SECONDS_CENTER_CONDITION)]")
+        val seconds = face.all("Scene/Group[@name='hands']//Group[starts-with(@name,'seconds-motion-') and AnalogClock/SecondHand]")
         assertEquals(24, seconds.size)
         for (hand in seconds) {
             val secondsColor =
@@ -195,14 +191,10 @@ class OrbitPresentationTest {
                     else -> error("Unknown seconds color: ${hand.attr("name")}")
                 }
             assertEquals(secondsColor, hand.need("Transform[@target='tintColor']").attr("value"))
-            val artwork = hand.one(SECONDS_CENTER_CONDITION)
-            val layers = artwork?.all("Compare/Group | Default/Group") ?: listOf(hand)
-            for (layer in layers) {
-                val shadow = layer.need("Group[@name='native-second-hand-shadow']")
-                val resource = layer.need("AnalogClock/SecondHand").attr("resource")
-                assertEquals("${resource}_shadow", shadow.need("AnalogClock/SecondHand").attr("resource"))
-                assertEquals("0", shadow.need("Variant[@mode='AMBIENT' and @target='alpha']").attr("value"))
-            }
+            val shadow = hand.need("Group[@name='native-second-hand-shadow']")
+            val resource = hand.need("AnalogClock/SecondHand").attr("resource")
+            assertEquals("${resource}_shadow", shadow.need("AnalogClock/SecondHand").attr("resource"))
+            assertEquals("0", shadow.need("Variant[@mode='AMBIENT' and @target='alpha']").attr("value"))
         }
     }
 
@@ -219,33 +211,15 @@ class OrbitPresentationTest {
 
     @Test fun standardAndTransparentHandsUseTheSameCenterArtwork() {
         val hands = face.need("Scene/Group[@name='hands']")
-        val transparentHands = hands.need(".//Group[@name='hands-1']")
-        val standardHands = hands.need(".//Group[@name='hands-0']")
-        val sharedLayers = "*[not(@name='hour-minute-color' or starts-with(@name,'hands-ultra_'))]"
-        val standardLayers = standardHands.all(sharedLayers)
-        val transparentLayers = transparentHands.all(sharedLayers)
-        assertEquals(transparentLayers.map { it.tagName }, standardLayers.map { it.tagName })
-        for ((standard, transparent) in standardLayers.zip(transparentLayers)) {
-            if (standard.tagName != "Condition") assertSameCenterArtwork(standard, transparent)
+        val standard = hands.need(".//Group[@name='hands-0']")
+        val transparent = hands.need(".//Group[@name='hands-1']")
+        for (hub in listOf("hand-hub-below-seconds", "hand-hub-without-seconds")) {
+            val reference = standard.all("Group[@name='$hub']/PartImage")
+            val actual = transparent.all("Group[@name='$hub']/PartImage")
+            assertEquals(2, reference.size)
+            assertEquals(2, actual.size)
+            assertTrue(reference.zip(actual).all { (left, right) -> left.isEqualNode(right) })
         }
-        val ambient = face.need("Scene/Group[@name='ambient-native-clock']/Condition")
-        val standardAmbient = ambient.all("Compare[@expression='hands_0']/PartImage")
-        val transparentAmbient = ambient.all("Compare[@expression='hands_1']/PartImage")
-        assertEquals(2, standardAmbient.size)
-        assertEquals(2, transparentAmbient.size)
-        for ((standard, transparent) in standardAmbient.zip(transparentAmbient)) {
-            assertSameCenterArtwork(standard, transparent)
-        }
-    }
-
-    private fun assertSameCenterArtwork(standard: Element, transparent: Element) {
-        val standardArtwork = standard.copy()
-        val transparentArtwork = transparent.copy()
-        if (transparent.attr("name") in setOf("transparent-center-black", "transparent-second-hand-black-dot")) {
-            standardArtwork.one("Transform[@target='alpha']")?.remove()
-            transparentArtwork.one("Transform[@target='alpha']")?.remove()
-        }
-        assertTrue(standardArtwork.isEqualNode(transparentArtwork))
     }
 
     @Test fun removedBackgroundAndDarkAccentAreAbsentFromTheScene() {

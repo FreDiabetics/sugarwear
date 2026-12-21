@@ -12,10 +12,10 @@ internal fun configureSugarWearHandSelection(face: Element, module: String, draw
             styles.all(".//Group[@name='seconds-variants']").forEach { it.selectHands("seconds-color-") }
             styles.all(".//Group[@name='hand-style-3']").single().selectHands("orbit-custom-seconds-")
             styles.selectHands("hand-style-")
-            styles.need(".//Group[@name='hand-style-1']").configureSetThreeSecondsArtwork("handStyle", drawables)
+            prepareHandCenterArtwork(styles, "hand-style", drawables)
             styles.addNativeHandShadows(drawables)
             configureOriginalUltraHands(face, styles, module)
-            face.configureTransparentHandCenter("hand-style", "handStyle", "secondStyle", "2")
+            configureHandCenters(face, styles, "hand-style", "handStyle", "secondStyle", "2")
         }
         "orbit" -> {
             face.need("Scene/Group[@name='original-metal-background']").selectParts("PartImage", "orbit_metal_")
@@ -24,10 +24,10 @@ internal fun configureSugarWearHandSelection(face: Element, module: String, draw
             colors.forEach { it.selectHands("seconds-motion-") }
             for (style in 0..3) hands.need(".//Group[@name='hands-$style']").selectHands("seconds-$style-")
             hands.selectHands("hands-")
-            hands.need(".//Group[@name='hands-1']").configureSetThreeSecondsArtwork("apexHands", drawables)
+            prepareHandCenterArtwork(hands, "hands", drawables)
             hands.addNativeHandShadows(drawables)
             configureOriginalUltraHands(face, hands, module)
-            face.configureTransparentHandCenter("hands", "apexHands", "secondSweep", "3")
+            configureHandCenters(face, hands, "hands", "apexHands", "secondSweep", "3")
             writeOriginalOrbitHandPreviews(drawables)
         }
         "vigil" -> {
@@ -39,23 +39,11 @@ internal fun configureSugarWearHandSelection(face: Element, module: String, draw
     }
 }
 
-private fun Element.configureTransparentHandCenter(styleName: String, handSetting: String, secondsSetting: String, secondsOff: String) {
-    val active = need("Scene//Group[@name='$styleName-1']")
-    val expression = styleName.replace('-', '_') + "_1"
-    val ambient = need("Scene/Group[@name='ambient-native-clock']/Condition/Compare[@expression='$expression']")
-    // The transparent artwork is also used by Hand Set 2. This setting only changes Hand Set 3.
-    val otherHandSet = "[CONFIGURATION.$handSetting] != \"1\""
-    val secondsDisabled = "[CONFIGURATION.$secondsSetting] == \"$secondsOff\""
-    for (layer in listOf(active, ambient)) {
-        val center = layer.need("PartImage[@name='transparent-center-black']")
-        val gate =
-            center.one("Transform[@target='alpha']")
-                ?: center.add("Transform", "target" to "alpha").also { center.insertBefore(it, center.firstChild) }
-        gate.set("value" to "($otherHandSet || $secondsDisabled) ? 255 : 0")
-    }
-    active
-        .need("PartDraw[@name='transparent-second-hand-black-dot']/Transform[@target='alpha']")
-        .set("value" to "($otherHandSet && [CONFIGURATION.$secondsSetting] != \"$secondsOff\") ? 255 : 0")
+private fun prepareHandCenterArtwork(styles: Element, styleName: String, drawables: Path) {
+    val setThree = styles.need(".//Group[@name='$styleName-1']")
+    setThree.restoreSharedSecondsArtwork()
+    setThree.one("PartImage[@name='transparent-center-black']/Transform[@target='alpha']")?.remove()
+    styles.need(".//Group[@name='$styleName-2']").configureSetFourSecondsArtwork(drawables)
 }
 
 internal fun configureApexHandSetTwoFill(face: Element) {
@@ -74,12 +62,9 @@ internal fun configureApexHandSetTwoFill(face: Element) {
     }
 }
 
-private const val HAND_SHADOW_OFFSET_X = 4
-private const val HAND_SHADOW_OFFSET_Y = 8
-
 internal const val HAND_FILL_CONDITION = "Condition[Expressions/Expression[@name='metallic_hand_fill']]"
 
-/** Offset the selected hands' shadows in screen coordinates to keep the light direction fixed. */
+/** Keep each hand's pivot and apply the Samsung shadow offset in dial coordinates. */
 private fun Element.addNativeHandShadows(drawables: Path) {
     val directClocks = all(".//Group[not(@name='native-hand-shadow' or @name='native-second-hand-shadow')]/AnalogClock[HourHand and MinuteHand or SecondHand]")
     val clocks = directClocks.map { it to it } + all(".//Group/$HAND_FILL_CONDITION").map { it.need("Default/AnalogClock") to it }
@@ -89,12 +74,9 @@ private fun Element.addNativeHandShadows(drawables: Path) {
         val shadowName = if (primary.one("SecondHand") == null) "native-hand-shadow" else "native-second-hand-shadow"
         style.one("Group[@name='$shadowName']")?.remove()
         val shadow = style.add("Group", "name" to shadowName, "x" to 0, "y" to 0, "width" to primary.attr("width"), "height" to primary.attr("height"))
+        shadow.add("Transform", "target" to "y", "value" to HAND_SHADOW_DROP)
         shadow.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
-        val clock =
-            primary.copy().set(
-                "x" to (primary.attr("x").toInt() + HAND_SHADOW_OFFSET_X),
-                "y" to (primary.attr("y").toInt() + HAND_SHADOW_OFFSET_Y),
-            )
+        val clock = primary.copy()
         clock.all("HourHand | MinuteHand | SecondHand").forEach { hand ->
             val resource = hand.attr("resource")
             val shadowResource = "${resource}_shadow"

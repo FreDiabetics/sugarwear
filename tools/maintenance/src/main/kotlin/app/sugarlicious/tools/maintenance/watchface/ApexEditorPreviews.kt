@@ -147,7 +147,8 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                 canvas.drawRotatedHand(image(clock.need("HourHand").attr("resource")), 304.0)
                 canvas.drawRotatedHand(image(clock.need("MinuteHand").attr("resource")), 48.0)
             }
-            if (setting != "secondStyle" || id != "2") {
+            val secondsEnabled = setting != "secondStyle" || id != "2"
+            if (secondsEnabled) {
                 canvas.color =
                     when (id.takeIf { setting == "secondStyle" }) {
                         "0" -> Color.WHITE
@@ -156,6 +157,17 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                     }
                 canvas.stroke = roundedStroke(5f)
                 canvas.drawRadialLine(158.0, 0.0, 213.0)
+            }
+            if (hands == "3" || original != null) {
+                canvas.drawImage(image("orbit_custom_hub_4"), 0, 0, null)
+            } else if (!secondsEnabled) {
+                canvas.color = Color.WHITE
+                canvas.fill(Ellipse2D.Double(247.0, 247.0, 18.0, 18.0))
+                canvas.color = Color.BLACK
+                canvas.fill(Ellipse2D.Double(253.0, 253.0, 6.0, 6.0))
+            } else if (hands != "2") {
+                canvas.color = Color.BLACK
+                canvas.fill(Ellipse2D.Double(251.0, 251.0, 10.0, 10.0))
             }
         } finally {
             canvas.dispose()

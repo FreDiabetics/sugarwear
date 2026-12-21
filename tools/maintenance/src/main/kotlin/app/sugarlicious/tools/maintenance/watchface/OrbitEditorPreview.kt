@@ -116,6 +116,7 @@ private fun Graphics2D.drawOrbitDialSample(drawable: Path) {
         drawImage(image, 0, 0, ORBIT_PREVIEW_SIDE, ORBIT_PREVIEW_SIDE, null)
         transform = previous
     }
+    drawImage(ImageIO.read(drawable.resolve("orbit_custom_hub_4.png").toFile()), 0, 0, null)
 }
 
 private fun Graphics2D.orbitPreviewLabel(text: String, x: Int, y: Int, size: Int) {
