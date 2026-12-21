@@ -34,8 +34,8 @@ internal const val APEX_REFERENCE_INDEX = "[REFERENCE.apexReferenceIndex]"
 internal const val APEX_REFERENCE_ICON = "[REFERENCE.apexReferenceIcon]"
 internal const val APEX_REFERENCE_SECONDS = "[REFERENCE.apexReferenceSeconds]"
 internal val apexComplicationPaletteInk = Regex("""\[(?:CONFIGURATION\.material(?:Accent|SubTheme)\.|REFERENCE\.apex(?:ComplicationInk|AmoledDetailInk))([012])\](\s*(?:==|!=))?""")
-private val metallicPositions = listOf(0.0, .08333, .125, .20833, .25, .29167, .375, .41667, .5, .58333, .625, .70833, .75, .79167, .875, .91667, 1.0)
-private val sageMetallicLight = listOf(.34, .41, .40, .31, .26, .29, .41, .43, .34, .41, .40, .31, .26, .29, .41, .43, .34)
+private val sageMetallicLight = listOf(.35, .43, .35, .27, .35, .43, .35, .27, .35, .43, .35, .27, .35)
+private val sageMetallicPositions = sageMetallicLight.indices.map { it.toDouble() / sageMetallicLight.lastIndex }
 
 internal data class ApexPaletteChoice(
     val id: String,
@@ -402,7 +402,7 @@ internal fun configureApexMetallicDial(face: Element) {
             "startAngle" to 0,
             "endAngle" to 360,
             "colors" to sageMetallicLight.joinToString(" ") { light -> blendApexColor("#FF000000", swatch, light) },
-            "positions" to metallicPositions.joinToString(" "),
+            "positions" to sageMetallicPositions.joinToString(" "),
         )
     }
     configureApexReferenceSurfaces(face, scene, palette)

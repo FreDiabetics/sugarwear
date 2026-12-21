@@ -18,8 +18,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 import javax.imageio.ImageIO
 import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -257,10 +259,6 @@ class ApeXOrbitPresentationTest {
         assertEquals(listOf("0.5", "0.5"), listOf(orbitLayer.attr("pivotX"), orbitLayer.attr("pivotY")))
         for (module in listOf(apex, orbit)) assertEquals(listOf(BRUSHED_METAL), module.all("Scene//PartImage[Gyro]").map { it.attr("name") })
         assertNull(orbit.one("UserConfigurations/ListConfiguration[@id='originalMetalBackground']"))
-        val apexTexture = apexResources.resolve("drawable-nodpi/$BRUSHED_METAL.png")
-        val apexImage = ImageIO.read(apexTexture.toFile())
-        val apexBrush = (416..488).map { x -> apexImage.getRGB(x, 207) ushr 24 }
-        assertTrue(apexBrush.max() in 45..60)
 
         val image = ImageIO.read(res.resolve("drawable-nodpi/$BRUSHED_METAL.png").toFile())
         assertEquals(0, image.getRGB(0, 0) ushr 24)
@@ -274,11 +272,38 @@ class ApeXOrbitPresentationTest {
         val shadow = (416..488).map { y -> signedOpacity(image.getRGB(303, y)) }
         assertTrue(glint.average() in -8.0..8.0)
         assertTrue(shadow.average() < -130)
-        assertTrue(glint.max() - glint.min() in 14..32)
-        assertTrue(shadow.max() - shadow.min() in 14..32)
+        assertTrue(glint.max() - glint.min() in 8..20)
+        assertTrue(shadow.max() - shadow.min() in 8..20)
         assertTrue(shadow.all { it < 0 })
         val pixels = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
-        assertTrue(pixels.all { signedOpacity(it) in -172..15 })
+        assertTrue(pixels.all { signedOpacity(it) in -156..17 })
+    }
+
+    @Test fun `ApeX has three gentle reflections with fine radial grooves`() {
+        val image = ImageIO.read(watchfaces.resolve("apex/src/main/res/drawable-nodpi/$BRUSHED_METAL.png").toFile())
+        val center = image.width / 2.0
+
+        fun ray(degrees: Double): List<Int> {
+            val angle = Math.toRadians(degrees)
+            return (147..231).map { radius ->
+                val x = (center + radius * cos(angle)).toInt()
+                val y = (center + radius * sin(angle)).toInt()
+                val pixel = image.getRGB(x, y)
+                val alpha = pixel ushr 24
+                if (pixel and 0xFFFFFF == 0) -alpha else alpha
+            }
+        }
+
+        for (highlight in listOf(30.0, 150.0, 270.0)) {
+            val glints = ray(highlight)
+            val shadows = ray(highlight + 60)
+            assertTrue(glints.average() in 13.0..18.0)
+            assertTrue(glints.max() - glints.min() in 5..12)
+            assertTrue(shadows.average() in -14.0..-10.0)
+        }
+
+        val pixels = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
+        assertTrue(pixels.all { it ushr 24 <= 22 })
     }
 
     @Test fun `ApeX keeps an opaque backing below its inner complications`() {

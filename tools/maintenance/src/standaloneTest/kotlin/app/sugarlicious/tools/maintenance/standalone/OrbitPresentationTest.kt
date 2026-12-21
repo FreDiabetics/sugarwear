@@ -13,6 +13,9 @@ import app.sugarlicious.tools.maintenance.watchface.remove
 import org.w3c.dom.Element
 import java.nio.file.Path
 import javax.imageio.ImageIO
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -284,7 +287,7 @@ class OrbitPresentationTest {
         }
     }
 
-    @Test fun metallicBackgroundUsesTheSameBrushOverGrayAndColoredBases() {
+    @Test fun metallicBackgroundKeepsTheSelectedSwatchAndSoftensLightingOnColors() {
         val settings = face.need("UserConfigurations")
         val accent = settings.need("ColorConfiguration[@id='normalAccent']")
         val background = settings.need("ColorConfiguration[@id='metallicBackground']")
@@ -297,31 +300,58 @@ class OrbitPresentationTest {
         val base = layer.previousSibling as org.w3c.dom.Element
         val texture = layer.nextSibling as org.w3c.dom.Element
         assertEquals("metallic-background-base", base.attr("name"))
-        assertEquals("#FF303030", base.need("Ellipse/Fill").attr("color"))
+        assertEquals("#FF2A2A2A", base.need("Ellipse/Fill").attr("color"))
         assertEquals(BRUSHED_METAL, texture.need("Image").attr("resource"))
         assertTrue(layer.attr("blendMode").isEmpty())
         assertTrue(texture.attr("blendMode").isEmpty())
         assertEquals("[CONFIGURATION.metallicBackground.0]", layer.need("Ellipse/Fill").attr("color"))
-        assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 0 : 124", layer.need("Transform[@target='alpha']").attr("value"))
-        assertTrue(texture.all("Transform").isEmpty())
+        assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 0 : 144", layer.need("Transform[@target='alpha']").attr("value"))
+        assertEquals("[CONFIGURATION.metallicBackground.0] == #FF808080 ? 255 : 147", texture.need("Transform[@target='alpha']").attr("value"))
     }
 
-    @Test fun metallicTextureHasBroadHighlightsDeepShadowsAndFineBrushing() {
+    @Test fun metallicTextureKeepsNeutralDepthAndSubtleContinuousColorReflections() {
         val image = ImageIO.read(resources.resolve("drawable-nodpi/$BRUSHED_METAL.png").toFile())
         val center = image.width / 2
-        val sampleRadius = 180
 
-        fun grayAt(x: Int, y: Int): Int {
+        fun channelAt(x: Int, y: Int, swatch: Int, channel: Int): Double {
             val pixel = image.getRGB(x, y)
-            val alpha = pixel ushr 24
-            return (48 * (255 - alpha) + (pixel and 0xFF) * alpha + 127) / 255
+            val accent = swatch shr channel and 255
+            val base = if (swatch == 0x808080) 42.0 else (42 * 111 + accent * 144) / 255.0
+            val lighting = (pixel ushr 24) / 255.0 * if (swatch == 0x808080) 1.0 else 147.0 / 255
+            val reflection = pixel shr channel and 255
+            return base * (1 - lighting) + reflection * lighting
         }
-        assertTrue(grayAt(center, center - sampleRadius) in 14..25)
-        assertTrue(grayAt(center, center + sampleRadius) in 14..25)
-        assertTrue(grayAt(center + 156, center + 90) in 43..60)
-        assertTrue(grayAt(center - 156, center - 90) in 43..60)
-        val brushedBand = (160..200).map { grayAt(center + it, center) }
-        assertTrue(brushedBand.max() - brushedBand.min() in 4..15)
+
+        fun band(angle: Int, swatch: Int, channel: Int): Double {
+            val radians = Math.toRadians(angle.toDouble())
+            val colors =
+                (160..216)
+                    .map { radius ->
+                        val x = center + (radius * cos(radians)).roundToInt()
+                        val y = center + (radius * sin(radians)).roundToInt()
+                        channelAt(x, y, swatch, channel)
+                    }.sorted()
+            return colors[colors.size / 2]
+        }
+
+        val neutral = 0x808080
+        val peak = band(0, neutral, 0)
+        val shade = band(90, neutral, 0)
+        assertTrue(peak in 44.0..51.0 && shade in 16.0..21.0)
+        assertTrue(shade / peak in 0.34..0.45)
+
+        // The soft shoulder changes throughout the arc and does not jump from a plateau.
+        val profile = (15..75 step 15).map { band(it, neutral, 0) }
+        assertTrue(profile.zipWithNext().all { (light, dark) -> light - dark in 2.0..12.0 })
+        val brushed = (160..200).map { channelAt(center + it, center, neutral, 0) }
+        assertTrue(brushed.max() - brushed.min() in 4.0..16.0)
+
+        for (swatch in listOf(0xFF5F0D, 0x729789, 0x8E5BFF)) {
+            fun luma(angle: Int) = 0.2126 * band(angle, swatch, 16) + 0.7152 * band(angle, swatch, 8) + 0.0722 * band(angle, swatch, 0)
+            assertTrue(luma(90) / luma(0) in 0.60..0.74, "Swatch ${swatch.toString(16)} should remain visible in shade")
+            val channelOrder = listOf(0, 8, 16).sortedBy { swatch shr it and 255 }
+            for (angle in listOf(0, 90)) assertEquals(channelOrder, listOf(0, 8, 16).sortedBy { band(angle, swatch, it) })
+        }
     }
 
     @Test fun curvedShortTextIconsLeadTheArcAndUseTheComplicationImage() {

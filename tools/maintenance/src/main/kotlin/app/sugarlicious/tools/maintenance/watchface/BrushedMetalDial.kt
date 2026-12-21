@@ -15,13 +15,11 @@ import kotlin.math.sin
 
 private const val DIAL_SIZE = 512
 private const val DIAL_RADIUS = DIAL_SIZE / 2.0
-private const val APEX_BRUSH_PITCH = 4.55
-private const val APEX_REFLECTION_ANGLE = -PI / 12
-private const val APEX_MAX_SHADE_ALPHA = 40.0
-private const val APEX_MAX_HIGHLIGHT_ALPHA = 88.0
-private const val APEX_BRUSH_STRENGTH = 0.66
+private const val APEX_BRUSH_PITCH = 3.35
+private const val APEX_REFLECTION_ANGLE = PI / 6
 private const val ORBIT_BRUSH_PITCH = 3.2
-private const val ORBIT_SHADOW_ALPHA = 157.0
+private const val ORBIT_SHADOW_ALPHA = 145.0
+private const val ORBIT_HIGHLIGHT_ALPHA = 6.0
 private const val METAL_TILT_PROJECTION = "([ACCELEROMETER_X] + 0.5 * [ACCELEROMETER_Y])"
 
 // Ease toward a 32-degree limit without an angular wrap or a jump near the flat position.
@@ -41,8 +39,7 @@ internal fun Element.addBrushedMetal(): Element {
     return texture
 }
 
-internal fun writeApexBrushedMetal(drawable: Path) =
-    writeBrushedMetal(drawable) { radius, angle -> apexBrushedMetalOpacity(radius, angle) * APEX_BRUSH_STRENGTH }
+internal fun writeApexBrushedMetal(drawable: Path) = writeBrushedMetal(drawable, ::apexBrushedMetalOpacity)
 
 internal fun writeOrbitBrushedMetal(drawable: Path) = writeBrushedMetal(drawable, ::orbitBrushedMetalOpacity)
 
@@ -69,27 +66,28 @@ private fun orbitBrushedMetalOpacity(radius: Double, angle: Double): Double {
     val relativeRadius = radius / DIAL_RADIUS
     val centerBlend = smoothFade(relativeRadius / 0.24)
     val edgeBlend = smoothFade((relativeRadius - 0.36) / 0.58)
-    // Broad opposing highlights show the base color. The darker sectors supply most of the contrast.
-    val highlight = smoothFade((abs(cos(angle)) - 0.43) / 0.48)
-    val shade = -ORBIT_SHADOW_ALPHA * (1.0 - highlight)
+    // The full cosine range keeps the opposed reflections continuous at the shoulders.
+    val light = smoothFade(0.5 + 0.5 * cos(2 * angle))
+    val shade = -ORBIT_SHADOW_ALPHA * (1.0 - light)
+    val glint = ORBIT_HIGHLIGHT_ALPHA * light.pow(4)
     val phase = radius * (2 * PI / ORBIT_BRUSH_PITCH)
-    val brushing = (sin(phase + 0.38 * sin(radius * 0.105)) + 0.23 * sin(phase * 1.61)) * (6 + 6 * edgeBlend)
-    return (shade + brushing) * centerBlend - ORBIT_SHADOW_ALPHA * 0.47 * (1.0 - centerBlend)
+    val brushing = (sin(phase + 0.38 * sin(radius * 0.105)) + 0.23 * sin(phase * 1.61)) * (3 + 5 * edgeBlend)
+    return (shade + glint + brushing) * centerBlend - ORBIT_SHADOW_ALPHA * 0.47 * (1.0 - centerBlend)
 }
 
 private fun apexBrushedMetalOpacity(radius: Double, angle: Double): Double {
     val relativeRadius = radius / DIAL_RADIUS
     val outerBand = smoothFade((relativeRadius - 0.39) / 0.56)
     val centerFade = smoothFade(relativeRadius / 0.29)
-    val direction = angle - APEX_REFLECTION_ANGLE
-    val broadReflection = cos(2 * direction)
-    // Both sides catch the light. The narrower reflection adds sheen without washing over the dial.
-    val shine = (35 * broadReflection.coerceAtLeast(0.0) + 22 * cos(direction).pow(8)) * (0.87 + 0.13 * outerBand)
-    val shade = 16 * broadReflection.coerceAtMost(0.0)
-    val phase = radius * (2 * PI / APEX_BRUSH_PITCH)
-    val groove = sin(phase + 0.66 * sin(radius * 0.105)) + 0.27 * sin(phase * 1.57)
-    val brushedSurface = groove * (11 + 15 * outerBand)
-    return (centerFade * (shine + shade + brushedSurface)).coerceIn(-APEX_MAX_SHADE_ALPHA, APEX_MAX_HIGHLIGHT_ALPHA)
+    // The source dial has three reflections, at 30, 150 and 270 degrees.
+    val direction = 3 * (angle - APEX_REFLECTION_ANGLE)
+    val reflectedLight = cos(direction)
+    val specularCrest = (0.5 + 0.5 * cos(direction - PI / 15)).pow(7)
+    val reflection = 12 * reflectedLight + 4 * specularCrest
+    val phase = radius * (2 * PI / APEX_BRUSH_PITCH) + 0.36 * sin(radius * 0.083) + 0.14 * sin(radius * 0.027)
+    val groove = sin(phase) + 0.21 * sin(phase * 1.67)
+    val brushStrength = (2.4 + 1.5 * outerBand) * (0.67 + 0.33 * reflectedLight)
+    return centerFade * (reflection + groove * brushStrength)
 }
 
 private fun smoothFade(value: Double): Double {
