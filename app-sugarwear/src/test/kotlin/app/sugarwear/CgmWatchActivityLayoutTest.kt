@@ -190,6 +190,9 @@ class CgmWatchActivityLayoutTest {
         val ok = alarmView.findViewWithTag<View>("alarm-acknowledge")
         val titleText = title.getChildAt(1) as android.widget.TextView
         assertEquals("Tiefer Glukosewert", titleText.text.toString())
+        assertEquals(Color.WHITE, titleText.currentTextColor)
+        assertEquals(Color.WHITE, (title.getChildAt(0) as ImageView).imageTintList?.defaultColor)
+        assertEquals(minOf(card.width, card.height), circle.height)
         assertTrue(circle.height > 0)
         assertTrue(title.bottom <= card.top)
         assertTrue(card.bottom <= ok.top)
@@ -341,8 +344,17 @@ class CgmWatchActivityLayoutTest {
             assertEquals(Color.BLACK, (panel.background as GradientDrawable).color?.defaultColor)
             assertNull(drawer.findViewWithTag<View>("glucose-alarm-circle"))
             assertEquals(description, card.text.toString())
-            assertEquals(banner.width, card.width)
-            assertEquals(banner.width, button.width)
+            assertTrue(banner.width < card.width)
+            assertTrue(button.width < card.width)
+            for ((view, outerEdge) in listOf(banner to 0, button to button.height)) {
+                val bounds = android.graphics.Rect(0, 0, view.width, view.height)
+                drawer.offsetDescendantRectToMyCoords(view, bounds)
+                val centerX = drawer.width / 2.0
+                val centerY = drawer.height / 2.0
+                val dy = bounds.top + outerEdge - centerY
+                assertTrue(kotlin.math.hypot(bounds.left - centerX, dy) <= centerX)
+                assertTrue(kotlin.math.hypot(bounds.right - centerX, dy) <= centerX)
+            }
             assertTrue(button.performClick())
             assertTrue(confirmed)
         }
@@ -1007,7 +1019,7 @@ class CgmWatchActivityLayoutTest {
             val host = wordmark.parent as ViewGroup
             val page = host.parent as ViewGroup
             val density = activity.resources.displayMetrics.density
-            assertEquals(0x66FFFFFF, wordmark.imageTintList?.defaultColor)
+            assertEquals(0xFF363636.toInt(), wordmark.imageTintList?.defaultColor)
             measureAndLayout(root)
             assertTrue(wordmark.width < host.width)
             assertTrue(wordmark.height <= (18 * density).roundToInt())

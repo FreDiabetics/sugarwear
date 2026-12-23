@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.edit
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.isEmpty
 import androidx.core.view.isNotEmpty
 import androidx.core.view.updatePadding
@@ -48,6 +49,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 private const val OVERVIEW_TOP_PADDING_DP = 16
+private const val OVERVIEW_WORDMARK_WHITE_MIX = 0.10f
 private const val OVERVIEW_BOTTOM_PADDING_DP = 30
 private const val GRAPH_HEADER_HEIGHT_DP = 40
 private const val GRAPH_HEADER_START_PADDING_DP = 12
@@ -574,7 +576,12 @@ class CgmWatchActivity : ComponentActivity() {
             ImageView(this).apply {
                 tag = "glucose-wordmark"
                 setImageResource(R.drawable.sugarwear_wordmark)
-                val ink = if (palette.mode == app.sugarlicious.model.AppearanceMode.LIGHT) palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY) else GLUCOSE_WORDMARK_TINT
+                val ink =
+                    if (palette.mode == app.sugarlicious.model.AppearanceMode.LIGHT) {
+                        palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY)
+                    } else {
+                        ColorUtils.blendARGB(palette.argb(CgmAppearanceRole.MENU_SURFACE), Color.WHITE, OVERVIEW_WORDMARK_WHITE_MIX)
+                    }
                 imageTintList = ColorStateList.valueOf(ink)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO

@@ -21,12 +21,14 @@ import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.uishared.WearSettingsUi
 import app.sugarlicious.uishared.graphTextContrast
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 private const val DRAWER_HEIGHT_FRACTION = 0.85f
 private const val DRAWER_OPEN_DURATION_MS = 240L
 private const val DRAWER_CONTENT_INSET_DP = 14
 private const val DRAWER_ITEM_GAP_DP = 4
 private const val DRAWER_CARD_CORNER_DP = 16f
+private const val DRAWER_SCREEN_EDGE_GAP_DP = 2
 private const val DRAWER_CARD_COLOR = 0xFF2C2C2C.toInt()
 
 /** Bottom overlay showing one alarm episode. */
@@ -41,6 +43,8 @@ internal class CgmAlarmDrawer(
     var isClosing = false
         private set
     private val bottomInset = WearSettingsUi.dp(context, 10)
+    private val banner = alarm.findViewWithTag<View>("glucose-alarm-title")
+    private val acknowledge = alarm.findViewWithTag<View>("alarm-acknowledge")
     private val panel =
         ScrollView(context).apply {
             tag = "overview-alarm-panel"
@@ -108,7 +112,27 @@ internal class CgmAlarmDrawer(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val height = (MeasureSpec.getSize(heightMeasureSpec) * DRAWER_HEIGHT_FRACTION).roundToInt()
+        val screenWidth = MeasureSpec.getSize(widthMeasureSpec)
+        val screenHeight = MeasureSpec.getSize(heightMeasureSpec)
+        val height = (screenHeight * DRAWER_HEIGHT_FRACTION).roundToInt()
+        if (resources.configuration.isScreenRound && screenWidth > 0 && screenHeight > 0) {
+            val radius = minOf(screenWidth, screenHeight) / 2.0
+            val centerY = screenHeight / 2.0
+            val edgeGap = WearSettingsUi.dp(context, DRAWER_SCREEN_EDGE_GAP_DP)
+
+            fun widthAt(y: Int): Int {
+                val dy = y - centerY
+                val chord = 2 * sqrt((radius * radius - dy * dy).coerceAtLeast(0.0))
+                return (chord.toInt() - 2 * edgeGap).coerceIn(0, (screenWidth - alarm.paddingLeft - alarm.paddingRight).coerceAtLeast(0))
+            }
+
+            // The first and last cards sit at the narrowest parts of the round viewport.
+            banner.layoutParams.width = widthAt(screenHeight - height + alarm.paddingTop)
+            acknowledge.layoutParams.width = widthAt(screenHeight - bottomInset)
+        } else {
+            banner.layoutParams.width = MATCH_PARENT
+            acknowledge.layoutParams.width = MATCH_PARENT
+        }
         panel.layoutParams.height = height
         val contentHeight = (height - bottomInset).coerceAtLeast(0)
         if (alarm.minimumHeight != contentHeight) alarm.minimumHeight = contentHeight
@@ -133,7 +157,7 @@ internal fun buildCgmAlarmDrawerContent(
 ): ViewGroup {
     val details = alarm.drawerDetails(context, palette)
     val title = if (alarm.state == SugarWearAlarmState.RESOLVED) context.getString(R.string.cgm_overview_alarm_resolved, details.title) else details.title
-    val bannerInk = graphTextContrast(details.bannerColor)
+    val bannerInk = if (alarm.type == SugarWearAlarmType.LOW) Color.WHITE else graphTextContrast(details.bannerColor)
     val card =
         if (alarm.type.usesGlucoseReading) {
             val valueInk = if (cgmAlarmColorRole(alarm.type, liveRange = null) == CgmAppearanceRole.GLUCOSE_HIGH) Color.BLACK else Color.WHITE
@@ -212,19 +236,17 @@ private fun glucoseAlarmCard(context: Context, data: OverviewGlucoseCircleData):
             tag = "glucose-alarm-circle"
             setContent { OverviewGlucoseCircle(data) }
         }
-    val initialSide = WearSettingsUi.dp(context, 66)
-    val gap = WearSettingsUi.dp(context, DRAWER_ITEM_GAP_DP)
     return object : FrameLayout(context) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-            val side = (minOf(measuredWidth, measuredHeight) - gap).coerceAtLeast(0)
+            val side = minOf(measuredWidth, measuredHeight)
             val sideSpec = View.MeasureSpec.makeMeasureSpec(side, View.MeasureSpec.EXACTLY)
             circle.measure(sideSpec, sideSpec)
         }
     }.apply {
         tag = "alarm-content-card"
         background = WearSettingsUi.background(context, DRAWER_CARD_COLOR, DRAWER_CARD_CORNER_DP)
-        addView(circle, FrameLayout.LayoutParams(initialSide, initialSide, Gravity.CENTER))
+        addView(circle, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
     }
 }
 
