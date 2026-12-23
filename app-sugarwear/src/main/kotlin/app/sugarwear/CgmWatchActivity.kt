@@ -932,7 +932,6 @@ class CgmWatchActivity : ComponentActivity() {
             pairingStep != null &&
                 renderedPairingStep == null &&
                 !(pairingStep == CgmPairingScreenStep.CONNECTING && snapshot.persisted.sensor?.state == CgmSensorState.WARMUP)
-        val tileAlarm = snapshot.pendingAlarms.firstOrNull { it.type.usesGlucoseReading }
         var revealOverviewStatus = false
         preserveScrollPosition(preserveScroll && !revealPairing) {
             val state = snapshot.persisted
@@ -997,7 +996,7 @@ class CgmWatchActivity : ComponentActivity() {
             val statusKey = replacement?.let { "${display.mode}:${display.phase}:$unlinkFailed:$stopRequested" }
             revealOverviewStatus = statusKey != null && statusKey != shownOverviewStatus && pairingStep == null
             shownOverviewStatus = statusKey
-            renderOverviewGlucose(snapshot, display, now, palette, tileAlarm, replacement)
+            renderOverviewGlucose(snapshot, display, now, palette, replacement)
 
             CgmBottomNavigation.appendAtEnd(this, scrollView, palette, detailOpen = pairingStep != null)
             screenHost.findViewWithTag<View>("glucose-quiet-mode")?.let(screenHost::removeView)
@@ -1094,7 +1093,6 @@ class CgmWatchActivity : ComponentActivity() {
         display: CgmOverviewPresentation,
         now: Long,
         palette: CgmAppearancePalette,
-        alarm: SugarWearAlarmInstance?,
         replacement: View?,
     ) {
         val step = pairingStep
@@ -1140,12 +1138,9 @@ class CgmWatchActivity : ComponentActivity() {
                 snapshot,
                 CgmGraphColorStore(this).readThresholds(),
                 now,
-                lowColor = palette.argb(CgmAppearanceRole.GLUCOSE_LOW),
-                highColor = palette.argb(CgmAppearanceRole.GLUCOSE_HIGH),
-                alarm = alarm,
+                palette,
                 displayUnit = directSettings.glucoseUnit(),
-                targetColor = palette.argb(CgmAppearanceRole.GRAPH_BACKGROUND),
-            )?.withAppChrome(palette)?.copy(valueScalePercent = appearanceStore.tileGlucoseScalePercent())
+            )?.copy(valueScalePercent = appearanceStore.tileGlucoseScalePercent())
         if (renderedPairingStep == null && renderedGlucoseData == data && (data != null || glucoseHost.childCount == 1)) return
         if (glucoseHost.childCount > 1) glucoseHost.removeViewAt(1)
         renderedPairingStep = null

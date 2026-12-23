@@ -29,6 +29,7 @@ private const val DRAWER_CONTENT_INSET_DP = 14
 private const val DRAWER_ITEM_GAP_DP = 4
 private const val DRAWER_CARD_CORNER_DP = 16f
 private const val DRAWER_SCREEN_EDGE_GAP_DP = 2
+private const val DRAWER_ACTION_MIN_HEIGHT_DP = 44
 private const val DRAWER_CARD_COLOR = 0xFF2C2C2C.toInt()
 
 /** Bottom overlay showing one alarm episode. */
@@ -44,6 +45,7 @@ internal class CgmAlarmDrawer(
         private set
     private val bottomInset = WearSettingsUi.dp(context, 10)
     private val banner = alarm.findViewWithTag<View>("glucose-alarm-title")
+    private val card = alarm.findViewWithTag<View>("alarm-content-card")
     private val acknowledge = alarm.findViewWithTag<View>("alarm-acknowledge")
     private val panel =
         ScrollView(context).apply {
@@ -115,24 +117,30 @@ internal class CgmAlarmDrawer(
         val screenWidth = MeasureSpec.getSize(widthMeasureSpec)
         val screenHeight = MeasureSpec.getSize(heightMeasureSpec)
         val height = (screenHeight * DRAWER_HEIGHT_FRACTION).roundToInt()
-        if (resources.configuration.isScreenRound && screenWidth > 0 && screenHeight > 0) {
-            val radius = minOf(screenWidth, screenHeight) / 2.0
-            val centerY = screenHeight / 2.0
-            val edgeGap = WearSettingsUi.dp(context, DRAWER_SCREEN_EDGE_GAP_DP)
+        val itemWidth =
+            if (resources.configuration.isScreenRound && screenWidth > 0 && screenHeight > 0) {
+                val radius = minOf(screenWidth, screenHeight) / 2.0
+                val centerY = screenHeight / 2.0
+                val edgeGap = WearSettingsUi.dp(context, DRAWER_SCREEN_EDGE_GAP_DP)
 
-            fun widthAt(y: Int): Int {
-                val dy = y - centerY
-                val chord = 2 * sqrt((radius * radius - dy * dy).coerceAtLeast(0.0))
-                return (chord.toInt() - 2 * edgeGap).coerceIn(0, (screenWidth - alarm.paddingLeft - alarm.paddingRight).coerceAtLeast(0))
+                fun halfWidthAt(y: Double, radius: Double): Double {
+                    val dy = y - centerY
+                    return sqrt((radius * radius - dy * dy).coerceAtLeast(0.0))
+                }
+
+                val bannerHalfWidth = halfWidthAt((screenHeight - height + alarm.paddingTop).toDouble(), radius)
+                // The button is a pill. Fit the centers of its caps inside the display radius minus the cap radius.
+                val capRadius = WearSettingsUi.dp(context, DRAWER_ACTION_MIN_HEIGHT_DP) / 2.0
+                val capCenterY = screenHeight - bottomInset - capRadius
+                val buttonHalfWidth = capRadius + halfWidthAt(capCenterY, (radius - capRadius).coerceAtLeast(0.0))
+                val contentWidth = (screenWidth - alarm.paddingLeft - alarm.paddingRight).coerceAtLeast(0)
+                ((minOf(bannerHalfWidth, buttonHalfWidth) * 2).toInt() - 2 * edgeGap).coerceIn(0, contentWidth)
+            } else {
+                MATCH_PARENT
             }
-
-            // The first and last cards sit at the narrowest parts of the round viewport.
-            banner.layoutParams.width = widthAt(screenHeight - height + alarm.paddingTop)
-            acknowledge.layoutParams.width = widthAt(screenHeight - bottomInset)
-        } else {
-            banner.layoutParams.width = MATCH_PARENT
-            acknowledge.layoutParams.width = MATCH_PARENT
-        }
+        banner.layoutParams.width = itemWidth
+        card.layoutParams.width = itemWidth
+        acknowledge.layoutParams.width = itemWidth
         panel.layoutParams.height = height
         val contentHeight = (height - bottomInset).coerceAtLeast(0)
         if (alarm.minimumHeight != contentHeight) alarm.minimumHeight = contentHeight
@@ -188,7 +196,7 @@ internal fun buildCgmAlarmDrawerContent(
                 applyCgmTileActionStyle()
                 setText(android.R.string.ok)
                 textSize = 16f
-                minimumHeight = WearSettingsUi.dp(context, 44)
+                minimumHeight = WearSettingsUi.dp(context, DRAWER_ACTION_MIN_HEIGHT_DP)
                 setPadding(gap, gap, gap, gap)
                 tag = "alarm-acknowledge"
                 setOnClickListener { onAcknowledge() }

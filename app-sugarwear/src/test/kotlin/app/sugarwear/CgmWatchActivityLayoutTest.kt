@@ -150,7 +150,7 @@ class CgmWatchActivityLayoutTest {
     }
 
     @Test
-    @Config(shadows = [PausedOverviewCredentialShadow::class])
+    @Config(qualifiers = "w192dp-h192dp-round-night-xhdpi", shadows = [PausedOverviewCredentialShadow::class])
     fun `Now Bar opens the alarm in a black bottom drawer with aligned controls`() {
         val context =
             androidx.test.core.app.ApplicationProvider
@@ -344,17 +344,22 @@ class CgmWatchActivityLayoutTest {
             assertEquals(Color.BLACK, (panel.background as GradientDrawable).color?.defaultColor)
             assertNull(drawer.findViewWithTag<View>("glucose-alarm-circle"))
             assertEquals(description, card.text.toString())
-            assertTrue(banner.width < card.width)
-            assertTrue(button.width < card.width)
-            for ((view, outerEdge) in listOf(banner to 0, button to button.height)) {
-                val bounds = android.graphics.Rect(0, 0, view.width, view.height)
-                drawer.offsetDescendantRectToMyCoords(view, bounds)
-                val centerX = drawer.width / 2.0
-                val centerY = drawer.height / 2.0
-                val dy = bounds.top + outerEdge - centerY
-                assertTrue(kotlin.math.hypot(bounds.left - centerX, dy) <= centerX)
-                assertTrue(kotlin.math.hypot(bounds.right - centerX, dy) <= centerX)
-            }
+            assertEquals(banner.width, card.width)
+            assertEquals(banner.width, button.width)
+            assertEquals(banner.left, card.left)
+            assertEquals(banner.left, button.left)
+            val bannerBounds = android.graphics.Rect(0, 0, banner.width, banner.height)
+            val buttonBounds = android.graphics.Rect(0, 0, button.width, button.height)
+            drawer.offsetDescendantRectToMyCoords(banner, bannerBounds)
+            drawer.offsetDescendantRectToMyCoords(button, buttonBounds)
+            val centerX = drawer.width / 2.0
+            val centerY = drawer.height / 2.0
+            val radius = minOf(centerX, centerY)
+            assertTrue(kotlin.math.hypot(bannerBounds.right - centerX, bannerBounds.top - centerY) <= radius)
+            val capRadius = minOf(button.width, button.height) / 2.0
+            val capX = buttonBounds.right - capRadius - centerX
+            val capY = buttonBounds.bottom - capRadius - centerY
+            assertTrue(kotlin.math.hypot(capX, capY) + capRadius <= radius)
             assertTrue(button.performClick())
             assertTrue(confirmed)
         }

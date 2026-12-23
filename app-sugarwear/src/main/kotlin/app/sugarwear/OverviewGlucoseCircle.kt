@@ -220,11 +220,8 @@ internal fun overviewGlucoseForStatus(
     snapshot: CgmOverviewSnapshot,
     thresholds: CgmThresholds,
     now: Long,
-    lowColor: Int = CgmAppearanceRole.GLUCOSE_LOW.defaultArgb,
-    highColor: Int = CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb,
-    alarm: SugarWearAlarmInstance? = null,
+    palette: CgmAppearancePalette,
     displayUnit: GlucoseUnit = GlucoseUnit.MG_DL,
-    targetColor: Int = CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb,
 ): OverviewGlucoseCircleData? {
     val placeholder =
         when (display.mode) {
@@ -240,23 +237,24 @@ internal fun overviewGlucoseForStatus(
             trend = null,
             isOutdated = false,
             showRing = true,
-        )
+        ).withAppChrome(palette)
     }
 
-    return latestOverviewGlucoseReading(snapshot, now)?.let {
-        val settings = snapshot.alarmSettings
-        overviewGlucoseCircleData(
-            it,
-            thresholds,
-            now,
-            lowColor,
-            highColor,
-            alarm,
-            displayUnit,
-            targetColor,
-            settings?.forProfile(settings.activeProfile(now).profile),
-        )
-    }
+    val reading = latestOverviewGlucoseReading(snapshot, now) ?: return null
+    val settings = snapshot.alarmSettings?.let { it.forProfile(it.activeProfile(now).profile) }
+    val lowLimit = settings?.ruleFor(SugarWearAlarmType.LOW)?.thresholdMgDl ?: thresholds.lowMgDl
+    val highLimit = settings?.ruleFor(SugarWearAlarmType.HIGH)?.thresholdMgDl ?: thresholds.highMgDl
+    val tileColor = CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb
+    val displayData =
+        overviewGlucoseCircleData(reading, thresholds, now, displayUnit = displayUnit, targetColor = tileColor)
+            .withAppChrome(palette)
+    val ringColor =
+        when {
+            reading.glucoseMgDl <= lowLimit -> palette.argb(CgmAppearanceRole.GLUCOSE_LOW)
+            reading.glucoseMgDl >= highLimit -> palette.argb(CgmAppearanceRole.GLUCOSE_HIGH)
+            else -> displayData.ringColor
+        }
+    return displayData.copy(ringColor = ringColor)
 }
 
 internal fun latestOverviewGlucoseReading(snapshot: CgmOverviewSnapshot, now: Long): CgmReading? =

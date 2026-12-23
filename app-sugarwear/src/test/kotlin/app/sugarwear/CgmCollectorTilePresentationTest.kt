@@ -235,6 +235,33 @@ class CgmCollectorTilePresentationTest {
     }
 
     @Test
+    fun `app overview keeps a dark tile and only colors the ring at the glucose limits`() {
+        val low = SugarWearAlarmDefaults.defaultRule(SugarWearAlarmType.LOW).copy(enabled = false, thresholdMgDl = 72.0)
+        val high = SugarWearAlarmDefaults.defaultRule(SugarWearAlarmType.HIGH).copy(enabled = false, thresholdMgDl = 175.0)
+        val settings = SugarWearAlarmSettings(rules = mapOf(low.type to low, high.type to high))
+        for (mode in AppearanceMode.entries) {
+            val palette = CgmAppearancePalette(emptyMap(), mode)
+            for ((value, role) in listOf(67.0 to CgmAppearanceRole.GLUCOSE_LOW, 125.0 to null, 175.0 to CgmAppearanceRole.GLUCOSE_HIGH)) {
+                val latest = reading(value)
+                val snapshot =
+                    CgmOverviewSnapshot(
+                        persisted = CgmPersistedState(sensor = CgmSensor(latest.sensorId, latest.sessionId)),
+                        credentialsPresent = true,
+                        graphReadings = emptyList(),
+                        transition = null,
+                        lastValidReading = latest,
+                        alarmSettings = settings,
+                    )
+                val data = checkNotNull(overviewGlucoseForStatus(CgmOverviewPresentation(CgmOverviewMode.LIVE), snapshot, CgmThresholds.DEFAULT, now, palette))
+                val ring = role?.let(palette::argb) ?: data.withAppChrome(palette).ringColor
+                assertEquals(CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb, data.fillColor)
+                assertEquals(Color.WHITE, data.valueColor)
+                assertEquals(ring, data.ringColor)
+            }
+        }
+    }
+
+    @Test
     fun `app status replaces the reading only for signal loss or sensor error`() {
         val latest = reading(123.0, delta = 5.0)
         val snapshot =
@@ -247,7 +274,7 @@ class CgmCollectorTilePresentationTest {
             )
 
         fun shownFor(mode: CgmOverviewMode, data: CgmOverviewSnapshot = snapshot) =
-            overviewGlucoseForStatus(CgmOverviewPresentation(mode), data, CgmThresholds.DEFAULT, now)
+            overviewGlucoseForStatus(CgmOverviewPresentation(mode), data, CgmThresholds.DEFAULT, now, CgmAppearancePalette(emptyMap()))
 
         assertEquals("--", shownFor(CgmOverviewMode.SIGNAL_LOSS)?.value)
         assertEquals("?", shownFor(CgmOverviewMode.SENSOR_ERROR)?.value)
