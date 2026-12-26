@@ -117,7 +117,7 @@
     <string name="slot_3">Wetter</string>
     <string name="slot_4">Mitte · Glukoseverlauf oder Komplikation</string>
     <string name="slot_5">Regenwahrscheinlichkeit</string>
-    <string name="slot_6">Sonnenaufgang und Sonnenuntergang</string>
+    <string name="slot_6">Unterer Bogen</string>
     <string name="slot_7">UV-Index</string>
     <string name="graph_style_bars">Balken</string>
     <string name="graph_style_line">Linie</string>
