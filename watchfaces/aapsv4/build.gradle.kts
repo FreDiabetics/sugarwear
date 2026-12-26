@@ -8,7 +8,7 @@ android {
         applicationId = "app.aapswear.watchface.aapsv4"
         minSdk = 36
         targetSdk = 36
-        versionCode = 4
+        versionCode = 7
         versionName = "0.4.0"
     }
     buildTypes {

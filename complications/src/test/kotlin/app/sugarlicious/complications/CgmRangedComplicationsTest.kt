@@ -19,6 +19,23 @@ import org.robolectric.RuntimeEnvironment
 class CgmRangedComplicationsTest {
     private val context = RuntimeEnvironment.getApplication()
 
+    @Test fun `Pulse shows signed delta and a running age from the same reading`() {
+        val measuredAt = 900_000L
+        val reading = GlucoseState(120.0, GlucoseUnit.MG_DL, measuredAtEpochMs = measuredAt, deltaMgDl = -1.0)
+        val state = TherapyDisplayState(receivedAtEpochMs = measuredAt, glucose = reading)
+        val (delta, age) = pulseDeltaAge(context, state, measuredAt)
+        val at = java.time.Instant.ofEpochMilli(measuredAt)
+        assertEquals("-1", delta.getTextAt(context.resources, at).toString())
+        assertTrue(age.getTextAt(context.resources, at.plusSeconds(120)).toString().contains("2"))
+        assertTrue(age.getTextAt(context.resources, at.plusSeconds(180)).toString().contains("3"))
+        val loss = pulseDeltaAge(context, state, measuredAt + 960_000L).first
+        assertEquals("Signalv", loss.getTextAt(context.resources, at.plusSeconds(960)).toString())
+        val missing = pulseDeltaAge(context, null, measuredAt).second
+        assertEquals("–", missing.getTextAt(context.resources, at).toString())
+        val preview = pulseDeltaAge(context, state, measuredAt, preview = true).second
+        assertEquals("2 Min.", preview.getTextAt(context.resources, at.plusSeconds(86_400)).toString())
+    }
+
     @Test fun `delta and age retain the collector tap across live timeline changes`() {
         val measuredAt = 900_000L
         val reading = GlucoseState(120.0, GlucoseUnit.MG_DL, measuredAtEpochMs = measuredAt, deltaMgDl = -1.0)

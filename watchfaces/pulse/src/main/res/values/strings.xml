@@ -28,14 +28,13 @@
     <string name="clocktype_clock_digital">Digital</string>
     <string name="clocktype_clock_analog">Analog</string>
     <string name="slot_1">Kompass</string>
-    <string name="slot_2">Glukose und Trend</string>
-    <string name="slot_3">Wetter</string>
+    <string name="slot_activity">Aktivität · Schrittziel</string>
     <string name="slot_4">Laufen</string>
     <string name="slot_5">Puls</string>
-    <string name="slot_6">Akku</string>
+    <string name="slot_6">Außen links · Akku</string>
     <string name="slot_7">UV-Index</string>
     <string name="edge_text">Außenring rechts</string>
-    <string name="slot_9">Glukose-Delta</string>
+    <string name="slot_9">Innen links · Regenwahrscheinlichkeit</string>
     <string name="lower_panel">Anzeige unten</string>
     <string name="lower_panel_graph">Glukoseverlauf</string>
     <string name="lower_panel_pulse">Puls</string>

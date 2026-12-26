@@ -126,11 +126,23 @@ class GraphImageDensityTest {
         for ((provider, profile) in profiles) {
             val service = Robolectric.buildService(provider).create().get()
             val data = service.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData
-            val bitmap = (requireNotNull(data.smallImage).image.loadDrawable(service) as BitmapDrawable).bitmap
-            assertEquals(profile.width, bitmap.width)
-            assertEquals(if (profile == WatchfaceGraphProfile.AXIS) 2 * profile.height else profile.height, bitmap.height)
-            assertTrue(bitmap.sameAs((requireNotNull(data.monochromaticImage).image.loadDrawable(service) as BitmapDrawable).bitmap))
-            assertTrue(whitePixels(bitmap) > 0)
+            val mask = (requireNotNull(data.monochromaticImage).image.loadDrawable(service) as BitmapDrawable).bitmap
+            if (profile == WatchfaceGraphProfile.PULSE) {
+                assertNull(data.smallImage)
+                assertEquals(175, mask.width)
+                assertEquals(72 + profile.height, mask.height)
+                assertTrue(whitePixels(Bitmap.createBitmap(mask, 0, 36, 81, 36)) > 0)
+                assertTrue(whitePixels(Bitmap.createBitmap(mask, 94, 0, 81, 36)) > 0)
+                assertTrue(whitePixels(Bitmap.createBitmap(mask, 0, 72, profile.width, profile.height)) > 0)
+                val ambient = requireNotNull(data.monochromaticImage?.ambientImage).loadDrawable(service) as BitmapDrawable
+                assertTrue(mask.sameAs(ambient.bitmap))
+            } else {
+                val bitmap = (requireNotNull(data.smallImage).image.loadDrawable(service) as BitmapDrawable).bitmap
+                assertEquals(profile.width, bitmap.width)
+                assertEquals(2 * profile.height, bitmap.height)
+                assertTrue(bitmap.sameAs(mask))
+                assertTrue(whitePixels(bitmap) > 0)
+            }
         }
     }
 

@@ -5,10 +5,14 @@ import android.content.Context
 import android.graphics.drawable.Icon
 import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.ComplicationType
+import androidx.wear.watchface.complications.data.CountUpTimeReference
 import androidx.wear.watchface.complications.data.MonochromaticImage
 import androidx.wear.watchface.complications.data.NoDataComplicationData
 import androidx.wear.watchface.complications.data.PlainComplicationText
 import androidx.wear.watchface.complications.data.RangedValueComplicationData
+import androidx.wear.watchface.complications.data.ComplicationText
+import androidx.wear.watchface.complications.data.TimeDifferenceComplicationText
+import androidx.wear.watchface.complications.data.TimeDifferenceStyle
 import androidx.wear.watchface.complications.datasource.ComplicationDataTimeline
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingTimelineComplicationDataSourceService
@@ -24,6 +28,7 @@ import app.sugarlicious.model.TherapyDisplayFormatter
 import app.sugarlicious.model.TherapyDisplayState
 import app.sugarlicious.sensor.protocol.CgmReconnectScheduler
 import java.time.Instant
+import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 private const val DELTA_LIMIT = 10f
@@ -44,6 +49,28 @@ class CgmDeltaRangedComplication : TrackedTimelineComplicationService() {
         val state = DirectSensorReadingResolver.resolveWatchDirect(this, now)
         return cgmDeltaTimeline(this, state, now, DirectToWatchActions.collector(this))
     }
+}
+
+internal fun pulseDeltaAge(
+    context: Context,
+    state: TherapyDisplayState?,
+    nowMs: Long,
+    preview: Boolean = false,
+): Pair<ComplicationText, ComplicationText> {
+    val value = cgmDeltaForState(context, state, nowMs)
+    val measuredAt = state?.glucose?.takeIf { it.quality == CgmQuality.VALID }?.measuredAtEpochMs
+        ?.takeIf { it in 1..nowMs }
+    val age = if (preview) {
+        PlainComplicationText.Builder("2 Min.").build()
+    } else {
+        measuredAt?.let {
+            TimeDifferenceComplicationText.Builder(
+                TimeDifferenceStyle.SHORT_SINGLE_UNIT,
+                CountUpTimeReference(Instant.ofEpochMilli(it)),
+            ).setMinimumTimeUnit(TimeUnit.MINUTES).setDisplayAsNow(false).build()
+        } ?: PlainComplicationText.Builder("–").build()
+    }
+    return requireNotNull(value.text) to age
 }
 
 abstract class TrackedTimelineComplicationService : SuspendingTimelineComplicationDataSourceService() {
@@ -119,7 +146,7 @@ internal fun cgmAgeTimeline(context: Context, measuredAtMs: Long?, nowMs: Long, 
     return ComplicationDataTimeline(current, entries + completed)
 }
 
-internal fun cgmDeltaForState(context: Context, state: TherapyDisplayState?, nowMs: Long, tap: PendingIntent? = null): ComplicationData {
+internal fun cgmDeltaForState(context: Context, state: TherapyDisplayState?, nowMs: Long, tap: PendingIntent? = null): RangedValueComplicationData {
     val reading = state?.glucose
     if (reading == null || reading.measuredAtEpochMs !in 1..nowMs || !TherapyDisplayFormatter.isGlucoseDisplayable(state, nowMs)) {
         return cgmDeltaProgress(context, null, tap = tap)
@@ -133,7 +160,7 @@ internal fun cgmDeltaProgress(
     freshness: Freshness = Freshness.CURRENT,
     unit: GlucoseUnit = GlucoseUnit.MG_DL,
     tap: PendingIntent? = null,
-): ComplicationData {
+): RangedValueComplicationData {
     val delta = deltaMgDl?.takeIf { it.isFinite() && freshness != Freshness.SIGNAL_LOSS }
     val rounded = delta?.roundToInt()
     val signed =

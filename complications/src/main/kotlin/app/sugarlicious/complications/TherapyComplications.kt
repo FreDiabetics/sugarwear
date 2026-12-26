@@ -470,21 +470,33 @@ abstract class TherapyComplicationService(
             // render initially but cannot be serialized by the watchface image cache.
             val icon = Icon.createWithBitmap(bitmap)
             return when {
-                dialGraph ->
+                dialGraph -> {
+                    val pulse = graphProfile == WatchfaceGraphProfile.PULSE
+                    val (text, title) =
+                        if (pulse) {
+                            pulseDeltaAge(this, therapyState, now, previewMode)
+                        } else {
+                            PlainComplicationText.Builder(glucoseText).build() to PlainComplicationText.Builder("Glukose").build()
+                        }
+                    val monochrome = if (pulse) {
+                        val trend = glucose?.trend?.takeIf { fresh && boundary == null && displayable }
+                        val delta = text.getTextAt(resources, java.time.Instant.ofEpochMilli(now)).toString()
+                        Icon.createWithBitmap(renderPulsePanel(trend, delta, bitmap))
+                    } else {
+                        icon
+                    }
                     LongTextComplicationData
-                        .Builder(
-                            PlainComplicationText.Builder(glucoseText).build(),
-                            description,
-                        )
-                        .setTitle(PlainComplicationText.Builder("Glukose").build())
-                        .setMonochromaticImage(MonochromaticImage.Builder(icon).setAmbientImage(icon).build())
+                        .Builder(PlainComplicationText.Builder(glucoseText).build(), description)
+                        .setTitle(title)
+                        .setMonochromaticImage(MonochromaticImage.Builder(monochrome).setAmbientImage(monochrome).build())
                         .apply {
-                            if (graphProfile.isCompactGraph) {
+                            if (graphProfile == WatchfaceGraphProfile.AXIS) {
                                 setSmallImage(SmallImage.Builder(icon, SmallImageType.PHOTO).setAmbientImage(icon).build())
                             }
                         }
                         .setTapAction(tap)
                         .build()
+                }
                 apexBands ->
                     LongTextComplicationData
                         .Builder(PlainComplicationText.Builder(if (previewMode) "full" else WatchfaceHandsOpacity.text(this, graphProfile)).build(), description)
@@ -775,6 +787,28 @@ abstract class TherapyComplicationService(
         complicationIcon(kind, therapyState)?.let(shortBuilder::setMonochromaticImage)
         boundaryTrendIcon?.let(shortBuilder::setMonochromaticImage)
         return shortBuilder.build()
+    }
+
+    // Wear OS can lose SMALL_IMAGE when the face resumes. Keep the plot in the cached primary image.
+    private fun renderPulsePanel(trend: Trend?, delta: String, graph: Bitmap): Bitmap {
+        val bitmap = createGraphBitmap(175, 72 + graph.height)
+        val canvas = Canvas(bitmap)
+        canvas.drawBitmap(graph, 0f, 72f, null)
+        val glyph = trend?.let { TrendComplicationIcon.render(this, it, 19) }
+        if (glyph != null) {
+            canvas.drawBitmap(glyph, 40f - glyph.width / 2f, 56f - glyph.height / 2f, null)
+        }
+        val text = if (delta == "Signalv") "–" else delta
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            typeface = Typeface.DEFAULT_BOLD
+            textSize = 23f
+            textAlign = Paint.Align.CENTER
+        }
+        val width = paint.measureText(text)
+        if (width > 70f) paint.textSize *= 70f / width
+        canvas.drawText(text, 135f, 24f - (paint.ascent() + paint.descent()) / 2f, paint)
+        return bitmap
     }
 
     @SuppressLint("UseKtx")
