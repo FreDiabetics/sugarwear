@@ -115,7 +115,7 @@
     <string name="slot_1">Puls</string>
     <string name="slot_2">Kompass</string>
     <string name="slot_3">Wetter</string>
-    <string name="slot_4">Glukoseverlauf</string>
+    <string name="slot_4">Mitte · Glukoseverlauf oder Komplikation</string>
     <string name="slot_5">Regenwahrscheinlichkeit</string>
     <string name="slot_6">Sonnenaufgang und Sonnenuntergang</string>
     <string name="slot_7">UV-Index</string>
@@ -123,4 +123,8 @@
     <string name="graph_style_line">Linie</string>
     <string name="graph_style_dots">Punkte</string>
     <string name="graph_style">Glukoseverlauf</string>
+    <string name="seconds">Sekunden</string>
+    <string name="seconds_on">Ein</string>
+    <string name="seconds_off">Aus</string>
+    <string name="graph_title">Glukoseverlauf</string>
 </resources>

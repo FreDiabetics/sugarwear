@@ -13,9 +13,11 @@ import android.view.View
 import androidx.compose.ui.geometry.Rect
 import androidx.core.content.ContextCompat
 import app.sugarlicious.complications.COMPLICATION_CGM_THRESHOLD_PREFERENCES
+import app.sugarlicious.complications.AtlasGraphStyle
 import app.sugarlicious.complications.DirectToWatchPreferences
 import app.sugarlicious.complications.WatchfaceGraphProfile
 import app.sugarlicious.complications.complicationCgmThresholds
+import app.sugarlicious.complications.drawAtlasGraph
 import app.sugarlicious.model.CgmGraphSensorIdentity
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.DataSourceId
@@ -36,13 +38,23 @@ internal data class GraphPopupTarget(
     val backgroundArgb: Int = Color.BLACK,
     val texture: String? = null,
     val dialName: String? = null,
+    val atlasStyle: AtlasGraphStyle = AtlasGraphStyle.BARS,
 ) {
     companion object {
         private val legacyApexRangeInk = WatchfaceGraphRangeInk(Color.WHITE, Color.WHITE, Color.WHITE)
         private val opaqueArgb = Regex("FF[0-9A-Fa-f]{6}")
 
         private fun parseDial(uri: Uri): GraphPopupTarget? {
-            if (uri.queryParameterNames != setOf("color", "background")) return null
+            val parameters = setOf("color", "background")
+            val hasStyle = uri.path == "/atlas" && "style" in uri.queryParameterNames
+            if (uri.queryParameterNames != (if (hasStyle) parameters + "style" else parameters)) return null
+            val style =
+                if (hasStyle) {
+                    val name = uri.getQueryParameters("style").singleOrNull() ?: return null
+                    AtlasGraphStyle.entries.firstOrNull { it.name.lowercase() == name } ?: return null
+                } else {
+                    AtlasGraphStyle.BARS
+                }
             val color =
                 uri
                     .getQueryParameters("color")
@@ -57,25 +69,32 @@ internal data class GraphPopupTarget(
                     ?.takeIf(opaqueArgb::matches)
                     ?.toLong(16)
                     ?.toInt() ?: return null
-            val board = uri.path == "/atlas"
+            val profile =
+                when (uri.path) {
+                    "/axis" -> WatchfaceGraphProfile.AXIS
+                    "/pulse" -> WatchfaceGraphProfile.PULSE
+                    "/atlas" -> WatchfaceGraphProfile.ATLAS
+                    else -> return null
+                }
             return GraphPopupTarget(
-                profile = if (board) WatchfaceGraphProfile.ATLAS else WatchfaceGraphProfile.ORBIT,
+                profile = profile,
                 argb = color,
                 outlineArgb = color,
                 rangeInk =
-                    if (board) {
+                    if (profile == WatchfaceGraphProfile.ATLAS) {
                         WatchfaceGraphRangeInk(color, color, color, color)
                     } else {
-                        WatchfaceGraphRangeInk(0xFFFF4137.toInt(), color, 0xFFFEBA18.toInt())
+                        WatchfaceGraphRangeInk.compact(0xFFFF5C69.toInt(), 0xFFFFD040.toInt())
                     },
+                atlasStyle = style,
                 backgroundArgb = background,
-                dialName = if (board) "Atlas" else "Pulse",
+                dialName = profile.name.lowercase().replaceFirstChar { it.uppercase() },
             )
         }
 
         fun parse(uri: Uri?): GraphPopupTarget? {
             if (uri == null || !uri.isHierarchical || uri.scheme != "app" || uri.host != "sugarwear.watchface-graph" || uri.port != -1 || uri.userInfo != null || uri.fragment != null) return null
-            if (uri.path == "/atlas" || uri.path == "/pulse") return parseDial(uri)
+            if (uri.path == "/atlas" || uri.path == "/pulse" || uri.path == "/axis") return parseDial(uri)
             val profile =
                 when (uri.path) {
                     "/orbit" -> WatchfaceGraphProfile.ORBIT
@@ -162,7 +181,8 @@ internal fun graphPopupComplicationBounds(target: GraphPopupTarget, width: Float
     val dialBounds =
         when (target.dialName) {
             "Atlas" -> Rect(65.25f, 132f, 294.75f, 216f)
-            "Pulse" -> Rect(57f, 133.5f, 303f, 256.5f)
+            "Pulse" -> Rect(115.5f, 210f, 244.5f, 252f)
+            "Axis" -> Rect(100.5f, 87.75f, 259.5f, 143.25f)
             else -> null
         }
     if (dialBounds != null) {
@@ -200,19 +220,21 @@ internal class WatchfaceGraphPopupView(
         val settings: GraphSettings,
         val activeIdentity: CgmGraphSensorIdentity?,
         val message: String?,
+        val glucoseMgDl: Double?,
     )
 
     private data class GraphSettings(
-        val thresholds: CgmThresholds,
+        val guideThresholds: CgmThresholds,
         val pointColorThresholds: CgmThresholds,
         val maximumMgDl: Int,
         val displayUnit: GlucoseUnit,
+        val rangeInk: WatchfaceGraphRangeInk?,
     )
 
     private val pointColorStore = CgmGraphColorStore(context)
     private val graphPreferences by lazy {
         val thresholds = if (target.profile == WatchfaceGraphProfile.APEX) COMPLICATION_CGM_THRESHOLD_PREFERENCES else CgmGraphColorStore.PREFERENCES
-        listOf(DirectToWatchPreferences.NAME, thresholds)
+        listOf(DirectToWatchPreferences.NAME, thresholds, SugarWearAlarmMigration.NEW_PREFERENCES, CgmAppearanceStore.PREFERENCES)
             .map { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
     }
     private val graphPreferencesListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshGraphSettings() }
@@ -250,24 +272,40 @@ internal class WatchfaceGraphPopupView(
         display(
             current.copy(
                 timeWindow = GraphTimeWindow.live(current.timeWindow.liveEdgeEpochMs, historyDuration()),
-                settings = readGraphSettings(),
+                settings = readGraphSettings(System.currentTimeMillis()),
             ),
         )
     }
 
-    private fun readGraphSettings(): GraphSettings {
+    private fun readGraphSettings(now: Long): GraphSettings {
         val apex = target.profile == WatchfaceGraphProfile.APEX
-        val thresholds = if (apex) context.complicationCgmThresholds() else pointColorStore.readThresholds()
+        val guides = cgmGraphAlarmGuides(CgmAlarmSettingsStore.readActive(context, now))
+        val thresholds =
+            when {
+                target.profile.isDialGraph -> guides
+                apex -> context.complicationCgmThresholds()
+                else -> pointColorStore.readThresholds()
+            }
         return GraphSettings(
-            thresholds = if (apex) thresholds else DirectToWatchPreferences.thresholds(context),
+            guideThresholds = guides,
             pointColorThresholds = thresholds,
             maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(context),
             displayUnit = DirectToWatchPreferences.glucoseUnit(context),
+            rangeInk =
+                if (target.profile.isCompactGraph) {
+                    (context.applicationContext as? SugarWearApplication)?.compactGraphInk() ?: target.rangeInk
+                } else {
+                    target.rangeInk
+                },
         )
     }
 
     private fun historyDuration(): Long =
-        if (target.profile == WatchfaceGraphProfile.ATLAS) DirectToWatchPreferences.graphHours(context) * 3_600_000L else HISTORY_MS
+        if (target.profile == WatchfaceGraphProfile.ATLAS) {
+            DirectToWatchPreferences.graphHours(context) * 3_600_000L
+        } else {
+            WatchfaceCgmGraphRenderer.HISTORY_MS
+        }
 
     fun update(value: CgmOverviewState) {
         val samples = normalizeCgmGraphHistory(value.snapshot?.graphReadings.orEmpty()).map { it.toCgmGraphSample() }
@@ -275,16 +313,16 @@ internal class WatchfaceGraphPopupView(
             when {
                 value.failed -> "Graph konnte nicht geladen werden"
                 value.now <= 0 -> "Graph wird geladen"
-                samples.none { it.measuredAtEpochMs in (value.now - HISTORY_MS)..value.now } -> "Keine Messwerte"
                 else -> null
             }
         val next =
             Presentation(
-                samples = if (message == null) samples else emptyList(),
+                samples = samples,
                 timeWindow = GraphTimeWindow.live(value.now, historyDuration()),
-                settings = readGraphSettings(),
+                settings = readGraphSettings(value.now),
                 activeIdentity = value.snapshot?.activeHistoryIdentity?.let { (sensor, session) -> CgmGraphSensorIdentity(DataSourceId.DEXCOM_G7_WATCH, sensor, session) },
                 message = message,
+                glucoseMgDl = value.snapshot?.lastValidReading?.takeIf { value.now - it.timestampEpochMs in 0 until 15 * 60_000L }?.glucoseMgDl,
             )
         display(next)
     }
@@ -324,35 +362,79 @@ internal class WatchfaceGraphPopupView(
         super.onDraw(canvas)
         canvas.drawColor(if (target.texture != null) Color.DKGRAY else target.backgroundArgb)
         val graph = presentation ?: return
-        WatchfaceCgmGraphRenderer.render(
-            canvas,
-            width,
-            height,
-            graph.samples,
-            graph.timeWindow,
-            graph.settings.thresholds,
-            color = target.argb,
-            inRangeColor = target.inRangeArgb,
-            semicircle = false,
-            showThresholdLabels = true,
-            maximumMgDl = graph.settings.maximumMgDl,
-            displayUnit = graph.settings.displayUnit,
-            showMaximum = true,
-            compactLowRange = true,
-            showTimeAxis = true,
-            pointColorThresholds = graph.settings.pointColorThresholds,
-            activeIdentity = graph.activeIdentity,
-            rangeInk = target.rangeInk,
-            targetBandColor = if (target.dialName == "Atlas") (target.argb and 0xffffff) or 0x30000000 else null,
-        )
+        if (target.profile == WatchfaceGraphProfile.ATLAS) {
+            drawAtlasPopup(canvas, graph)
+        } else {
+            drawDotGraph(canvas, graph)
+        }
         graph.message?.let { message ->
             messagePaint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12f, resources.displayMetrics)
             canvas.drawText(message, width / 2f, height / 2f - (messagePaint.ascent() + messagePaint.descent()) / 2f, messagePaint)
         }
     }
 
+    private fun drawAtlasPopup(canvas: Canvas, graph: Presentation) {
+        val margin = width * .06f
+        val plotWidth = width - 2f * margin
+        val scale = plotWidth / WatchfaceGraphProfile.ATLAS.width
+        val header = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            SystemTypography.apply(this, emphasized = true)
+            textSize = 23f * scale
+            color = target.argb
+        }
+        val saved = canvas.save()
+        canvas.translate(margin, height * .21f)
+        canvas.drawText("Glukose", 0f, 0f, header)
+        header.textAlign = Paint.Align.RIGHT
+        header.color = if (Color.luminance(target.backgroundArgb) > .42f) Color.BLACK else Color.WHITE
+        val value = graph.glucoseMgDl?.let { cgmGlucoseNumber(it, graph.settings.displayUnit) } ?: "—"
+        canvas.drawText(value, plotWidth, 0f, header)
+        canvas.translate(0f, height * .06f)
+        canvas.scale(scale, scale)
+        drawAtlasGraph(
+            canvas,
+            graph.samples,
+            graph.timeWindow,
+            graph.settings.guideThresholds,
+            graph.activeIdentity,
+            selectedStyle = target.atlasStyle,
+            ink = target.argb,
+            chartHeight = height * .61f / scale,
+        )
+        canvas.restoreToCount(saved)
+    }
+
+    private fun drawDotGraph(canvas: Canvas, graph: Presentation) {
+        val compact = target.profile.isCompactGraph
+        val margin = if (compact) width * .065f else 0f
+        val saved = canvas.save()
+        canvas.translate(margin, margin)
+        WatchfaceCgmGraphRenderer.render(
+            canvas,
+            (width - 2f * margin).toInt(),
+            (height - 2f * margin).toInt(),
+            graph.samples,
+            graph.timeWindow,
+            graph.settings.guideThresholds,
+            color = target.argb,
+            inRangeColor = target.inRangeArgb,
+            semicircle = false,
+            showThresholdLabels = !compact,
+            alwaysShowThresholdGuides = true,
+            maximumMgDl = graph.settings.maximumMgDl,
+            displayUnit = graph.settings.displayUnit,
+            showMaximum = !compact,
+            compactLowRange = !compact,
+            dynamicScale = compact,
+            showTimeAxis = !compact,
+            pointColorThresholds = graph.settings.pointColorThresholds,
+            activeIdentity = graph.activeIdentity,
+            rangeInk = graph.settings.rangeInk,
+        )
+        canvas.restoreToCount(saved)
+    }
+
     private companion object {
-        const val HISTORY_MS = 90 * 60_000L
         const val OUTLINE_WIDTH_PT = 0.25f
     }
 }

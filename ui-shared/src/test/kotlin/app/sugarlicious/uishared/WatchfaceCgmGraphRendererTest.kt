@@ -20,6 +20,41 @@ import kotlin.math.roundToInt
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WatchfaceCgmGraphRendererTest {
     @Test
+    fun `compact plots honor the alarm limits and always use the last ninety minutes`() {
+        val now = 1_800_000_000_000L
+        val minute = 60_000L
+        val samples = listOf(
+            GlucoseSample(105.0, now - 91 * minute),
+            GlucoseSample(85.0, now - 90 * minute),
+            GlucoseSample(110.0, now - 45 * minute),
+            GlucoseSample(155.0, now - 5 * minute),
+        )
+        val thresholds = CgmThresholds(lowMgDl = 85.0, highMgDl = 155.0)
+        val ink = WatchfaceGraphRangeInk.compact(Color.RED, Color.YELLOW)
+        fun render(hours: Int, readings: List<GlucoseSample>): Bitmap {
+            val bitmap = Bitmap.createBitmap(212, 74, Bitmap.Config.ARGB_8888)
+            WatchfaceCgmGraphRenderer.render(
+                Canvas(bitmap),
+                bitmap.width,
+                bitmap.height,
+                readings,
+                GraphTimeWindow.live(now, hours * 60 * minute),
+                thresholds,
+                rangeInk = ink,
+                dynamicScale = true,
+            )
+            return bitmap
+        }
+        val result = render(1, samples)
+        assertTrue(result.sameAs(render(6, samples.drop(1))))
+        val pixels = IntArray(result.width * result.height)
+        result.getPixels(pixels, 0, result.width, 0, 0, result.width, result.height)
+        assertTrue(Color.RED in pixels)
+        assertTrue(Color.WHITE in pixels)
+        assertTrue(Color.YELLOW in pixels)
+    }
+
+    @Test
     fun `native graph renders both complication layers with the same pixels as separate passes`() {
         val thresholds = CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0)
         for (height in listOf(194, 330)) {

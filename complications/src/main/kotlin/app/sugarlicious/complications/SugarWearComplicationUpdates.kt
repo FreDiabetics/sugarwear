@@ -25,6 +25,8 @@ object SugarWearComplicationUpdates {
             NativeApexGraphComplication::class.java,
             NativeOrbitGraphComplication::class.java,
             NativeAtlasGraphComplication::class.java,
+            NativeAxisGraphComplication::class.java,
+            NativePulseGraphComplication::class.java,
             NativeOrbitLayeredGraphComplication::class.java,
             TirRangedValueComplication::class.java,
             OrbitDailyTirComplication::class.java,

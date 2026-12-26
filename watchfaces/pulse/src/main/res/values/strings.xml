@@ -34,6 +34,10 @@
     <string name="slot_5">Puls</string>
     <string name="slot_6">Akku</string>
     <string name="slot_7">UV-Index</string>
-    <string name="slot_8">Regenwahrscheinlichkeit</string>
+    <string name="edge_text">Auﬂenring rechts</string>
     <string name="slot_9">Glukose-Delta</string>
+    <string name="lower_panel">Anzeige unten</string>
+    <string name="lower_panel_graph">Glukoseverlauf</string>
+    <string name="lower_panel_pulse">Puls</string>
+    <string name="graph_title">Glukoseverlauf</string>
 </resources>

@@ -2,6 +2,7 @@ package app.sugarlicious.complications
 
 import app.sugarlicious.model.CgmRangeClass
 import app.sugarlicious.model.CgmThresholds
+import app.sugarlicious.uishared.WatchfaceGraphRangeInk
 
 /** Optional host-provided semantic color; no dependency from providers back to the Wear UI. */
 interface ComplicationGlucoseColorSource {
@@ -11,6 +12,9 @@ interface ComplicationGlucoseColorSource {
 /** Host-provided graph guides, independent of the display ranges used for sample colors. */
 interface ComplicationGraphGuideSource {
     fun graphGuideThresholds(now: Long): CgmThresholds
+
+    fun compactGraphInk(): WatchfaceGraphRangeInk =
+        WatchfaceGraphRangeInk.compact(NativeProgressColors.LOW, NativeProgressColors.HIGH)
 }
 
 /** Supplies the active alarm limits to the dedicated ApeX glucose complication. */

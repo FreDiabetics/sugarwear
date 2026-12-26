@@ -114,6 +114,8 @@ object ComplicationUpdatePlanner {
             NativeApexGraphComplication::class.java,
             NativeOrbitGraphComplication::class.java,
             NativeAtlasGraphComplication::class.java,
+            NativeAxisGraphComplication::class.java,
+            NativePulseGraphComplication::class.java,
             NativeOrbitLayeredGraphComplication::class.java,
             GlucoseGraphLargeComplication::class.java,
             DirectToWatchGraphComplication::class.java,

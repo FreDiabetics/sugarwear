@@ -36,11 +36,20 @@ class WatchfaceGraphPopupViewTest {
             )
         val atlas = target("atlas")
         val pulse = target("pulse")
+        val axis = target("axis")
+        assertEquals(Rect(100.5f, 87.75f, 259.5f, 143.25f), graphPopupComplicationBounds(axis, 360f, 360f))
         assertEquals(0xFF40483C.toInt(), atlas.backgroundArgb)
         assertEquals(0xFFF48823.toInt(), atlas.rangeInk?.guideColor)
-        assertEquals(0xFFF48823.toInt(), pulse.rangeInk?.target)
+        assertEquals(android.graphics.Color.WHITE, pulse.rangeInk?.target)
+        assertEquals(android.graphics.Color.WHITE, axis.rangeInk?.target)
+        val uri = "app://sugarwear.watchface-graph/atlas?color=FFF48823&background=FF40483C"
+        for (style in app.sugarlicious.complications.AtlasGraphStyle.entries) {
+            assertEquals(style, GraphPopupTarget.parse(Uri.parse("$uri&style=${style.name.lowercase()}"))?.atlasStyle)
+        }
+        assertEquals(null, GraphPopupTarget.parse(Uri.parse("$uri&style=unknown")))
+        assertEquals(null, GraphPopupTarget.parse(Uri.parse("$uri&style=dots&style=line")))
         assertEquals(Rect(65.25f, 132f, 294.75f, 216f), graphPopupComplicationBounds(atlas, 360f, 360f))
-        assertEquals(Rect(57f, 133.5f, 303f, 256.5f), graphPopupComplicationBounds(pulse, 360f, 360f))
+        assertEquals(Rect(115.5f, 210f, 244.5f, 252f), graphPopupComplicationBounds(pulse, 360f, 360f))
         assertEquals(null, GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/atlas?color=00000000&background=FF40483C")))
         assertEquals(null, GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/pulse?color=FFFFFFFF&color=FFFFFFFF&background=FF40483C")))
     }

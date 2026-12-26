@@ -117,6 +117,24 @@ class GraphImageDensityTest {
     }
 
     @Test
+    fun `compact charts deliver a single unclipped image in their dial aspect ratio`() {
+        val profiles =
+            mapOf(
+                NativeAxisGraphComplication::class.java to WatchfaceGraphProfile.AXIS,
+                NativePulseGraphComplication::class.java to WatchfaceGraphProfile.PULSE,
+            )
+        for ((provider, profile) in profiles) {
+            val service = Robolectric.buildService(provider).create().get()
+            val data = service.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData
+            val bitmap = (requireNotNull(data.smallImage).image.loadDrawable(service) as BitmapDrawable).bitmap
+            assertEquals(profile.width, bitmap.width)
+            assertEquals(profile.height, bitmap.height)
+            assertTrue(bitmap.sameAs((requireNotNull(data.monochromaticImage).image.loadDrawable(service) as BitmapDrawable).bitmap))
+            assertTrue(whitePixels(bitmap) > 0)
+        }
+    }
+
+    @Test
     fun `atlas delivers three distinct chart rows and a live value`() {
         val service = Robolectric.buildService(NativeAtlasGraphComplication::class.java).create().get()
         val data = service.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData

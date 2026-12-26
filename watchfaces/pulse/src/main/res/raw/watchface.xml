@@ -27,6 +27,10 @@
             <ListOption id="clock_digital" displayName="clocktype_clock_digital" icon="clocktype_clock_digital" />
             <ListOption id="clock_analog" displayName="clocktype_clock_analog" icon="clocktype_clock_analog" />
         </ListConfiguration>
+        <ListConfiguration id="lower_panel" displayName="lower_panel" defaultValue="graph">
+            <ListOption id="graph" displayName="lower_panel_graph" />
+            <ListOption id="pulse" displayName="lower_panel_pulse" />
+        </ListConfiguration>
     </UserConfigurations>
     <BitmapFonts>
         <BitmapFont name="radial">
@@ -76,18 +80,13 @@
             </Ellipse>
             <Variant mode="AMBIENT" target="alpha" value="0" />
         </PartDraw>
-        <PartImage x="298" y="54" width="36" height="36" tintColor="[CONFIGURATION.accent.0]">
+        <PartImage x="297" y="53" width="38" height="38" tintColor="[CONFIGURATION.accent.0]">
             <Image resource="compass_mark" />
         </PartImage>
         <ComplicationSlot x="273" y="29" width="86" height="86" slotId="101" displayName="slot_1" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
             <BoundingBox x="0" y="0" width="86" height="86" />
             <Complication type="SHORT_TEXT">
-                <PartDraw x="0" y="0" width="86" height="86">
-                    <Ellipse x="3" y="3" width="80" height="80">
-                        <Fill color="#FF181818" />
-                    </Ellipse>
-                </PartDraw>
                 <PartText x="0" y="29" width="86" height="44">
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="27" color="[CONFIGURATION.accent.0]">
@@ -100,43 +99,18 @@
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
-                <PartDraw x="0" y="0" width="86" height="86">
-                    <Ellipse x="3" y="3" width="80" height="80">
-                        <Fill color="#FF181818" />
-                    </Ellipse>
-                </PartDraw>
             </Complication>
             <Complication type="RANGED_VALUE">
-                <PartDraw x="0" y="0" width="86" height="86">
-                    <Ellipse x="3" y="3" width="80" height="80">
-                        <Fill color="#FF181818" />
-                    </Ellipse>
-                </PartDraw>
                 <PartImage x="21" y="21" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
-                <PartDraw x="0" y="0" width="86" height="86">
-                    <Ellipse x="3" y="3" width="80" height="80">
-                        <Fill color="#FF181818" />
-                    </Ellipse>
-                </PartDraw>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
-                <PartDraw x="0" y="0" width="86" height="86">
-                    <Ellipse x="3" y="3" width="80" height="80">
-                        <Fill color="#FF181818" />
-                    </Ellipse>
-                </PartDraw>
                 <PartImage x="21" y="21" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
-                <PartDraw x="0" y="0" width="86" height="86">
-                    <Ellipse x="3" y="3" width="80" height="80">
-                        <Fill color="#FF181818" />
-                    </Ellipse>
-                </PartDraw>
             </Complication>
             <Complication type="EMPTY">
                 <PartDraw x="0" y="0" width="86" height="86">
@@ -151,13 +125,13 @@
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="app.sugarwear/app.sugarlicious.complications.GlucoseTrendComplication" primaryProviderType="SHORT_TEXT" />
             <BoundingBox x="0" y="0" width="81" height="69" />
             <Complication type="SHORT_TEXT">
-                <PartImage x="24" y="-1" width="34" height="34" tintColor="[CONFIGURATION.accent.0]">
+                <PartImage x="21" y="-3" width="40" height="40" tintColor="[CONFIGURATION.accent.0]">
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
-                <PartText x="0" y="29" width="81" height="31">
+                <PartText x="0" y="30" width="81" height="32">
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="22" color="#FFFFFFFF">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT] == &quot;&quot; ? &quot;–&quot; : [COMPLICATION.TEXT]" />
                             </Template>
                         </Font>
@@ -165,13 +139,13 @@
                 </PartText>
             </Complication>
             <Complication type="RANGED_VALUE">
-                <PartImage x="24" y="-1" width="34" height="34" tintColor="[CONFIGURATION.accent.0]">
+                <PartImage x="21" y="-3" width="40" height="40" tintColor="[CONFIGURATION.accent.0]">
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
-                <PartText x="0" y="29" width="81" height="31">
+                <PartText x="0" y="30" width="81" height="32">
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="22" color="#FFFFFFFF">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT] == &quot;&quot; ? &quot;–&quot; : [COMPLICATION.TEXT]" />
                             </Template>
                         </Font>
@@ -185,253 +159,270 @@
                 </PartImage>
             </Complication>
         </ComplicationSlot>
-        <ComplicationSlot x="245" y="133" width="81" height="69" slotId="103" displayName="slot_3" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
+        <ComplicationSlot x="0" y="0" width="480" height="480" slotId="103" displayName="slot_3" isCustomizable="TRUE" supportedTypes="LONG_TEXT SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="com.samsung.android.watch.weather/com.samsung.android.watch.weather.complication.WeatherComplicationService" primaryProviderType="SHORT_TEXT" />
-            <BoundingBox x="0" y="0" width="81" height="69" />
-            <Complication type="SHORT_TEXT">
-                <PartImage x="24" y="-1" width="34" height="34">
-                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
-                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+            <BoundingBox x="245" y="133" width="81" height="69" />
+            <Complication type="LONG_TEXT">
+                <PartImage x="269" y="133" width="34" height="32">
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
                 </PartImage>
-                <PartText x="0" y="29" width="81" height="31">
+                <PartText x="245" y="163" width="81" height="32">
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="22" color="#FFFFFFFF">
-                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
-                            </Template>
-                        </Font>
-                    </Text>
-                </PartText>
-                <PartText x="0" y="53" width="81" height="20">
-                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="16" color="#FFB6B6B6">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
                             </Template>
                         </Font>
                     </Text>
-                    <Transform target="alpha" value="[COMPLICATION.TITLE] != &quot;&quot; ? 255 : 0" />
                 </PartText>
-                <PartText x="-245" y="-133" width="480" height="480">
-                    <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="74" endAngle="143" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
-                            <Upper>
-                                <Template>%s<Parameter expression="[COMPLICATION.TITLE] + &quot; &quot; + [COMPLICATION.TEXT]" />
-                                </Template>
-                            </Upper>
+            </Complication>
+            <Complication type="SHORT_TEXT">
+                <PartImage x="269" y="133" width="34" height="32">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="245" y="163" width="81" height="32">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
                         </Font>
-                    </TextCircular>
+                    </Text>
                 </PartText>
             </Complication>
             <Complication type="RANGED_VALUE">
-                <PartImage x="24" y="-1" width="34" height="34">
+                <PartImage x="269" y="133" width="34" height="32">
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
-                <PartText x="0" y="29" width="81" height="31">
+                <PartText x="245" y="163" width="81" height="32">
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="22" color="#FFFFFFFF">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
                             </Template>
                         </Font>
                     </Text>
                 </PartText>
-                <PartText x="0" y="53" width="81" height="20">
-                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="16" color="#FFB6B6B6">
-                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
-                            </Template>
-                        </Font>
-                    </Text>
-                    <Transform target="alpha" value="[COMPLICATION.TITLE] != &quot;&quot; ? 255 : 0" />
-                </PartText>
-                <PartText x="-245" y="-133" width="480" height="480">
-                    <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="74" endAngle="143" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
-                            <Upper>
-                                <Template>%s<Parameter expression="[COMPLICATION.TITLE] + &quot; &quot; + [COMPLICATION.TEXT]" />
-                                </Template>
-                            </Upper>
-                        </Font>
-                    </TextCircular>
-                </PartText>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
-                <PartImage x="18" y="12" width="44" height="44">
+                <PartImage x="263" y="145" width="44" height="44">
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
             </Complication>
         </ComplicationSlot>
-        <PartImage x="298" y="390" width="36" height="36" tintColor="[CONFIGURATION.accent.0]">
+        <PartImage x="293" y="385" width="46" height="46" tintColor="[CONFIGURATION.accent.0]">
             <Image resource="run_mark" />
         </PartImage>
         <ComplicationSlot x="273" y="365" width="86" height="86" slotId="104" displayName="slot_4" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="com.samsung.android.wear.shealth/com.samsung.android.wear.shealth.complications.exercise.ExerciseRunningComplicationProviderService" primaryProviderType="SHORT_TEXT" />
             <BoundingBox x="0" y="0" width="86" height="86" />
             <Complication type="SHORT_TEXT">
-                <PartDraw x="0" y="0" width="86" height="86">
-                    <Ellipse x="3" y="3" width="80" height="80">
-                        <Fill color="#FF181818" />
-                    </Ellipse>
-                </PartDraw>
-                <PartImage x="21" y="21" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
-                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
-                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                <PartImage x="20" y="20" width="46" height="46" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="run_mark" />
                 </PartImage>
-                <PartDraw x="0" y="0" width="86" height="86">
-                    <Ellipse x="3" y="3" width="80" height="80">
-                        <Fill color="#FF181818" />
-                    </Ellipse>
-                </PartDraw>
             </Complication>
             <Complication type="RANGED_VALUE">
-                <PartDraw x="0" y="0" width="86" height="86">
-                    <Ellipse x="3" y="3" width="80" height="80">
-                        <Fill color="#FF181818" />
-                    </Ellipse>
-                </PartDraw>
-                <PartImage x="21" y="21" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
-                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
-                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                <PartImage x="20" y="20" width="46" height="46" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="run_mark" />
                 </PartImage>
-                <PartDraw x="0" y="0" width="86" height="86">
-                    <Ellipse x="3" y="3" width="80" height="80">
-                        <Fill color="#FF181818" />
-                    </Ellipse>
-                </PartDraw>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
-                <PartDraw x="0" y="0" width="86" height="86">
-                    <Ellipse x="3" y="3" width="80" height="80">
-                        <Fill color="#FF181818" />
-                    </Ellipse>
-                </PartDraw>
                 <PartImage x="21" y="21" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
-                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
-                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
-                </PartImage>
-                <PartDraw x="0" y="0" width="86" height="86">
-                    <Ellipse x="3" y="3" width="80" height="80">
-                        <Fill color="#FF181818" />
-                    </Ellipse>
-                </PartDraw>
-            </Complication>
-            <Complication type="EMPTY">
-                </Complication>
-        </ComplicationSlot>
-        <ComplicationSlot x="142" y="275" width="196" height="63" slotId="105" displayName="slot_5" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
-            <DefaultProviderPolicy defaultSystemProvider="HEART_RATE" defaultSystemProviderType="SHORT_TEXT" />
-            <BoundingBox x="0" y="0" width="196" height="63" />
-            <Complication type="SHORT_TEXT">
-                <PartText x="0" y="-4" width="196" height="24">
-                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="17" color="#FFFFFFFF">
-                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
-                            </Template>
-                        </Font>
-                    </Text>
-                </PartText>
-                <PartText x="0" y="34" width="196" height="24">
-                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="16" color="[CONFIGURATION.accent.0]">
-                            <Template>%s<Parameter expression="[COMPLICATION.TITLE] == &quot;BPM&quot; ? &quot;Puls&quot; : ([COMPLICATION.TITLE] != &quot;&quot; ? [COMPLICATION.TITLE] : &quot;Puls&quot;)" />
-                            </Template>
-                        </Font>
-                    </Text>
-                </PartText>
-                <PartDraw x="0" y="0" width="196" height="63">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="16" startY="26" endX="180" endY="26">
-                        <Stroke cap="ROUND" color="#FF333333" thickness="11" />
-                    </Line>
-                    <Line startX="16" startY="26" endX="48" endY="26">
-                        <Transform target="startX" value="clamp(16 + 164 * clamp((round([COMPLICATION.TEXT]) - 40) / 160.0, 0, 1) - 16, 16, 148)" />
-                        <Transform target="endX" value="clamp(16 + 164 * clamp((round([COMPLICATION.TEXT]) - 40) / 160.0, 0, 1) - 16, 16, 148) + 32" />
-                        <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="11" />
-                    </Line>
-                    <Ellipse x="11" y="20.5" width="11" height="11">
-                        <Transform target="x" value="10.5 + 164 * clamp((round([COMPLICATION.TEXT]) - 40) / 160.0, 0, 1)" />
-                        <Fill color="#FFFFFFFF" />
-                    </Ellipse>
-                </PartDraw>
-            </Complication>
-            <Complication type="RANGED_VALUE">
-                <PartText x="0" y="-4" width="196" height="24">
-                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="17" color="#FFFFFFFF">
-                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
-                            </Template>
-                        </Font>
-                    </Text>
-                </PartText>
-                <PartText x="0" y="34" width="196" height="24">
-                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="16" color="[CONFIGURATION.accent.0]">
-                            <Template>%s<Parameter expression="[COMPLICATION.TITLE] != &quot;&quot; ? [COMPLICATION.TITLE] : &quot;Puls&quot;" />
-                            </Template>
-                        </Font>
-                    </Text>
-                </PartText>
-                <PartDraw x="0" y="0" width="196" height="63">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="16" startY="26" endX="180" endY="26">
-                        <Stroke cap="ROUND" color="#FF333333" thickness="11" />
-                    </Line>
-                    <Line startX="16" startY="26" endX="48" endY="26">
-                        <Transform target="startX" value="clamp(16 + 164 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / max(1, [COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1) - 16, 16, 148)" />
-                        <Transform target="endX" value="clamp(16 + 164 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / max(1, [COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1) - 16, 16, 148) + 32" />
-                        <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="11" />
-                    </Line>
-                    <Ellipse x="11" y="20.5" width="11" height="11">
-                        <Transform target="x" value="10.5 + 164 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / max(1, [COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1)" />
-                        <Fill color="#FFFFFFFF" />
-                    </Ellipse>
-                </PartDraw>
-            </Complication>
-            <Complication type="MONOCHROMATIC_IMAGE">
-                <PartImage x="76" y="9" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
             </Complication>
             <Complication type="EMPTY">
-                <PartText x="0" y="-4" width="196" height="24">
-                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="17" color="#FFFFFFFF">
-                            <Template>%s<Parameter expression="[HEART_RATE] &gt; 0 ? round([HEART_RATE]) + &quot;&quot; : &quot;–&quot;" />
-                            </Template>
-                        </Font>
-                    </Text>
-                </PartText>
-                <PartText x="0" y="34" width="196" height="24">
-                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="16" color="[CONFIGURATION.accent.0]">
-                            <Template>%s<Parameter expression="&quot;Puls&quot;" />
-                            </Template>
-                        </Font>
-                    </Text>
-                </PartText>
-                <PartDraw x="0" y="0" width="196" height="63">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="16" startY="26" endX="180" endY="26">
-                        <Stroke cap="ROUND" color="#FF333333" thickness="11" />
-                    </Line>
-                    <Line startX="16" startY="26" endX="48" endY="26">
-                        <Transform target="startX" value="clamp(16 + 164 * clamp(([HEART_RATE] - 40) / 160.0, 0, 1) - 16, 16, 148)" />
-                        <Transform target="endX" value="clamp(16 + 164 * clamp(([HEART_RATE] - 40) / 160.0, 0, 1) - 16, 16, 148) + 32" />
-                        <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="11" />
-                    </Line>
-                    <Ellipse x="11" y="20.5" width="11" height="11">
-                        <Transform target="x" value="10.5 + 164 * clamp(([HEART_RATE] - 40) / 160.0, 0, 1)" />
-                        <Fill color="#FFFFFFFF" />
-                    </Ellipse>
-                </PartDraw>
+                </Complication>
+        </ComplicationSlot>
+        <ComplicationSlot x="154" y="280" width="172" height="56" slotId="115" displayName="graph_title" isCustomizable="FALSE" supportedTypes="LONG_TEXT EMPTY" name="pulse_graph">
+            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="app.sugarwear/app.sugarlicious.complications.NativePulseGraphComplication" primaryProviderType="LONG_TEXT" />
+            <BoundingBox x="0" y="0" width="172" height="56" />
+            <Complication type="LONG_TEXT">
+                <Condition>
+                    <Expressions>
+                        <Expression name="show_graph">[CONFIGURATION.lower_panel] == "graph"</Expression>
+                    </Expressions>
+                    <Compare expression="show_graph">
+                        <PartImage x="0" y="0" width="172" height="56">
+                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                            <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                        </PartImage>
+                        <Condition>
+                            <Expressions>
+                                <Expression name="popup_0">[CONFIGURATION.accent.0] == #FFFF35EB</Expression>
+                                <Expression name="popup_1">[CONFIGURATION.accent.0] == #FFFF403F</Expression>
+                                <Expression name="popup_2">[CONFIGURATION.accent.0] == #FFFF6E00</Expression>
+                                <Expression name="popup_3">[CONFIGURATION.accent.0] == #FFFFD100</Expression>
+                                <Expression name="popup_4">[CONFIGURATION.accent.0] == #FF96D207</Expression>
+                                <Expression name="popup_5">[CONFIGURATION.accent.0] == #FF31E075</Expression>
+                                <Expression name="popup_6">[CONFIGURATION.accent.0] == #FF3EAFFF</Expression>
+                                <Expression name="popup_7">[CONFIGURATION.accent.0] == #FFB27FFF</Expression>
+                                <Expression name="popup_8">[CONFIGURATION.accent.0] == #FF5A005E</Expression>
+                                <Expression name="popup_9">[CONFIGURATION.accent.0] == #FF660029</Expression>
+                                <Expression name="popup_10">[CONFIGURATION.accent.0] == #FF590B11</Expression>
+                                <Expression name="popup_11">[CONFIGURATION.accent.0] == #FF5C1E01</Expression>
+                                <Expression name="popup_12">[CONFIGURATION.accent.0] == #FF293E00</Expression>
+                                <Expression name="popup_13">[CONFIGURATION.accent.0] == #FF003612</Expression>
+                                <Expression name="popup_14">[CONFIGURATION.accent.0] == #FF002C51</Expression>
+                                <Expression name="popup_15">[CONFIGURATION.accent.0] == #FF3E0072</Expression>
+                                <Expression name="popup_16">[CONFIGURATION.accent.0] == #FF2B2B2B</Expression>
+                                <Expression name="popup_17">[CONFIGURATION.accent.0] == #FF1A98DB</Expression>
+                            </Expressions>
+                            <Compare expression="popup_0">
+                                <PartDraw x="0" y="0" width="172" height="56">
+                                    <Launch target="app://sugarwear.watchface-graph/pulse?color=FFFF35EB&amp;background=FF1E1E1E" />
+                                    <Rectangle x="0" y="0" width="172" height="56">
+                                        <Fill color="#01000000" />
+                                    </Rectangle>
+                                </PartDraw>
+                            </Compare>
+                            <Compare expression="popup_1">
+                                <PartDraw x="0" y="0" width="172" height="56">
+                                    <Launch target="app://sugarwear.watchface-graph/pulse?color=FFFF403F&amp;background=FF1E1E1E" />
+                                    <Rectangle x="0" y="0" width="172" height="56">
+                                        <Fill color="#01000000" />
+                                    </Rectangle>
+                                </PartDraw>
+                            </Compare>
+                            <Compare expression="popup_2">
+                                <PartDraw x="0" y="0" width="172" height="56">
+                                    <Launch target="app://sugarwear.watchface-graph/pulse?color=FFFF6E00&amp;background=FF1E1E1E" />
+                                    <Rectangle x="0" y="0" width="172" height="56">
+                                        <Fill color="#01000000" />
+                                    </Rectangle>
+                                </PartDraw>
+                            </Compare>
+                            <Compare expression="popup_3">
+                                <PartDraw x="0" y="0" width="172" height="56">
+                                    <Launch target="app://sugarwear.watchface-graph/pulse?color=FFFFD100&amp;background=FF1E1E1E" />
+                                    <Rectangle x="0" y="0" width="172" height="56">
+                                        <Fill color="#01000000" />
+                                    </Rectangle>
+                                </PartDraw>
+                            </Compare>
+                            <Compare expression="popup_4">
+                                <PartDraw x="0" y="0" width="172" height="56">
+                                    <Launch target="app://sugarwear.watchface-graph/pulse?color=FF96D207&amp;background=FF1E1E1E" />
+                                    <Rectangle x="0" y="0" width="172" height="56">
+                                        <Fill color="#01000000" />
+                                    </Rectangle>
+                                </PartDraw>
+                            </Compare>
+                            <Compare expression="popup_5">
+                                <PartDraw x="0" y="0" width="172" height="56">
+                                    <Launch target="app://sugarwear.watchface-graph/pulse?color=FF31E075&amp;background=FF1E1E1E" />
+                                    <Rectangle x="0" y="0" width="172" height="56">
+                                        <Fill color="#01000000" />
+                                    </Rectangle>
+                                </PartDraw>
+                            </Compare>
+                            <Compare expression="popup_6">
+                                <PartDraw x="0" y="0" width="172" height="56">
+                                    <Launch target="app://sugarwear.watchface-graph/pulse?color=FF3EAFFF&amp;background=FF1E1E1E" />
+                                    <Rectangle x="0" y="0" width="172" height="56">
+                                        <Fill color="#01000000" />
+                                    </Rectangle>
+                                </PartDraw>
+                            </Compare>
+                            <Compare expression="popup_7">
+                                <PartDraw x="0" y="0" width="172" height="56">
+                                    <Launch target="app://sugarwear.watchface-graph/pulse?color=FFB27FFF&amp;background=FF1E1E1E" />
+                                    <Rectangle x="0" y="0" width="172" height="56">
+                                        <Fill color="#01000000" />
+                                    </Rectangle>
+                                </PartDraw>
+                            </Compare>
+                            <Compare expression="popup_8">
+                                <PartDraw x="0" y="0" width="172" height="56">
+                                    <Launch target="app://sugarwear.watchface-graph/pulse?color=FF5A005E&amp;background=FF1E1E1E" />
+                                    <Rectangle x="0" y="0" width="172" height="56">
+                                        <Fill color="#01000000" />
+                                    </Rectangle>
+                                </PartDraw>
+                            </Compare>
+                            <Compare expression="popup_9">
+                                <PartDraw x="0" y="0" width="172" height="56">
+                                    <Launch target="app://sugarwear.watchface-graph/pulse?color=FF660029&amp;background=FF1E1E1E" />
+                                    <Rectangle x="0" y="0" width="172" height="56">
+                                        <Fill color="#01000000" />
+                                    </Rectangle>
+                                </PartDraw>
+                            </Compare>
+                            <Compare expression="popup_10">
+                                <PartDraw x="0" y="0" width="172" height="56">
+                                    <Launch target="app://sugarwear.watchface-graph/pulse?color=FF590B11&amp;background=FF1E1E1E" />
+                                    <Rectangle x="0" y="0" width="172" height="56">
+                                        <Fill color="#01000000" />
+                                    </Rectangle>
+                                </PartDraw>
+                            </Compare>
+                            <Compare expression="popup_11">
+                                <PartDraw x="0" y="0" width="172" height="56">
+                                    <Launch target="app://sugarwear.watchface-graph/pulse?color=FF5C1E01&amp;background=FF1E1E1E" />
+                                    <Rectangle x="0" y="0" width="172" height="56">
+                                        <Fill color="#01000000" />
+                                    </Rectangle>
+                                </PartDraw>
+                            </Compare>
+                            <Compare expression="popup_12">
+                                <PartDraw x="0" y="0" width="172" height="56">
+                                    <Launch target="app://sugarwear.watchface-graph/pulse?color=FF293E00&amp;background=FF1E1E1E" />
+                                    <Rectangle x="0" y="0" width="172" height="56">
+                                        <Fill color="#01000000" />
+                                    </Rectangle>
+                                </PartDraw>
+                            </Compare>
+                            <Compare expression="popup_13">
+                                <PartDraw x="0" y="0" width="172" height="56">
+                                    <Launch target="app://sugarwear.watchface-graph/pulse?color=FF003612&amp;background=FF1E1E1E" />
+                                    <Rectangle x="0" y="0" width="172" height="56">
+                                        <Fill color="#01000000" />
+                                    </Rectangle>
+                                </PartDraw>
+                            </Compare>
+                            <Compare expression="popup_14">
+                                <PartDraw x="0" y="0" width="172" height="56">
+                                    <Launch target="app://sugarwear.watchface-graph/pulse?color=FF002C51&amp;background=FF1E1E1E" />
+                                    <Rectangle x="0" y="0" width="172" height="56">
+                                        <Fill color="#01000000" />
+                                    </Rectangle>
+                                </PartDraw>
+                            </Compare>
+                            <Compare expression="popup_15">
+                                <PartDraw x="0" y="0" width="172" height="56">
+                                    <Launch target="app://sugarwear.watchface-graph/pulse?color=FF3E0072&amp;background=FF1E1E1E" />
+                                    <Rectangle x="0" y="0" width="172" height="56">
+                                        <Fill color="#01000000" />
+                                    </Rectangle>
+                                </PartDraw>
+                            </Compare>
+                            <Compare expression="popup_16">
+                                <PartDraw x="0" y="0" width="172" height="56">
+                                    <Launch target="app://sugarwear.watchface-graph/pulse?color=FF2B2B2B&amp;background=FF1E1E1E" />
+                                    <Rectangle x="0" y="0" width="172" height="56">
+                                        <Fill color="#01000000" />
+                                    </Rectangle>
+                                </PartDraw>
+                            </Compare>
+                            <Compare expression="popup_17">
+                                <PartDraw x="0" y="0" width="172" height="56">
+                                    <Launch target="app://sugarwear.watchface-graph/pulse?color=FF1A98DB&amp;background=FF1E1E1E" />
+                                    <Rectangle x="0" y="0" width="172" height="56">
+                                        <Fill color="#01000000" />
+                                    </Rectangle>
+                                </PartDraw>
+                            </Compare>
+                        </Condition>
+                    </Compare>
+                </Condition>
             </Complication>
         </ComplicationSlot>
         <ComplicationSlot x="0" y="0" width="480" height="480" slotId="107" displayName="slot_7" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="com.samsung.android.watch.weather/com.samsung.android.watch.weather.complication.UvIndexComplicationService" primaryProviderType="RANGED_VALUE" />
-            <BoundingBox x="4" y="237" width="56" height="62" />
+            <BoundingBox x="0" y="235" width="57" height="75" />
             <Complication type="SHORT_TEXT">
-                <PartText x="0" y="274" width="47" height="40" angle="-80">
+                <PartText x="1" y="269" width="46" height="40" angle="-80">
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="20" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -439,127 +430,9 @@
                         </Font>
                     </Text>
                 </PartText>
-                <PartImage x="10" y="249" width="28" height="28" tintColor="#FFFFFFFF">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Image resource="uv_mark" />
-                </PartImage>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="213.31" startY="457.37" endX="211.97" endY="468.29">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="198.21" startY="454.98" endX="196.11" endY="465.77">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="183.32" startY="451.54" endX="180.47" endY="462.16">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="168.7" startY="447.07" endX="165.12" endY="457.47">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="154.43" startY="441.59" endX="150.13" endY="451.72">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="140.58" startY="435.13" endX="135.58" endY="444.93">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="127.21" startY="427.72" endX="121.54" endY="437.15">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="114.39" startY="419.39" endX="108.08" endY="428.4">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="102.18" startY="410.19" endX="95.26" endY="418.74">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="90.64" startY="400.17" endX="83.14" endY="408.21">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="79.83" startY="389.36" endX="71.79" endY="396.86">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="69.81" startY="377.82" endX="61.26" endY="384.74">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="60.61" startY="365.61" endX="51.6" endY="371.92">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="52.28" startY="352.79" endX="42.85" endY="358.46">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="44.87" startY="339.42" endX="35.07" endY="344.42">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="38.41" startY="325.57" endX="28.28" endY="329.87">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="32.93" startY="311.3" endX="22.53" endY="314.88">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="28.46" startY="296.68" endX="17.84" endY="299.53">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="25.02" startY="281.79" endX="14.23" endY="283.89">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5" />
-                    </Line>
-                </PartDraw>
             </Complication>
             <Complication type="RANGED_VALUE">
-                <PartText x="0" y="274" width="47" height="40" angle="-80">
+                <PartText x="1" y="269" width="46" height="40" angle="-80">
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="20" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="round([COMPLICATION.RANGED_VALUE_VALUE])" />
@@ -567,161 +440,12 @@
                         </Font>
                     </Text>
                 </PartText>
-                <PartImage x="10" y="249" width="28" height="28" tintColor="#FFFFFFFF">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Image resource="uv_mark" />
-                </PartImage>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="213.31" startY="457.37" endX="211.97" endY="468.29">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 0.000 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="198.21" startY="454.98" endX="196.11" endY="465.77">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 0.579 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="183.32" startY="451.54" endX="180.47" endY="462.16">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 1.158 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="168.7" startY="447.07" endX="165.12" endY="457.47">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 1.737 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="154.43" startY="441.59" endX="150.13" endY="451.72">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 2.316 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="140.58" startY="435.13" endX="135.58" endY="444.93">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 2.895 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="127.21" startY="427.72" endX="121.54" endY="437.15">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 3.474 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="114.39" startY="419.39" endX="108.08" endY="428.4">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 4.053 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="102.18" startY="410.19" endX="95.26" endY="418.74">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 4.632 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="90.64" startY="400.17" endX="83.14" endY="408.21">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 5.211 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="79.83" startY="389.36" endX="71.79" endY="396.86">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 5.789 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="69.81" startY="377.82" endX="61.26" endY="384.74">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 6.368 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="60.61" startY="365.61" endX="51.6" endY="371.92">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 6.947 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="52.28" startY="352.79" endX="42.85" endY="358.46">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 7.526 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="44.87" startY="339.42" endX="35.07" endY="344.42">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 8.105 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="38.41" startY="325.57" endX="28.28" endY="329.87">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 8.684 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="32.93" startY="311.3" endX="22.53" endY="314.88">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 9.263 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="28.46" startY="296.68" endX="17.84" endY="299.53">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 9.842 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
-                </PartDraw>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Line startX="25.02" startY="281.79" endX="14.23" endY="283.89">
-                        <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                            <Transform target="color" value="[COMPLICATION.RANGED_VALUE_VALUE] &gt;= 10.421 ? #FFFFFFFF : #FF686868" />
-                        </Stroke>
-                    </Line>
+                <PartDraw x="0" y="0" width="1" height="1">
+                    <Transform target="x" value="[COMPLICATION.RANGED_VALUE_VALUE]" />
+                    <Reference name="pulseUv" source="x" defaultValue="0" />
+                    <Rectangle x="0" y="0" width="1" height="1">
+                        <Fill color="#01000000" />
+                    </Rectangle>
                 </PartDraw>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
@@ -731,48 +455,54 @@
                 </PartImage>
             </Complication>
         </ComplicationSlot>
-        <ComplicationSlot x="0" y="0" width="480" height="480" slotId="108" displayName="slot_8" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
-            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="com.samsung.android.watch.weather/com.samsung.android.watch.weather.complication.PrecipitationComplicationService" primaryProviderType="RANGED_VALUE" />
-            <BoundingBox x="178" y="58" width="86" height="42" />
-            <Complication type="SHORT_TEXT">
-                <PartText x="181" y="58" width="90" height="42">
-                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="[CONFIGURATION.accent.0]">
-                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
-                            </Template>
+        <ComplicationSlot x="0" y="0" width="480" height="480" slotId="116" displayName="edge_text" isCustomizable="TRUE" supportedTypes="LONG_TEXT SHORT_TEXT RANGED_VALUE EMPTY">
+            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="app.sugarwear/app.sugarlicious.complications.TirRangedValueComplication" primaryProviderType="RANGED_VALUE" />
+            <BoundingBox x="390" y="153" width="89" height="200" />
+            <Complication type="LONG_TEXT">
+                <PartText x="0" y="0" width="480" height="480">
+                    <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="75" endAngle="133" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
+                            <Upper>
+                                <Template>%s %s<Parameter expression="[COMPLICATION.TITLE]" />
+                                    <Parameter expression="[COMPLICATION.TEXT]" />
+                                </Template>
+                            </Upper>
                         </Font>
-                    </Text>
+                    </TextCircular>
+                </PartText>
+            </Complication>
+            <Complication type="SHORT_TEXT">
+                <PartText x="0" y="0" width="480" height="480">
+                    <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="75" endAngle="133" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
+                            <Upper>
+                                <Template>%s %s<Parameter expression="[COMPLICATION.TITLE]" />
+                                    <Parameter expression="[COMPLICATION.TEXT]" />
+                                </Template>
+                            </Upper>
+                        </Font>
+                    </TextCircular>
                 </PartText>
             </Complication>
             <Complication type="RANGED_VALUE">
-                <PartText x="181" y="58" width="90" height="42">
-                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="[CONFIGURATION.accent.0]">
-                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
-                            </Template>
+                <PartText x="0" y="0" width="480" height="480">
+                    <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="75" endAngle="133" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
+                            <Upper>
+                                <Template>%s %s<Parameter expression="[COMPLICATION.TITLE]" />
+                                    <Parameter expression="[COMPLICATION.TEXT]" />
+                                </Template>
+                            </Upper>
                         </Font>
-                    </Text>
+                    </TextCircular>
                 </PartText>
-                <PartDraw x="0" y="0" width="1" height="1">
-                    <Transform target="x" value="[COMPLICATION.RANGED_VALUE_VALUE]" />
-                    <Reference name="rainReading" source="x" defaultValue="0" />
-                    <Rectangle x="0" y="0" width="1" height="1">
-                        <Fill color="#01000000" />
-                    </Rectangle>
-                </PartDraw>
-            </Complication>
-            <Complication type="MONOCHROMATIC_IMAGE">
-                <PartImage x="199" y="57" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
-                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
-                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
-                </PartImage>
             </Complication>
         </ComplicationSlot>
         <ComplicationSlot x="0" y="0" width="480" height="480" slotId="109" displayName="slot_9" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="app.sugarwear/app.sugarlicious.complications.CgmDeltaRangedComplication" primaryProviderType="RANGED_VALUE" />
             <BoundingBox x="56" y="269" width="64" height="45" />
             <Complication type="SHORT_TEXT">
-                <PartText x="52" y="268" width="62" height="46" angle="75">
+                <PartText x="53" y="267" width="62" height="45" angle="75">
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="20" color="[CONFIGURATION.accent.0]">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT] == &quot;Signalv&quot; ? &quot;–&quot; : [COMPLICATION.TEXT]" />
@@ -782,7 +512,7 @@
                 </PartText>
             </Complication>
             <Complication type="RANGED_VALUE">
-                <PartText x="52" y="268" width="62" height="46" angle="75">
+                <PartText x="53" y="267" width="62" height="45" angle="75">
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="20" color="[CONFIGURATION.accent.0]">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT] == &quot;Signalv&quot; ? &quot;–&quot; : [COMPLICATION.TEXT]" />
@@ -857,7 +587,7 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="26.61" startY="190.74" endX="15.89" endY="188.26">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 100 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 100 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
@@ -865,7 +595,7 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="30.57" startY="175.97" endX="20.05" endY="172.75">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 95 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 95 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
@@ -873,7 +603,7 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="35.55" startY="161.52" endX="25.28" endY="157.58">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 89 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 89 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
@@ -881,7 +611,7 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="41.52" startY="147.45" endX="31.55" endY="142.8">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 84 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 84 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
@@ -889,7 +619,7 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="48.46" startY="133.83" endX="38.84" endY="128.49">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 79 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 79 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
@@ -897,7 +627,7 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="56.33" startY="120.72" endX="47.11" endY="114.73">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 74 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 74 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
@@ -905,7 +635,7 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="65.1" startY="108.2" endX="56.31" endY="101.58">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 68 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 68 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
@@ -913,7 +643,7 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="74.72" startY="96.32" endX="66.42" endY="89.11">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 63 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 63 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
@@ -921,7 +651,7 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="85.14" startY="85.14" endX="77.37" endY="77.37">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 58 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 58 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
@@ -929,7 +659,7 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="96.32" startY="74.72" endX="89.11" endY="66.42">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 53 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 53 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
@@ -937,7 +667,7 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="108.2" startY="65.1" endX="101.58" endY="56.31">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 47 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 47 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
@@ -945,7 +675,7 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="120.72" startY="56.33" endX="114.73" endY="47.11">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 42 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 42 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
@@ -953,7 +683,7 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="133.83" startY="48.46" endX="128.49" endY="38.84">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 37 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 37 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
@@ -961,7 +691,7 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="147.45" startY="41.52" endX="142.8" endY="31.55">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 32 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 32 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
@@ -969,7 +699,7 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="161.52" startY="35.55" endX="157.58" endY="25.28">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 26 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 26 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
@@ -977,7 +707,7 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="175.97" startY="30.57" endX="172.75" endY="20.05">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 21 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 21 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
@@ -985,7 +715,7 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="190.74" startY="26.61" endX="188.26" endY="15.89">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 16 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 16 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
@@ -993,7 +723,7 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="205.74" startY="23.7" endX="204.02" endY="12.83">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 11 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 11 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
@@ -1001,14 +731,14 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="220.91" startY="21.83" endX="219.95" endY="10.88">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
-                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 5 ? #FFE5E5E5 : #FF686868" />
+                    <Transform target="color" value="[BATTERY_PERCENT] &gt;= 5 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
             </Line>
         </PartDraw>
-        <PartText x="4" y="178" width="49" height="58" angle="-80">
+        <PartText x="0" y="177" width="54" height="48" angle="-77">
             <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                 <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
-                    <Template>%s<Parameter expression="[BATTERY_PERCENT] + &quot;%&quot;" />
+                    <Template>%s%%<Parameter expression="[BATTERY_PERCENT]" />
                     </Template>
                 </Font>
             </Text>
@@ -1018,7 +748,7 @@
             <Image resource="battery_mark" />
         </PartImage>
         <PartText x="0" y="0" width="480" height="480">
-            <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="35" endAngle="75" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+            <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="34" endAngle="72" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                 <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                     <Upper>
                         <Template>%s<Parameter expression="icuText(&quot;EEE, d MMM&quot;)" />
@@ -1052,9 +782,17 @@
                 <Stroke cap="ROUND" thickness="16" color="[CONFIGURATION.accent.0]" />
             </Arc>
         </PartDraw>
-        <PartImage x="64" y="197" width="30" height="30" tintColor="[CONFIGURATION.accent.0]">
+        <PartText x="181" y="58" width="90" height="42">
+            <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="[CONFIGURATION.accent.0]">
+                    <Template>%s%%<Parameter expression="[BATTERY_PERCENT]" />
+                    </Template>
+                </Font>
+            </Text>
+        </PartText>
+        <PartImage x="63" y="197" width="32" height="32" tintColor="[CONFIGURATION.accent.0]" angle="-75">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Image resource="rain_mark" />
+            <Image resource="battery_mark" />
         </PartImage>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
@@ -1065,10 +803,10 @@
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Arc centerX="240" centerY="240" width="328" height="328" startAngle="287" endAngle="342">
-                <Transform target="endAngle" value="287 + 55 * clamp([REFERENCE.rainReading] / 100.0, 0, 1)" />
+                <Transform target="endAngle" value="287 + 55 * clamp([BATTERY_PERCENT] / 100.0, 0, 1)" />
                 <Stroke cap="ROUND" thickness="16" color="[CONFIGURATION.accent.0]" />
             </Arc>
-            <Transform target="alpha" value="[REFERENCE.rainReading] &gt; 0 ? 255 : 0" />
+            <Transform target="alpha" value="[BATTERY_PERCENT] &gt; 0 ? 255 : 0" />
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
@@ -1092,9 +830,205 @@
             </Arc>
             <Transform target="alpha" value="[REFERENCE.deltaReading] &lt; 0 ? 255 : 0" />
         </PartDraw>
-        <PartImage x="226" y="390" width="28" height="28" tintColor="[CONFIGURATION.accent.0]">
+        <PartImage x="225" y="389" width="30" height="30" tintColor="[CONFIGURATION.accent.0]">
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Image resource="delta_mark" />
         </PartImage>
+        <PartImage x="9" y="248" width="29" height="29" tintColor="#FFFFFFFF">
+            <Image resource="uv_mark" />
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+        </PartImage>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="213.31" startY="457.37" endX="211.97" endY="468.29">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 0.579 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="198.21" startY="454.98" endX="196.11" endY="465.77">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 1.158 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="183.32" startY="451.54" endX="180.47" endY="462.16">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 1.737 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="168.7" startY="447.07" endX="165.12" endY="457.47">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 2.316 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="154.43" startY="441.59" endX="150.13" endY="451.72">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 2.895 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="140.58" startY="435.13" endX="135.58" endY="444.93">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 3.474 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="127.21" startY="427.72" endX="121.54" endY="437.15">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 4.053 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="114.39" startY="419.39" endX="108.08" endY="428.4">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 4.632 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="102.18" startY="410.19" endX="95.26" endY="418.74">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 5.211 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="90.64" startY="400.17" endX="83.14" endY="408.21">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 5.789 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="79.83" startY="389.36" endX="71.79" endY="396.86">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 6.368 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="69.81" startY="377.82" endX="61.26" endY="384.74">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 6.947 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="60.61" startY="365.61" endX="51.6" endY="371.92">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 7.526 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="52.28" startY="352.79" endX="42.85" endY="358.46">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 8.105 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="44.87" startY="339.42" endX="35.07" endY="344.42">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 8.684 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="38.41" startY="325.57" endX="28.28" endY="329.87">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 9.263 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="32.93" startY="311.3" endX="22.53" endY="314.88">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 9.842 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="28.46" startY="296.68" endX="17.84" endY="299.53">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 10.421 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="25.02" startY="281.79" endX="14.23" endY="283.89">
+                <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
+                    <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 11.000 ? #FFE5E5E5 : #FF707070" />
+                </Stroke>
+            </Line>
+        </PartDraw>
+        <Condition>
+            <Expressions>
+                <Expression name="show_pulse">[CONFIGURATION.lower_panel] == "pulse"</Expression>
+            </Expressions>
+            <Compare expression="show_pulse">
+                <Group name="pulse_meter" x="142" y="274" width="196" height="64">
+                    <PartText x="0" y="0" width="196" height="22">
+                        <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                            <Font family="SYNC_TO_DEVICE" weight="BOLD" size="17" color="#FFFFFFFF">
+                                <Template>%s<Parameter expression="[HEART_RATE_Z]" />
+                                </Template>
+                            </Font>
+                        </Text>
+                    </PartText>
+                    <PartText x="0" y="34" width="196" height="24">
+                        <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                            <Font family="SYNC_TO_DEVICE" weight="BOLD" size="16" color="[CONFIGURATION.accent.0]">
+                                <Template>%s<Parameter expression="&quot;Puls&quot;" />
+                                </Template>
+                            </Font>
+                        </Text>
+                    </PartText>
+                    <PartDraw x="0" y="0" width="196" height="64">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                        <Line startX="16" startY="27" endX="180" endY="27">
+                            <Stroke cap="ROUND" color="#FF333333" thickness="11" />
+                        </Line>
+                        <Line startX="16" startY="27" endX="48" endY="27">
+                            <Transform target="startX" value="clamp(16 + 164 * clamp(([HEART_RATE] - 40) / 160.0, 0, 1) - 16, 16, 148)" />
+                            <Transform target="endX" value="clamp(16 + 164 * clamp(([HEART_RATE] - 40) / 160.0, 0, 1) - 16, 16, 148) + 32" />
+                            <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="11" />
+                        </Line>
+                        <Ellipse x="11" y="21.5" width="11" height="11">
+                            <Transform target="x" value="10.5 + 164 * clamp(([HEART_RATE] - 40) / 160.0, 0, 1)" />
+                            <Fill color="#FFFFFFFF" />
+                        </Ellipse>
+                    </PartDraw>
+                </Group>
+            </Compare>
+        </Condition>
     </Scene>
 </WatchFace>

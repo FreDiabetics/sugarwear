@@ -15,21 +15,24 @@ import app.sugarlicious.uishared.WearCgmGraphScale
 
 // Each 306 × 112 row is a transparent mask. The WFF slot clips the selected
 // row and tints it with the editor accent, including the time scale.
-internal enum class AtlasGraphStyle { BARS, LINE, DOTS }
+enum class AtlasGraphStyle { BARS, LINE, DOTS }
 
-private const val PLOT_BOTTOM = 84f
 private const val PLOT_TOP = 3f
 private const val LEFT = 2f
 private const val RIGHT = 304f
 private const val MAX_CONNECTED_GAP_MS = 10 * 60_000L
 
-internal fun drawAtlasGraph(
+fun drawAtlasGraph(
     canvas: Canvas,
     history: List<GlucoseSample>,
     window: GraphTimeWindow,
     thresholds: CgmThresholds,
     activeIdentity: CgmGraphSensorIdentity?,
+    selectedStyle: AtlasGraphStyle? = null,
+    ink: Int = Color.WHITE,
+    chartHeight: Float = WatchfaceGraphProfile.ATLAS.height.toFloat(),
 ) {
+    val plotBottom = chartHeight - 28f
     val samples =
         history
             .filter {
@@ -38,33 +41,41 @@ internal fun drawAtlasGraph(
             }.sortedBy(GlucoseSample::measuredAtEpochMs)
             .distinctBy { listOf(it.sensorId, it.sessionId, it.source, it.measuredAtEpochMs) }
     val scale = WearCgmGraphScale.complicationAxis(samples, thresholds)
-    fun y(value: Double) = PLOT_BOTTOM - (PLOT_BOTTOM - PLOT_TOP) * scale.ratio(value).toFloat()
+    fun y(value: Double) = plotBottom - (plotBottom - PLOT_TOP) * scale.ratio(value).toFloat()
     val paint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
+            color = ink
             typeface = Typeface.DEFAULT_BOLD
             textSize = 19f
         }
     val ticks = RelativeGraphTimeAxis.ticks(window.startEpochMs, window.endEpochMs, window.liveEdgeEpochMs)
-    val rowHeight = WatchfaceGraphProfile.ATLAS.height
-    for (style in AtlasGraphStyle.entries) {
+    val profile = WatchfaceGraphProfile.ATLAS
+    for (style in selectedStyle?.let(::listOf) ?: AtlasGraphStyle.entries) {
         val saved = canvas.save()
-        canvas.translate(0f, (style.ordinal * rowHeight).toFloat())
-        canvas.clipRect(0, 0, canvas.width, rowHeight)
+        if (selectedStyle == null) canvas.translate(0f, (style.ordinal * profile.height).toFloat())
+        canvas.clipRect(0f, 0f, profile.width.toFloat(), chartHeight)
         paint.style = Paint.Style.FILL
-        paint.alpha = 30
-        for (top in listOf(0f, 28f, 56f)) canvas.drawRect(0f, top, 306f, top + 13f, paint)
-        paint.alpha = 95
-        canvas.drawRect(0f, y(thresholds.highMgDl), 306f, y(thresholds.lowMgDl), paint)
+        if (style == AtlasGraphStyle.BARS) {
+            paint.alpha = 30
+            for (row in 0..2) {
+                val top = row * plotBottom / 3f
+                canvas.drawRect(0f, top, 306f, top + plotBottom * (13f / 84f), paint)
+            }
+        }
+        paint.alpha = 110
+        paint.strokeWidth = 1f
+        paint.strokeCap = Paint.Cap.BUTT
+        for (limit in listOf(thresholds.highMgDl, thresholds.lowMgDl)) {
+            canvas.drawLine(0f, y(limit), 306f, y(limit), paint)
+        }
         paint.alpha = 255
         paint.strokeWidth = 1.5f
-        paint.strokeCap = Paint.Cap.BUTT
-        canvas.drawLine(0f, PLOT_BOTTOM, 306f, PLOT_BOTTOM, paint)
+        canvas.drawLine(0f, plotBottom, 306f, plotBottom, paint)
         for (tick in ticks) {
             val x = window.plotX(tick.timestampEpochMs, LEFT, RIGHT - LEFT)
-            canvas.drawLine(x, PLOT_BOTTOM, x, 89f, paint)
+            canvas.drawLine(x, plotBottom, x, plotBottom + 5f, paint)
             val labelWidth = paint.measureText(tick.label)
-            canvas.drawText(tick.label, (x - labelWidth / 2).coerceIn(0f, 306f - labelWidth), 107f, paint)
+            canvas.drawText(tick.label, (x - labelWidth / 2).coerceIn(0f, 306f - labelWidth), chartHeight - 5f, paint)
         }
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeWidth = 3f
@@ -75,7 +86,7 @@ internal fun drawAtlasGraph(
             val retired = CgmGraphHistoryPresentation.isRetired(sample, activeIdentity)
             paint.alpha = if (retired) CgmGraphHistoryPresentation.RETIRED_ALPHA else 255
             when (style) {
-                AtlasGraphStyle.BARS -> canvas.drawLine(x, y, x, PLOT_BOTTOM - 1f, paint)
+                AtlasGraphStyle.BARS -> canvas.drawLine(x, y, x, plotBottom - 1f, paint)
                 AtlasGraphStyle.LINE -> {
                     val last = previous
                     if (last != null && sample.measuredAtEpochMs - last.measuredAtEpochMs <= MAX_CONNECTED_GAP_MS &&
@@ -85,7 +96,7 @@ internal fun drawAtlasGraph(
                     }
                     canvas.drawCircle(x, y, 1.5f, paint)
                 }
-                AtlasGraphStyle.DOTS -> canvas.drawCircle(x, y, 2f, paint)
+                AtlasGraphStyle.DOTS -> canvas.drawCircle(x, y, 2.8f, paint)
             }
             previous = sample
         }

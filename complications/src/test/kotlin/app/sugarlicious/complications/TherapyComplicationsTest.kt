@@ -95,7 +95,7 @@ class TherapyComplicationsTest {
 
     @Test
     fun `all documented providers remain active`() {
-        val internalGraphs = setOf(NativeApexGraphComplication::class.java, NativeAtlasGraphComplication::class.java, NativeOrbitGraphComplication::class.java, NativeOrbitLayeredGraphComplication::class.java)
+        val internalGraphs = setOf(NativeApexGraphComplication::class.java, NativeAtlasGraphComplication::class.java, NativeAxisGraphComplication::class.java, NativePulseGraphComplication::class.java, NativeOrbitGraphComplication::class.java, NativeOrbitLayeredGraphComplication::class.java)
         assertEquals(44, AllProviders.classes.distinct().count { it !in internalGraphs })
         assertTrue(internalGraphs.all { it in AllProviders.classes })
         assertEquals(GlucoseComplication::class.java, AllProviders.classes.first())

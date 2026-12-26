@@ -114,6 +114,12 @@ enum class WatchfaceGraphProfile(
     APEX(660, 194),
     ORBIT(660, 330),
     ATLAS(306, 112),
+    AXIS(212, 74),
+    PULSE(172, 56),
+    ;
+
+    val isCompactGraph: Boolean get() = this == AXIS || this == PULSE
+    val isDialGraph: Boolean get() = this == ATLAS || isCompactGraph
 }
 
 internal fun therapyComplicationTapAction(
@@ -422,9 +428,9 @@ abstract class TherapyComplicationService(
             // Keep all dots in the primary image. Some WFF transitions restore this image
             // without the small-image layer that provides the in-range tint.
             val packedOrbit = nativeGraph && packOrbitGraphInPrimaryImage
-            val atlas = nativeGraph && graphProfile == WatchfaceGraphProfile.ATLAS
+            val dialGraph = nativeGraph && graphProfile.isDialGraph
             val rangeBitmap =
-                if (nativeGraph && !apexBands && !packedOrbit && !atlas) {
+                if (nativeGraph && !apexBands && !packedOrbit && !dialGraph) {
                     createGraphBitmap(graphProfile.width, graphProfile.height * ORBIT_GRAPH_STYLES)
                 } else {
                     null
@@ -434,11 +440,16 @@ abstract class TherapyComplicationService(
             // render initially but cannot be serialized by the watchface image cache.
             val icon = Icon.createWithBitmap(bitmap)
             return when {
-                atlas ->
+                dialGraph ->
                     LongTextComplicationData
                         .Builder(PlainComplicationText.Builder(glucoseText).build(), description)
                         .setTitle(PlainComplicationText.Builder("Glukose").build())
                         .setMonochromaticImage(MonochromaticImage.Builder(icon).setAmbientImage(icon).build())
+                        .apply {
+                            if (graphProfile.isCompactGraph) {
+                                setSmallImage(SmallImage.Builder(icon, SmallImageType.PHOTO).setAmbientImage(icon).build())
+                            }
+                        }
                         .setTapAction(tap)
                         .build()
                 apexBands ->
@@ -771,6 +782,8 @@ abstract class TherapyComplicationService(
                 GRAPH_LARGE_WINDOW_MS
             } else if (graphProfile == WatchfaceGraphProfile.ATLAS) {
                 DirectToWatchPreferences.graphHours(this) * 3_600_000L
+            } else if (graphProfile.isCompactGraph) {
+                WatchfaceCgmGraphRenderer.HISTORY_MS
             } else {
                 readComplicationGraphHours() * 60L * 60_000L
             }
@@ -840,7 +853,8 @@ abstract class TherapyComplicationService(
     ) {
         val width = canvas.width
         val thresholds = if (apexBands) readCgmThresholds() else DirectToWatchPreferences.thresholds(this)
-        val timeWindow = standardWearGraphWindow(now, windowMs)
+        val guideSource = applicationContext as? ComplicationGraphGuideSource
+        val guides = guideSource?.graphGuideThresholds(now) ?: thresholds
         val samples =
             buildList {
                 addAll(state?.glucoseHistory.orEmpty())
@@ -859,6 +873,7 @@ abstract class TherapyComplicationService(
                     )
                 }
             }
+        val timeWindow = standardWearGraphWindow(now, windowMs)
         if (watchface) {
             val displayUnit = DirectToWatchPreferences.glucoseUnit(this)
             val identity =
@@ -867,8 +882,23 @@ abstract class TherapyComplicationService(
                     ?: app.sugarlicious.model.CgmGraphHistoryPresentation
                         .latestIdentity(samples)
             if (graphProfile == WatchfaceGraphProfile.ATLAS) {
-                val guides = (applicationContext as? ComplicationGraphGuideSource)?.graphGuideThresholds(now) ?: thresholds
                 drawAtlasGraph(canvas, samples, timeWindow, guides, identity)
+                return
+            }
+            if (graphProfile.isCompactGraph) {
+                WatchfaceCgmGraphRenderer.render(
+                    canvas,
+                    width,
+                    height,
+                    samples,
+                    timeWindow,
+                    guides,
+                    activeIdentity = identity,
+                    dynamicScale = true,
+                    alwaysShowThresholdGuides = true,
+                    rangeInk = guideSource?.compactGraphInk()
+                        ?: WatchfaceGraphRangeInk.compact(NativeProgressColors.LOW, NativeProgressColors.HIGH),
+                )
                 return
             }
             val layers =
@@ -1410,6 +1440,12 @@ class NativeApexGraphComplication : TherapyComplicationService(ProviderKind.GRAP
 class NativeAtlasGraphComplication :
     TherapyComplicationService(ProviderKind.GRAPH, ComplicationType.LONG_TEXT, graphProfile = WatchfaceGraphProfile.ATLAS)
 
+class NativeAxisGraphComplication :
+    TherapyComplicationService(ProviderKind.GRAPH, ComplicationType.LONG_TEXT, graphProfile = WatchfaceGraphProfile.AXIS)
+
+class NativePulseGraphComplication :
+    TherapyComplicationService(ProviderKind.GRAPH, ComplicationType.LONG_TEXT, graphProfile = WatchfaceGraphProfile.PULSE)
+
 class NativeOrbitGraphComplication :
     TherapyComplicationService(
         ProviderKind.GRAPH,
@@ -1535,6 +1571,8 @@ object AllProviders {
             NativeApexGraphComplication::class.java,
             NativeOrbitGraphComplication::class.java,
             NativeAtlasGraphComplication::class.java,
+            NativeAxisGraphComplication::class.java,
+            NativePulseGraphComplication::class.java,
             NativeOrbitLayeredGraphComplication::class.java,
             OrbitDailyTirComplication::class.java,
             GlucoseGraphLargeComplication::class.java,

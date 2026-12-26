@@ -496,7 +496,7 @@ class CgmAppearanceStore(
     companion object {
         val ALLOWED_GRAPH_HOURS = listOf(1, 2, 3, 6, 12, 24)
         const val DEFAULT_GRAPH_HOURS = 2
-        private const val PREFERENCES = "g7_appearance"
+        internal const val PREFERENCES = "g7_appearance"
         private const val TILE_GLUCOSE_PREFERENCES = "g7_tile_glucose_appearance"
         private const val KEY_TILE_GLUCOSE_SCALE = "tile_glucose.scale"
         private const val KEY_ACTIVE_MODE = "active_mode"

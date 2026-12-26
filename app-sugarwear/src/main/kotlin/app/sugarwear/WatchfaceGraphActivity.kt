@@ -43,6 +43,8 @@ import app.sugarlicious.complications.ActiveProviderUpdates
 import app.sugarlicious.complications.NativeApexGraphComplication
 import app.sugarlicious.complications.NativeOrbitGraphComplication
 import app.sugarlicious.complications.NativeAtlasGraphComplication
+import app.sugarlicious.complications.NativeAxisGraphComplication
+import app.sugarlicious.complications.NativePulseGraphComplication
 import app.sugarlicious.complications.NativeOrbitLayeredGraphComplication
 import app.sugarlicious.complications.WatchfaceGraphProfile
 import dagger.hilt.android.AndroidEntryPoint
@@ -183,6 +185,8 @@ class WatchfaceGraphActivity : ComponentActivity() {
         val provider =
             when (requestedTarget.value?.profile) {
                 WatchfaceGraphProfile.ATLAS -> NativeAtlasGraphComplication::class.java
+                WatchfaceGraphProfile.AXIS -> NativeAxisGraphComplication::class.java
+                WatchfaceGraphProfile.PULSE -> NativePulseGraphComplication::class.java
                 WatchfaceGraphProfile.APEX -> NativeApexGraphComplication::class.java
                 WatchfaceGraphProfile.ORBIT -> NativeOrbitGraphComplication::class.java
                 else -> return

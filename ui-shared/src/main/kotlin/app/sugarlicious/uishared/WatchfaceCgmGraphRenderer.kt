@@ -47,8 +47,12 @@ data class WatchfaceGraphRangeInk(
     val target: Int,
     val high: Int,
     val guideColor: Int? = null,
+    val includeAlarmLimits: Boolean = false,
 ) {
     companion object {
+        fun compact(low: Int, high: Int) =
+            WatchfaceGraphRangeInk(low, Color.WHITE, high, 0x80FFFFFF.toInt(), includeAlarmLimits = true)
+
         val ORBIT_NORMAL = WatchfaceGraphRangeInk(Color.WHITE, Color.WHITE, Color.WHITE, guideColor = 0xFFFF5F0D.toInt())
         val ORBIT_NORMAL_MASK = ORBIT_NORMAL.copy(guideColor = Color.WHITE)
     }
@@ -56,6 +60,8 @@ data class WatchfaceGraphRangeInk(
 
 /** Transparent, monochrome complication artwork. The receiving watchface owns color and framing. */
 object WatchfaceCgmGraphRenderer {
+    const val HISTORY_MS = 90 * 60_000L
+
     fun render(
         canvas: Canvas,
         width: Int,
@@ -83,12 +89,11 @@ object WatchfaceCgmGraphRenderer {
         rangeInk: WatchfaceGraphRangeInk? = null,
         drawSamples: Boolean = true,
         alwaysShowThresholdGuides: Boolean = false,
-        targetBandColor: Int? = null,
     ) {
         // Native faces composite the monochrome base with a separate, tintable in-range image.
         require(inRangeCanvas == null || (layer == WatchfaceGraphLayer.ALL && semicircle && !showTimeAxis))
         if (width <= 0 || height <= 0 || !thresholds.isValid) return
-        val displayWindow = GraphTimeWindow.live(window.endEpochMs, 5_400_000L)
+        val displayWindow = GraphTimeWindow.live(window.endEpochMs, HISTORY_MS)
         val samples =
             history
                 .filter {
@@ -276,11 +281,6 @@ object WatchfaceCgmGraphRenderer {
             // Leave room beyond the outer edge of the newest sample's ring.
             val guideInset = if (semicircle) inset - 5.4f * unit else 0f
             val guideEnd = width - guideInset
-            if (targetBandColor != null && layer == WatchfaceGraphLayer.ALL) {
-                val upper = y(thresholds.highMgDl).coerceIn(top, bottom)
-                val lower = y(thresholds.lowMgDl).coerceIn(top, bottom)
-                canvas.drawRect(guideInset, upper, guideEnd, lower, Paint().apply { this.color = targetBandColor })
-            }
             val guide =
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     strokeWidth = 1.4f * unit
@@ -321,6 +321,8 @@ object WatchfaceCgmGraphRenderer {
         fun pointColor(value: Double): Int {
             if (rangeInk != null) {
                 return when {
+                    rangeInk.includeAlarmLimits && value == pointColorThresholds.lowMgDl -> rangeInk.low
+                    rangeInk.includeAlarmLimits && value == pointColorThresholds.highMgDl -> rangeInk.high
                     value < pointColorThresholds.lowMgDl -> rangeInk.low
                     value > pointColorThresholds.highMgDl -> rangeInk.high
                     else -> rangeInk.target

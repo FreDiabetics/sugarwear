@@ -28,4 +28,5 @@
     <string name="slot_1">Links</string>
     <string name="slot_2">Datum</string>
     <string name="slot_3">Schritte</string>
+    <string name="graph_title">Glukoseverlauf</string>
 </resources>
