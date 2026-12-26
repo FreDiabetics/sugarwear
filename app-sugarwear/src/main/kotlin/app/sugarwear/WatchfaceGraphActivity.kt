@@ -42,6 +42,7 @@ import androidx.lifecycle.lifecycleScope
 import app.sugarlicious.complications.ActiveProviderUpdates
 import app.sugarlicious.complications.NativeApexGraphComplication
 import app.sugarlicious.complications.NativeOrbitGraphComplication
+import app.sugarlicious.complications.NativeAtlasGraphComplication
 import app.sugarlicious.complications.NativeOrbitLayeredGraphComplication
 import app.sugarlicious.complications.WatchfaceGraphProfile
 import dagger.hilt.android.AndroidEntryPoint
@@ -177,11 +178,11 @@ class WatchfaceGraphActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (!isFinishing) return
-        if (requestedTarget.value?.samsungFace != null) return
         // Samsung's watchface renderer can lose the graph bitmap when the overlay closes.
         // Re-publish just the face's graph when the overlay is no longer visible.
         val provider =
             when (requestedTarget.value?.profile) {
+                WatchfaceGraphProfile.ATLAS -> NativeAtlasGraphComplication::class.java
                 WatchfaceGraphProfile.APEX -> NativeApexGraphComplication::class.java
                 WatchfaceGraphProfile.ORBIT -> NativeOrbitGraphComplication::class.java
                 else -> return

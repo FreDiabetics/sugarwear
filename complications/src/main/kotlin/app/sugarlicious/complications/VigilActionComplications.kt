@@ -35,12 +35,14 @@ internal object DirectToWatchActions {
             when (profile) {
                 WatchfaceGraphProfile.APEX -> "apex?color=FFFFFFFF&low=FFFF5C69&high=FFFFD040&outline=FFFFFFFF&background=FF252525"
                 WatchfaceGraphProfile.ORBIT -> "orbit?style=normal"
+                WatchfaceGraphProfile.ATLAS -> "atlas?color=FFF48923&background=FF3D483B"
             }
         val intent =
             Intent(Intent.ACTION_VIEW, Uri.parse("app://sugarwear.watchface-graph/$target"))
                 .setClassName(SUGARWEAR_PACKAGE, "app.sugarwear.WatchfaceGraphActivity")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return PendingIntent.getActivity(context, 703, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val requestCode = if (profile == WatchfaceGraphProfile.ATLAS) 704 else 703
+        return PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
     fun graphScale(context: Context): PendingIntent =

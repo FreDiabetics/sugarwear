@@ -1,0 +1,1694 @@
+<?xml version='1.0' encoding='utf-8'?>
+<WatchFace width="480" height="480" clipShape="CIRCLE">
+    <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+    <Metadata key="PREVIEW_TIME" value="10:08:32" />
+    <UserConfigurations>
+        <ListConfiguration id="bg_color" displayName="bg_color" defaultValue="color_10">
+            <ListOption id="color_0" displayName="bg_color_color_0" icon="bg_color_color_0" />
+            <ListOption id="color_1" displayName="bg_color_color_1" icon="bg_color_color_1" />
+            <ListOption id="color_2" displayName="bg_color_color_2" icon="bg_color_color_2" />
+            <ListOption id="color_3" displayName="bg_color_color_3" icon="bg_color_color_3" />
+            <ListOption id="color_4" displayName="bg_color_color_4" icon="bg_color_color_4" />
+            <ListOption id="color_5" displayName="bg_color_color_5" icon="bg_color_color_5" />
+            <ListOption id="color_6" displayName="bg_color_color_6" icon="bg_color_color_6" />
+            <ListOption id="color_7" displayName="bg_color_color_7" icon="bg_color_color_7" />
+            <ListOption id="color_8" displayName="bg_color_color_8" icon="bg_color_color_8" />
+            <ListOption id="color_9" displayName="bg_color_color_9" icon="bg_color_color_9" />
+            <ListOption id="color_10" displayName="bg_color_color_10" icon="bg_color_color_10" />
+            <ListOption id="color_11" displayName="bg_color_color_11" icon="bg_color_color_11" />
+            <ListOption id="color_12" displayName="bg_color_color_12" icon="bg_color_color_12" />
+            <ListOption id="color_13" displayName="bg_color_color_13" icon="bg_color_color_13" />
+            <ListOption id="color_14" displayName="bg_color_color_14" icon="bg_color_color_14" />
+            <ListOption id="color_15" displayName="bg_color_color_15" icon="bg_color_color_15" />
+            <ListOption id="color_16" displayName="bg_color_color_16" icon="bg_color_color_16" />
+            <ListOption id="color_17" displayName="bg_color_color_17" icon="bg_color_color_17" />
+            <ListOption id="color_18" displayName="bg_color_color_18" icon="bg_color_color_18" />
+            <ListOption id="color_19" displayName="bg_color_color_19" icon="bg_color_color_19" />
+            <ListOption id="color_20" displayName="bg_color_color_20" icon="bg_color_color_20" />
+            <ListOption id="color_21" displayName="bg_color_color_21" icon="bg_color_color_21" />
+        </ListConfiguration>
+        <ColorConfiguration id="accent" displayName="complication_color" defaultValue="color_55">
+            <ColorOption id="color_0" displayName="complication_color_color_0" colors="#FF1B97D8" />
+            <ColorOption id="color_1" displayName="complication_color_color_1" colors="#FFFD8DCC" />
+            <ColorOption id="color_2" displayName="complication_color_color_2" colors="#FFFE7674" />
+            <ColorOption id="color_3" displayName="complication_color_color_3" colors="#FFFF9D4C" />
+            <ColorOption id="color_4" displayName="complication_color_color_4" colors="#FFFED431" />
+            <ColorOption id="color_5" displayName="complication_color_color_5" colors="#FFFFF13B" />
+            <ColorOption id="color_6" displayName="complication_color_color_6" colors="#FFA8EF41" />
+            <ColorOption id="color_7" displayName="complication_color_color_7" colors="#FF69E562" />
+            <ColorOption id="color_8" displayName="complication_color_color_8" colors="#FF61DBFD" />
+            <ColorOption id="color_9" displayName="complication_color_color_9" colors="#FF6FB0FE" />
+            <ColorOption id="color_10" displayName="complication_color_color_10" colors="#FFCE91FE" />
+            <ColorOption id="color_11" displayName="complication_color_color_11" colors="#FFE3B2E0" />
+            <ColorOption id="color_12" displayName="complication_color_color_12" colors="#FFBBD8B0" />
+            <ColorOption id="color_13" displayName="complication_color_color_13" colors="#FFFEA8B2" />
+            <ColorOption id="color_14" displayName="complication_color_color_14" colors="#FFA5CAC7" />
+            <ColorOption id="color_15" displayName="complication_color_color_15" colors="#FFE8534A" />
+            <ColorOption id="color_16" displayName="complication_color_color_16" colors="#FFD03543" />
+            <ColorOption id="color_17" displayName="complication_color_color_17" colors="#FFFF923A" />
+            <ColorOption id="color_18" displayName="complication_color_color_18" colors="#FFE58A6D" />
+            <ColorOption id="color_19" displayName="complication_color_color_19" colors="#FFAE855C" />
+            <ColorOption id="color_20" displayName="complication_color_color_20" colors="#FFDCA93F" />
+            <ColorOption id="color_21" displayName="complication_color_color_21" colors="#FFFED629" />
+            <ColorOption id="color_22" displayName="complication_color_color_22" colors="#FF9EAD5D" />
+            <ColorOption id="color_23" displayName="complication_color_color_23" colors="#FFD6EF1C" />
+            <ColorOption id="color_24" displayName="complication_color_color_24" colors="#FF80C527" />
+            <ColorOption id="color_25" displayName="complication_color_color_25" colors="#FF00A967" />
+            <ColorOption id="color_26" displayName="complication_color_color_26" colors="#FF00B5AC" />
+            <ColorOption id="color_27" displayName="complication_color_color_27" colors="#FF3773FE" />
+            <ColorOption id="color_28" displayName="complication_color_color_28" colors="#FF4A5BFE" />
+            <ColorOption id="color_29" displayName="complication_color_color_29" colors="#FF7D6FFF" />
+            <ColorOption id="color_30" displayName="complication_color_color_30" colors="#FF789DC1" />
+            <ColorOption id="color_31" displayName="complication_color_color_31" colors="#FFB9B2A2" />
+            <ColorOption id="color_32" displayName="complication_color_color_32" colors="#FFEB4237" />
+            <ColorOption id="color_33" displayName="complication_color_color_33" colors="#FFC85D31" />
+            <ColorOption id="color_34" displayName="complication_color_color_34" colors="#FFFF923A" />
+            <ColorOption id="color_35" displayName="complication_color_color_35" colors="#FFFFD317" />
+            <ColorOption id="color_36" displayName="complication_color_color_36" colors="#FFFFA0D5" />
+            <ColorOption id="color_37" displayName="complication_color_color_37" colors="#FFFFA0D5" />
+            <ColorOption id="color_38" displayName="complication_color_color_38" colors="#FFFEA1D5" />
+            <ColorOption id="color_39" displayName="complication_color_color_39" colors="#FF4FAE5E" />
+            <ColorOption id="color_40" displayName="complication_color_color_40" colors="#FF457DFF" />
+            <ColorOption id="color_41" displayName="complication_color_color_41" colors="#FFFFD317" />
+            <ColorOption id="color_42" displayName="complication_color_color_42" colors="#FFFFD317" />
+            <ColorOption id="color_43" displayName="complication_color_color_43" colors="#FFFFA0D5" />
+            <ColorOption id="color_44" displayName="complication_color_color_44" colors="#FF8ACDFF" />
+            <ColorOption id="color_45" displayName="complication_color_color_45" colors="#FF90E051" />
+            <ColorOption id="color_46" displayName="complication_color_color_46" colors="#FF90E051" />
+            <ColorOption id="color_47" displayName="complication_color_color_47" colors="#FFFFA0D5" />
+            <ColorOption id="color_48" displayName="complication_color_color_48" colors="#FFEB4237" />
+            <ColorOption id="color_49" displayName="complication_color_color_49" colors="#FFFF923A" />
+            <ColorOption id="color_50" displayName="complication_color_color_50" colors="#FFFF923A" />
+            <ColorOption id="color_51" displayName="complication_color_color_51" colors="#FFEB4237" />
+            <ColorOption id="color_52" displayName="complication_color_color_52" colors="#FFACD6C1" />
+            <ColorOption id="color_53" displayName="complication_color_color_53" colors="#FFFF923A" />
+            <ColorOption id="color_54" displayName="complication_color_color_54" colors="#FFF0514C" />
+            <ColorOption id="color_55" displayName="complication_color_color_55" colors="#FFF48923" />
+            <ColorOption id="color_56" displayName="complication_color_color_56" colors="#FFFFCCF2" />
+            <ColorOption id="color_57" displayName="complication_color_color_57" colors="#FFFFD0F4" />
+            <ColorOption id="color_58" displayName="complication_color_color_58" colors="#FFFFD4A8" />
+            <ColorOption id="color_59" displayName="complication_color_color_59" colors="#FFFFD093" />
+            <ColorOption id="color_60" displayName="complication_color_color_60" colors="#FFFEE788" />
+            <ColorOption id="color_61" displayName="complication_color_color_61" colors="#FFC9FE36" />
+            <ColorOption id="color_62" displayName="complication_color_color_62" colors="#FF90CA00" />
+            <ColorOption id="color_63" displayName="complication_color_color_63" colors="#FF29D86D" />
+            <ColorOption id="color_64" displayName="complication_color_color_64" colors="#FF9DE9D6" />
+            <ColorOption id="color_65" displayName="complication_color_color_65" colors="#FFA4D6FF" />
+            <ColorOption id="color_66" displayName="complication_color_color_66" colors="#FF36B3FF" />
+            <ColorOption id="color_67" displayName="complication_color_color_67" colors="#FF60AEFE" />
+            <ColorOption id="color_68" displayName="complication_color_color_68" colors="#FFDD3160" />
+            <ColorOption id="color_69" displayName="complication_color_color_69" colors="#FF914F35" />
+            <ColorOption id="color_70" displayName="complication_color_color_70" colors="#FF0F704B" />
+            <ColorOption id="color_71" displayName="complication_color_color_71" colors="#FF0055CE" />
+            <ColorOption id="color_72" displayName="complication_color_color_72" colors="#FF2C1FC5" />
+            <ColorOption id="color_73" displayName="complication_color_color_73" colors="#FF732AD2" />
+            <ColorOption id="color_74" displayName="complication_color_color_74" colors="#FF4D4D4D" />
+        </ColorConfiguration>
+        <ListConfiguration id="font" displayName="font" defaultValue="font_8">
+            <ListOption id="font_1" displayName="font_font_1" icon="font_font_1" />
+            <ListOption id="font_2" displayName="font_font_2" icon="font_font_2" />
+            <ListOption id="font_3" displayName="font_font_3" icon="font_font_3" />
+            <ListOption id="font_4" displayName="font_font_4" icon="font_font_4" />
+            <ListOption id="font_5" displayName="font_font_5" icon="font_font_5" />
+            <ListOption id="font_6" displayName="font_font_6" icon="font_font_6" />
+            <ListOption id="font_7" displayName="font_font_7" icon="font_font_7" />
+            <ListOption id="font_8" displayName="font_font_8" icon="font_font_8" />
+        </ListConfiguration>
+        <ListConfiguration id="graph_style" displayName="graph_style" defaultValue="bars">
+            <ListOption id="bars" displayName="graph_style_bars" />
+            <ListOption id="line" displayName="graph_style_line" />
+            <ListOption id="dots" displayName="graph_style_dots" />
+        </ListConfiguration>
+    </UserConfigurations>
+    <BitmapFonts>
+        <BitmapFont name="font_1">
+            <Character name="0" resource="font_1_0" width="46" height="88" />
+            <Character name="1" resource="font_1_1" width="46" height="88" />
+            <Character name="2" resource="font_1_2" width="46" height="88" />
+            <Character name="3" resource="font_1_3" width="46" height="88" />
+            <Character name="4" resource="font_1_4" width="46" height="88" />
+            <Character name="5" resource="font_1_5" width="46" height="88" />
+            <Character name="6" resource="font_1_6" width="46" height="88" />
+            <Character name="7" resource="font_1_7" width="46" height="88" />
+            <Character name="8" resource="font_1_8" width="46" height="88" />
+            <Character name="9" resource="font_1_9" width="46" height="88" />
+            <Character name=":" resource="font_1_colon" width="16" height="88" />
+        </BitmapFont>
+        <BitmapFont name="font_2">
+            <Character name="0" resource="font_2_0" width="49" height="100" />
+            <Character name="1" resource="font_2_1" width="49" height="100" />
+            <Character name="2" resource="font_2_2" width="49" height="100" />
+            <Character name="3" resource="font_2_3" width="49" height="100" />
+            <Character name="4" resource="font_2_4" width="49" height="100" />
+            <Character name="5" resource="font_2_5" width="49" height="100" />
+            <Character name="6" resource="font_2_6" width="49" height="100" />
+            <Character name="7" resource="font_2_7" width="49" height="100" />
+            <Character name="8" resource="font_2_8" width="49" height="100" />
+            <Character name="9" resource="font_2_9" width="49" height="100" />
+            <Character name=":" resource="font_2_colon" width="18" height="115" />
+        </BitmapFont>
+        <BitmapFont name="font_3">
+            <Character name="0" resource="font_3_0" width="50" height="101" />
+            <Character name="1" resource="font_3_1" width="50" height="101" />
+            <Character name="2" resource="font_3_2" width="50" height="101" />
+            <Character name="3" resource="font_3_3" width="50" height="101" />
+            <Character name="4" resource="font_3_4" width="50" height="101" />
+            <Character name="5" resource="font_3_5" width="50" height="101" />
+            <Character name="6" resource="font_3_6" width="50" height="101" />
+            <Character name="7" resource="font_3_7" width="50" height="101" />
+            <Character name="8" resource="font_3_8" width="50" height="101" />
+            <Character name="9" resource="font_3_9" width="50" height="101" />
+            <Character name=":" resource="font_3_colon" width="18" height="115" />
+        </BitmapFont>
+        <BitmapFont name="font_4">
+            <Character name="0" resource="font_4_0" width="59" height="101" />
+            <Character name="1" resource="font_4_1" width="59" height="101" />
+            <Character name="2" resource="font_4_2" width="59" height="101" />
+            <Character name="3" resource="font_4_3" width="59" height="101" />
+            <Character name="4" resource="font_4_4" width="59" height="101" />
+            <Character name="5" resource="font_4_5" width="59" height="101" />
+            <Character name="6" resource="font_4_6" width="59" height="101" />
+            <Character name="7" resource="font_4_7" width="59" height="101" />
+            <Character name="8" resource="font_4_8" width="59" height="101" />
+            <Character name="9" resource="font_4_9" width="59" height="101" />
+            <Character name=":" resource="font_4_colon" width="23" height="115" />
+        </BitmapFont>
+        <BitmapFont name="font_5">
+            <Character name="0" resource="font_5_0" width="50" height="101" />
+            <Character name="1" resource="font_5_1" width="50" height="101" />
+            <Character name="2" resource="font_5_2" width="50" height="101" />
+            <Character name="3" resource="font_5_3" width="50" height="101" />
+            <Character name="4" resource="font_5_4" width="50" height="101" />
+            <Character name="5" resource="font_5_5" width="50" height="101" />
+            <Character name="6" resource="font_5_6" width="50" height="101" />
+            <Character name="7" resource="font_5_7" width="50" height="101" />
+            <Character name="8" resource="font_5_8" width="50" height="101" />
+            <Character name="9" resource="font_5_9" width="50" height="101" />
+            <Character name=":" resource="font_5_colon" width="23" height="115" />
+        </BitmapFont>
+        <BitmapFont name="font_6">
+            <Character name="0" resource="font_6_0" width="48" height="100" />
+            <Character name="1" resource="font_6_1" width="48" height="100" />
+            <Character name="2" resource="font_6_2" width="48" height="100" />
+            <Character name="3" resource="font_6_3" width="48" height="100" />
+            <Character name="4" resource="font_6_4" width="48" height="100" />
+            <Character name="5" resource="font_6_5" width="48" height="100" />
+            <Character name="6" resource="font_6_6" width="48" height="100" />
+            <Character name="7" resource="font_6_7" width="48" height="100" />
+            <Character name="8" resource="font_6_8" width="48" height="100" />
+            <Character name="9" resource="font_6_9" width="48" height="100" />
+            <Character name=":" resource="font_6_colon" width="23" height="115" />
+        </BitmapFont>
+        <BitmapFont name="font_7">
+            <Character name="0" resource="font_7_0" width="55" height="100" />
+            <Character name="1" resource="font_7_1" width="55" height="100" />
+            <Character name="2" resource="font_7_2" width="55" height="100" />
+            <Character name="3" resource="font_7_3" width="55" height="100" />
+            <Character name="4" resource="font_7_4" width="55" height="100" />
+            <Character name="5" resource="font_7_5" width="55" height="100" />
+            <Character name="6" resource="font_7_6" width="55" height="100" />
+            <Character name="7" resource="font_7_7" width="55" height="100" />
+            <Character name="8" resource="font_7_8" width="55" height="100" />
+            <Character name="9" resource="font_7_9" width="55" height="100" />
+            <Character name=":" resource="font_7_colon" width="23" height="115" />
+        </BitmapFont>
+        <BitmapFont name="font_8">
+            <Character name="0" resource="font_8_0" width="48" height="88" />
+            <Character name="1" resource="font_8_1" width="48" height="88" />
+            <Character name="2" resource="font_8_2" width="48" height="88" />
+            <Character name="3" resource="font_8_3" width="48" height="88" />
+            <Character name="4" resource="font_8_4" width="48" height="88" />
+            <Character name="5" resource="font_8_5" width="48" height="88" />
+            <Character name="6" resource="font_8_6" width="48" height="88" />
+            <Character name="7" resource="font_8_7" width="48" height="88" />
+            <Character name="8" resource="font_8_8" width="48" height="88" />
+            <Character name="9" resource="font_8_9" width="48" height="88" />
+            <Character name=":" resource="font_8_colon" width="19" height="88" />
+        </BitmapFont>
+    </BitmapFonts>
+    <Scene>
+        <Condition>
+            <Expressions>
+                <Expression name="bg_color_color_0">[CONFIGURATION.bg_color] == "color_0"</Expression>
+                <Expression name="bg_color_color_1">[CONFIGURATION.bg_color] == "color_1"</Expression>
+                <Expression name="bg_color_color_2">[CONFIGURATION.bg_color] == "color_2"</Expression>
+                <Expression name="bg_color_color_3">[CONFIGURATION.bg_color] == "color_3"</Expression>
+                <Expression name="bg_color_color_4">[CONFIGURATION.bg_color] == "color_4"</Expression>
+                <Expression name="bg_color_color_5">[CONFIGURATION.bg_color] == "color_5"</Expression>
+                <Expression name="bg_color_color_6">[CONFIGURATION.bg_color] == "color_6"</Expression>
+                <Expression name="bg_color_color_7">[CONFIGURATION.bg_color] == "color_7"</Expression>
+                <Expression name="bg_color_color_8">[CONFIGURATION.bg_color] == "color_8"</Expression>
+                <Expression name="bg_color_color_9">[CONFIGURATION.bg_color] == "color_9"</Expression>
+                <Expression name="bg_color_color_10">[CONFIGURATION.bg_color] == "color_10"</Expression>
+                <Expression name="bg_color_color_11">[CONFIGURATION.bg_color] == "color_11"</Expression>
+                <Expression name="bg_color_color_12">[CONFIGURATION.bg_color] == "color_12"</Expression>
+                <Expression name="bg_color_color_13">[CONFIGURATION.bg_color] == "color_13"</Expression>
+                <Expression name="bg_color_color_14">[CONFIGURATION.bg_color] == "color_14"</Expression>
+                <Expression name="bg_color_color_15">[CONFIGURATION.bg_color] == "color_15"</Expression>
+                <Expression name="bg_color_color_16">[CONFIGURATION.bg_color] == "color_16"</Expression>
+                <Expression name="bg_color_color_17">[CONFIGURATION.bg_color] == "color_17"</Expression>
+                <Expression name="bg_color_color_18">[CONFIGURATION.bg_color] == "color_18"</Expression>
+                <Expression name="bg_color_color_19">[CONFIGURATION.bg_color] == "color_19"</Expression>
+                <Expression name="bg_color_color_20">[CONFIGURATION.bg_color] == "color_20"</Expression>
+            </Expressions>
+            <Compare expression="bg_color_color_0">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_0" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_1">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_1" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_2">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_2" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_3">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_3" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_4">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_4" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_5">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_5" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_6">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_6" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_7">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_7" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_8">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_8" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_9">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_9" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_10">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_10" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_11">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_11" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_12">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_12" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_13">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_13" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_14">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_14" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_15">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_15" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_16">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_16" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_17">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_17" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_18">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_18" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_19">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_19" />
+                </PartImage>
+            </Compare>
+            <Compare expression="bg_color_color_20">
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_20" />
+                </PartImage>
+            </Compare>
+            <Default>
+                <PartImage x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="background_color_21" />
+                </PartImage>
+            </Default>
+        </Condition>
+        <Condition>
+            <Expressions>
+                <Expression name="font_font_1">[CONFIGURATION.font] == "font_1"</Expression>
+                <Expression name="font_font_2">[CONFIGURATION.font] == "font_2"</Expression>
+                <Expression name="font_font_3">[CONFIGURATION.font] == "font_3"</Expression>
+                <Expression name="font_font_4">[CONFIGURATION.font] == "font_4"</Expression>
+                <Expression name="font_font_5">[CONFIGURATION.font] == "font_5"</Expression>
+                <Expression name="font_font_6">[CONFIGURATION.font] == "font_6"</Expression>
+                <Expression name="font_font_7">[CONFIGURATION.font] == "font_7"</Expression>
+            </Expressions>
+            <Compare expression="font_font_1">
+                <Group name="font_1_clock" x="0" y="0" width="480" height="480" tintColor="#FFFFFFFF">
+                    <DigitalClock x="54" y="57" width="372" height="89">
+                        <TimeText x="0" y="0" width="372" height="89" align="CENTER" format="hh:mm:ss" hourFormat="SYNC_TO_DEVICE">
+                            <BitmapFont family="font_1" size="82" color="#FFFFFFFF">
+                            </BitmapFont>
+                        </TimeText>
+                    </DigitalClock>
+                    <Transform target="tintColor" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                    <Variant mode="AMBIENT" target="tintColor" value="#FFFFFFFF" />
+                </Group>
+            </Compare>
+            <Compare expression="font_font_2">
+                <Group name="font_2_clock" x="0" y="0" width="480" height="480" tintColor="#FFFFFFFF">
+                    <DigitalClock x="54" y="57" width="372" height="89">
+                        <TimeText x="0" y="0" width="372" height="89" align="CENTER" format="hh:mm:ss" hourFormat="SYNC_TO_DEVICE">
+                            <BitmapFont family="font_2" size="82" color="#FFFFFFFF">
+                            </BitmapFont>
+                        </TimeText>
+                    </DigitalClock>
+                    <Transform target="tintColor" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                    <Variant mode="AMBIENT" target="tintColor" value="#FFFFFFFF" />
+                </Group>
+            </Compare>
+            <Compare expression="font_font_3">
+                <Group name="font_3_clock" x="0" y="0" width="480" height="480" tintColor="#FFFFFFFF">
+                    <DigitalClock x="54" y="57" width="372" height="89">
+                        <TimeText x="0" y="0" width="372" height="89" align="CENTER" format="hh:mm:ss" hourFormat="SYNC_TO_DEVICE">
+                            <BitmapFont family="font_3" size="82" color="#FFFFFFFF">
+                            </BitmapFont>
+                        </TimeText>
+                    </DigitalClock>
+                    <Transform target="tintColor" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                    <Variant mode="AMBIENT" target="tintColor" value="#FFFFFFFF" />
+                </Group>
+            </Compare>
+            <Compare expression="font_font_4">
+                <Group name="font_4_clock" x="0" y="0" width="480" height="480" tintColor="#FFFFFFFF">
+                    <DigitalClock x="54" y="57" width="372" height="89">
+                        <TimeText x="0" y="0" width="372" height="89" align="CENTER" format="hh:mm:ss" hourFormat="SYNC_TO_DEVICE">
+                            <BitmapFont family="font_4" size="82" color="#FFFFFFFF">
+                            </BitmapFont>
+                        </TimeText>
+                    </DigitalClock>
+                    <Transform target="tintColor" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                    <Variant mode="AMBIENT" target="tintColor" value="#FFFFFFFF" />
+                </Group>
+            </Compare>
+            <Compare expression="font_font_5">
+                <Group name="font_5_clock" x="0" y="0" width="480" height="480" tintColor="#FFFFFFFF">
+                    <DigitalClock x="54" y="57" width="372" height="89">
+                        <TimeText x="0" y="0" width="372" height="89" align="CENTER" format="hh:mm:ss" hourFormat="SYNC_TO_DEVICE">
+                            <BitmapFont family="font_5" size="82" color="#FFFFFFFF">
+                            </BitmapFont>
+                        </TimeText>
+                    </DigitalClock>
+                    <Transform target="tintColor" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                    <Variant mode="AMBIENT" target="tintColor" value="#FFFFFFFF" />
+                </Group>
+            </Compare>
+            <Compare expression="font_font_6">
+                <Group name="font_6_clock" x="0" y="0" width="480" height="480" tintColor="#FFFFFFFF">
+                    <DigitalClock x="54" y="57" width="372" height="89">
+                        <TimeText x="0" y="0" width="372" height="89" align="CENTER" format="hh:mm:ss" hourFormat="SYNC_TO_DEVICE">
+                            <BitmapFont family="font_6" size="82" color="#FFFFFFFF">
+                            </BitmapFont>
+                        </TimeText>
+                    </DigitalClock>
+                    <Transform target="tintColor" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                    <Variant mode="AMBIENT" target="tintColor" value="#FFFFFFFF" />
+                </Group>
+            </Compare>
+            <Compare expression="font_font_7">
+                <Group name="font_7_clock" x="0" y="0" width="480" height="480" tintColor="#FFFFFFFF">
+                    <DigitalClock x="54" y="57" width="372" height="89">
+                        <TimeText x="0" y="0" width="372" height="89" align="CENTER" format="hh:mm:ss" hourFormat="SYNC_TO_DEVICE">
+                            <BitmapFont family="font_7" size="82" color="#FFFFFFFF">
+                            </BitmapFont>
+                        </TimeText>
+                    </DigitalClock>
+                    <Transform target="tintColor" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                    <Variant mode="AMBIENT" target="tintColor" value="#FFFFFFFF" />
+                </Group>
+            </Compare>
+            <Default>
+                <Group name="font_8_clock" x="0" y="0" width="480" height="480" tintColor="#FFFFFFFF">
+                    <DigitalClock x="54" y="56" width="372" height="89">
+                        <TimeText x="0" y="0" width="372" height="89" align="CENTER" format="hh:mm:ss" hourFormat="SYNC_TO_DEVICE">
+                            <BitmapFont family="font_8" size="88" color="#FFFFFFFF">
+                            </BitmapFont>
+                        </TimeText>
+                    </DigitalClock>
+                    <Transform target="tintColor" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                    <Variant mode="AMBIENT" target="tintColor" value="#FFFFFFFF" />
+                </Group>
+            </Default>
+        </Condition>
+        <PartImage x="80" y="302" width="104" height="104" tintColor="#FF000000" alpha="91">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Image resource="round_panel" />
+            <Transform target="alpha" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; || [CONFIGURATION.bg_color] == &quot;color_16&quot; || [CONFIGURATION.bg_color] == &quot;color_17&quot; || [CONFIGURATION.bg_color] == &quot;color_18&quot; || [CONFIGURATION.bg_color] == &quot;color_19&quot; || [CONFIGURATION.bg_color] == &quot;color_20&quot; || [CONFIGURATION.bg_color] == &quot;color_21&quot;) ? 45 : 91" />
+        </PartImage>
+        <PartImage x="188" y="302" width="104" height="104" tintColor="#FF000000" alpha="91">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Image resource="round_panel" />
+            <Transform target="alpha" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; || [CONFIGURATION.bg_color] == &quot;color_16&quot; || [CONFIGURATION.bg_color] == &quot;color_17&quot; || [CONFIGURATION.bg_color] == &quot;color_18&quot; || [CONFIGURATION.bg_color] == &quot;color_19&quot; || [CONFIGURATION.bg_color] == &quot;color_20&quot; || [CONFIGURATION.bg_color] == &quot;color_21&quot;) ? 45 : 91" />
+        </PartImage>
+        <PartImage x="296" y="302" width="104" height="104" tintColor="#FF000000" alpha="91">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Image resource="round_panel" />
+            <Transform target="alpha" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; || [CONFIGURATION.bg_color] == &quot;color_16&quot; || [CONFIGURATION.bg_color] == &quot;color_17&quot; || [CONFIGURATION.bg_color] == &quot;color_18&quot; || [CONFIGURATION.bg_color] == &quot;color_19&quot; || [CONFIGURATION.bg_color] == &quot;color_20&quot; || [CONFIGURATION.bg_color] == &quot;color_21&quot;) ? 45 : 91" />
+        </PartImage>
+        <ComplicationSlot x="81" y="303" width="102" height="102" slotId="101" displayName="slot_1" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
+            <DefaultProviderPolicy defaultSystemProvider="HEART_RATE" defaultSystemProviderType="SHORT_TEXT" />
+            <BoundingBox x="0" y="0" width="102" height="102" />
+            <Complication type="SHORT_TEXT">
+                <PartImage x="36" y="15" width="30" height="30" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="heart_icon" />
+                </PartImage>
+                <PartText x="0" y="45" width="102" height="48">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="33" color="#FFFFFFFF">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                            <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <PartImage x="36" y="15" width="30" height="30" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="heart_icon" />
+                </PartImage>
+                <PartText x="0" y="45" width="102" height="48">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="33" color="#FFFFFFFF">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                            <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="MONOCHROMATIC_IMAGE">
+                <PartImage x="29" y="29" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+            </Complication>
+        </ComplicationSlot>
+        <PartImage x="218" y="332" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+            <Image resource="compass_mark" />
+        </PartImage>
+        <ComplicationSlot x="189" y="303" width="102" height="102" slotId="102" displayName="slot_2" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
+            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <BoundingBox x="0" y="0" width="102" height="102" />
+            <Complication type="SHORT_TEXT">
+                <PartDraw x="0" y="0" width="102" height="102">
+                    <Ellipse x="1" y="1" width="100" height="100">
+                        <Fill color="#FF292F26" />
+                    </Ellipse>
+                </PartDraw>
+                <PartImage x="29" y="8" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="45" width="102" height="48">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="29" color="#FFFFFFFF">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                            <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="29" y="29" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="compass_mark" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartDraw x="0" y="0" width="102" height="102">
+                    <Ellipse x="1" y="1" width="100" height="100">
+                        <Fill color="#FF292F26" />
+                    </Ellipse>
+                </PartDraw>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <PartDraw x="0" y="0" width="102" height="102">
+                    <Ellipse x="1" y="1" width="100" height="100">
+                        <Fill color="#FF292F26" />
+                    </Ellipse>
+                </PartDraw>
+                <PartImage x="29" y="8" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="45" width="102" height="48">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="29" color="#FFFFFFFF">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                            <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="29" y="29" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="compass_mark" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartDraw x="0" y="0" width="102" height="102">
+                    <Ellipse x="1" y="1" width="100" height="100">
+                        <Fill color="#FF292F26" />
+                    </Ellipse>
+                </PartDraw>
+            </Complication>
+            <Complication type="MONOCHROMATIC_IMAGE">
+                <PartDraw x="0" y="0" width="102" height="102">
+                    <Ellipse x="1" y="1" width="100" height="100">
+                        <Fill color="#FF292F26" />
+                    </Ellipse>
+                </PartDraw>
+                <PartImage x="29" y="29" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartImage x="29" y="29" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="compass_mark" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartDraw x="0" y="0" width="102" height="102">
+                    <Ellipse x="1" y="1" width="100" height="100">
+                        <Fill color="#FF292F26" />
+                    </Ellipse>
+                </PartDraw>
+            </Complication>
+            <Complication type="EMPTY">
+                </Complication>
+        </ComplicationSlot>
+        <ComplicationSlot x="297" y="303" width="102" height="102" slotId="103" displayName="slot_3" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
+            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="com.samsung.android.watch.weather/com.samsung.android.watch.weather.complication.WeatherComplicationService" primaryProviderType="SHORT_TEXT" />
+            <BoundingBox x="0" y="0" width="102" height="102" />
+            <Complication type="SHORT_TEXT">
+                <PartImage x="33" y="13" width="36" height="36" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="45" width="102" height="48">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="33" color="#FFFFFFFF">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                            <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <PartImage x="33" y="13" width="36" height="36" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="45" width="102" height="48">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="33" color="#FFFFFFFF">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                            <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="MONOCHROMATIC_IMAGE">
+                <PartImage x="29" y="13" width="44" height="44">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+            </Complication>
+        </ComplicationSlot>
+        <ComplicationSlot x="85" y="142" width="310" height="149" slotId="104" displayName="slot_4" isCustomizable="TRUE" supportedTypes="LONG_TEXT SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
+            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="app.sugarwear/app.sugarlicious.complications.NativeAtlasGraphComplication" primaryProviderType="LONG_TEXT" />
+            <BoundingBox x="0" y="0" width="310" height="149" />
+            <Complication type="LONG_TEXT">
+                <PartText x="2" y="1" width="152" height="34">
+                    <Text align="START" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="[CONFIGURATION.accent.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartText x="154" y="1" width="154" height="34">
+                    <Text align="END" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                            <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                        </Font>
+                    </Text>
+                </PartText>
+                <Group name="atlas_plot" x="2" y="34" width="306" height="112">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Condition>
+                        <Expressions>
+                            <Expression name="bars">[CONFIGURATION.graph_style] == "bars"</Expression>
+                            <Expression name="line">[CONFIGURATION.graph_style] == "line"</Expression>
+                            <Expression name="dots">[CONFIGURATION.graph_style] == "dots"</Expression>
+                        </Expressions>
+                        <Compare expression="bars">
+                            <PartImage x="0" y="0" width="306" height="336" tintColor="[CONFIGURATION.accent.0]" alpha="255">
+                                <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                                <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                            </PartImage>
+                        </Compare>
+                        <Compare expression="line">
+                            <PartImage x="0" y="-112" width="306" height="336" tintColor="[CONFIGURATION.accent.0]" alpha="255">
+                                <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                                <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                            </PartImage>
+                        </Compare>
+                        <Compare expression="dots">
+                            <PartImage x="0" y="-224" width="306" height="336" tintColor="[CONFIGURATION.accent.0]" alpha="255">
+                                <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                                <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                            </PartImage>
+                        </Compare>
+                    </Condition>
+                    <PartDraw x="0" y="0" width="306" height="112" renderMode="MASK">
+                        <Rectangle x="0" y="0" width="306" height="112">
+                            <Fill color="#FFFFFFFF" />
+                        </Rectangle>
+                    </PartDraw>
+                </Group>
+                <Condition>
+                    <Expressions>
+                        <Expression name="color_0">[CONFIGURATION.accent.0] == #FF1B97D8</Expression>
+                        <Expression name="color_1">[CONFIGURATION.accent.0] == #FFFD8DCC</Expression>
+                        <Expression name="color_2">[CONFIGURATION.accent.0] == #FFFE7674</Expression>
+                        <Expression name="color_3">[CONFIGURATION.accent.0] == #FFFF9D4C</Expression>
+                        <Expression name="color_4">[CONFIGURATION.accent.0] == #FFFED431</Expression>
+                        <Expression name="color_5">[CONFIGURATION.accent.0] == #FFFFF13B</Expression>
+                        <Expression name="color_6">[CONFIGURATION.accent.0] == #FFA8EF41</Expression>
+                        <Expression name="color_7">[CONFIGURATION.accent.0] == #FF69E562</Expression>
+                        <Expression name="color_8">[CONFIGURATION.accent.0] == #FF61DBFD</Expression>
+                        <Expression name="color_9">[CONFIGURATION.accent.0] == #FF6FB0FE</Expression>
+                        <Expression name="color_10">[CONFIGURATION.accent.0] == #FFCE91FE</Expression>
+                        <Expression name="color_11">[CONFIGURATION.accent.0] == #FFE3B2E0</Expression>
+                        <Expression name="color_12">[CONFIGURATION.accent.0] == #FFBBD8B0</Expression>
+                        <Expression name="color_13">[CONFIGURATION.accent.0] == #FFFEA8B2</Expression>
+                        <Expression name="color_14">[CONFIGURATION.accent.0] == #FFA5CAC7</Expression>
+                        <Expression name="color_15">[CONFIGURATION.accent.0] == #FFE8534A</Expression>
+                        <Expression name="color_16">[CONFIGURATION.accent.0] == #FFD03543</Expression>
+                        <Expression name="color_17">[CONFIGURATION.accent.0] == #FFFF923A</Expression>
+                        <Expression name="color_18">[CONFIGURATION.accent.0] == #FFE58A6D</Expression>
+                        <Expression name="color_19">[CONFIGURATION.accent.0] == #FFAE855C</Expression>
+                        <Expression name="color_20">[CONFIGURATION.accent.0] == #FFDCA93F</Expression>
+                        <Expression name="color_21">[CONFIGURATION.accent.0] == #FFFED629</Expression>
+                        <Expression name="color_22">[CONFIGURATION.accent.0] == #FF9EAD5D</Expression>
+                        <Expression name="color_23">[CONFIGURATION.accent.0] == #FFD6EF1C</Expression>
+                        <Expression name="color_24">[CONFIGURATION.accent.0] == #FF80C527</Expression>
+                        <Expression name="color_25">[CONFIGURATION.accent.0] == #FF00A967</Expression>
+                        <Expression name="color_26">[CONFIGURATION.accent.0] == #FF00B5AC</Expression>
+                        <Expression name="color_27">[CONFIGURATION.accent.0] == #FF3773FE</Expression>
+                        <Expression name="color_28">[CONFIGURATION.accent.0] == #FF4A5BFE</Expression>
+                        <Expression name="color_29">[CONFIGURATION.accent.0] == #FF7D6FFF</Expression>
+                        <Expression name="color_30">[CONFIGURATION.accent.0] == #FF789DC1</Expression>
+                        <Expression name="color_31">[CONFIGURATION.accent.0] == #FFB9B2A2</Expression>
+                        <Expression name="color_32">[CONFIGURATION.accent.0] == #FFEB4237</Expression>
+                        <Expression name="color_33">[CONFIGURATION.accent.0] == #FFC85D31</Expression>
+                        <Expression name="color_34">[CONFIGURATION.accent.0] == #FFFF923A</Expression>
+                        <Expression name="color_35">[CONFIGURATION.accent.0] == #FFFFD317</Expression>
+                        <Expression name="color_36">[CONFIGURATION.accent.0] == #FFFFA0D5</Expression>
+                        <Expression name="color_37">[CONFIGURATION.accent.0] == #FFFFA0D5</Expression>
+                        <Expression name="color_38">[CONFIGURATION.accent.0] == #FFFEA1D5</Expression>
+                        <Expression name="color_39">[CONFIGURATION.accent.0] == #FF4FAE5E</Expression>
+                        <Expression name="color_40">[CONFIGURATION.accent.0] == #FF457DFF</Expression>
+                        <Expression name="color_41">[CONFIGURATION.accent.0] == #FFFFD317</Expression>
+                        <Expression name="color_42">[CONFIGURATION.accent.0] == #FFFFD317</Expression>
+                        <Expression name="color_43">[CONFIGURATION.accent.0] == #FFFFA0D5</Expression>
+                        <Expression name="color_44">[CONFIGURATION.accent.0] == #FF8ACDFF</Expression>
+                        <Expression name="color_45">[CONFIGURATION.accent.0] == #FF90E051</Expression>
+                        <Expression name="color_46">[CONFIGURATION.accent.0] == #FF90E051</Expression>
+                        <Expression name="color_47">[CONFIGURATION.accent.0] == #FFFFA0D5</Expression>
+                        <Expression name="color_48">[CONFIGURATION.accent.0] == #FFEB4237</Expression>
+                        <Expression name="color_49">[CONFIGURATION.accent.0] == #FFFF923A</Expression>
+                        <Expression name="color_50">[CONFIGURATION.accent.0] == #FFFF923A</Expression>
+                        <Expression name="color_51">[CONFIGURATION.accent.0] == #FFEB4237</Expression>
+                        <Expression name="color_52">[CONFIGURATION.accent.0] == #FFACD6C1</Expression>
+                        <Expression name="color_53">[CONFIGURATION.accent.0] == #FFFF923A</Expression>
+                        <Expression name="color_54">[CONFIGURATION.accent.0] == #FFF0514C</Expression>
+                        <Expression name="color_55">[CONFIGURATION.accent.0] == #FFF48923</Expression>
+                        <Expression name="color_56">[CONFIGURATION.accent.0] == #FFFFCCF2</Expression>
+                        <Expression name="color_57">[CONFIGURATION.accent.0] == #FFFFD0F4</Expression>
+                        <Expression name="color_58">[CONFIGURATION.accent.0] == #FFFFD4A8</Expression>
+                        <Expression name="color_59">[CONFIGURATION.accent.0] == #FFFFD093</Expression>
+                        <Expression name="color_60">[CONFIGURATION.accent.0] == #FFFEE788</Expression>
+                        <Expression name="color_61">[CONFIGURATION.accent.0] == #FFC9FE36</Expression>
+                        <Expression name="color_62">[CONFIGURATION.accent.0] == #FF90CA00</Expression>
+                        <Expression name="color_63">[CONFIGURATION.accent.0] == #FF29D86D</Expression>
+                        <Expression name="color_64">[CONFIGURATION.accent.0] == #FF9DE9D6</Expression>
+                        <Expression name="color_65">[CONFIGURATION.accent.0] == #FFA4D6FF</Expression>
+                        <Expression name="color_66">[CONFIGURATION.accent.0] == #FF36B3FF</Expression>
+                        <Expression name="color_67">[CONFIGURATION.accent.0] == #FF60AEFE</Expression>
+                        <Expression name="color_68">[CONFIGURATION.accent.0] == #FFDD3160</Expression>
+                        <Expression name="color_69">[CONFIGURATION.accent.0] == #FF914F35</Expression>
+                        <Expression name="color_70">[CONFIGURATION.accent.0] == #FF0F704B</Expression>
+                        <Expression name="color_71">[CONFIGURATION.accent.0] == #FF0055CE</Expression>
+                        <Expression name="color_72">[CONFIGURATION.accent.0] == #FF2C1FC5</Expression>
+                        <Expression name="color_73">[CONFIGURATION.accent.0] == #FF732AD2</Expression>
+                        <Expression name="color_74">[CONFIGURATION.accent.0] == #FF4D4D4D</Expression>
+                    </Expressions>
+                    <Compare expression="color_0">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF1B97D8&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_1">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFD8DCC&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_2">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFE7674&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_3">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFF9D4C&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_4">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFED431&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_5">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFFF13B&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_6">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFA8EF41&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_7">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF69E562&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_8">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF61DBFD&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_9">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF6FB0FE&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_10">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFCE91FE&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_11">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFE3B2E0&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_12">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFBBD8B0&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_13">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFEA8B2&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_14">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFA5CAC7&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_15">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFE8534A&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_16">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFD03543&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_17">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFF923A&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_18">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFE58A6D&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_19">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFAE855C&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_20">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFDCA93F&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_21">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFED629&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_22">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF9EAD5D&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_23">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFD6EF1C&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_24">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF80C527&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_25">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF00A967&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_26">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF00B5AC&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_27">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF3773FE&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_28">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF4A5BFE&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_29">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF7D6FFF&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_30">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF789DC1&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_31">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFB9B2A2&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_32">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFEB4237&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_33">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFC85D31&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_34">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFF923A&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_35">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFFD317&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_36">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFFA0D5&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_37">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFFA0D5&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_38">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFEA1D5&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_39">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF4FAE5E&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_40">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF457DFF&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_41">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFFD317&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_42">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFFD317&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_43">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFFA0D5&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_44">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF8ACDFF&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_45">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF90E051&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_46">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF90E051&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_47">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFFA0D5&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_48">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFEB4237&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_49">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFF923A&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_50">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFF923A&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_51">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFEB4237&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_52">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFACD6C1&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_53">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFF923A&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_54">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFF0514C&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_55">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFF48923&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_56">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFFCCF2&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_57">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFFD0F4&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_58">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFFD4A8&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_59">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFFD093&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_60">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFFEE788&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_61">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFC9FE36&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_62">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF90CA00&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_63">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF29D86D&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_64">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF9DE9D6&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_65">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFA4D6FF&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_66">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF36B3FF&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_67">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF60AEFE&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_68">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FFDD3160&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_69">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF914F35&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_70">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF0F704B&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_71">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF0055CE&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_72">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF2C1FC5&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_73">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF732AD2&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                    <Compare expression="color_74">
+                        <PartDraw x="0" y="0" width="310" height="149">
+                            <Launch target="app://sugarwear.watchface-graph/atlas?color=FF4D4D4D&amp;background=FF3D483B" />
+                            <Rectangle x="0" y="0" width="310" height="149">
+                                <Fill color="#01000000" />
+                            </Rectangle>
+                        </PartDraw>
+                    </Compare>
+                </Condition>
+            </Complication>
+            <Complication type="SHORT_TEXT">
+                <PartImage x="139" y="4" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="33" width="310" height="114">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="28" color="#FFFFFFFF">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                            <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <PartImage x="139" y="4" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="33" width="310" height="114">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="28" color="#FFFFFFFF">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                            <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="MONOCHROMATIC_IMAGE">
+                <PartImage x="133" y="51" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+            </Complication>
+        </ComplicationSlot>
+        <ComplicationSlot x="0" y="0" width="480" height="480" slotId="105" displayName="slot_5" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
+            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="com.samsung.android.watch.weather/com.samsung.android.watch.weather.complication.PrecipitationComplicationService" primaryProviderType="RANGED_VALUE" />
+            <BoundingBox x="10" y="143" width="57" height="185" />
+            <Complication type="SHORT_TEXT">
+                <PartText x="5" y="309" width="57" height="36" angle="75">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="22" color="#FFFFFFFF">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                            <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <PartText x="5" y="309" width="57" height="36" angle="75">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="22" color="#FFFFFFFF">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                            <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartDraw x="0" y="0" width="1" height="1">
+                    <Transform target="x" value="[COMPLICATION.RANGED_VALUE_VALUE]" />
+                    <Reference name="atlasRain" source="x" defaultValue="0" />
+                    <Rectangle x="0" y="0" width="1" height="1">
+                        <Fill color="#01000000" />
+                    </Rectangle>
+                </PartDraw>
+            </Complication>
+            <Complication type="MONOCHROMATIC_IMAGE">
+                <PartImage x="16" y="213" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+            </Complication>
+        </ComplicationSlot>
+        <ComplicationSlot x="132" y="422" width="216" height="49" slotId="106" displayName="slot_6" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
+            <DefaultProviderPolicy defaultSystemProvider="SUNRISE_SUNSET" defaultSystemProviderType="SHORT_TEXT" />
+            <BoundingBox x="0" y="0" width="216" height="49" />
+            <Complication type="SHORT_TEXT">
+                <PartText x="55" y="2" width="146" height="40" angle="-7">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                            <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="30" y="11" width="32" height="32" tintColor="#FFFFFFFF">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartImage x="30" y="11" width="32" height="32" tintColor="#FFFFFFFF">
+                    <Image resource="sunrise_mark" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 255 : 0" />
+                </PartImage>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <PartText x="55" y="2" width="146" height="40" angle="-7">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="[CONFIGURATION.accent.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="30" y="11" width="32" height="32" tintColor="#FFFFFFFF">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartImage x="30" y="11" width="32" height="32" tintColor="#FFFFFFFF">
+                    <Image resource="sunrise_mark" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 255 : 0" />
+                </PartImage>
+            </Complication>
+            <Complication type="MONOCHROMATIC_IMAGE">
+                <PartImage x="86" y="2" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+            </Complication>
+        </ComplicationSlot>
+        <ComplicationSlot x="0" y="0" width="480" height="480" slotId="107" displayName="slot_7" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
+            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="com.samsung.android.watch.weather/com.samsung.android.watch.weather.complication.UvIndexComplicationService" primaryProviderType="RANGED_VALUE" />
+            <BoundingBox x="413" y="143" width="57" height="185" />
+            <Complication type="SHORT_TEXT">
+                <PartText x="424" y="296" width="57" height="35" angle="-74">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="22" color="[CONFIGURATION.accent.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <PartText x="424" y="296" width="57" height="35" angle="-74">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="22" color="[CONFIGURATION.accent.0]">
+                            <Template>%s<Parameter expression="round([COMPLICATION.RANGED_VALUE_VALUE])" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartDraw x="0" y="0" width="1" height="1">
+                    <Transform target="x" value="[COMPLICATION.RANGED_VALUE_VALUE]" />
+                    <Reference name="atlasUv" source="x" defaultValue="0" />
+                    <Rectangle x="0" y="0" width="1" height="1">
+                        <Fill color="#01000000" />
+                    </Rectangle>
+                </PartDraw>
+            </Complication>
+            <Complication type="MONOCHROMATIC_IMAGE">
+                <PartImage x="419" y="213" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+            </Complication>
+        </ComplicationSlot>
+        <PartText x="177" y="15" width="56" height="56">
+            <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                <Font family="SYNC_TO_DEVICE" weight="BOLD" size="32" color="#FFFFFFFF">
+                    <Template>%s<Parameter expression="icuText(&quot;d&quot;)" />
+                    </Template>
+                    <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                </Font>
+            </Text>
+        </PartText>
+        <PartText x="231" y="15" width="80" height="56">
+            <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                <Font family="SYNC_TO_DEVICE" weight="BOLD" size="32" color="[CONFIGURATION.accent.0]">
+                    <Upper>
+                        <Template>%s.<Parameter expression="icuText(&quot;EEE&quot;)" />
+                        </Template>
+                    </Upper>
+                </Font>
+            </Text>
+        </PartText>
+        <PartImage x="31" y="108" width="34" height="34" tintColor="#FFFFFFFF">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Image resource="rain_mark" />
+        </PartImage>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Arc centerX="240" centerY="240" width="452" height="452" startAngle="256" endAngle="293">
+                <Stroke cap="ROUND" thickness="21" color="#55FFFFFF" />
+            </Arc>
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Arc centerX="240" centerY="240" width="452" height="452" startAngle="256" endAngle="293">
+                <Transform target="startAngle" value="293 - 37 * clamp([REFERENCE.atlasRain] / 100.0, 0, 1)" />
+                <Stroke cap="ROUND" thickness="21" color="#FFFFFFFF" />
+            </Arc>
+            <Transform target="alpha" value="[REFERENCE.atlasRain] &gt; 0 ? 255 : 0" />
+        </PartDraw>
+        <PartImage x="416" y="109" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Image resource="uv_mark" />
+        </PartImage>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="431.47" startY="158.73" endX="449.88" endY="150.91">
+                <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5" />
+            </Line>
+            <Transform target="alpha" value="[REFERENCE.atlasUv] &gt; 0 ? 255 : 145" />
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="435.58" startY="169.2" endX="454.39" endY="162.39">
+                <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5" />
+            </Line>
+            <Transform target="alpha" value="[REFERENCE.atlasUv] &gt; 1 ? 255 : 145" />
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="439.12" startY="179.88" endX="458.27" endY="174.1">
+                <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5" />
+            </Line>
+            <Transform target="alpha" value="[REFERENCE.atlasUv] &gt; 2 ? 255 : 145" />
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="442.08" startY="190.74" endX="461.51" endY="186.0">
+                <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5" />
+            </Line>
+            <Transform target="alpha" value="[REFERENCE.atlasUv] &gt; 3 ? 255 : 145" />
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="444.45" startY="201.74" endX="464.11" endY="198.06">
+                <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5" />
+            </Line>
+            <Transform target="alpha" value="[REFERENCE.atlasUv] &gt; 4 ? 255 : 145" />
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="446.22" startY="212.85" endX="466.05" endY="210.24">
+                <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5" />
+            </Line>
+            <Transform target="alpha" value="[REFERENCE.atlasUv] &gt; 5 ? 255 : 145" />
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="447.39" startY="224.04" endX="467.33" endY="222.51">
+                <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5" />
+            </Line>
+            <Transform target="alpha" value="[REFERENCE.atlasUv] &gt; 6 ? 255 : 145" />
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="447.95" startY="235.28" endX="467.94" endY="234.83">
+                <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5" />
+            </Line>
+            <Transform target="alpha" value="[REFERENCE.atlasUv] &gt; 7 ? 255 : 145" />
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="447.9" startY="246.53" endX="467.89" endY="247.16">
+                <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5" />
+            </Line>
+            <Transform target="alpha" value="[REFERENCE.atlasUv] &gt; 8 ? 255 : 145" />
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="447.24" startY="257.77" endX="467.17" endY="259.48">
+                <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5" />
+            </Line>
+            <Transform target="alpha" value="[REFERENCE.atlasUv] &gt; 9 ? 255 : 145" />
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="445.98" startY="268.95" endX="465.78" endY="271.73">
+                <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5" />
+            </Line>
+            <Transform target="alpha" value="[REFERENCE.atlasUv] &gt; 10 ? 255 : 145" />
+        </PartDraw>
+        <PartDraw x="0" y="0" width="480" height="480" angle="14">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Line startX="430" startY="240" endX="468" endY="240">
+                <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="8" />
+            </Line>
+            <Transform target="angle" value="-23 + 3.1 * clamp([REFERENCE.atlasUv], 0, 11)" />
+        </PartDraw>
+    </Scene>
+</WatchFace>

@@ -24,5 +24,8 @@ include(
     ":watchfaces:apex",
     ":watchfaces:orbit",
     ":watchfaces:aapsv4",
+    ":watchfaces:axis",
+    ":watchfaces:pulse",
+    ":watchfaces:atlas",
     ":tools:maintenance",
 )

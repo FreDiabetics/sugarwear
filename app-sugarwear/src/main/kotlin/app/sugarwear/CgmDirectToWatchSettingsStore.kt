@@ -37,6 +37,7 @@ class CgmDirectToWatchSettingsStore(
 
     fun saveGraphHours(value: Int) {
         update { putInt(KEY_HOURS, value.takeIf { it in HOUR_OPTIONS } ?: 3) }
+        SugarWearComplicationUpdates.request(context)
         CgmCollectorTileService.requestUpdate(context)
     }
 

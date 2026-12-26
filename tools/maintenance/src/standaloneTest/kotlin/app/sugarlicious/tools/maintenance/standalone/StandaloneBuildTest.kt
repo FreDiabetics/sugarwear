@@ -33,6 +33,9 @@ class StandaloneBuildTest {
                 ":watchfaces:vigil",
                 ":watchfaces:apex",
                 ":watchfaces:orbit",
+                ":watchfaces:axis",
+                ":watchfaces:pulse",
+                ":watchfaces:atlas",
                 ":tools:maintenance",
             ),
             modules,
@@ -60,11 +63,36 @@ class StandaloneBuildTest {
         }
     }
 
+    @Test fun independentDialsUseDeclaredComplicationProvidersWithoutBundlingWatchfaceCode() {
+        val host = parseXml(root.resolve("app-sugarwear/src/main/AndroidManifest.xml"))
+        val services = host.all("application/service").map { it.attr("android:name") }.toSet()
+        for (face in listOf("axis", "pulse", "atlas")) {
+            val module = root.resolve("watchfaces/$face")
+            val manifest = parseXml(module.resolve("src/main/AndroidManifest.xml"))
+            assertEquals("false", manifest.need("application").attr("android:hasCode"))
+            assertTrue(manifest.all("application/service | uses-permission").isEmpty())
+            val dial = parseXml(module.resolve("src/main/res/raw/watchface.xml"))
+            val policies = dial.all("Scene/ComplicationSlot/DefaultProviderPolicy[@primaryProvider]")
+            assertTrue(policies.isNotEmpty())
+            for (policy in policies) {
+                val component = policy.attr("primaryProvider")
+                if (component.startsWith("app.sugarwear/")) {
+                    assertContains(services, component.substringAfter('/'))
+                } else {
+                    assertTrue(
+                        component.startsWith("com.samsung.android.watch.weather/") ||
+                            component.startsWith("com.samsung.android.wear.shealth/"),
+                    )
+                }
+            }
+        }
+    }
+
     @Test fun installerOnlyBuildsOwnedWatchPackages() {
         val build = root.resolve("build.gradle.kts").readText()
         val installTasks = assertNotNull(Regex("dependsOn\\(([^\\n]+)\\)").find(build)).groupValues[1]
         assertEquals(
-            setOf(":app-sugarwear:assembleDebug", ":watchfaces:vigil:assembleDebug", ":watchfaces:apex:assembleDebug", ":watchfaces:orbit:assembleDebug"),
+            setOf(":app-sugarwear:assembleDebug", ":watchfaces:vigil:assembleDebug", ":watchfaces:apex:assembleDebug", ":watchfaces:orbit:assembleDebug", ":watchfaces:axis:assembleDebug", ":watchfaces:pulse:assembleDebug", ":watchfaces:atlas:assembleDebug"),
             Regex("\"([^\"]+)\"").findAll(installTasks).map { it.groupValues[1] }.toSet(),
         )
         assertContains(build, "extra[\"productPhoneApks\"] = emptyList<String>()")
@@ -74,6 +102,9 @@ class StandaloneBuildTest {
                 "watchfaces/vigil/build/outputs/apk/debug/vigil-debug.apk",
                 "watchfaces/apex/build/outputs/apk/debug/apex-debug.apk",
                 "watchfaces/orbit/build/outputs/apk/debug/orbit-debug.apk",
+                "watchfaces/axis/build/outputs/apk/debug/axis-debug.apk",
+                "watchfaces/pulse/build/outputs/apk/debug/pulse-debug.apk",
+                "watchfaces/atlas/build/outputs/apk/debug/atlas-debug.apk",
             ),
             Regex("\"([^\"\\n]+/build/outputs/apk/debug/[^\"\\n]+\\.apk)\"").findAll(build).map { it.groupValues[1] }.toSet(),
         )

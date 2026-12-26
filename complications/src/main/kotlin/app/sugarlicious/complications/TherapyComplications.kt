@@ -113,6 +113,7 @@ enum class WatchfaceGraphProfile(
 ) {
     APEX(660, 194),
     ORBIT(660, 330),
+    ATLAS(306, 112),
 }
 
 internal fun therapyComplicationTapAction(
@@ -421,8 +422,9 @@ abstract class TherapyComplicationService(
             // Keep all dots in the primary image. Some WFF transitions restore this image
             // without the small-image layer that provides the in-range tint.
             val packedOrbit = nativeGraph && packOrbitGraphInPrimaryImage
+            val atlas = nativeGraph && graphProfile == WatchfaceGraphProfile.ATLAS
             val rangeBitmap =
-                if (nativeGraph && !apexBands && !packedOrbit) {
+                if (nativeGraph && !apexBands && !packedOrbit && !atlas) {
                     createGraphBitmap(graphProfile.width, graphProfile.height * ORBIT_GRAPH_STYLES)
                 } else {
                     null
@@ -432,6 +434,13 @@ abstract class TherapyComplicationService(
             // render initially but cannot be serialized by the watchface image cache.
             val icon = Icon.createWithBitmap(bitmap)
             return when {
+                atlas ->
+                    LongTextComplicationData
+                        .Builder(PlainComplicationText.Builder(glucoseText).build(), description)
+                        .setTitle(PlainComplicationText.Builder("Glukose").build())
+                        .setMonochromaticImage(MonochromaticImage.Builder(icon).setAmbientImage(icon).build())
+                        .setTapAction(tap)
+                        .build()
                 apexBands ->
                     LongTextComplicationData
                         .Builder(PlainComplicationText.Builder(if (previewMode) "full" else WatchfaceHandsOpacity.text(this, graphProfile)).build(), description)
@@ -736,6 +745,7 @@ abstract class TherapyComplicationService(
         val rows =
             when {
                 apexBands -> 3
+                graphProfile == WatchfaceGraphProfile.ATLAS -> AtlasGraphStyle.entries.size
                 packedOrbit -> 1 + ORBIT_GRAPH_STYLES
                 else -> 1
             }
@@ -759,6 +769,8 @@ abstract class TherapyComplicationService(
         val windowMs =
             if (kind == ProviderKind.GRAPH_LARGE) {
                 GRAPH_LARGE_WINDOW_MS
+            } else if (graphProfile == WatchfaceGraphProfile.ATLAS) {
+                DirectToWatchPreferences.graphHours(this) * 3_600_000L
             } else {
                 readComplicationGraphHours() * 60L * 60_000L
             }
@@ -854,6 +866,11 @@ abstract class TherapyComplicationService(
                     .identity(state?.glucose)
                     ?: app.sugarlicious.model.CgmGraphHistoryPresentation
                         .latestIdentity(samples)
+            if (graphProfile == WatchfaceGraphProfile.ATLAS) {
+                val guides = (applicationContext as? ComplicationGraphGuideSource)?.graphGuideThresholds(now) ?: thresholds
+                drawAtlasGraph(canvas, samples, timeWindow, guides, identity)
+                return
+            }
             val layers =
                 if (apexBands) {
                     listOf(WatchfaceGraphLayer.BELOW_RANGE, WatchfaceGraphLayer.IN_RANGE, WatchfaceGraphLayer.ABOVE_RANGE)
@@ -1390,6 +1407,9 @@ class OrbitGlucoseGraphComplication :
 /** Internal WFF graph envelopes; hidden from the user's complication picker. */
 class NativeApexGraphComplication : TherapyComplicationService(ProviderKind.GRAPH, ComplicationType.LONG_TEXT)
 
+class NativeAtlasGraphComplication :
+    TherapyComplicationService(ProviderKind.GRAPH, ComplicationType.LONG_TEXT, graphProfile = WatchfaceGraphProfile.ATLAS)
+
 class NativeOrbitGraphComplication :
     TherapyComplicationService(
         ProviderKind.GRAPH,
@@ -1514,6 +1534,7 @@ object AllProviders {
             OrbitGlucoseGraphComplication::class.java,
             NativeApexGraphComplication::class.java,
             NativeOrbitGraphComplication::class.java,
+            NativeAtlasGraphComplication::class.java,
             NativeOrbitLayeredGraphComplication::class.java,
             OrbitDailyTirComplication::class.java,
             GlucoseGraphLargeComplication::class.java,

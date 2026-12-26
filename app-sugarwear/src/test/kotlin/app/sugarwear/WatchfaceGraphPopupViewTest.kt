@@ -29,17 +29,18 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WatchfaceGraphPopupViewTest {
     @Test
-    fun `Samsung graph popups preserve the palette and use their native slot bounds`() {
-        fun target(name: String) = requireNotNull(
-            GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/$name?color=FFF48823&background=FF40483C")),
-        )
+    fun `SugarWear graph popups preserve the palette and use their native slot bounds`() {
+        fun target(name: String) =
+            requireNotNull(
+                GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/$name?color=FFF48823&background=FF40483C")),
+            )
         val atlas = target("atlas")
         val pulse = target("pulse")
         assertEquals(0xFF40483C.toInt(), atlas.backgroundArgb)
         assertEquals(0xFFF48823.toInt(), atlas.rangeInk?.guideColor)
         assertEquals(0xFFF48823.toInt(), pulse.rangeInk?.target)
-        assertEquals(Rect(65f, 106f, 295f, 218f), graphPopupComplicationBounds(atlas, 360f, 360f))
-        assertEquals(Rect(90f, 21f, 270f, 87f), graphPopupComplicationBounds(pulse, 360f, 360f))
+        assertEquals(Rect(65.25f, 132f, 294.75f, 216f), graphPopupComplicationBounds(atlas, 360f, 360f))
+        assertEquals(Rect(57f, 133.5f, 303f, 256.5f), graphPopupComplicationBounds(pulse, 360f, 360f))
         assertEquals(null, GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/atlas?color=00000000&background=FF40483C")))
         assertEquals(null, GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/pulse?color=FFFFFFFF&color=FFFFFFFF&background=FF40483C")))
     }

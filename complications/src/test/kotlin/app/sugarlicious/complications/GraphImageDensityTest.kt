@@ -117,6 +117,19 @@ class GraphImageDensityTest {
     }
 
     @Test
+    fun `atlas delivers three distinct chart rows and a live value`() {
+        val service = Robolectric.buildService(NativeAtlasGraphComplication::class.java).create().get()
+        val data = service.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData
+        val bitmap = (requireNotNull(data.monochromaticImage).image.loadDrawable(service) as BitmapDrawable).bitmap
+        assertEquals(306, bitmap.width)
+        assertEquals(336, bitmap.height)
+        assertNull(data.smallImage)
+        val rows = (0..2).map { Bitmap.createBitmap(bitmap, 0, it * 112, 306, 112) }
+        assertTrue(rows.zipWithNext().all { (first, second) -> !first.sameAs(second) })
+        assertTrue(rows.all { Color.alpha(it.getPixel(150, 84)) > 0 })
+    }
+
+    @Test
     fun `changing the fixed graph ceiling leaves dynamic complications unchanged`() {
         val services =
             listOf(
