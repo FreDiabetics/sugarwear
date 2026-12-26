@@ -3,6 +3,8 @@ package app.sugarwear
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.View
 import android.view.Window
 import android.view.WindowManager.LayoutParams
@@ -101,6 +103,15 @@ class WatchfaceGraphActivity : ComponentActivity() {
     private val model by viewModels<CollectorViewModel>()
     private val requestedTarget = MutableStateFlow<GraphPopupTarget?>(null)
     private var closing by mutableStateOf(false)
+    private var graphView: WatchfaceGraphPopupView? = null
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        // Compose can consume the rotary event before the embedded Android view receives it.
+        if (event.actionMasked == MotionEvent.ACTION_SCROLL && event.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) {
+            if (graphView?.onGenericMotionEvent(event) == true) return true
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
 
     private fun closeGraph() {
         if (closing) return
@@ -147,12 +158,14 @@ class WatchfaceGraphActivity : ComponentActivity() {
                         AndroidView(
                             factory = { context ->
                                 WatchfaceGraphPopupView(context, selected).apply {
+                                    graphView = this
                                     isFocusableInTouchMode = true
                                     setOnClickListener { closeGraph() }
                                     requestFocus()
                                 }
                             },
                             update = { it.update(state) },
+                            onRelease = { if (graphView === it) graphView = null },
                             modifier =
                                 Modifier
                                     .size(geometry.widthDp.dp, geometry.heightDp.dp)
