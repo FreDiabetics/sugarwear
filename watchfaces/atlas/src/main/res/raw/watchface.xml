@@ -632,7 +632,7 @@
         </PartImage>
         <ComplicationSlot x="81" y="303" width="102" height="102" slotId="101" displayName="slot_1" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="HEART_RATE" defaultSystemProviderType="SHORT_TEXT" />
-            <BoundingBox x="0" y="0" width="102" height="102" />
+            <BoundingOval x="0" y="0" width="102" height="102" />
             <Complication type="SHORT_TEXT">
                 <PartImage x="36" y="15" width="30" height="30" tintColor="[CONFIGURATION.accent.0]">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
@@ -679,7 +679,7 @@
         </PartImage>
         <ComplicationSlot x="189" y="303" width="102" height="102" slotId="102" displayName="slot_2" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
-            <BoundingBox x="0" y="0" width="102" height="102" />
+            <BoundingOval x="0" y="0" width="102" height="102" />
             <Complication type="SHORT_TEXT">
                 <PartDraw x="0" y="0" width="102" height="102">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
@@ -777,7 +777,7 @@
         </ComplicationSlot>
         <ComplicationSlot x="297" y="303" width="102" height="102" slotId="103" displayName="slot_3" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="com.samsung.android.watch.weather/com.samsung.android.watch.weather.complication.WeatherComplicationService" primaryProviderType="SHORT_TEXT" />
-            <BoundingBox x="0" y="0" width="102" height="102" />
+            <BoundingOval x="0" y="0" width="102" height="102" />
             <Complication type="SHORT_TEXT">
                 <PartImage x="34" y="13" width="34" height="34" tintColor="[CONFIGURATION.accent.0]">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
@@ -822,7 +822,7 @@
         </ComplicationSlot>
         <ComplicationSlot x="85" y="142" width="310" height="149" slotId="104" displayName="slot_4" isCustomizable="TRUE" supportedTypes="LONG_TEXT SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE SMALL_IMAGE PHOTO_IMAGE EMPTY" name="atlas_center">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
-            <BoundingBox x="0" y="0" width="310" height="149" />
+            <BoundingRoundBox x="0" y="0" width="310" height="149" cornerRadius="6" />
             <Complication type="LONG_TEXT">
                 <PartText x="2" y="1" width="306" height="39">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
@@ -949,7 +949,7 @@
         </ComplicationSlot>
         <ComplicationSlot x="0" y="0" width="480" height="480" slotId="105" displayName="slot_5" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="com.samsung.android.watch.weather/com.samsung.android.watch.weather.complication.PrecipitationComplicationService" primaryProviderType="RANGED_VALUE" />
-            <BoundingBox x="10" y="143" width="63" height="226" />
+            <BoundingArc centerX="240" centerY="240" width="474" height="474" thickness="42" startAngle="246" endAngle="301" direction="CLOCKWISE" isRoundEdge="TRUE" />
             <Complication type="SHORT_TEXT">
                 <PartText x="7" y="305" width="78" height="40" angle="68">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
@@ -992,7 +992,7 @@
         </ComplicationSlot>
         <ComplicationSlot x="0" y="0" width="480" height="480" slotId="106" displayName="slot_6" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="SUNRISE_SUNSET" defaultSystemProviderType="SHORT_TEXT" />
-            <BoundingBox x="132" y="412" width="216" height="68" />
+            <BoundingArc centerX="240" centerY="240" width="474" height="474" thickness="42" startAngle="163" endAngle="197" direction="CLOCKWISE" isRoundEdge="TRUE" />
             <Complication type="SHORT_TEXT">
                 <PartText x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
@@ -1046,7 +1046,7 @@
         </ComplicationSlot>
         <ComplicationSlot x="0" y="0" width="480" height="480" slotId="107" displayName="slot_7" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="com.samsung.android.watch.weather/com.samsung.android.watch.weather.complication.UvIndexComplicationService" primaryProviderType="RANGED_VALUE" />
-            <BoundingBox x="413" y="143" width="57" height="185" />
+            <BoundingArc centerX="240" centerY="240" width="474" height="474" thickness="42" startAngle="59" endAngle="114" direction="CLOCKWISE" isRoundEdge="TRUE" />
             <Complication type="SHORT_TEXT">
                 <PartText x="424" y="294" width="53" height="39" angle="-74">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
@@ -1098,15 +1098,12 @@
                             </Font>
                         </Text>
                     </PartText>
-                    <PartText x="154" y="0" width="154" height="34">
-                        <Text align="END" isAutoSize="TRUE" maxLines="1">
-                            <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
-                                <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
-                                </Template>
-                                <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
-                            </Font>
-                        </Text>
-                    </PartText>
+                    <Group name="atlas_reading" x="2" y="0" width="306" height="34">
+                        <PartImage x="0" y="-336" width="306" height="370" tintColor="#FFFFFFFF">
+                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                            <Transform target="tintColor" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                        </PartImage>
+                    </Group>
                     <Group name="atlas_plot" x="2" y="34" width="306" height="112">
                         <Condition>
                             <Expressions>
@@ -1115,19 +1112,19 @@
                                 <Expression name="dots">[CONFIGURATION.graph_style] == "dots"</Expression>
                             </Expressions>
                             <Compare expression="bars">
-                                <PartImage x="0" y="0" width="306" height="336" tintColor="[CONFIGURATION.accent.0]">
+                                <PartImage x="0" y="0" width="306" height="370" tintColor="[CONFIGURATION.accent.0]">
                                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                                 </PartImage>
                             </Compare>
                             <Compare expression="line">
-                                <PartImage x="0" y="-112" width="306" height="336" tintColor="[CONFIGURATION.accent.0]">
+                                <PartImage x="0" y="-112" width="306" height="370" tintColor="[CONFIGURATION.accent.0]">
                                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                                 </PartImage>
                             </Compare>
                             <Compare expression="dots">
-                                <PartImage x="0" y="-224" width="306" height="336" tintColor="[CONFIGURATION.accent.0]">
+                                <PartImage x="0" y="-224" width="306" height="370" tintColor="[CONFIGURATION.accent.0]">
                                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                                 </PartImage>

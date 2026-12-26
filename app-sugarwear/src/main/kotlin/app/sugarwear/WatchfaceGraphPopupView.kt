@@ -12,13 +12,13 @@ import android.net.Uri
 import android.view.View
 import androidx.compose.ui.geometry.Rect
 import androidx.core.content.ContextCompat
-import app.sugarlicious.complications.COMPLICATION_CGM_THRESHOLD_PREFERENCES
 import app.sugarlicious.complications.AtlasGraphStyle
+import app.sugarlicious.complications.COMPLICATION_CGM_THRESHOLD_PREFERENCES
 import app.sugarlicious.complications.DirectToWatchPreferences
 import app.sugarlicious.complications.WatchfaceGraphProfile
+import app.sugarlicious.complications.drawAtlasGlucoseLabel
 import app.sugarlicious.complications.complicationCgmThresholds
 import app.sugarlicious.complications.drawAtlasGraph
-import app.sugarlicious.complications.atlasGlucoseLabel
 import app.sugarlicious.model.CgmGraphSensorIdentity
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.DataSourceId
@@ -273,7 +273,7 @@ internal class WatchfaceGraphPopupView(
         val current = presentation ?: return
         display(
             current.copy(
-                timeWindow = GraphTimeWindow.live(current.timeWindow.liveEdgeEpochMs, historyDuration()),
+                timeWindow = GraphTimeWindow.live(current.timeWindow.liveEdgeEpochMs, WatchfaceCgmGraphRenderer.HISTORY_MS),
                 settings = readGraphSettings(System.currentTimeMillis()),
             ),
         )
@@ -301,13 +301,6 @@ internal class WatchfaceGraphPopupView(
                 },
         )
     }
-
-    private fun historyDuration(): Long =
-        if (target.profile == WatchfaceGraphProfile.ATLAS) {
-            DirectToWatchPreferences.graphHours(context) * 3_600_000L
-        } else {
-            WatchfaceCgmGraphRenderer.HISTORY_MS
-        }
 
     fun update(value: CgmOverviewState) {
         val samples = normalizeCgmGraphHistory(value.snapshot?.graphReadings.orEmpty()).map { it.toCgmGraphSample() }
@@ -380,18 +373,19 @@ internal class WatchfaceGraphPopupView(
         val margin = width * .06f
         val plotWidth = width - 2f * margin
         val scale = plotWidth / WatchfaceGraphProfile.ATLAS.width
-        val header = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            SystemTypography.apply(this, emphasized = true)
-            textSize = 23f * scale
-            color = target.argb
-        }
+        val header =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                SystemTypography.apply(this, emphasized = true)
+                textSize = 23f * scale
+                color = target.argb
+            }
         val saved = canvas.save()
         canvas.translate(margin, height * .21f)
         canvas.drawText("Glukose", 0f, 0f, header)
         header.textAlign = Paint.Align.RIGHT
         header.color = if (Color.luminance(target.backgroundArgb) > .42f) Color.BLACK else Color.WHITE
         val value = graph.glucoseMgDl?.let { cgmGlucoseNumber(it, graph.settings.displayUnit) } ?: "—"
-        canvas.drawText(atlasGlucoseLabel(value, graph.trend.takeIf { graph.glucoseMgDl != null }), plotWidth, 0f, header)
+        drawAtlasGlucoseLabel(context, canvas, value, graph.trend.takeIf { graph.glucoseMgDl != null }, plotWidth, 0f, header)
         canvas.translate(0f, height * .06f)
         canvas.scale(scale, scale)
         drawAtlasGraph(

@@ -454,6 +454,18 @@ abstract class TherapyComplicationService(
                     null
                 }
             val bitmap = renderImage(state = therapyState, kind = kind, now = now, rangeBitmap = rangeBitmap, apexBands = apexBands, packedOrbit = packedOrbit)
+            if (graphProfile == WatchfaceGraphProfile.ATLAS) {
+                val header = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    typeface = Typeface.DEFAULT_BOLD
+                    color = Color.WHITE
+                    textAlign = Paint.Align.RIGHT
+                    textSize = 23f
+                }
+                drawAtlasGlucoseLabel(
+                    this, Canvas(bitmap), glucoseText, glucose?.trend?.takeIf { fresh && boundary == null },
+                    bitmap.width.toFloat(), bitmap.height - 9f, header,
+                )
+            }
             // The WFF runtime persists bitmap icons across visibility changes; TYPE_DATA icons
             // render initially but cannot be serialized by the watchface image cache.
             val icon = Icon.createWithBitmap(bitmap)
@@ -461,13 +473,7 @@ abstract class TherapyComplicationService(
                 dialGraph ->
                     LongTextComplicationData
                         .Builder(
-                            PlainComplicationText.Builder(
-                                if (graphProfile == WatchfaceGraphProfile.ATLAS && fresh && boundary == null) {
-                                    atlasGlucoseLabel(glucoseText, glucose?.trend)
-                                } else {
-                                    glucoseText
-                                },
-                            ).build(),
+                            PlainComplicationText.Builder(glucoseText).build(),
                             description,
                         )
                         .setTitle(PlainComplicationText.Builder("Glukose").build())
@@ -792,7 +798,8 @@ abstract class TherapyComplicationService(
                 packedOrbit -> 1 + ORBIT_GRAPH_STYLES
                 else -> 1
             }
-        val bitmap = createGraphBitmap(width, height * rows)
+        val headerHeight = if (graphProfile == WatchfaceGraphProfile.ATLAS) ATLAS_HEADER_HEIGHT else 0
+        val bitmap = createGraphBitmap(width, height * rows + headerHeight)
         val canvas = Canvas(bitmap)
         // The WFF cache retains the monochrome image across wake and wallpaper recreation.
         // Row zero is the Custom base, followed by Custom range, Normal dots and Normal guides.
@@ -812,9 +819,7 @@ abstract class TherapyComplicationService(
         val windowMs =
             if (kind == ProviderKind.GRAPH_LARGE) {
                 GRAPH_LARGE_WINDOW_MS
-            } else if (graphProfile == WatchfaceGraphProfile.ATLAS) {
-                DirectToWatchPreferences.graphHours(this) * 3_600_000L
-            } else if (graphProfile.isCompactGraph) {
+            } else if (graphProfile.isDialGraph) {
                 WatchfaceCgmGraphRenderer.HISTORY_MS
             } else {
                 readComplicationGraphHours() * 60L * 60_000L

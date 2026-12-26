@@ -1,5 +1,6 @@
 package app.sugarlicious.complications
 
+import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -10,23 +11,39 @@ import app.sugarlicious.model.CgmQuality
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.GlucoseSample
 import app.sugarlicious.model.GraphTimeWindow
-import app.sugarlicious.model.RelativeGraphTimeAxis
-import app.sugarlicious.model.TherapyDisplayFormatter
 import app.sugarlicious.model.Trend
 import app.sugarlicious.uishared.WearCgmGraphScale
+import kotlin.math.roundToInt
 
 // Each 306 × 112 row is a transparent mask. The WFF slot clips the selected
 // row and tints it with the editor accent, including the time scale.
 enum class AtlasGraphStyle { BARS, LINE, DOTS }
 
-fun atlasGlucoseLabel(value: String, trend: Trend?): String {
-    val arrows = when (trend) {
-        null, Trend.UNKNOWN -> return value
-        Trend.DOUBLE_UP -> "↑↑"
-        Trend.DOUBLE_DOWN -> "↓↓"
-        else -> TherapyDisplayFormatter.trendArrow(trend)
+internal const val ATLAS_HEADER_HEIGHT = 34
+
+/** Keep the right edge fixed as the trend changes between single and double arrows. */
+fun drawAtlasGlucoseLabel(
+    context: Context,
+    canvas: Canvas,
+    value: String,
+    trend: Trend?,
+    right: Float,
+    baseline: Float,
+    paint: Paint,
+) {
+    val arrowHeight = (paint.textSize * .74f).roundToInt()
+    val arrow = trend?.let { TrendComplicationIcon.render(context, it, arrowHeight) }
+    val valueRight = if (arrow == null) {
+        right
+    } else {
+        val left = right - arrow.width
+        val top = baseline - (arrow.height + paint.textSize * .72f) / 2f
+        canvas.drawBitmap(arrow, left, top, Paint(Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = android.graphics.PorterDuffColorFilter(paint.color, android.graphics.PorterDuff.Mode.SRC_IN)
+        })
+        left - paint.textSize * .2f
     }
-    return "$value $arrows"
+    canvas.drawText(value, valueRight, baseline, paint)
 }
 
 private const val PLOT_TOP = 3f
@@ -60,7 +77,6 @@ fun drawAtlasGraph(
             typeface = Typeface.DEFAULT_BOLD
             textSize = 19f
         }
-    val ticks = RelativeGraphTimeAxis.ticks(window.startEpochMs, window.endEpochMs, window.liveEdgeEpochMs)
     val profile = WatchfaceGraphProfile.ATLAS
     for (style in selectedStyle?.let(::listOf) ?: AtlasGraphStyle.entries) {
         val saved = canvas.save()
@@ -83,12 +99,13 @@ fun drawAtlasGraph(
         paint.alpha = 255
         paint.strokeWidth = 1.5f
         canvas.drawLine(0f, plotBottom, 306f, plotBottom, paint)
-        for (tick in ticks) {
-            val x = window.plotX(tick.timestampEpochMs, LEFT, RIGHT - LEFT)
+        for (x in listOf(LEFT, RIGHT)) {
             canvas.drawLine(x, plotBottom, x, plotBottom + 5f, paint)
-            val labelWidth = paint.measureText(tick.label)
-            canvas.drawText(tick.label, (x - labelWidth / 2).coerceIn(0f, 306f - labelWidth), chartHeight - 5f, paint)
         }
+        canvas.drawText("1,5h", 0f, chartHeight - 5f, paint)
+        paint.textAlign = Paint.Align.RIGHT
+        canvas.drawText("jetzt", 306f, chartHeight - 5f, paint)
+        paint.textAlign = Paint.Align.LEFT
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeWidth = 3f
         var previous: GlucoseSample? = null

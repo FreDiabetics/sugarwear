@@ -154,16 +154,16 @@
                 </PartImage>
             </Default>
         </Condition>
-        <ComplicationSlot x="91" y="214" width="100" height="84" slotId="101" displayName="slot_1" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
+        <ComplicationSlot x="86" y="203" width="110" height="110" slotId="101" displayName="slot_1" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="app.sugarwear/app.sugarlicious.complications.GlucoseTrendComplication" primaryProviderType="SHORT_TEXT" />
-            <BoundingBox x="0" y="0" width="100" height="84" />
+            <BoundingOval x="0" y="0" width="110" height="110" />
             <Complication type="SHORT_TEXT">
-                <PartImage x="32" y="5" width="36" height="36" tintColor="#FFF26946">
+                <PartImage x="37" y="16" width="36" height="36" tintColor="#FFF26946">
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                     <Transform target="tintColor" value="([CONFIGURATION.color] == &quot;color_1&quot; ? #FFEE983D : ([CONFIGURATION.color] == &quot;color_2&quot; ? #FFB7CC4D : ([CONFIGURATION.color] == &quot;color_3&quot; ? #FFF1797B : ([CONFIGURATION.color] == &quot;color_4&quot; ? #FFFF7D3C : ([CONFIGURATION.color] == &quot;color_5&quot; ? #FFE997DE : ([CONFIGURATION.color] == &quot;color_6&quot; ? #FFD7D53C : ([CONFIGURATION.color] == &quot;color_7&quot; ? #FF7FC791 : ([CONFIGURATION.color] == &quot;color_8&quot; ? #FFE0AD40 : ([CONFIGURATION.color] == &quot;color_10&quot; ? #FFB53535 : ([CONFIGURATION.color] == &quot;color_11&quot; ? #FFBF5101 : ([CONFIGURATION.color] == &quot;color_12&quot; ? #FFA16600 : ([CONFIGURATION.color] == &quot;color_13&quot; ? #FF4B5E35 : ([CONFIGURATION.color] == &quot;color_14&quot; ? #FF276A46 : ([CONFIGURATION.color] == &quot;color_15&quot; ? #FF3D5E7D : ([CONFIGURATION.color] == &quot;color_16&quot; ? #FF634386 : ([CONFIGURATION.color] == &quot;color_17&quot; ? #FF9C4072 : ([CONFIGURATION.color] == &quot;color_18&quot; ? #FF404348 : #FFF26946)))))))))))))))))" />
                 </PartImage>
-                <PartText x="0" y="37" width="100" height="48">
+                <PartText x="5" y="48" width="100" height="48">
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="32" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -174,12 +174,12 @@
                 </PartText>
             </Complication>
             <Complication type="RANGED_VALUE">
-                <PartImage x="32" y="5" width="36" height="36" tintColor="#FFF26946">
+                <PartImage x="37" y="16" width="36" height="36" tintColor="#FFF26946">
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                     <Transform target="tintColor" value="([CONFIGURATION.color] == &quot;color_1&quot; ? #FFEE983D : ([CONFIGURATION.color] == &quot;color_2&quot; ? #FFB7CC4D : ([CONFIGURATION.color] == &quot;color_3&quot; ? #FFF1797B : ([CONFIGURATION.color] == &quot;color_4&quot; ? #FFFF7D3C : ([CONFIGURATION.color] == &quot;color_5&quot; ? #FFE997DE : ([CONFIGURATION.color] == &quot;color_6&quot; ? #FFD7D53C : ([CONFIGURATION.color] == &quot;color_7&quot; ? #FF7FC791 : ([CONFIGURATION.color] == &quot;color_8&quot; ? #FFE0AD40 : ([CONFIGURATION.color] == &quot;color_10&quot; ? #FFB53535 : ([CONFIGURATION.color] == &quot;color_11&quot; ? #FFBF5101 : ([CONFIGURATION.color] == &quot;color_12&quot; ? #FFA16600 : ([CONFIGURATION.color] == &quot;color_13&quot; ? #FF4B5E35 : ([CONFIGURATION.color] == &quot;color_14&quot; ? #FF276A46 : ([CONFIGURATION.color] == &quot;color_15&quot; ? #FF3D5E7D : ([CONFIGURATION.color] == &quot;color_16&quot; ? #FF634386 : ([CONFIGURATION.color] == &quot;color_17&quot; ? #FF9C4072 : ([CONFIGURATION.color] == &quot;color_18&quot; ? #FF404348 : #FFF26946)))))))))))))))))" />
                 </PartImage>
-                <PartText x="0" y="37" width="100" height="48">
+                <PartText x="5" y="48" width="100" height="48">
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="32" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -190,18 +190,18 @@
                 </PartText>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
-                <PartImage x="28" y="20" width="44" height="44" tintColor="#FFF26946">
+                <PartImage x="33" y="31" width="44" height="44" tintColor="#FFF26946">
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                     <Transform target="tintColor" value="([CONFIGURATION.color] == &quot;color_1&quot; ? #FFEE983D : ([CONFIGURATION.color] == &quot;color_2&quot; ? #FFB7CC4D : ([CONFIGURATION.color] == &quot;color_3&quot; ? #FFF1797B : ([CONFIGURATION.color] == &quot;color_4&quot; ? #FFFF7D3C : ([CONFIGURATION.color] == &quot;color_5&quot; ? #FFE997DE : ([CONFIGURATION.color] == &quot;color_6&quot; ? #FFD7D53C : ([CONFIGURATION.color] == &quot;color_7&quot; ? #FF7FC791 : ([CONFIGURATION.color] == &quot;color_8&quot; ? #FFE0AD40 : ([CONFIGURATION.color] == &quot;color_10&quot; ? #FFB53535 : ([CONFIGURATION.color] == &quot;color_11&quot; ? #FFBF5101 : ([CONFIGURATION.color] == &quot;color_12&quot; ? #FFA16600 : ([CONFIGURATION.color] == &quot;color_13&quot; ? #FF4B5E35 : ([CONFIGURATION.color] == &quot;color_14&quot; ? #FF276A46 : ([CONFIGURATION.color] == &quot;color_15&quot; ? #FF3D5E7D : ([CONFIGURATION.color] == &quot;color_16&quot; ? #FF634386 : ([CONFIGURATION.color] == &quot;color_17&quot; ? #FF9C4072 : ([CONFIGURATION.color] == &quot;color_18&quot; ? #FF404348 : #FFF26946)))))))))))))))))" />
                 </PartImage>
             </Complication>
         </ComplicationSlot>
-        <ComplicationSlot x="289" y="214" width="100" height="84" slotId="102" displayName="slot_2" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
+        <ComplicationSlot x="284" y="203" width="110" height="110" slotId="102" displayName="slot_2" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="DAY_AND_DATE" defaultSystemProviderType="SHORT_TEXT" />
-            <BoundingBox x="0" y="0" width="100" height="84" />
+            <BoundingOval x="0" y="0" width="110" height="110" />
             <Complication type="SHORT_TEXT">
-                <PartText x="0" y="7" width="100" height="34">
+                <PartText x="5" y="18" width="100" height="34">
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="21" color="#FFF26946">
                             <Upper>
@@ -212,7 +212,7 @@
                         </Font>
                     </Text>
                 </PartText>
-                <PartText x="0" y="37" width="100" height="48">
+                <PartText x="5" y="48" width="100" height="48">
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="32" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="icuText(&quot;d&quot;)" />
@@ -223,7 +223,7 @@
                 </PartText>
             </Complication>
             <Complication type="RANGED_VALUE">
-                <PartText x="0" y="7" width="100" height="34">
+                <PartText x="5" y="18" width="100" height="34">
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="21" color="#FFF26946">
                             <Upper>
@@ -234,7 +234,7 @@
                         </Font>
                     </Text>
                 </PartText>
-                <PartText x="0" y="37" width="100" height="48">
+                <PartText x="5" y="48" width="100" height="48">
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="32" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="icuText(&quot;d&quot;)" />
@@ -245,22 +245,22 @@
                 </PartText>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
-                <PartImage x="28" y="20" width="44" height="44" tintColor="#FFF26946">
+                <PartImage x="33" y="31" width="44" height="44" tintColor="#FFF26946">
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                     <Transform target="tintColor" value="([CONFIGURATION.color] == &quot;color_1&quot; ? #FFEE983D : ([CONFIGURATION.color] == &quot;color_2&quot; ? #FFB7CC4D : ([CONFIGURATION.color] == &quot;color_3&quot; ? #FFF1797B : ([CONFIGURATION.color] == &quot;color_4&quot; ? #FFFF7D3C : ([CONFIGURATION.color] == &quot;color_5&quot; ? #FFE997DE : ([CONFIGURATION.color] == &quot;color_6&quot; ? #FFD7D53C : ([CONFIGURATION.color] == &quot;color_7&quot; ? #FF7FC791 : ([CONFIGURATION.color] == &quot;color_8&quot; ? #FFE0AD40 : ([CONFIGURATION.color] == &quot;color_10&quot; ? #FFB53535 : ([CONFIGURATION.color] == &quot;color_11&quot; ? #FFBF5101 : ([CONFIGURATION.color] == &quot;color_12&quot; ? #FFA16600 : ([CONFIGURATION.color] == &quot;color_13&quot; ? #FF4B5E35 : ([CONFIGURATION.color] == &quot;color_14&quot; ? #FF276A46 : ([CONFIGURATION.color] == &quot;color_15&quot; ? #FF3D5E7D : ([CONFIGURATION.color] == &quot;color_16&quot; ? #FF634386 : ([CONFIGURATION.color] == &quot;color_17&quot; ? #FF9C4072 : ([CONFIGURATION.color] == &quot;color_18&quot; ? #FF404348 : #FFF26946)))))))))))))))))" />
                 </PartImage>
             </Complication>
         </ComplicationSlot>
-        <ComplicationSlot x="171" y="296" width="138" height="88" slotId="103" displayName="slot_3" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
+        <ComplicationSlot x="185" y="284" width="110" height="110" slotId="103" displayName="slot_3" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT" />
-            <BoundingBox x="0" y="0" width="138" height="88" />
+            <BoundingOval x="0" y="0" width="110" height="110" />
             <Complication type="SHORT_TEXT">
-                <PartImage x="51" y="3" width="36" height="36" tintColor="#FFF26946">
+                <PartImage x="37" y="15" width="36" height="36" tintColor="#FFF26946">
                     <Image resource="steps_icon" />
                     <Transform target="tintColor" value="([CONFIGURATION.color] == &quot;color_1&quot; ? #FFEE983D : ([CONFIGURATION.color] == &quot;color_2&quot; ? #FFB7CC4D : ([CONFIGURATION.color] == &quot;color_3&quot; ? #FFF1797B : ([CONFIGURATION.color] == &quot;color_4&quot; ? #FFFF7D3C : ([CONFIGURATION.color] == &quot;color_5&quot; ? #FFE997DE : ([CONFIGURATION.color] == &quot;color_6&quot; ? #FFD7D53C : ([CONFIGURATION.color] == &quot;color_7&quot; ? #FF7FC791 : ([CONFIGURATION.color] == &quot;color_8&quot; ? #FFE0AD40 : ([CONFIGURATION.color] == &quot;color_10&quot; ? #FFB53535 : ([CONFIGURATION.color] == &quot;color_11&quot; ? #FFBF5101 : ([CONFIGURATION.color] == &quot;color_12&quot; ? #FFA16600 : ([CONFIGURATION.color] == &quot;color_13&quot; ? #FF4B5E35 : ([CONFIGURATION.color] == &quot;color_14&quot; ? #FF276A46 : ([CONFIGURATION.color] == &quot;color_15&quot; ? #FF3D5E7D : ([CONFIGURATION.color] == &quot;color_16&quot; ? #FF634386 : ([CONFIGURATION.color] == &quot;color_17&quot; ? #FF9C4072 : ([CONFIGURATION.color] == &quot;color_18&quot; ? #FF404348 : #FFF26946)))))))))))))))))" />
                 </PartImage>
-                <PartText x="0" y="36" width="138" height="50">
+                <PartText x="0" y="48" width="110" height="50">
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="32" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -271,11 +271,11 @@
                 </PartText>
             </Complication>
             <Complication type="RANGED_VALUE">
-                <PartImage x="51" y="3" width="36" height="36" tintColor="#FFF26946">
+                <PartImage x="37" y="15" width="36" height="36" tintColor="#FFF26946">
                     <Image resource="steps_icon" />
                     <Transform target="tintColor" value="([CONFIGURATION.color] == &quot;color_1&quot; ? #FFEE983D : ([CONFIGURATION.color] == &quot;color_2&quot; ? #FFB7CC4D : ([CONFIGURATION.color] == &quot;color_3&quot; ? #FFF1797B : ([CONFIGURATION.color] == &quot;color_4&quot; ? #FFFF7D3C : ([CONFIGURATION.color] == &quot;color_5&quot; ? #FFE997DE : ([CONFIGURATION.color] == &quot;color_6&quot; ? #FFD7D53C : ([CONFIGURATION.color] == &quot;color_7&quot; ? #FF7FC791 : ([CONFIGURATION.color] == &quot;color_8&quot; ? #FFE0AD40 : ([CONFIGURATION.color] == &quot;color_10&quot; ? #FFB53535 : ([CONFIGURATION.color] == &quot;color_11&quot; ? #FFBF5101 : ([CONFIGURATION.color] == &quot;color_12&quot; ? #FFA16600 : ([CONFIGURATION.color] == &quot;color_13&quot; ? #FF4B5E35 : ([CONFIGURATION.color] == &quot;color_14&quot; ? #FF276A46 : ([CONFIGURATION.color] == &quot;color_15&quot; ? #FF3D5E7D : ([CONFIGURATION.color] == &quot;color_16&quot; ? #FF634386 : ([CONFIGURATION.color] == &quot;color_17&quot; ? #FF9C4072 : ([CONFIGURATION.color] == &quot;color_18&quot; ? #FF404348 : #FFF26946)))))))))))))))))" />
                 </PartImage>
-                <PartText x="0" y="36" width="138" height="50">
+                <PartText x="0" y="48" width="110" height="50">
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="32" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -286,7 +286,7 @@
                 </PartText>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
-                <PartImage x="47" y="22" width="44" height="44" tintColor="#FFF26946">
+                <PartImage x="33" y="34" width="44" height="44" tintColor="#FFF26946">
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                     <Transform target="tintColor" value="([CONFIGURATION.color] == &quot;color_1&quot; ? #FFEE983D : ([CONFIGURATION.color] == &quot;color_2&quot; ? #FFB7CC4D : ([CONFIGURATION.color] == &quot;color_3&quot; ? #FFF1797B : ([CONFIGURATION.color] == &quot;color_4&quot; ? #FFFF7D3C : ([CONFIGURATION.color] == &quot;color_5&quot; ? #FFE997DE : ([CONFIGURATION.color] == &quot;color_6&quot; ? #FFD7D53C : ([CONFIGURATION.color] == &quot;color_7&quot; ? #FF7FC791 : ([CONFIGURATION.color] == &quot;color_8&quot; ? #FFE0AD40 : ([CONFIGURATION.color] == &quot;color_10&quot; ? #FFB53535 : ([CONFIGURATION.color] == &quot;color_11&quot; ? #FFBF5101 : ([CONFIGURATION.color] == &quot;color_12&quot; ? #FFA16600 : ([CONFIGURATION.color] == &quot;color_13&quot; ? #FF4B5E35 : ([CONFIGURATION.color] == &quot;color_14&quot; ? #FF276A46 : ([CONFIGURATION.color] == &quot;color_15&quot; ? #FF3D5E7D : ([CONFIGURATION.color] == &quot;color_16&quot; ? #FF634386 : ([CONFIGURATION.color] == &quot;color_17&quot; ? #FF9C4072 : ([CONFIGURATION.color] == &quot;color_18&quot; ? #FF404348 : #FFF26946)))))))))))))))))" />

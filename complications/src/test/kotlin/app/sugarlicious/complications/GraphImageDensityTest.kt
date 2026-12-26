@@ -140,7 +140,8 @@ class GraphImageDensityTest {
         val data = service.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData
         val bitmap = (requireNotNull(data.monochromaticImage).image.loadDrawable(service) as BitmapDrawable).bitmap
         assertEquals(306, bitmap.width)
-        assertEquals(336, bitmap.height)
+        assertEquals(336 + ATLAS_HEADER_HEIGHT, bitmap.height)
+        assertTrue(whitePixels(Bitmap.createBitmap(bitmap, 0, 336, 306, ATLAS_HEADER_HEIGHT)) > 0)
         assertNull(data.smallImage)
         val rows = (0..2).map { Bitmap.createBitmap(bitmap, 0, it * 112, 306, 112) }
         assertTrue(rows.zipWithNext().all { (first, second) -> !first.sameAs(second) })
