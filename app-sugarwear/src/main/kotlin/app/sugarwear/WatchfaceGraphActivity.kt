@@ -147,7 +147,9 @@ class WatchfaceGraphActivity : ComponentActivity() {
                         AndroidView(
                             factory = { context ->
                                 WatchfaceGraphPopupView(context, selected).apply {
+                                    isFocusableInTouchMode = true
                                     setOnClickListener { closeGraph() }
+                                    requestFocus()
                                 }
                             },
                             update = { it.update(state) },

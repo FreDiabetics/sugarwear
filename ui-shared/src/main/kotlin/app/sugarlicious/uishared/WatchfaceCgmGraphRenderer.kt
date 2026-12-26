@@ -89,11 +89,12 @@ object WatchfaceCgmGraphRenderer {
         rangeInk: WatchfaceGraphRangeInk? = null,
         drawSamples: Boolean = true,
         alwaysShowThresholdGuides: Boolean = false,
+        usePopupWindow: Boolean = false,
     ) {
         // Native faces composite the monochrome base with a separate, tintable in-range image.
         require(inRangeCanvas == null || (layer == WatchfaceGraphLayer.ALL && semicircle && !showTimeAxis))
         if (width <= 0 || height <= 0 || !thresholds.isValid) return
-        val displayWindow = GraphTimeWindow.live(window.endEpochMs, HISTORY_MS)
+        val displayWindow = if (usePopupWindow) window else GraphTimeWindow.live(window.endEpochMs, HISTORY_MS)
         val samples =
             history
                 .filter {
@@ -267,6 +268,11 @@ object WatchfaceCgmGraphRenderer {
                 }
             val baseline = height - 4f * unit - axisPaint.descent()
             val tickBottom = baseline + axisPaint.ascent() - 2f * unit
+            if (usePopupWindow) {
+                val period = if (window.durationMs == HISTORY_MS) "1,5h" else "${window.durationMs / 3_600_000L}h"
+                axisPaint.textAlign = Paint.Align.LEFT
+                canvas.drawText(period, left, baseline, axisPaint)
+            }
             RelativeGraphTimeAxis
                 .ticks(displayWindow.startEpochMs, displayWindow.endEpochMs, window.endEpochMs)
                 .forEach { tick ->

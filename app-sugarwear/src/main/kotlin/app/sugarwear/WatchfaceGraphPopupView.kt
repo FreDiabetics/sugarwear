@@ -10,6 +10,9 @@ import android.graphics.Paint
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.view.View
+import android.view.MotionEvent
+import android.view.ViewConfiguration
+import kotlin.math.abs
 import androidx.compose.ui.geometry.Rect
 import androidx.core.content.ContextCompat
 import app.sugarlicious.complications.AtlasGraphStyle
@@ -241,6 +244,46 @@ internal class WatchfaceGraphPopupView(
     }
     private val graphPreferencesListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshGraphSettings() }
     private var presentation: Presentation? = null
+    private val periods = listOf(WatchfaceCgmGraphRenderer.HISTORY_MS) +
+        CgmDirectToWatchSettingsStore.HOUR_OPTIONS.map { it * 3_600_000L }
+    private var periodIndex = 0
+    private var startY = 0f
+    private val swipeDistance = ViewConfiguration.get(context).scaledTouchSlop * 2f
+
+    private fun changePeriod(step: Int) {
+        val current = presentation ?: return
+        periodIndex = (periodIndex + step).mod(periods.size)
+        val window = GraphTimeWindow.live(current.timeWindow.liveEdgeEpochMs, periods[periodIndex])
+        display(current.copy(timeWindow = window))
+        val label = if (periodIndex == 0) "1,5 Stunden" else "${periods[periodIndex] / 3_600_000L} Stunden"
+        contentDescription = "Glukoseverlauf · $label"
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> startY = event.y
+            MotionEvent.ACTION_UP -> {
+                val distance = startY - event.y
+                if (abs(distance) >= swipeDistance) {
+                    changePeriod(if (distance > 0) 1 else -1)
+                } else {
+                    performClick()
+                }
+            }
+        }
+        return true
+    }
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.action == MotionEvent.ACTION_SCROLL) {
+            val rotation = event.getAxisValue(MotionEvent.AXIS_SCROLL)
+            if (rotation != 0f) {
+                changePeriod(if (rotation < 0f) 1 else -1)
+                return true
+            }
+        }
+        return super.onGenericMotionEvent(event)
+    }
     private val border =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = target.outlineArgb ?: target.argb
@@ -273,7 +316,7 @@ internal class WatchfaceGraphPopupView(
         val current = presentation ?: return
         display(
             current.copy(
-                timeWindow = GraphTimeWindow.live(current.timeWindow.liveEdgeEpochMs, WatchfaceCgmGraphRenderer.HISTORY_MS),
+                timeWindow = GraphTimeWindow.live(current.timeWindow.liveEdgeEpochMs, periods[periodIndex]),
                 settings = readGraphSettings(System.currentTimeMillis()),
             ),
         )
@@ -423,7 +466,8 @@ internal class WatchfaceGraphPopupView(
             showMaximum = !compact,
             compactLowRange = !compact,
             dynamicScale = compact,
-            showTimeAxis = !compact,
+            showTimeAxis = !compact || periodIndex != 0,
+            usePopupWindow = true,
             pointColorThresholds = graph.settings.pointColorThresholds,
             activeIdentity = graph.activeIdentity,
             rangeInk =

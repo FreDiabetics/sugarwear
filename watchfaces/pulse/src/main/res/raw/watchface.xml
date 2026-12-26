@@ -31,6 +31,26 @@
             <ListOption id="graph" displayName="lower_panel_graph" />
             <ListOption id="pulse" displayName="lower_panel_pulse" />
         </ListConfiguration>
+        <ListConfiguration defaultValue="3" displayName="apexHands" icon="editor_hands_icon" id="apexHands">
+            <ListOption displayName="apexHands_0" icon="orbit_hand_preview_15" id="0" />
+            <ListOption displayName="orbit_hand_set_1_half" icon="orbit_hand_preview_15_half" id="15" />
+            <ListOption displayName="apexHands_1" icon="orbit_hand_preview_16" id="1" />
+            <ListOption displayName="apexHands_2" icon="orbit_hand_preview_17" id="2" />
+            <ListOption displayName="apexHands_3" icon="orbit_hand_preview_18" id="3" />
+            <ListOption displayName="hand_style_ultra_progress" icon="ultra_progress_preview" id="ultra_progress" />
+            <ListOption displayName="hand_style_ultra_analog" icon="ultra_analog_preview" id="ultra_analog" />
+            <ListOption displayName="hand_style_balance" icon="balance_preview" id="balance" />
+        </ListConfiguration>
+        <ListConfiguration defaultValue="1" displayName="secondSweep" icon="editor_seconds_icon" id="secondSweep">
+            <ListOption displayName="seconds_0_smooth" icon="orbit_option_secondsweep_0" id="0" />
+            <ListOption displayName="seconds_0_tick" icon="orbit_option_secondsweep_0_tick" id="0_tick" />
+            <ListOption displayName="seconds_1_smooth" icon="orbit_option_secondsweep_1" id="1" />
+            <ListOption displayName="seconds_1_tick" icon="orbit_option_secondsweep_1_tick" id="1_tick" />
+            <ListOption displayName="seconds_2_smooth" icon="orbit_option_secondsweep_2" id="2" />
+            <ListOption displayName="seconds_2_tick" icon="orbit_option_secondsweep_2_tick" id="2_tick" />
+            <ListOption displayName="secondSweep_3" icon="orbit_option_dialink_0" id="3" />
+        </ListConfiguration>
+        <BooleanConfiguration defaultValue="FALSE" displayName="hourMinuteColor" id="hourMinuteColor" />
     </UserConfigurations>
     <BitmapFonts>
         <BitmapFont name="radial">
@@ -1461,22 +1481,1254 @@
                 <Expression name="clocktype_clock_analog">[CONFIGURATION.clocktype] == "clock_analog"</Expression>
             </Expressions>
             <Compare expression="clocktype_clock_analog">
-                <AnalogClock x="0" y="0" width="480" height="480">
-                    <HourHand x="212" y="0" width="56" height="480" resource="dial_hr" pivotX="0.5" pivotY="0.5" />
-                    <MinuteHand x="212" y="0" width="56" height="480" resource="dial_min" pivotX="0.5" pivotY="0.5" />
-                    <SecondHand x="212" y="0" width="56" height="480" resource="hand_shadow" pivotX="0.5" pivotY="0.5">
-                        <Variant mode="AMBIENT" target="alpha" value="0" />
-                        <Sweep frequency="SYNC_TO_DEVICE" />
-                    </SecondHand>
-                    <SecondHand x="212" y="0" width="56" height="480" resource="dial_sec" pivotX="0.5" pivotY="0.5" tintColor="[CONFIGURATION.accent.0]">
-                        <Variant mode="AMBIENT" target="alpha" value="0" />
-                        <Sweep frequency="SYNC_TO_DEVICE" />
-                    </SecondHand>
-                </AnalogClock>
-                <PartImage x="212" y="212" width="56" height="56">
+                <Group height="512" name="hands" width="512" x="-16" y="-16" scaleX="0.9375" scaleY="0.9375">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Image resource="pivot" />
-                </PartImage>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="hands_0">[CONFIGURATION.apexHands] == "0" || ([CONFIGURATION.apexHands] == "ultra_progress" || [CONFIGURATION.apexHands] == "ultra_analog")</Expression>
+                            <Expression name="hands_1">[CONFIGURATION.apexHands] == "1" || [CONFIGURATION.apexHands] == "15"</Expression>
+                            <Expression name="hands_2">[CONFIGURATION.apexHands] == "2"</Expression>
+                            <Expression name="hands_3">[CONFIGURATION.apexHands] == "3"</Expression>
+                            <Expression name="balance_hands">[CONFIGURATION.apexHands] == "balance"</Expression>
+                        </Expressions>
+                        <Compare expression="hands_0">
+                            <Group height="512" name="hands-0" width="512" x="0" y="0">
+                                <Group height="512" name="hour-minute-color" width="512" x="0" y="0">
+                                    <Transform target="alpha" value="!([CONFIGURATION.apexHands] == &quot;ultra_progress&quot; || [CONFIGURATION.apexHands] == &quot;ultra_analog&quot;) ? 255 : 0" />
+                                    <Group height="512" name="native-hand-shadow" width="512" x="0" y="0">
+                                        <Transform target="y" value="5.688888888888889" />
+                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                            <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="hour_hand_shadow" tintColor="#FF000000" width="512" x="0" y="0" />
+                                            <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="minute_hand_shadow" tintColor="#FF000000" width="512" x="0" y="0" />
+                                        </AnalogClock>
+                                    </Group>
+                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                        <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="hour_hand" width="512" x="0" y="0" />
+                                        <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="minute_hand" width="512" x="0" y="0" />
+                                    </AnalogClock>
+                                    <PartDraw blendMode="MODULATE" height="512" name="hour-minute-color-fill" width="512" x="0" y="0">
+                                        <Rectangle height="512" width="512" x="0" y="0">
+                                            <Fill color="#FFFFFFFF">
+                                                <Transform target="color" value="([CONFIGURATION.hourMinuteColor] == &quot;TRUE&quot;) ? [CONFIGURATION.accent.0] : #FFFFFFFF" />
+                                            </Fill>
+                                        </Rectangle>
+                                    </PartDraw>
+                                    <PartDraw height="512" renderMode="MASK" width="512" x="0" y="0">
+                                        <Rectangle height="512" width="512" x="0" y="0">
+                                            <Fill color="#FFFFFFFF" />
+                                        </Rectangle>
+                                    </PartDraw>
+                                </Group>
+                                <Group height="512" name="hands-ultra_progress" width="512" x="0" y="0">
+                                    <Transform target="alpha" value="[CONFIGURATION.apexHands] == &quot;ultra_progress&quot; ? 255 : 0" />
+                                    <Group height="512" name="original-hour-shadow" width="512" x="0" y="0">
+                                        <Transform target="y" value="5.688888888888889" />
+                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                            <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="ultra_progress_hour_shadow" width="512" x="0" y="0" />
+                                        </AnalogClock>
+                                    </Group>
+                                    <Condition>
+                                        <Expressions>
+                                            <Expression name="ultra_progress_hour_metallic">[CONFIGURATION.hourMinuteColor] == "FALSE"</Expression>
+                                        </Expressions>
+                                        <Compare expression="ultra_progress_hour_metallic">
+                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="ultra_progress_hour_metallic" width="512" x="0" y="0" />
+                                            </AnalogClock>
+                                        </Compare>
+                                        <Default>
+                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="ultra_progress_hour" width="512" x="0" y="0" />
+                                            </AnalogClock>
+                                        </Default>
+                                    </Condition>
+                                    <Group height="512" name="original-minute-shadow" width="512" x="0" y="0">
+                                        <Transform target="y" value="5.688888888888889" />
+                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                            <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="ultra_progress_minute_shadow" width="512" x="0" y="0" />
+                                        </AnalogClock>
+                                    </Group>
+                                    <Condition>
+                                        <Expressions>
+                                            <Expression name="ultra_progress_minute_metallic">[CONFIGURATION.hourMinuteColor] == "FALSE"</Expression>
+                                        </Expressions>
+                                        <Compare expression="ultra_progress_minute_metallic">
+                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="ultra_progress_minute_metallic" width="512" x="0" y="0" />
+                                            </AnalogClock>
+                                        </Compare>
+                                        <Default>
+                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="ultra_progress_minute" width="512" x="0" y="0" />
+                                            </AnalogClock>
+                                        </Default>
+                                    </Condition>
+                                    <PartDraw blendMode="MODULATE" height="512" width="512" x="0" y="0">
+                                        <Rectangle height="512" width="512" x="0" y="0">
+                                            <Fill color="#FFFFFFFF">
+                                                <Transform target="color" value="[CONFIGURATION.hourMinuteColor] == &quot;TRUE&quot; ? [CONFIGURATION.accent.0] : #FFFFFFFF" />
+                                            </Fill>
+                                        </Rectangle>
+                                    </PartDraw>
+                                    <PartDraw height="512" renderMode="MASK" width="512" x="0" y="0">
+                                        <Rectangle height="512" width="512" x="0" y="0">
+                                            <Fill color="#FFFFFFFF" />
+                                        </Rectangle>
+                                    </PartDraw>
+                                </Group>
+                                <Group height="512" name="hands-ultra_analog" width="512" x="0" y="0">
+                                    <Transform target="alpha" value="[CONFIGURATION.apexHands] == &quot;ultra_analog&quot; ? 255 : 0" />
+                                    <Group height="512" name="original-hour-shadow" width="512" x="0" y="0">
+                                        <Transform target="y" value="5.688888888888889" />
+                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                            <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="ultra_analog_hour_shadow" width="512" x="0" y="0" />
+                                        </AnalogClock>
+                                    </Group>
+                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                        <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="ultra_analog_hour" width="512" x="0" y="0" />
+                                    </AnalogClock>
+                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                        <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="ultra_analog_hour_inset" tintColor="#FF000000" width="512" x="0" y="0" />
+                                    </AnalogClock>
+                                    <Group height="512" name="original-minute-shadow" width="512" x="0" y="0">
+                                        <Transform target="y" value="5.688888888888889" />
+                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                            <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="ultra_analog_minute_shadow" width="512" x="0" y="0" />
+                                        </AnalogClock>
+                                    </Group>
+                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                        <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="ultra_analog_minute" width="512" x="0" y="0" />
+                                    </AnalogClock>
+                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                        <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="ultra_analog_minute_inset" tintColor="#FF000000" width="512" x="0" y="0" />
+                                    </AnalogClock>
+                                    <PartDraw blendMode="MODULATE" height="512" width="512" x="0" y="0">
+                                        <Rectangle height="512" width="512" x="0" y="0">
+                                            <Fill color="#FFFFFFFF">
+                                                <Transform target="color" value="[CONFIGURATION.hourMinuteColor] == &quot;TRUE&quot; ? [CONFIGURATION.accent.0] : #FFFFFFFF" />
+                                            </Fill>
+                                        </Rectangle>
+                                    </PartDraw>
+                                    <PartDraw height="512" renderMode="MASK" width="512" x="0" y="0">
+                                        <Rectangle height="512" width="512" x="0" y="0">
+                                            <Fill color="#FFFFFFFF" />
+                                        </Rectangle>
+                                    </PartDraw>
+                                </Group>
+                                <Group height="512" name="hand-hub-below-seconds" width="512" x="0" y="0">
+                                    <Transform target="alpha" value="(!([CONFIGURATION.apexHands] == &quot;ultra_progress&quot; || [CONFIGURATION.apexHands] == &quot;ultra_analog&quot;) &amp;&amp; [CONFIGURATION.secondSweep] != &quot;3&quot;) ? 255 : 0" />
+                                    <PartImage height="24" name="transparent-center-white" tintColor="#FFFFFFFF" width="24" x="244" y="244">
+                                        <Image resource="grey_dot" />
+                                    </PartImage>
+                                    <PartImage height="14" name="transparent-center-black" width="14" x="249" y="249">
+                                        <Image resource="black_dot" />
+                                    </PartImage>
+                                </Group>
+                                <Group height="512" name="ultra-styles-hand-hub" width="512" x="0" y="0">
+                                    <Transform target="alpha" value="[CONFIGURATION.apexHands] == &quot;ultra_progress&quot; || [CONFIGURATION.apexHands] == &quot;ultra_analog&quot; ? 255 : 0" />
+                                    <PartImage height="512" name="custom-hub-4" width="512" x="0" y="0">
+                                        <Image resource="orbit_custom_hub_4" />
+                                    </PartImage>
+                                </Group>
+                                <Condition>
+                                    <Expressions>
+                                        <Expression name="use_minimal_analog_seconds">[CONFIGURATION.apexHands] == "ultra_progress" || [CONFIGURATION.apexHands] == "ultra_analog"</Expression>
+                                    </Expressions>
+                                    <Compare expression="use_minimal_analog_seconds">
+                                        <Condition>
+                                            <Expressions>
+                                                <Expression name="seconds_0_0">([CONFIGURATION.secondSweep] == "0" || [CONFIGURATION.secondSweep] == "0_tick")</Expression>
+                                                <Expression name="seconds_0_1">([CONFIGURATION.secondSweep] == "1" || [CONFIGURATION.secondSweep] == "1_tick")</Expression>
+                                                <Expression name="seconds_0_2">([CONFIGURATION.secondSweep] == "2" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                            </Expressions>
+                                            <Compare expression="seconds_0_0">
+                                                <Group height="512" name="seconds-0-0" width="512" x="0" y="0">
+                                                    <Condition>
+                                                        <Expressions>
+                                                            <Expression name="seconds_motion_seconds_0_0_smooth">!([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                            <Expression name="seconds_motion_seconds_0_0_tick">([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                        </Expressions>
+                                                        <Compare expression="seconds_motion_seconds_0_0_smooth">
+                                                            <Group height="512" name="seconds-motion-seconds-0-0-smooth" tintColor="#FFFFFFFF" width="512" x="0" y="0">
+                                                                <Transform target="tintColor" value="#FFFFFFFF" />
+                                                                <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                                    <Transform target="y" value="5.688888888888889" />
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                                                        <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                            <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                        </SecondHand>
+                                                                    </AnalogClock>
+                                                                </Group>
+                                                                <AnalogClock height="512" width="512" x="0" y="0">
+                                                                    <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds" width="512" x="0" y="0">
+                                                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                        <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                    </SecondHand>
+                                                                </AnalogClock>
+                                                            </Group>
+                                                        </Compare>
+                                                        <Compare expression="seconds_motion_seconds_0_0_tick">
+                                                            <Group height="512" name="seconds-motion-seconds-0-0-tick" tintColor="#FFFFFFFF" width="512" x="0" y="0">
+                                                                <Transform target="tintColor" value="#FFFFFFFF" />
+                                                                <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                                    <Transform target="y" value="5.688888888888889" />
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                                                        <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                            <Tick duration="0.1" strength="0.2" />
+                                                                        </SecondHand>
+                                                                    </AnalogClock>
+                                                                </Group>
+                                                                <AnalogClock height="512" width="512" x="0" y="0">
+                                                                    <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds" width="512" x="0" y="0">
+                                                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                        <Tick duration="0.1" strength="0.2" />
+                                                                    </SecondHand>
+                                                                </AnalogClock>
+                                                            </Group>
+                                                        </Compare>
+                                                    </Condition>
+                                                </Group>
+                                            </Compare>
+                                            <Compare expression="seconds_0_1">
+                                                <Group height="512" name="seconds-0-1" width="512" x="0" y="0">
+                                                    <Condition>
+                                                        <Expressions>
+                                                            <Expression name="seconds_motion_seconds_0_1_smooth">!([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                            <Expression name="seconds_motion_seconds_0_1_tick">([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                        </Expressions>
+                                                        <Compare expression="seconds_motion_seconds_0_1_smooth">
+                                                            <Group height="512" name="seconds-motion-seconds-0-1-smooth" tintColor="[CONFIGURATION.accent.0]" width="512" x="0" y="0">
+                                                                <Transform target="tintColor" value="[CONFIGURATION.accent.0]" />
+                                                                <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                                    <Transform target="y" value="5.688888888888889" />
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                                                        <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                            <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                        </SecondHand>
+                                                                    </AnalogClock>
+                                                                </Group>
+                                                                <AnalogClock height="512" width="512" x="0" y="0">
+                                                                    <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds" width="512" x="0" y="0">
+                                                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                        <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                    </SecondHand>
+                                                                </AnalogClock>
+                                                            </Group>
+                                                        </Compare>
+                                                        <Compare expression="seconds_motion_seconds_0_1_tick">
+                                                            <Group height="512" name="seconds-motion-seconds-0-1-tick" tintColor="[CONFIGURATION.accent.0]" width="512" x="0" y="0">
+                                                                <Transform target="tintColor" value="[CONFIGURATION.accent.0]" />
+                                                                <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                                    <Transform target="y" value="5.688888888888889" />
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                                                        <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                            <Tick duration="0.1" strength="0.2" />
+                                                                        </SecondHand>
+                                                                    </AnalogClock>
+                                                                </Group>
+                                                                <AnalogClock height="512" width="512" x="0" y="0">
+                                                                    <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds" width="512" x="0" y="0">
+                                                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                        <Tick duration="0.1" strength="0.2" />
+                                                                    </SecondHand>
+                                                                </AnalogClock>
+                                                            </Group>
+                                                        </Compare>
+                                                    </Condition>
+                                                </Group>
+                                            </Compare>
+                                            <Compare expression="seconds_0_2">
+                                                <Group height="512" name="seconds-0-2" width="512" x="0" y="0">
+                                                    <Condition>
+                                                        <Expressions>
+                                                            <Expression name="seconds_motion_seconds_0_2_smooth">!([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                            <Expression name="seconds_motion_seconds_0_2_tick">([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                        </Expressions>
+                                                        <Compare expression="seconds_motion_seconds_0_2_smooth">
+                                                            <Group height="512" name="seconds-motion-seconds-0-2-smooth" tintColor="#FFFF4040" width="512" x="0" y="0">
+                                                                <Transform target="tintColor" value="#FFFF4040" />
+                                                                <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                                    <Transform target="y" value="5.688888888888889" />
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                                                        <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                            <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                        </SecondHand>
+                                                                    </AnalogClock>
+                                                                </Group>
+                                                                <AnalogClock height="512" width="512" x="0" y="0">
+                                                                    <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds" width="512" x="0" y="0">
+                                                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                        <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                    </SecondHand>
+                                                                </AnalogClock>
+                                                            </Group>
+                                                        </Compare>
+                                                        <Compare expression="seconds_motion_seconds_0_2_tick">
+                                                            <Group height="512" name="seconds-motion-seconds-0-2-tick" tintColor="#FFFF4040" width="512" x="0" y="0">
+                                                                <Transform target="tintColor" value="#FFFF4040" />
+                                                                <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                                    <Transform target="y" value="5.688888888888889" />
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                                                        <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                            <Tick duration="0.1" strength="0.2" />
+                                                                        </SecondHand>
+                                                                    </AnalogClock>
+                                                                </Group>
+                                                                <AnalogClock height="512" width="512" x="0" y="0">
+                                                                    <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds" width="512" x="0" y="0">
+                                                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                        <Tick duration="0.1" strength="0.2" />
+                                                                    </SecondHand>
+                                                                </AnalogClock>
+                                                            </Group>
+                                                        </Compare>
+                                                    </Condition>
+                                                </Group>
+                                            </Compare>
+                                        </Condition>
+                                    </Compare>
+                                    <Default>
+                                        <Condition>
+                                            <Expressions>
+                                                <Expression name="seconds_0_0">([CONFIGURATION.secondSweep] == "0" || [CONFIGURATION.secondSweep] == "0_tick")</Expression>
+                                                <Expression name="seconds_0_1">([CONFIGURATION.secondSweep] == "1" || [CONFIGURATION.secondSweep] == "1_tick")</Expression>
+                                                <Expression name="seconds_0_2">([CONFIGURATION.secondSweep] == "2" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                            </Expressions>
+                                            <Compare expression="seconds_0_0">
+                                                <Group height="512" name="seconds-0-0" width="512" x="0" y="0">
+                                                    <Condition>
+                                                        <Expressions>
+                                                            <Expression name="seconds_motion_seconds_0_0_smooth">!([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                            <Expression name="seconds_motion_seconds_0_0_tick">([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                        </Expressions>
+                                                        <Compare expression="seconds_motion_seconds_0_0_smooth">
+                                                            <Group height="512" name="seconds-motion-seconds-0-0-smooth" tintColor="#FFFFFFFF" width="512" x="0" y="0">
+                                                                <Transform target="tintColor" value="#FFFFFFFF" />
+                                                                <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                                    <Transform target="y" value="5.688888888888889" />
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                                                        <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                            <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                        </SecondHand>
+                                                                    </AnalogClock>
+                                                                </Group>
+                                                                <AnalogClock height="512" width="512" x="0" y="0">
+                                                                    <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand" width="512" x="0" y="0">
+                                                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                        <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                    </SecondHand>
+                                                                </AnalogClock>
+                                                            </Group>
+                                                        </Compare>
+                                                        <Compare expression="seconds_motion_seconds_0_0_tick">
+                                                            <Group height="512" name="seconds-motion-seconds-0-0-tick" tintColor="#FFFFFFFF" width="512" x="0" y="0">
+                                                                <Transform target="tintColor" value="#FFFFFFFF" />
+                                                                <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                                    <Transform target="y" value="5.688888888888889" />
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                                                        <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                            <Tick duration="0.1" strength="0.2" />
+                                                                        </SecondHand>
+                                                                    </AnalogClock>
+                                                                </Group>
+                                                                <AnalogClock height="512" width="512" x="0" y="0">
+                                                                    <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand" width="512" x="0" y="0">
+                                                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                        <Tick duration="0.1" strength="0.2" />
+                                                                    </SecondHand>
+                                                                </AnalogClock>
+                                                            </Group>
+                                                        </Compare>
+                                                    </Condition>
+                                                </Group>
+                                            </Compare>
+                                            <Compare expression="seconds_0_1">
+                                                <Group height="512" name="seconds-0-1" width="512" x="0" y="0">
+                                                    <Condition>
+                                                        <Expressions>
+                                                            <Expression name="seconds_motion_seconds_0_1_smooth">!([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                            <Expression name="seconds_motion_seconds_0_1_tick">([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                        </Expressions>
+                                                        <Compare expression="seconds_motion_seconds_0_1_smooth">
+                                                            <Group height="512" name="seconds-motion-seconds-0-1-smooth" tintColor="[CONFIGURATION.accent.0]" width="512" x="0" y="0">
+                                                                <Transform target="tintColor" value="[CONFIGURATION.accent.0]" />
+                                                                <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                                    <Transform target="y" value="5.688888888888889" />
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                                                        <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                            <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                        </SecondHand>
+                                                                    </AnalogClock>
+                                                                </Group>
+                                                                <AnalogClock height="512" width="512" x="0" y="0">
+                                                                    <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand" width="512" x="0" y="0">
+                                                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                        <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                    </SecondHand>
+                                                                </AnalogClock>
+                                                            </Group>
+                                                        </Compare>
+                                                        <Compare expression="seconds_motion_seconds_0_1_tick">
+                                                            <Group height="512" name="seconds-motion-seconds-0-1-tick" tintColor="[CONFIGURATION.accent.0]" width="512" x="0" y="0">
+                                                                <Transform target="tintColor" value="[CONFIGURATION.accent.0]" />
+                                                                <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                                    <Transform target="y" value="5.688888888888889" />
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                                                        <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                            <Tick duration="0.1" strength="0.2" />
+                                                                        </SecondHand>
+                                                                    </AnalogClock>
+                                                                </Group>
+                                                                <AnalogClock height="512" width="512" x="0" y="0">
+                                                                    <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand" width="512" x="0" y="0">
+                                                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                        <Tick duration="0.1" strength="0.2" />
+                                                                    </SecondHand>
+                                                                </AnalogClock>
+                                                            </Group>
+                                                        </Compare>
+                                                    </Condition>
+                                                </Group>
+                                            </Compare>
+                                            <Compare expression="seconds_0_2">
+                                                <Group height="512" name="seconds-0-2" width="512" x="0" y="0">
+                                                    <Condition>
+                                                        <Expressions>
+                                                            <Expression name="seconds_motion_seconds_0_2_smooth">!([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                            <Expression name="seconds_motion_seconds_0_2_tick">([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                        </Expressions>
+                                                        <Compare expression="seconds_motion_seconds_0_2_smooth">
+                                                            <Group height="512" name="seconds-motion-seconds-0-2-smooth" tintColor="#FFFF4040" width="512" x="0" y="0">
+                                                                <Transform target="tintColor" value="#FFFF4040" />
+                                                                <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                                    <Transform target="y" value="5.688888888888889" />
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                                                        <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                            <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                        </SecondHand>
+                                                                    </AnalogClock>
+                                                                </Group>
+                                                                <AnalogClock height="512" width="512" x="0" y="0">
+                                                                    <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand" width="512" x="0" y="0">
+                                                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                        <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                    </SecondHand>
+                                                                </AnalogClock>
+                                                            </Group>
+                                                        </Compare>
+                                                        <Compare expression="seconds_motion_seconds_0_2_tick">
+                                                            <Group height="512" name="seconds-motion-seconds-0-2-tick" tintColor="#FFFF4040" width="512" x="0" y="0">
+                                                                <Transform target="tintColor" value="#FFFF4040" />
+                                                                <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                                    <Transform target="y" value="5.688888888888889" />
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                                                        <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                            <Tick duration="0.1" strength="0.2" />
+                                                                        </SecondHand>
+                                                                    </AnalogClock>
+                                                                </Group>
+                                                                <AnalogClock height="512" width="512" x="0" y="0">
+                                                                    <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand" width="512" x="0" y="0">
+                                                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                        <Tick duration="0.1" strength="0.2" />
+                                                                    </SecondHand>
+                                                                </AnalogClock>
+                                                            </Group>
+                                                        </Compare>
+                                                    </Condition>
+                                                </Group>
+                                            </Compare>
+                                        </Condition>
+                                    </Default>
+                                </Condition>
+                                <Group height="512" name="hand-hub-without-seconds" width="512" x="0" y="0">
+                                    <Transform target="alpha" value="(!([CONFIGURATION.apexHands] == &quot;ultra_progress&quot; || [CONFIGURATION.apexHands] == &quot;ultra_analog&quot;) &amp;&amp; [CONFIGURATION.secondSweep] == &quot;3&quot;) ? 255 : 0" />
+                                    <PartImage height="24" name="transparent-center-white" tintColor="#FFFFFFFF" width="24" x="244" y="244">
+                                        <Image resource="grey_dot" />
+                                    </PartImage>
+                                    <PartImage height="14" name="transparent-center-black" width="14" x="249" y="249">
+                                        <Image resource="black_dot" />
+                                    </PartImage>
+                                </Group>
+                                <PartDraw height="512" name="transparent-second-hand-black-dot" width="512" x="0" y="0">
+                                    <Transform target="alpha" value="[CONFIGURATION.secondSweep] != &quot;3&quot; ? 255 : 0" />
+                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                    <Ellipse height="10" width="10" x="251" y="251">
+                                        <Fill color="#FF000000" />
+                                    </Ellipse>
+                                </PartDraw>
+                            </Group>
+                        </Compare>
+                        <Compare expression="hands_1">
+                            <Group height="512" name="hands-1" width="512" x="0" y="0">
+                                <Group height="512" name="hour-minute-color" width="512" x="0" y="0">
+                                    <Group height="512" name="native-hand-shadow" width="512" x="0" y="0">
+                                        <Transform target="y" value="5.688888888888889" />
+                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                            <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="hour_hand_transparent_shadow" tintColor="#FF000000" width="512" x="0" y="0" />
+                                            <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="minute_hand_transparent_shadow" tintColor="#FF000000" width="512" x="0" y="0" />
+                                        </AnalogClock>
+                                    </Group>
+                                    <Condition>
+                                        <Expressions>
+                                            <Expression name="metallic_hand_fill">[CONFIGURATION.apexHands] == "15" &amp;&amp; [CONFIGURATION.hourMinuteColor] == "TRUE"</Expression>
+                                        </Expressions>
+                                        <Compare expression="metallic_hand_fill">
+                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="hour_hand_transparent" width="512" x="0" y="0" />
+                                                <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="hour_hand_transparent_metallic_fill" tintColor="[CONFIGURATION.accent.0]" width="512" x="0" y="0" />
+                                                <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="minute_hand_transparent" width="512" x="0" y="0" />
+                                                <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="minute_hand_transparent_metallic_fill" tintColor="[CONFIGURATION.accent.0]" width="512" x="0" y="0" />
+                                            </AnalogClock>
+                                        </Compare>
+                                        <Default>
+                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="hour_hand_transparent" width="512" x="0" y="0" />
+                                                <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="minute_hand_transparent" width="512" x="0" y="0" />
+                                            </AnalogClock>
+                                        </Default>
+                                    </Condition>
+                                    <PartDraw blendMode="MODULATE" height="512" name="hour-minute-color-fill" width="512" x="0" y="0">
+                                        <Rectangle height="512" width="512" x="0" y="0">
+                                            <Fill color="#FFFFFFFF">
+                                                <Transform target="color" value="([CONFIGURATION.hourMinuteColor] == &quot;TRUE&quot; &amp;&amp; [CONFIGURATION.apexHands] != &quot;15&quot;) ? [CONFIGURATION.accent.0] : #FFFFFFFF" />
+                                            </Fill>
+                                        </Rectangle>
+                                    </PartDraw>
+                                    <PartDraw height="512" renderMode="MASK" width="512" x="0" y="0">
+                                        <Rectangle height="512" width="512" x="0" y="0">
+                                            <Fill color="#FFFFFFFF" />
+                                        </Rectangle>
+                                    </PartDraw>
+                                </Group>
+                                <Group height="512" name="hand-hub-below-seconds" width="512" x="0" y="0">
+                                    <Transform target="alpha" value="[CONFIGURATION.secondSweep] != &quot;3&quot; ? 255 : 0" />
+                                    <PartImage height="24" name="transparent-center-white" tintColor="#FFFFFFFF" width="24" x="244" y="244">
+                                        <Image resource="grey_dot" />
+                                    </PartImage>
+                                    <PartImage height="14" name="transparent-center-black" width="14" x="249" y="249">
+                                        <Image resource="black_dot" />
+                                    </PartImage>
+                                </Group>
+                                <Condition>
+                                    <Expressions>
+                                        <Expression name="seconds_1_0">([CONFIGURATION.secondSweep] == "0" || [CONFIGURATION.secondSweep] == "0_tick")</Expression>
+                                        <Expression name="seconds_1_1">([CONFIGURATION.secondSweep] == "1" || [CONFIGURATION.secondSweep] == "1_tick")</Expression>
+                                        <Expression name="seconds_1_2">([CONFIGURATION.secondSweep] == "2" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                    </Expressions>
+                                    <Compare expression="seconds_1_0">
+                                        <Group height="512" name="seconds-1-0" width="512" x="0" y="0">
+                                            <Condition>
+                                                <Expressions>
+                                                    <Expression name="seconds_motion_seconds_1_0_smooth">!([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                    <Expression name="seconds_motion_seconds_1_0_tick">([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                </Expressions>
+                                                <Compare expression="seconds_motion_seconds_1_0_smooth">
+                                                    <Group height="512" name="seconds-motion-seconds-1-0-smooth" tintColor="#FFFFFFFF" width="512" x="0" y="0">
+                                                        <Transform target="tintColor" value="#FFFFFFFF" />
+                                                        <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                            <Transform target="y" value="5.688888888888889" />
+                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                                <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_transparent_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                </SecondHand>
+                                                            </AnalogClock>
+                                                        </Group>
+                                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                                            <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_transparent" width="512" x="0" y="0">
+                                                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                <Sweep frequency="SYNC_TO_DEVICE" />
+                                                            </SecondHand>
+                                                        </AnalogClock>
+                                                    </Group>
+                                                </Compare>
+                                                <Compare expression="seconds_motion_seconds_1_0_tick">
+                                                    <Group height="512" name="seconds-motion-seconds-1-0-tick" tintColor="#FFFFFFFF" width="512" x="0" y="0">
+                                                        <Transform target="tintColor" value="#FFFFFFFF" />
+                                                        <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                            <Transform target="y" value="5.688888888888889" />
+                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                                <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_transparent_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <Tick duration="0.1" strength="0.2" />
+                                                                </SecondHand>
+                                                            </AnalogClock>
+                                                        </Group>
+                                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                                            <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_transparent" width="512" x="0" y="0">
+                                                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                <Tick duration="0.1" strength="0.2" />
+                                                            </SecondHand>
+                                                        </AnalogClock>
+                                                    </Group>
+                                                </Compare>
+                                            </Condition>
+                                        </Group>
+                                    </Compare>
+                                    <Compare expression="seconds_1_1">
+                                        <Group height="512" name="seconds-1-1" width="512" x="0" y="0">
+                                            <Condition>
+                                                <Expressions>
+                                                    <Expression name="seconds_motion_seconds_1_1_smooth">!([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                    <Expression name="seconds_motion_seconds_1_1_tick">([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                </Expressions>
+                                                <Compare expression="seconds_motion_seconds_1_1_smooth">
+                                                    <Group height="512" name="seconds-motion-seconds-1-1-smooth" tintColor="[CONFIGURATION.accent.0]" width="512" x="0" y="0">
+                                                        <Transform target="tintColor" value="[CONFIGURATION.accent.0]" />
+                                                        <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                            <Transform target="y" value="5.688888888888889" />
+                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                                <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_transparent_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                </SecondHand>
+                                                            </AnalogClock>
+                                                        </Group>
+                                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                                            <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_transparent" width="512" x="0" y="0">
+                                                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                <Sweep frequency="SYNC_TO_DEVICE" />
+                                                            </SecondHand>
+                                                        </AnalogClock>
+                                                    </Group>
+                                                </Compare>
+                                                <Compare expression="seconds_motion_seconds_1_1_tick">
+                                                    <Group height="512" name="seconds-motion-seconds-1-1-tick" tintColor="[CONFIGURATION.accent.0]" width="512" x="0" y="0">
+                                                        <Transform target="tintColor" value="[CONFIGURATION.accent.0]" />
+                                                        <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                            <Transform target="y" value="5.688888888888889" />
+                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                                <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_transparent_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <Tick duration="0.1" strength="0.2" />
+                                                                </SecondHand>
+                                                            </AnalogClock>
+                                                        </Group>
+                                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                                            <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_transparent" width="512" x="0" y="0">
+                                                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                <Tick duration="0.1" strength="0.2" />
+                                                            </SecondHand>
+                                                        </AnalogClock>
+                                                    </Group>
+                                                </Compare>
+                                            </Condition>
+                                        </Group>
+                                    </Compare>
+                                    <Compare expression="seconds_1_2">
+                                        <Group height="512" name="seconds-1-2" width="512" x="0" y="0">
+                                            <Condition>
+                                                <Expressions>
+                                                    <Expression name="seconds_motion_seconds_1_2_smooth">!([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                    <Expression name="seconds_motion_seconds_1_2_tick">([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                </Expressions>
+                                                <Compare expression="seconds_motion_seconds_1_2_smooth">
+                                                    <Group height="512" name="seconds-motion-seconds-1-2-smooth" tintColor="#FFFF4040" width="512" x="0" y="0">
+                                                        <Transform target="tintColor" value="#FFFF4040" />
+                                                        <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                            <Transform target="y" value="5.688888888888889" />
+                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                                <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_transparent_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                </SecondHand>
+                                                            </AnalogClock>
+                                                        </Group>
+                                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                                            <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_transparent" width="512" x="0" y="0">
+                                                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                <Sweep frequency="SYNC_TO_DEVICE" />
+                                                            </SecondHand>
+                                                        </AnalogClock>
+                                                    </Group>
+                                                </Compare>
+                                                <Compare expression="seconds_motion_seconds_1_2_tick">
+                                                    <Group height="512" name="seconds-motion-seconds-1-2-tick" tintColor="#FFFF4040" width="512" x="0" y="0">
+                                                        <Transform target="tintColor" value="#FFFF4040" />
+                                                        <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                            <Transform target="y" value="5.688888888888889" />
+                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                                <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_transparent_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <Tick duration="0.1" strength="0.2" />
+                                                                </SecondHand>
+                                                            </AnalogClock>
+                                                        </Group>
+                                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                                            <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_transparent" width="512" x="0" y="0">
+                                                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                <Tick duration="0.1" strength="0.2" />
+                                                            </SecondHand>
+                                                        </AnalogClock>
+                                                    </Group>
+                                                </Compare>
+                                            </Condition>
+                                        </Group>
+                                    </Compare>
+                                </Condition>
+                                <Group height="512" name="hand-hub-without-seconds" width="512" x="0" y="0">
+                                    <Transform target="alpha" value="[CONFIGURATION.secondSweep] == &quot;3&quot; ? 255 : 0" />
+                                    <PartImage height="24" name="transparent-center-white" tintColor="#FFFFFFFF" width="24" x="244" y="244">
+                                        <Image resource="grey_dot" />
+                                    </PartImage>
+                                    <PartImage height="14" name="transparent-center-black" width="14" x="249" y="249">
+                                        <Image resource="black_dot" />
+                                    </PartImage>
+                                </Group>
+                                <PartDraw height="512" name="transparent-second-hand-black-dot" width="512" x="0" y="0">
+                                    <Transform target="alpha" value="[CONFIGURATION.secondSweep] != &quot;3&quot; ? 255 : 0" />
+                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                    <Ellipse height="10" width="10" x="251" y="251">
+                                        <Fill color="#FF000000" />
+                                    </Ellipse>
+                                </PartDraw>
+                            </Group>
+                        </Compare>
+                        <Compare expression="hands_2">
+                            <Group height="512" name="hands-2" width="512" x="0" y="0">
+                                <Group height="512" name="hour-minute-color" width="512" x="0" y="0">
+                                    <Group height="512" name="native-hand-shadow" width="512" x="0" y="0">
+                                        <Transform target="y" value="5.688888888888889" />
+                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                            <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="hour_hand_tblack_shadow" tintColor="#FF000000" width="512" x="0" y="0" />
+                                            <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="minute_hand_tblack_shadow" tintColor="#FF000000" width="512" x="0" y="0" />
+                                        </AnalogClock>
+                                    </Group>
+                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                        <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="hour_hand_tblack" width="512" x="0" y="0" />
+                                        <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="minute_hand_tblack" width="512" x="0" y="0" />
+                                    </AnalogClock>
+                                    <PartDraw blendMode="MODULATE" height="512" name="hour-minute-color-fill" width="512" x="0" y="0">
+                                        <Rectangle height="512" width="512" x="0" y="0">
+                                            <Fill color="#FFFFFFFF">
+                                                <Transform target="color" value="([CONFIGURATION.hourMinuteColor] == &quot;TRUE&quot;) ? [CONFIGURATION.accent.0] : #FFFFFFFF" />
+                                            </Fill>
+                                        </Rectangle>
+                                    </PartDraw>
+                                    <PartDraw height="512" renderMode="MASK" width="512" x="0" y="0">
+                                        <Rectangle height="512" width="512" x="0" y="0">
+                                            <Fill color="#FFFFFFFF" />
+                                        </Rectangle>
+                                    </PartDraw>
+                                </Group>
+                                <Group height="512" name="hand-hub-below-seconds" width="512" x="0" y="0">
+                                    <Transform target="alpha" value="[CONFIGURATION.secondSweep] != &quot;3&quot; ? 255 : 0" />
+                                    <PartDraw height="512" name="hand-set-four-hub" width="512" x="0" y="0">
+                                        <Ellipse height="24" width="24" x="244" y="244">
+                                            <Fill color="#FFB3B3B3" />
+                                        </Ellipse>
+                                    </PartDraw>
+                                </Group>
+                                <Condition>
+                                    <Expressions>
+                                        <Expression name="seconds_2_0">([CONFIGURATION.secondSweep] == "0" || [CONFIGURATION.secondSweep] == "0_tick")</Expression>
+                                        <Expression name="seconds_2_1">([CONFIGURATION.secondSweep] == "1" || [CONFIGURATION.secondSweep] == "1_tick")</Expression>
+                                        <Expression name="seconds_2_2">([CONFIGURATION.secondSweep] == "2" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                    </Expressions>
+                                    <Compare expression="seconds_2_0">
+                                        <Group height="512" name="seconds-2-0" width="512" x="0" y="0">
+                                            <Condition>
+                                                <Expressions>
+                                                    <Expression name="seconds_motion_seconds_2_0_smooth">!([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                    <Expression name="seconds_motion_seconds_2_0_tick">([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                </Expressions>
+                                                <Compare expression="seconds_motion_seconds_2_0_smooth">
+                                                    <Group height="512" name="seconds-motion-seconds-2-0-smooth" tintColor="#FFFFFFFF" width="512" x="0" y="0">
+                                                        <Transform target="tintColor" value="#FFFFFFFF" />
+                                                        <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                            <Transform target="y" value="5.688888888888889" />
+                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                                <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_tblack_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                </SecondHand>
+                                                            </AnalogClock>
+                                                        </Group>
+                                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                                            <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_tblack" width="512" x="0" y="0">
+                                                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                <Sweep frequency="SYNC_TO_DEVICE" />
+                                                            </SecondHand>
+                                                        </AnalogClock>
+                                                    </Group>
+                                                </Compare>
+                                                <Compare expression="seconds_motion_seconds_2_0_tick">
+                                                    <Group height="512" name="seconds-motion-seconds-2-0-tick" tintColor="#FFFFFFFF" width="512" x="0" y="0">
+                                                        <Transform target="tintColor" value="#FFFFFFFF" />
+                                                        <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                            <Transform target="y" value="5.688888888888889" />
+                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                                <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_tblack_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <Tick duration="0.1" strength="0.2" />
+                                                                </SecondHand>
+                                                            </AnalogClock>
+                                                        </Group>
+                                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                                            <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_tblack" width="512" x="0" y="0">
+                                                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                <Tick duration="0.1" strength="0.2" />
+                                                            </SecondHand>
+                                                        </AnalogClock>
+                                                    </Group>
+                                                </Compare>
+                                            </Condition>
+                                        </Group>
+                                    </Compare>
+                                    <Compare expression="seconds_2_1">
+                                        <Group height="512" name="seconds-2-1" width="512" x="0" y="0">
+                                            <Condition>
+                                                <Expressions>
+                                                    <Expression name="seconds_motion_seconds_2_1_smooth">!([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                    <Expression name="seconds_motion_seconds_2_1_tick">([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                </Expressions>
+                                                <Compare expression="seconds_motion_seconds_2_1_smooth">
+                                                    <Group height="512" name="seconds-motion-seconds-2-1-smooth" tintColor="[CONFIGURATION.accent.0]" width="512" x="0" y="0">
+                                                        <Transform target="tintColor" value="[CONFIGURATION.accent.0]" />
+                                                        <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                            <Transform target="y" value="5.688888888888889" />
+                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                                <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_tblack_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                </SecondHand>
+                                                            </AnalogClock>
+                                                        </Group>
+                                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                                            <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_tblack" width="512" x="0" y="0">
+                                                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                <Sweep frequency="SYNC_TO_DEVICE" />
+                                                            </SecondHand>
+                                                        </AnalogClock>
+                                                    </Group>
+                                                </Compare>
+                                                <Compare expression="seconds_motion_seconds_2_1_tick">
+                                                    <Group height="512" name="seconds-motion-seconds-2-1-tick" tintColor="[CONFIGURATION.accent.0]" width="512" x="0" y="0">
+                                                        <Transform target="tintColor" value="[CONFIGURATION.accent.0]" />
+                                                        <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                            <Transform target="y" value="5.688888888888889" />
+                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                                <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_tblack_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <Tick duration="0.1" strength="0.2" />
+                                                                </SecondHand>
+                                                            </AnalogClock>
+                                                        </Group>
+                                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                                            <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_tblack" width="512" x="0" y="0">
+                                                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                <Tick duration="0.1" strength="0.2" />
+                                                            </SecondHand>
+                                                        </AnalogClock>
+                                                    </Group>
+                                                </Compare>
+                                            </Condition>
+                                        </Group>
+                                    </Compare>
+                                    <Compare expression="seconds_2_2">
+                                        <Group height="512" name="seconds-2-2" width="512" x="0" y="0">
+                                            <Condition>
+                                                <Expressions>
+                                                    <Expression name="seconds_motion_seconds_2_2_smooth">!([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                    <Expression name="seconds_motion_seconds_2_2_tick">([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                </Expressions>
+                                                <Compare expression="seconds_motion_seconds_2_2_smooth">
+                                                    <Group height="512" name="seconds-motion-seconds-2-2-smooth" tintColor="#FFFF4040" width="512" x="0" y="0">
+                                                        <Transform target="tintColor" value="#FFFF4040" />
+                                                        <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                            <Transform target="y" value="5.688888888888889" />
+                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                                <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_tblack_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                </SecondHand>
+                                                            </AnalogClock>
+                                                        </Group>
+                                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                                            <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_tblack" width="512" x="0" y="0">
+                                                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                <Sweep frequency="SYNC_TO_DEVICE" />
+                                                            </SecondHand>
+                                                        </AnalogClock>
+                                                    </Group>
+                                                </Compare>
+                                                <Compare expression="seconds_motion_seconds_2_2_tick">
+                                                    <Group height="512" name="seconds-motion-seconds-2-2-tick" tintColor="#FFFF4040" width="512" x="0" y="0">
+                                                        <Transform target="tintColor" value="#FFFF4040" />
+                                                        <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                            <Transform target="y" value="5.688888888888889" />
+                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                                <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_tblack_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <Tick duration="0.1" strength="0.2" />
+                                                                </SecondHand>
+                                                            </AnalogClock>
+                                                        </Group>
+                                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                                            <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="second_hand_tblack" width="512" x="0" y="0">
+                                                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                <Tick duration="0.1" strength="0.2" />
+                                                            </SecondHand>
+                                                        </AnalogClock>
+                                                    </Group>
+                                                </Compare>
+                                            </Condition>
+                                        </Group>
+                                    </Compare>
+                                </Condition>
+                                <Group height="512" name="hand-hub-without-seconds" width="512" x="0" y="0">
+                                    <Transform target="alpha" value="[CONFIGURATION.secondSweep] == &quot;3&quot; ? 255 : 0" />
+                                    <PartDraw height="512" name="hand-set-four-hub" width="512" x="0" y="0">
+                                        <Ellipse height="24" width="24" x="244" y="244">
+                                            <Fill color="#FFB3B3B3" />
+                                        </Ellipse>
+                                        <Ellipse height="14" width="14" x="249" y="249">
+                                            <Fill color="#FF000000" />
+                                        </Ellipse>
+                                    </PartDraw>
+                                </Group>
+                            </Group>
+                        </Compare>
+                        <Compare expression="hands_3">
+                            <Group height="512" name="hands-3" width="512" x="0" y="0">
+                                <Group height="512" name="hour-minute-color" width="512" x="0" y="0">
+                                    <Group height="512" name="native-hand-shadow" width="512" x="0" y="0">
+                                        <Transform target="y" value="5.688888888888889" />
+                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                            <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="orbit_custom_hour_4_shadow" tintColor="#FF000000" width="512" x="0" y="0" />
+                                            <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="orbit_custom_minute_4_shadow" tintColor="#FF000000" width="512" x="0" y="0" />
+                                        </AnalogClock>
+                                    </Group>
+                                    <AnalogClock height="512" width="512" x="0" y="0">
+                                        <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="orbit_custom_hour_4" width="512" x="0" y="0" />
+                                        <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="orbit_custom_minute_4" width="512" x="0" y="0" />
+                                    </AnalogClock>
+                                    <PartDraw blendMode="MODULATE" height="512" name="hour-minute-color-fill" width="512" x="0" y="0">
+                                        <Rectangle height="512" width="512" x="0" y="0">
+                                            <Fill color="#FFFFFFFF">
+                                                <Transform target="color" value="([CONFIGURATION.hourMinuteColor] == &quot;TRUE&quot;) ? [CONFIGURATION.accent.0] : #FFFFFFFF" />
+                                            </Fill>
+                                        </Rectangle>
+                                    </PartDraw>
+                                    <PartDraw height="512" renderMode="MASK" width="512" x="0" y="0">
+                                        <Rectangle height="512" width="512" x="0" y="0">
+                                            <Fill color="#FFFFFFFF" />
+                                        </Rectangle>
+                                    </PartDraw>
+                                </Group>
+                                <PartImage height="512" name="custom-hub-4" width="512" x="0" y="0">
+                                    <Image resource="orbit_custom_hub_4" />
+                                </PartImage>
+                                <Condition>
+                                    <Expressions>
+                                        <Expression name="seconds_3_0">([CONFIGURATION.secondSweep] == "0" || [CONFIGURATION.secondSweep] == "0_tick")</Expression>
+                                        <Expression name="seconds_3_1">([CONFIGURATION.secondSweep] == "1" || [CONFIGURATION.secondSweep] == "1_tick")</Expression>
+                                        <Expression name="seconds_3_2">([CONFIGURATION.secondSweep] == "2" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                    </Expressions>
+                                    <Compare expression="seconds_3_0">
+                                        <Group height="512" name="seconds-3-0" width="512" x="0" y="0">
+                                            <Condition>
+                                                <Expressions>
+                                                    <Expression name="seconds_motion_seconds_3_0_smooth">!([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                    <Expression name="seconds_motion_seconds_3_0_tick">([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                </Expressions>
+                                                <Compare expression="seconds_motion_seconds_3_0_smooth">
+                                                    <Group height="512" name="seconds-motion-seconds-3-0-smooth" tintColor="#FFFFFFFF" width="512" x="0" y="0">
+                                                        <Transform target="tintColor" value="#FFFFFFFF" />
+                                                        <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                            <Transform target="y" value="5.688888888888889" />
+                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                                <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                </SecondHand>
+                                                            </AnalogClock>
+                                                        </Group>
+                                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                                            <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds" width="512" x="0" y="0">
+                                                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                <Sweep frequency="SYNC_TO_DEVICE" />
+                                                            </SecondHand>
+                                                        </AnalogClock>
+                                                    </Group>
+                                                </Compare>
+                                                <Compare expression="seconds_motion_seconds_3_0_tick">
+                                                    <Group height="512" name="seconds-motion-seconds-3-0-tick" tintColor="#FFFFFFFF" width="512" x="0" y="0">
+                                                        <Transform target="tintColor" value="#FFFFFFFF" />
+                                                        <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                            <Transform target="y" value="5.688888888888889" />
+                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                                <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <Tick duration="0.1" strength="0.2" />
+                                                                </SecondHand>
+                                                            </AnalogClock>
+                                                        </Group>
+                                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                                            <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds" width="512" x="0" y="0">
+                                                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                <Tick duration="0.1" strength="0.2" />
+                                                            </SecondHand>
+                                                        </AnalogClock>
+                                                    </Group>
+                                                </Compare>
+                                            </Condition>
+                                        </Group>
+                                    </Compare>
+                                    <Compare expression="seconds_3_1">
+                                        <Group height="512" name="seconds-3-1" width="512" x="0" y="0">
+                                            <Condition>
+                                                <Expressions>
+                                                    <Expression name="seconds_motion_seconds_3_1_smooth">!([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                    <Expression name="seconds_motion_seconds_3_1_tick">([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                </Expressions>
+                                                <Compare expression="seconds_motion_seconds_3_1_smooth">
+                                                    <Group height="512" name="seconds-motion-seconds-3-1-smooth" tintColor="[CONFIGURATION.accent.0]" width="512" x="0" y="0">
+                                                        <Transform target="tintColor" value="[CONFIGURATION.accent.0]" />
+                                                        <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                            <Transform target="y" value="5.688888888888889" />
+                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                                <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                </SecondHand>
+                                                            </AnalogClock>
+                                                        </Group>
+                                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                                            <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds" width="512" x="0" y="0">
+                                                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                <Sweep frequency="SYNC_TO_DEVICE" />
+                                                            </SecondHand>
+                                                        </AnalogClock>
+                                                    </Group>
+                                                </Compare>
+                                                <Compare expression="seconds_motion_seconds_3_1_tick">
+                                                    <Group height="512" name="seconds-motion-seconds-3-1-tick" tintColor="[CONFIGURATION.accent.0]" width="512" x="0" y="0">
+                                                        <Transform target="tintColor" value="[CONFIGURATION.accent.0]" />
+                                                        <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                            <Transform target="y" value="5.688888888888889" />
+                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                                <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <Tick duration="0.1" strength="0.2" />
+                                                                </SecondHand>
+                                                            </AnalogClock>
+                                                        </Group>
+                                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                                            <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds" width="512" x="0" y="0">
+                                                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                <Tick duration="0.1" strength="0.2" />
+                                                            </SecondHand>
+                                                        </AnalogClock>
+                                                    </Group>
+                                                </Compare>
+                                            </Condition>
+                                        </Group>
+                                    </Compare>
+                                    <Compare expression="seconds_3_2">
+                                        <Group height="512" name="seconds-3-2" width="512" x="0" y="0">
+                                            <Condition>
+                                                <Expressions>
+                                                    <Expression name="seconds_motion_seconds_3_2_smooth">!([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                    <Expression name="seconds_motion_seconds_3_2_tick">([CONFIGURATION.secondSweep] == "0_tick" || [CONFIGURATION.secondSweep] == "1_tick" || [CONFIGURATION.secondSweep] == "2_tick")</Expression>
+                                                </Expressions>
+                                                <Compare expression="seconds_motion_seconds_3_2_smooth">
+                                                    <Group height="512" name="seconds-motion-seconds-3-2-smooth" tintColor="#FFFF4040" width="512" x="0" y="0">
+                                                        <Transform target="tintColor" value="#FFFF4040" />
+                                                        <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                            <Transform target="y" value="5.688888888888889" />
+                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                                <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <Sweep frequency="SYNC_TO_DEVICE" />
+                                                                </SecondHand>
+                                                            </AnalogClock>
+                                                        </Group>
+                                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                                            <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds" width="512" x="0" y="0">
+                                                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                <Sweep frequency="SYNC_TO_DEVICE" />
+                                                            </SecondHand>
+                                                        </AnalogClock>
+                                                    </Group>
+                                                </Compare>
+                                                <Compare expression="seconds_motion_seconds_3_2_tick">
+                                                    <Group height="512" name="seconds-motion-seconds-3-2-tick" tintColor="#FFFF4040" width="512" x="0" y="0">
+                                                        <Transform target="tintColor" value="#FFFF4040" />
+                                                        <Group height="512" name="native-second-hand-shadow" width="512" x="0" y="0">
+                                                            <Transform target="y" value="5.688888888888889" />
+                                                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                            <AnalogClock height="512" width="512" x="0" y="0">
+                                                                <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds_shadow" tintColor="#FF000000" width="512" x="0" y="0">
+                                                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                    <Tick duration="0.1" strength="0.2" />
+                                                                </SecondHand>
+                                                            </AnalogClock>
+                                                        </Group>
+                                                        <AnalogClock height="512" width="512" x="0" y="0">
+                                                            <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="minimal_analog_seconds" width="512" x="0" y="0">
+                                                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                                                <Tick duration="0.1" strength="0.2" />
+                                                            </SecondHand>
+                                                        </AnalogClock>
+                                                    </Group>
+                                                </Compare>
+                                            </Condition>
+                                        </Group>
+                                    </Compare>
+                                </Condition>
+                                <PartDraw height="512" name="transparent-second-hand-black-dot" width="512" x="0" y="0">
+                                    <Transform target="alpha" value="[CONFIGURATION.secondSweep] != &quot;3&quot; ? 255 : 0" />
+                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                    <Ellipse height="10" width="10" x="251" y="251">
+                                        <Fill color="#FF000000" />
+                                    </Ellipse>
+                                </PartDraw>
+                            </Group>
+                        </Compare>
+                        <Compare expression="balance_hands">
+                            <AnalogClock height="512" width="512" x="0" y="0">
+                                <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="base_hands_hr_shadow" width="60" x="226" y="0">
+                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                </HourHand>
+                                <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="base_hands_hr" tintColor="#FFC3ABAB" width="60" x="226" y="0" />
+                                <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="base_hands_min_shadow" width="60" x="226" y="0">
+                                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                                </MinuteHand>
+                                <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="base_hands_min" tintColor="#FFC3ABAB" width="60" x="226" y="0" />
+                            </AnalogClock>
+                            <Group height="512" name="balance-seconds" width="512" x="0" y="0">
+                                <Transform target="alpha" value="[CONFIGURATION.secondSweep] != &quot;3&quot; ? 255 : 0" />
+                                <Variant mode="AMBIENT" target="alpha" value="0" />
+                                <AnalogClock height="512" width="512" x="0" y="0">
+                                    <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="base_hands_sec_shadow" width="60" x="226" y="0">
+                                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                                        <Sweep frequency="SYNC_TO_DEVICE" />
+                                    </SecondHand>
+                                    <SecondHand height="512" pivotX="0.5" pivotY="0.5" resource="base_hands_sec" tintColor="#FFEE983D" width="60" x="226" y="0">
+                                        <Sweep frequency="SYNC_TO_DEVICE" />
+                                    </SecondHand>
+                                </AnalogClock>
+                            </Group>
+                        </Compare>
+                    </Condition>
+                </Group>
+                <Group alpha="0" height="512" name="ambient-native-clock" width="512" x="-16" y="-16" scaleX="0.9375" scaleY="0.9375">
+                    <Variant mode="AMBIENT" target="alpha" value="255" />
+                    <Condition>
+                        <Expressions>
+                            <Expression name="hands_0">[CONFIGURATION.apexHands] == "0"</Expression>
+                            <Expression name="hands_1">[CONFIGURATION.apexHands] == "1" || [CONFIGURATION.apexHands] == "15"</Expression>
+                            <Expression name="hands_2">[CONFIGURATION.apexHands] == "2"</Expression>
+                            <Expression name="hands_3">[CONFIGURATION.apexHands] == "3"</Expression>
+                            <Expression name="ambient_hand_ultra_progress">[CONFIGURATION.apexHands] == "ultra_progress"</Expression>
+                            <Expression name="ambient_hand_ultra_analog">[CONFIGURATION.apexHands] == "ultra_analog"</Expression>
+                            <Expression name="balance_hands">[CONFIGURATION.apexHands] == "balance"</Expression>
+                        </Expressions>
+                        <Compare expression="hands_0">
+                            <AnalogClock height="512" width="512" x="0" y="0">
+                                <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="hour_hand" tintColor="#FFFFFFFF" width="512" x="0" y="0" />
+                                <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="minute_hand" tintColor="#FFFFFFFF" width="512" x="0" y="0" />
+                            </AnalogClock>
+                        </Compare>
+                        <Compare expression="hands_1">
+                            <AnalogClock height="512" width="512" x="0" y="0">
+                                <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="hour_hand_transparent" tintColor="#FFFFFFFF" width="512" x="0" y="0" />
+                                <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="minute_hand_transparent" tintColor="#FFFFFFFF" width="512" x="0" y="0" />
+                            </AnalogClock>
+                        </Compare>
+                        <Compare expression="hands_2">
+                            <AnalogClock height="512" width="512" x="0" y="0">
+                                <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="hour_hand_tblack" tintColor="#FFFFFFFF" width="512" x="0" y="0" />
+                                <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="minute_hand_tblack" tintColor="#FFFFFFFF" width="512" x="0" y="0" />
+                            </AnalogClock>
+                            <PartDraw height="512" name="hand-set-four-hub" width="512" x="0" y="0">
+                                <Ellipse height="24" width="24" x="244" y="244">
+                                    <Fill color="#FFB3B3B3" />
+                                </Ellipse>
+                                <Ellipse height="14" width="14" x="249" y="249">
+                                    <Fill color="#FF000000" />
+                                </Ellipse>
+                            </PartDraw>
+                        </Compare>
+                        <Compare expression="hands_3">
+                            <AnalogClock height="512" width="512" x="0" y="0">
+                                <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="orbit_custom_hour_4" tintColor="#FFFFFFFF" width="512" x="0" y="0" />
+                                <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="orbit_custom_minute_4" tintColor="#FFFFFFFF" width="512" x="0" y="0" />
+                            </AnalogClock>
+                        </Compare>
+                        <Compare expression="ambient_hand_ultra_progress">
+                            <AnalogClock height="512" width="512" x="0" y="0">
+                                <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="ultra_progress_hour_metallic" width="512" x="0" y="0" />
+                                <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="ultra_progress_minute_metallic" width="512" x="0" y="0" />
+                            </AnalogClock>
+                        </Compare>
+                        <Compare expression="ambient_hand_ultra_analog">
+                            <AnalogClock height="512" width="512" x="0" y="0">
+                                <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="ultra_analog_hour" tintColor="#FFFFFFFF" width="512" x="0" y="0" />
+                                <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="ultra_analog_hour_inset" tintColor="#FF000000" width="512" x="0" y="0" />
+                                <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="ultra_analog_minute" tintColor="#FFFFFFFF" width="512" x="0" y="0" />
+                                <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="ultra_analog_minute_inset" tintColor="#FF000000" width="512" x="0" y="0" />
+                            </AnalogClock>
+                        </Compare>
+                        <Compare expression="balance_hands">
+                            <AnalogClock height="512" width="512" x="0" y="0">
+                                <HourHand height="512" pivotX="0.5" pivotY="0.5" resource="base_hands_hr" tintColor="#FFC3ABAB" width="60" x="226" y="0" />
+                                <MinuteHand height="512" pivotX="0.5" pivotY="0.5" resource="base_hands_min" tintColor="#FFC3ABAB" width="60" x="226" y="0" />
+                            </AnalogClock>
+                        </Compare>
+                    </Condition>
+                </Group>
             </Compare>
             <Default>
                 <DigitalClock x="108" y="198" width="264" height="84">

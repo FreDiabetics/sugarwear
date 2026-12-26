@@ -990,24 +990,45 @@
                 </PartImage>
             </Complication>
         </ComplicationSlot>
-        <ComplicationSlot x="0" y="0" width="480" height="480" slotId="106" displayName="slot_6" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
-            <DefaultProviderPolicy defaultSystemProvider="SUNRISE_SUNSET" defaultSystemProviderType="SHORT_TEXT" />
-            <BoundingArc centerX="240" centerY="240" width="474" height="474" thickness="42" startAngle="163" endAngle="197" direction="CLOCKWISE" isRoundEdge="TRUE" />
+        <ComplicationSlot x="0" y="0" width="480" height="480" slotId="106" displayName="slot_6" isCustomizable="TRUE" supportedTypes="SHORT_TEXT LONG_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
+            <DefaultProviderPolicy defaultSystemProvider="SUNRISE_SUNSET" defaultSystemProviderType="SHORT_TEXT" primaryProvider="com.samsung.android.watch.weather/com.samsung.android.watch.weather.complication.SunriseSunsetComplicationService" primaryProviderType="SHORT_TEXT" />
+            <BoundingArc centerX="240" centerY="240" width="474" height="474" thickness="42" startAngle="149" endAngle="211" direction="CLOCKWISE" isRoundEdge="TRUE" />
             <Complication type="SHORT_TEXT">
-                <PartText x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <TextCircular centerX="240" centerY="240" width="426" height="426" startAngle="188" endAngle="161" direction="COUNTER_CLOCKWISE" align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
-                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
-                            </Template>
-                            <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
-                        </Font>
-                    </TextCircular>
-                </PartText>
+                <Condition>
+                    <Expressions>
+                        <Expression name="has_second_value">[COMPLICATION.TITLE] != ""</Expression>
+                    </Expressions>
+                    <Compare expression="has_second_value">
+                        <PartText x="0" y="0" width="480" height="480">
+                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                            <TextCircular centerX="240" centerY="240" width="426" height="426" startAngle="207" endAngle="153" direction="COUNTER_CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                                <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TITLE] + &quot;  &quot; + [COMPLICATION.TEXT]" />
+                                    </Template>
+                                    <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                                </Font>
+                            </TextCircular>
+                        </PartText>
+                    </Compare>
+                    <Default>
+                        <PartText x="0" y="0" width="480" height="480">
+                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                            <TextCircular centerX="240" centerY="240" width="426" height="426" startAngle="184" endAngle="150" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
+                                <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                                    </Template>
+                                    <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                                </Font>
+                            </TextCircular>
+                        </PartText>
+                    </Default>
+                </Condition>
                 <PartImage x="181" y="426" width="34" height="34" angle="10" tintColor="#FFFFFFFF">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                    <Transform target="x" value="[COMPLICATION.TITLE] != &quot;&quot; ? 122 : 181" />
+                    <Transform target="y" value="[COMPLICATION.TITLE] != &quot;&quot; ? 402 : 426" />
                 </PartImage>
                 <PartImage x="181" y="426" width="34" height="34" angle="10" tintColor="#FFFFFFFF">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
@@ -1015,10 +1036,22 @@
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 255 : 0" />
                 </PartImage>
             </Complication>
+            <Complication type="LONG_TEXT">
+                <PartText x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <TextCircular centerX="240" centerY="240" width="426" height="426" startAngle="207" endAngle="153" direction="COUNTER_CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                            <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
+                        </Font>
+                    </TextCircular>
+                </PartText>
+            </Complication>
             <Complication type="RANGED_VALUE">
                 <PartText x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <TextCircular centerX="240" centerY="240" width="426" height="426" startAngle="188" endAngle="161" direction="COUNTER_CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                    <TextCircular centerX="240" centerY="240" width="426" height="426" startAngle="184" endAngle="150" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="[CONFIGURATION.accent.0]">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
                             </Template>

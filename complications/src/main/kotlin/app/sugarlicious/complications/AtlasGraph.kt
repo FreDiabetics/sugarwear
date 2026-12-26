@@ -69,7 +69,10 @@ fun drawAtlasGraph(
                     it.measuredAtEpochMs in window.startEpochMs..window.liveEdgeEpochMs
             }.sortedBy(GlucoseSample::measuredAtEpochMs)
             .distinctBy { listOf(it.sensorId, it.sessionId, it.source, it.measuredAtEpochMs) }
-    val scale = WearCgmGraphScale.complicationAxis(samples, thresholds)
+    val scale = WearCgmGraphScale.complicationAxis(
+        samples,
+        thresholds.copy(lowMgDl = minOf(70.0, thresholds.lowMgDl), highMgDl = maxOf(180.0, thresholds.highMgDl)),
+    )
     fun y(value: Double) = plotBottom - (plotBottom - PLOT_TOP) * scale.ratio(value).toFloat()
     val paint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -83,13 +86,8 @@ fun drawAtlasGraph(
         if (selectedStyle == null) canvas.translate(0f, (style.ordinal * profile.height).toFloat())
         canvas.clipRect(0f, 0f, profile.width.toFloat(), chartHeight)
         paint.style = Paint.Style.FILL
-        if (style == AtlasGraphStyle.BARS) {
-            paint.alpha = 30
-            for (row in 0..2) {
-                val top = row * plotBottom / 3f
-                canvas.drawRect(0f, top, 306f, top + plotBottom * (13f / 84f), paint)
-            }
-        }
+        paint.alpha = 42
+        canvas.drawRect(0f, y(180.0), 306f, y(70.0), paint)
         paint.alpha = 110
         paint.strokeWidth = 1f
         paint.strokeCap = Paint.Cap.BUTT
@@ -102,7 +100,8 @@ fun drawAtlasGraph(
         for (x in listOf(LEFT, RIGHT)) {
             canvas.drawLine(x, plotBottom, x, plotBottom + 5f, paint)
         }
-        canvas.drawText("1,5h", 0f, chartHeight - 5f, paint)
+        val period = if (window.durationMs == 90 * 60_000L) "1,5h" else "${window.durationMs / 3_600_000L}h"
+        canvas.drawText(period, 0f, chartHeight - 5f, paint)
         paint.textAlign = Paint.Align.RIGHT
         canvas.drawText("jetzt", 306f, chartHeight - 5f, paint)
         paint.textAlign = Paint.Align.LEFT
