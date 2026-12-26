@@ -27,7 +27,6 @@ internal fun configureApexReferenceModePaint(scene: Element) {
         val ink = if (inner) INNER_VALUE_INK else APEX_OUTER_REFERENCE_INK
         val icons = if (inner) INNER_ICON_INK else ink
         slot.all(".//Font[$NON_PROVIDER] | .//Stroke[$NON_PROVIDER and $SOLID_PAINT]").forEach { it.applyReferenceModeInk("color", ink) }
-        slot.all(".//PartDraw[contains(@name,'value-indicator') and $NON_PROVIDER]/Ellipse/Fill").forEach { it.applyReferenceModeInk("color", ink) }
         for (icon in slot.all(".//PartImage[$NON_PROVIDER and (@tintColor or Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]')]")) {
             val bottomRangedIcon =
                 slot.attr("slotId") == "6" &&

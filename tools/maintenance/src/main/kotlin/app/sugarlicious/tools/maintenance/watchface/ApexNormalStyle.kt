@@ -172,9 +172,6 @@ private fun configureApexEditorAccent(face: Element) {
     progressPaint.forEach { it.applyEditorAccent("color", wholePaint = true) }
     configureApexCenterProgressContrast(scene)
     configureApexMiddleTextContrast(scene)
-    for (paint in scene.all("ComplicationSlot//PartDraw[@name='value-indicator' or @name='cgm-value-indicator']//Transform[@target='color' and @value='#FF000000']")) {
-        paint.set("value" to "$APEX_NORMAL_STYLE ? $APEX_REFERENCE_ICON : #FF000000")
-    }
     val emptyTracks = face.all("Scene//Group[contains(@name,'-available-track') or contains(@name,'-delta-scale') or contains(@name,'-age-scale')]//Stroke[@color]")
     emptyTracks.forEach { it.applyEditorAccent("color", wholePaint = true) }
     face.one("Scene//Group[@name='battery-graph']")?.all(".//Stroke[@color and not(SweepGradient)]")?.forEach {

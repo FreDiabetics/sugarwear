@@ -143,7 +143,7 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
             for (progress in configs.all("ListConfiguration[starts-with(@id,'outer_progress_')]")) {
                 val key = progress.attr("id")
                 val option = if (key == setting) id else progress.attr("defaultValue")
-                canvas.drawOuterPreview(face, key, option, foreground, foreground, if (mode == "normal") solidIndex else Color.BLACK, showOuter)
+                canvas.drawOuterPreview(face, key, option, foreground, foreground, showOuter)
             }
             val hands = if (setting == APEX_HOUR_STYLE) id else defaultHands
             val seconds = if (setting == "secondStyle") id else configs.need("ListConfiguration[@id='secondStyle']").attr("defaultValue")

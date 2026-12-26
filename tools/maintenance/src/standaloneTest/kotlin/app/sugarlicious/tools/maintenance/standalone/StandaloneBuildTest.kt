@@ -150,7 +150,7 @@ class StandaloneBuildTest {
                 assertEquals("255", fullBar.attr("alpha"))
                 assertNull(fullBar.one(".//Transform[@target!='color']"))
                 assertEquals(
-                    listOf("full-progress-bar", "cgm-value-indicator"),
+                    listOf("full-progress-bar"),
                     indicator.all("PartDraw[not(@renderMode='MASK') and not(contains(@name,'-gradient'))]").map { it.attr("name") },
                 )
                 assertNotNull(indicator.one("PartDraw[@name='full-progress-bar-local-gradient']/Arc/Stroke/SweepGradient"))
@@ -364,6 +364,10 @@ class StandaloneBuildTest {
                 assertNull(marker.one("Stroke"))
                 assertNotNull(marker.one("Fill"))
                 val mask = group.need("PartDraw[@renderMode='MASK']")
+                assertTrue(mask.isSameNode(marker.parentNode), "The dot must reveal the same paint as the bar")
+                assertEquals("#FFFFFFFF", marker.need("Fill").attr("color"))
+                assertNull(marker.one("Fill/Transform"))
+                assertEquals(1, group.all("PartDraw/Ellipse").size)
                 val segments = mask.all("Arc")
                 assertEquals(2, segments.size)
                 for (segment in segments) {

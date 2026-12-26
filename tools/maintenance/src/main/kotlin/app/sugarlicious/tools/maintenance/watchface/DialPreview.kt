@@ -130,7 +130,6 @@ internal fun Graphics2D.drawOuterPreview(
     option: String,
     ink: Color,
     textInk: Color,
-    markerInk: Color,
     inset: Boolean = false,
 ) {
     val original = transform
@@ -172,7 +171,7 @@ internal fun Graphics2D.drawOuterPreview(
             arc(start, marker - OUTER_SEGMENT_GAP, ink)
             arc(marker + OUTER_SEGMENT_GAP, end, ink)
             val angle = Math.toRadians(marker)
-            color = markerInk
+            color = ink
             fill(Ellipse2D.Double(CENTER + radius * sin(angle) - diameter / 2, CENTER - radius * cos(angle) - diameter / 2, diameter, diameter))
         }
         "gap" -> {

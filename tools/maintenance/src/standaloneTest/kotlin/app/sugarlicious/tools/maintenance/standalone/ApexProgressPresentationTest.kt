@@ -12,13 +12,11 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_SAGE
 import app.sugarlicious.tools.maintenance.watchface.APEX_MIDDLE_WHITE_TEXT
 import app.sugarlicious.tools.maintenance.watchface.APEX_MINOR_INDEX_INK
 import app.sugarlicious.tools.maintenance.watchface.APEX_NATIVE_PALETTE
-import app.sugarlicious.tools.maintenance.watchface.APEX_NORMAL_STYLE
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTER_REFERENCE_INK
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_ALPHA
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_THICKNESS
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_TINT
 import app.sugarlicious.tools.maintenance.watchface.APEX_REFERENCE_DIAL
-import app.sugarlicious.tools.maintenance.watchface.APEX_REFERENCE_ICON
 import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_MULTICOLOR
 import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_OR_METALLIC_BUNT
 import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_STYLE
@@ -39,6 +37,7 @@ import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ApexProgressPresentationTest {
@@ -560,13 +559,14 @@ class ApexProgressPresentationTest {
                 },
             )
         }
-        val needles =
-            scopes.flatMap { slot ->
-                slot.all(".//PartDraw[@name='value-indicator' or @name='cgm-value-indicator']//Transform[@target='color']")
-            }
-        assertTrue(needles.isNotEmpty())
-        assertTrue(needles.none { it.attr("value") == "#FF000000" })
-        assertTrue(needles.any { it.attr("value").outsideReferenceDial().startsWith("$APEX_NORMAL_STYLE ? $APEX_REFERENCE_ICON") })
+        val indicators = scopes.flatMap { it.all(".//Group[contains(@name,'-indicator')]") }
+        assertTrue(indicators.isNotEmpty())
+        for (indicator in indicators) {
+            val mask = indicator.need("PartDraw[@renderMode='MASK']")
+            assertEquals("#FFFFFFFF", mask.need("Ellipse/Fill").attr("color"))
+            assertNull(mask.one("Ellipse/Fill/Transform"))
+            assertTrue(indicator.one(".//PartDraw[@name='full-progress-bar']/Arc/Stroke | .//PartDraw[@name='full-progress-bar']/Arc/WeightedStroke") != null)
+        }
     }
 
     @Test fun `Apex patterns are selectable in every mode and use the active ink in both solid modes`() {

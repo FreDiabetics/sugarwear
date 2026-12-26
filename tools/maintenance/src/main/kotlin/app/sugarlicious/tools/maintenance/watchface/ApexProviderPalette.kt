@@ -50,7 +50,7 @@ internal fun configureApexProviderPalette(scene: Element) {
         for (draw in artwork.all(".//PartDraw[not(contains(@name,'-local-gradient')) and not(@renderMode='MASK')]")) {
             val name = draw.attr("name")
             val active =
-                name in setOf("filled-progress", "full-progress-bar", "value-indicator", "cgm-value-indicator", "delta-zero-highlight") ||
+                name in setOf("filled-progress", "full-progress-bar", "delta-zero-highlight") ||
                     (name.isEmpty() && draw.one("ancestor::Group[starts-with(@name,'progress-solid-') or starts-with(@name,'progress-gradient-')]") != null) ||
                     name.startsWith("tick-")
             val strokes = draw.all("Arc/Stroke[not(SweepGradient)] | Line/Stroke[not(SweepGradient)]")

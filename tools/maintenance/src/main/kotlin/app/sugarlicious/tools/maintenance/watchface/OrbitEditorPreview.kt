@@ -70,7 +70,7 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
             graphics.drawOrbitDialSample(indices, graph, indexInk, ink, accent, metallic)
             for ((key, option) in values) {
                 if (key.startsWith("outer_progress_")) {
-                    graphics.drawOuterPreview(face, key, option, bar, ink, Color.BLACK)
+                    graphics.drawOuterPreview(face, key, option, bar, ink)
                 }
             }
             graphics.drawPreviewHands(face, drawable, values.getValue("apexHands"), seconds, secondsInk, accent, metallic)

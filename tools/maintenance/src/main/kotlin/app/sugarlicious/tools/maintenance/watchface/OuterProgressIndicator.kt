@@ -10,29 +10,27 @@ internal fun configureOuterProgressIndicators(face: Element) {
     for (group in scene.all("ComplicationSlot//Group[starts-with(@name,'outer-') and contains(@name,'-indicator')]")) {
         val bar = group.need(".//PartDraw[@name='full-progress-bar']/Arc")
         val diameter = bar.need("Stroke | WeightedStroke").attr("thickness")
-        val dot = group.need("PartDraw[contains(@name,'value-indicator')]/Ellipse")
-        dot.one("Stroke")?.let { outline ->
+        val mask = group.need("PartDraw[contains(@name,'value-indicator')]")
+        val dot = mask.need("Ellipse")
+        if (dot.attr("width") != diameter) {
             val oldOffset = general(dot.attr("width").toDouble() / 2)
             val offset = general(diameter.toDouble() / 2)
             dot.set("width" to diameter, "height" to diameter)
             for (position in dot.all("Transform")) {
                 position.set("value" to position.attr("value").replace(" - $oldOffset", " - $offset"))
             }
-            val fill = dot.add("Fill", "color" to outline.attr("color"))
-            outline.one("Transform[@target='color']")?.let(fill::appendChild)
-            outline.remove()
         }
 
-        // Keep the original sweep and provider colors continuous across both visible segments.
-        group.one("PartDraw[@renderMode='MASK']")?.remove()
-        val mask = group.add("PartDraw", "renderMode" to "MASK", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+        // Reveal the same painted arc at the dot and on both sides, including the gradient.
+        group.one("PartDraw[@renderMode='MASK' and not(@name)]")?.remove()
+        mask.set("renderMode" to "MASK")
+        mask.all("Arc").forEach(Element::remove)
+        dot.one("Stroke | Fill")?.remove()
+        dot.add("Fill", "color" to "#FFFFFFFF")
         val position = dot.indicatorAngle()
         mask.addIndicatorSegment(bar, "endAngle", "($position) - $OUTER_SEGMENT_GAP", diameter)
         mask.addIndicatorSegment(bar, "startAngle", "($position) + $OUTER_SEGMENT_GAP", diameter)
-        val center = dot.copy()
-        center.need("Fill").remove()
-        center.add("Fill", "color" to "#FFFFFFFF")
-        mask.appendChild(center)
+        mask.appendChild(dot)
     }
 
     // The full-length fallback track would otherwise show through the two gaps.
