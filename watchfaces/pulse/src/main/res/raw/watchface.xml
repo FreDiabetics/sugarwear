@@ -635,16 +635,16 @@
         </ComplicationSlot>
         <ComplicationSlot x="0" y="0" width="480" height="480" slotId="107" displayName="slot_7" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="com.samsung.android.watch.weather/com.samsung.android.watch.weather.complication.UvIndexComplicationService" primaryProviderType="RANGED_VALUE" />
-            <BoundingBox x="2" y="238" width="66" height="90" />
+            <BoundingBox x="187" y="431" width="54" height="46" />
             <Complication type="SHORT_TEXT">
-                <PartText x="0" y="0" width="480" height="480">
+                <PartText x="191" y="435" width="48" height="38" angle="6">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="249" endAngle="261" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
                             </Template>
                         </Font>
-                    </TextCircular>
+                    </Text>
                 </PartText>
                 <Condition>
                     <Expressions>
@@ -653,27 +653,27 @@
                     <Compare expression="is_glucose">
                         <Group name="ambient_glucose_11" x="0" y="0" width="480" height="480" alpha="0">
                             <Variant mode="AMBIENT" target="alpha" value="255" />
-                            <PartText x="0" y="0" width="480" height="480">
-                                <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="249" endAngle="261" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                            <PartText x="191" y="435" width="48" height="38" angle="6">
+                                <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                                     <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                                         <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
                                         </Template>
                                     </Font>
-                                </TextCircular>
+                                </Text>
                             </PartText>
                         </Group>
                     </Compare>
                 </Condition>
             </Complication>
             <Complication type="RANGED_VALUE">
-                <PartText x="0" y="0" width="480" height="480">
+                <PartText x="191" y="435" width="48" height="38" angle="6">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="249" endAngle="261" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="round([COMPLICATION.RANGED_VALUE_VALUE])" />
                             </Template>
                         </Font>
-                    </TextCircular>
+                    </Text>
                 </PartText>
                 <PartDraw x="0" y="0" width="1" height="1">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
@@ -690,20 +690,20 @@
                     <Compare expression="is_glucose">
                         <Group name="ambient_glucose_12" x="0" y="0" width="480" height="480" alpha="0">
                             <Variant mode="AMBIENT" target="alpha" value="255" />
-                            <PartText x="0" y="0" width="480" height="480">
-                                <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="249" endAngle="261" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                            <PartText x="191" y="435" width="48" height="38" angle="6">
+                                <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                                     <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                                         <Template>%s<Parameter expression="round([COMPLICATION.RANGED_VALUE_VALUE])" />
                                         </Template>
                                     </Font>
-                                </TextCircular>
+                                </Text>
                             </PartText>
                         </Group>
                     </Compare>
                 </Condition>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
-                <PartImage x="14" y="224" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                <PartImage x="199" y="438" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
@@ -721,8 +721,8 @@
                     <Compare expression="pair">
                         <PartText x="0" y="0" width="480" height="480">
                             <Variant mode="AMBIENT" target="alpha" value="0" />
-                            <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="72" endAngle="109" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
-                                <Font family="SYNC_TO_DEVICE" weight="BOLD" size="14" color="#FFFFFFFF">
+                            <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="73" endAngle="106" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                                <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                                     <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
                                     </Template>
                                 </Font>
@@ -730,8 +730,8 @@
                         </PartText>
                         <PartText x="0" y="0" width="480" height="480">
                             <Variant mode="AMBIENT" target="alpha" value="0" />
-                            <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="109" endAngle="145" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
-                                <Font family="SYNC_TO_DEVICE" weight="BOLD" size="14" color="#FFFFFFFF">
+                            <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="107" endAngle="140" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                                <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                                     <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
                                     </Template>
                                 </Font>
@@ -741,8 +741,8 @@
                     <Default>
                         <PartText x="0" y="0" width="480" height="480">
                             <Variant mode="AMBIENT" target="alpha" value="0" />
-                            <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="74" endAngle="144" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
-                                <Font family="SYNC_TO_DEVICE" weight="BOLD" size="14" color="#FFFFFFFF">
+                            <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="73" endAngle="140" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                                <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                                     <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
                                     </Template>
                                 </Font>
@@ -922,7 +922,7 @@
         </ComplicationSlot>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="26.61" startY="190.74" endX="15.89" endY="188.26">
+            <Line startX="32.67" startY="172.63" endX="22.21" endY="169.24">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 100 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -930,7 +930,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="30.57" startY="175.97" endX="20.05" endY="172.75">
+            <Line startX="37.59" startY="159.04" endX="27.38" endY="154.96">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 95 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -938,7 +938,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="35.55" startY="161.52" endX="25.28" endY="157.58">
+            <Line startX="43.40" startY="145.81" endX="33.48" endY="141.05">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 89 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -946,7 +946,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="41.52" startY="147.45" endX="31.55" endY="142.8">
+            <Line startX="50.08" startY="132.98" endX="40.49" endY="127.58">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 84 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -954,7 +954,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="48.46" startY="133.83" endX="38.84" endY="128.49">
+            <Line startX="57.59" startY="120.63" endX="48.38" endY="114.61">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 79 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -962,7 +962,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="56.33" startY="120.72" endX="47.11" endY="114.73">
+            <Line startX="65.90" startY="108.80" endX="57.11" endY="102.18">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 74 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -970,7 +970,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="65.1" startY="108.2" endX="56.31" endY="101.58">
+            <Line startX="74.98" startY="97.55" endX="66.65" endY="90.37">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 68 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -978,7 +978,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="74.72" startY="96.32" endX="66.42" endY="89.11">
+            <Line startX="84.78" startY="86.93" endX="76.95" endY="79.21">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 63 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -986,7 +986,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="85.14" startY="85.14" endX="77.37" endY="77.37">
+            <Line startX="95.26" startY="76.98" endX="87.96" endY="68.75">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 58 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -994,7 +994,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="96.32" startY="74.72" endX="89.11" endY="66.42">
+            <Line startX="106.39" startY="67.75" endX="99.64" endY="59.05">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 53 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1002,7 +1002,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="108.2" startY="65.1" endX="101.58" endY="56.31">
+            <Line startX="118.10" startY="59.27" endX="111.94" endY="50.15">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 47 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1010,7 +1010,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="120.72" startY="56.33" endX="114.73" endY="47.11">
+            <Line startX="130.34" startY="51.59" endX="124.81" endY="42.08">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 42 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1018,7 +1018,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="133.83" startY="48.46" endX="128.49" endY="38.84">
+            <Line startX="143.07" startY="44.73" endX="138.18" endY="34.88">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 37 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1026,7 +1026,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="147.45" startY="41.52" endX="142.8" endY="31.55">
+            <Line startX="156.22" startY="38.74" endX="152.00" endY="28.58">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 32 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1034,7 +1034,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="161.52" startY="35.55" endX="157.58" endY="25.28">
+            <Line startX="169.75" startY="33.63" endX="166.20" endY="23.22">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 26 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1042,7 +1042,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="175.97" startY="30.57" endX="172.75" endY="20.05">
+            <Line startX="183.58" startY="29.43" endX="180.73" endY="18.80">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 21 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1050,7 +1050,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="190.74" startY="26.61" endX="188.26" endY="15.89">
+            <Line startX="197.66" startY="26.15" endX="195.52" endY="15.36">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 16 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1058,7 +1058,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="205.74" startY="23.7" endX="204.02" endY="12.83">
+            <Line startX="211.92" startY="23.82" endX="210.51" endY="12.91">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 11 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1066,7 +1066,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="220.91" startY="21.83" endX="219.95" endY="10.88">
+            <Line startX="225.55" startY="22.48" endX="224.82" endY="11.50">
                 <Stroke cap="ROUND" color="#FF686868" thickness="2.5">
                     <Transform target="color" value="[BATTERY_PERCENT] &gt;= 5 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1074,14 +1074,14 @@
         </PartDraw>
         <PartText x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="273" endAngle="286" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+            <TextCircular centerX="240" centerY="240" width="432" height="432" startAngle="272" endAngle="286" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                 <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                     <Template>%s%%<Parameter expression="[BATTERY_PERCENT]" />
                     </Template>
                 </Font>
             </TextCircular>
         </PartText>
-        <PartImage x="226" y="9" width="28" height="28" tintColor="#FFFFFFFF">
+        <PartImage x="226" y="8" width="28" height="28" tintColor="#FFFFFFFF">
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Image resource="battery_mark" />
         </PartImage>
@@ -1122,7 +1122,7 @@
                 <Stroke cap="ROUND" thickness="16" color="[CONFIGURATION.accent.0]" />
             </Arc>
         </PartDraw>
-        <PartText x="181" y="58" width="90" height="42">
+        <PartText x="177" y="55" width="90" height="42">
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                 <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="[CONFIGURATION.accent.0]">
@@ -1131,7 +1131,7 @@
                 </Font>
             </Text>
         </PartText>
-        <PartImage x="63" y="197" width="32" height="32" tintColor="[CONFIGURATION.accent.0]" angle="-75">
+        <PartImage x="65" y="198" width="28" height="28" tintColor="[CONFIGURATION.accent.0]" angle="-70">
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Image resource="battery_mark" />
         </PartImage>
@@ -1175,13 +1175,13 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Image resource="delta_mark" />
         </PartImage>
-        <PartImage x="9" y="248" width="29" height="29" tintColor="#FFFFFFFF">
+        <PartImage x="11" y="250" width="26" height="26" tintColor="#FFFFFFFF">
             <Image resource="uv_mark" />
             <Variant mode="AMBIENT" target="alpha" value="0" />
         </PartImage>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="213.31" startY="457.37" endX="211.97" endY="468.29">
+            <Line startX="198.40" startY="453.99" endX="196.30" endY="464.79">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 0.579 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1189,7 +1189,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="198.21" startY="454.98" endX="196.11" endY="465.77">
+            <Line startX="185.42" startY="451.06" endX="182.66" endY="461.71">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 1.158 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1197,7 +1197,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="183.32" startY="451.54" endX="180.47" endY="462.16">
+            <Line startX="172.63" startY="447.33" endX="169.24" endY="457.79">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 1.737 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1205,7 +1205,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="168.7" startY="447.07" endX="165.12" endY="457.47">
+            <Line startX="160.10" startY="442.83" endX="156.07" endY="453.07">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 2.316 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1213,7 +1213,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="154.43" startY="441.59" endX="150.13" endY="451.72">
+            <Line startX="147.87" startY="437.58" endX="143.22" endY="447.54">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 2.895 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1221,7 +1221,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="140.58" startY="435.13" endX="135.58" endY="444.93">
+            <Line startX="135.98" startY="431.58" endX="130.73" endY="441.25">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 3.474 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1229,7 +1229,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="127.21" startY="427.72" endX="121.54" endY="437.15">
+            <Line startX="124.48" startY="424.87" endX="118.65" endY="434.20">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 4.053 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1237,7 +1237,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="114.39" startY="419.39" endX="108.08" endY="428.4">
+            <Line startX="113.41" startY="417.48" endX="107.02" endY="426.43">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 4.632 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1245,7 +1245,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="102.18" startY="410.19" endX="95.26" endY="418.74">
+            <Line startX="102.81" startY="409.42" endX="95.89" endY="417.97">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 5.211 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1253,7 +1253,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="90.64" startY="400.17" endX="83.14" endY="408.21">
+            <Line startX="92.72" startY="400.73" endX="85.29" endY="408.84">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 5.789 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1261,7 +1261,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="79.83" startY="389.36" endX="71.79" endY="396.86">
+            <Line startX="83.18" startY="391.44" endX="75.27" endY="399.08">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 6.368 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1269,7 +1269,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="69.81" startY="377.82" endX="61.26" endY="384.74">
+            <Line startX="74.23" startY="381.58" endX="65.87" endY="388.72">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 6.947 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1277,7 +1277,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="60.61" startY="365.61" endX="51.6" endY="371.92">
+            <Line startX="65.90" startY="371.20" endX="57.11" endY="377.82">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 7.526 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1285,7 +1285,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="52.28" startY="352.79" endX="42.85" endY="358.46">
+            <Line startX="58.21" startY="360.32" endX="49.04" endY="366.39">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 8.105 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1293,7 +1293,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="44.87" startY="339.42" endX="35.07" endY="344.42">
+            <Line startX="51.21" startY="349.00" endX="41.68" endY="354.50">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 8.684 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1301,7 +1301,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="38.41" startY="325.57" endX="28.28" endY="329.87">
+            <Line startX="44.90" startY="337.27" endX="35.06" endY="342.18">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 9.263 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1309,7 +1309,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="32.93" startY="311.3" endX="22.53" endY="314.88">
+            <Line startX="39.33" startY="325.18" endX="29.20" endY="329.48">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 9.842 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1317,7 +1317,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="28.46" startY="296.68" endX="17.84" endY="299.53">
+            <Line startX="34.50" startY="312.77" endX="24.14" endY="316.44">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 10.421 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>
@@ -1325,7 +1325,7 @@
         </PartDraw>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Line startX="25.02" startY="281.79" endX="14.23" endY="283.89">
+            <Line startX="30.44" startY="300.09" endX="19.87" endY="303.12">
                 <Stroke cap="ROUND" color="#FF707070" thickness="2.5">
                     <Transform target="color" value="[REFERENCE.pulseUv] &gt;= 11.000 ? #FFE5E5E5 : #FF707070" />
                 </Stroke>

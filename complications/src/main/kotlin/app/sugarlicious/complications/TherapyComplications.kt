@@ -381,7 +381,7 @@ abstract class TherapyComplicationService(
                 fun format(range: CgmThresholds?): String {
                     if (range == null) return DASH
                     val percent = tirStats(state, now, range).text
-                    return "${range.lowMgDl.toInt()}-${range.highMgDl.toInt()}mg/dl: $percent"
+                    return "${range.lowMgDl.toInt()}-${range.highMgDl.toInt()}: $percent"
                 }
                 val alarmRange = (applicationContext as? ComplicationGraphGuideSource)?.graphGuideThresholds(now)
                 val title = if (rangeText == GlucoseRangeText.BOTH) format(CgmThresholds.DEFAULT) else null
