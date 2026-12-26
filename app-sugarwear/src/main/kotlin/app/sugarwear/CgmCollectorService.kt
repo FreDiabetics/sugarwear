@@ -6,12 +6,13 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import android.os.PowerManager
 import android.os.SystemClock
 import app.sugarlicious.complications.SugarWearComplicationUpdates
 import app.sugarlicious.model.DiagnosticSeverity
@@ -60,7 +61,7 @@ class CgmCollectorService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val startMutex = Mutex()
     private var collectionJob: Job? = null
-    private var cycleWakeLock: PowerManager.WakeLock? = null
+    private val cycleWakeLock by lazy { CgmCycleWakeLock(this) }
 
     @Volatile
     private var cycleToken: Long = 0L
@@ -71,6 +72,24 @@ class CgmCollectorService : Service() {
     }
 
     private var startupReadingRecoveryPending = true
+    private var systemWakeRegistered = false
+
+    // These system broadcasts cost no extra wakeups. They can arrive even when a
+    // scheduled alarm was lost, before the user ever opens SugarWear.
+    private val systemWakeReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                scope.launch {
+                    try {
+                        CgmRuntimeReconciler.checkAfterSystemWake(applicationContext, System.currentTimeMillis())
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: RuntimeException) {
+                        android.util.Log.e("CgmCollectorService", "System wake recovery failed", error)
+                    }
+                }
+            }
+        }
 
     override fun onCreate() {
         super.onCreate()
@@ -108,6 +127,12 @@ class CgmCollectorService : Service() {
             },
         )
         CgmErrorNotifier.ensureChannel(this)
+        registerReceiver(
+            systemWakeReceiver,
+            IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_TIME_TICK) },
+            Context.RECEIVER_NOT_EXPORTED,
+        )
+        systemWakeRegistered = true
         vigilClockUpdates.start()
         serviceRunning = true
     }
@@ -133,10 +158,12 @@ class CgmCollectorService : Service() {
         }
 
         val wakeToken = intent?.getStringExtra(CgmReconnectAlarmScheduler.EXTRA_WAKE_TOKEN)
+        val lease = intent?.getLongExtra(EXTRA_HANDOFF_LEASE, 0L) ?: 0L
         if (!::store.isInitialized) {
             // Sticky recreations can reach onStartCommand with a null intent and no FGS allowance.
             // Promote once, before opening stores or starting BLE work.
             if (!promoteCgmForeground(::startForegroundCollector) { recoverDeniedForegroundStart(wakeToken, serviceStartAt, it) }) {
+                CgmWakeHandoff.release(lease)
                 return START_NOT_STICKY
             }
             initializeForegroundRuntime()
@@ -149,7 +176,7 @@ class CgmCollectorService : Service() {
         if (!persisted.collectorEnabled) {
             CgmSignalLossMonitor.cancel(this)
             CgmErrorNotifier.clearActive(this)
-            CgmWakeHandoff.release()
+            CgmWakeHandoff.release(lease)
             stopRuntimeForeground()
             return START_NOT_STICKY
         }
@@ -157,12 +184,34 @@ class CgmCollectorService : Service() {
         val action = intent?.action
         scope.launch {
             startMutex.withLock {
-                if (startupReadingRecoveryPending) {
-                    restoreStoredLiveReading()
-                    CgmAlarmCoordinator.restore(this@CgmCollectorService)
-                    startupReadingRecoveryPending = false
+                try {
+                    if (startupReadingRecoveryPending) {
+                        restoreStoredLiveReading()
+                        CgmSignalLossMonitor.refreshFromAppStart(this@CgmCollectorService)
+                        startupReadingRecoveryPending = false
+                    } else if (isCgmSignalLoss(store.read().correctedLiveContactAt(serviceStartAt), serviceStartAt)) {
+                        // The collector may be the first callback after a long device sleep.
+                        CgmSignalLossMonitor.evaluateAndRearm(this@CgmCollectorService, serviceStartAt)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: RuntimeException) {
+                    android.util.Log.e("CgmCollectorService", "Alarm recovery failed", error)
                 }
-                prepareAndLaunchCycle(action, wakeToken, serviceStartAt)
+                try {
+                    prepareAndLaunchCycle(action, wakeToken, serviceStartAt, lease)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: RuntimeException) {
+                    android.util.Log.e("CgmCollectorService", "Collector startup failed", error)
+                    try {
+                        synchronized(CgmSensorStateStore.lifecycleLock) {
+                            CgmReconnectAlarmScheduler.ensureCollectorSchedule(this@CgmCollectorService, store.read())
+                        }
+                    } finally {
+                        CgmWakeHandoff.release(lease)
+                    }
+                }
             }
         }
         return START_STICKY
@@ -189,7 +238,6 @@ class CgmCollectorService : Service() {
                 }
             }
         } finally {
-            CgmWakeHandoff.release()
             stopSelf()
         }
     }
@@ -278,10 +326,15 @@ class CgmCollectorService : Service() {
         action: String?,
         wakeToken: String?,
         serviceStartAt: Long,
+        lease: Long,
     ) = synchronized(CgmSensorStateStore.lifecycleLock) {
-        if (!store.read().collectorEnabled) {
-            CgmWakeHandoff.release()
-            return@synchronized
+        val initial = store.read()
+        if (!initial.canAutoCollect()) {
+            if (!initial.collectorEnabled || action !in setOf(ACTION_MANUAL_SCAN, ACTION_RESTART)) {
+                CgmWakeHandoff.release(lease)
+                return@synchronized
+            }
+            store.save(resetCgmRuntimeForRestart(initial))
         }
         CgmRuntimeReconciler.reconcile(
             context = this,
@@ -296,11 +349,15 @@ class CgmCollectorService : Service() {
         )
         var persisted = store.read()
         if (!persisted.collectorEnabled) {
-            CgmWakeHandoff.release()
+            CgmWakeHandoff.release(lease)
             return@synchronized
         }
 
-        CgmSignalLossMonitor.scheduleFromState(this, persisted)
+        try {
+            CgmSignalLossMonitor.scheduleFromState(this, persisted)
+        } catch (error: RuntimeException) {
+            android.util.Log.e("CgmCollectorService", "Timed alarm scheduling failed", error)
+        }
         val request =
             when (action) {
                 ACTION_RESTART -> CycleRequest.RESTART
@@ -309,7 +366,12 @@ class CgmCollectorService : Service() {
             }
         val scheduledCycle =
             if (action == ACTION_RECONNECT) {
-                wakeToken?.let { attemptStore.consumeScheduledCycle(it, serviceStartAt) } ?: run {
+                wakeToken?.let { token ->
+                    attemptStore.consumeScheduledCycle(token, serviceStartAt) { delivered ->
+                        CgmReconnectAlarmScheduler.scheduleSafetyForCycle(this, delivered, persisted, serviceStartAt)
+                    }
+                } ?: run {
+                    CgmWakeHandoff.release(lease)
                     return@synchronized
                 }
             } else {
@@ -351,7 +413,7 @@ class CgmCollectorService : Service() {
                     ),
                 )
             }
-            CgmWakeHandoff.release()
+            CgmWakeHandoff.release(lease)
             return@synchronized
         }
 
@@ -360,12 +422,11 @@ class CgmCollectorService : Service() {
         // a process death mid-scan therefore left the collector with no future wake-up at all.
         if (request == CycleRequest.AUTOMATIC) {
             val safetyCycle =
-                CgmReconnectAlarmScheduler.scheduleSafetyForCycle(
-                    this,
-                    scheduledCycle,
-                    persisted,
-                    serviceStartAt,
-                )
+                if (scheduledCycle != null) {
+                    attemptStore.pendingScheduledCycle()
+                } else {
+                    CgmReconnectAlarmScheduler.scheduleSafetyForCycle(this, null, persisted, serviceStartAt)
+                }
             safetyCycle?.requestedReconnectEpoch?.let { reconnectAt ->
                 store.saveFromCollector(store.read().copy(nextReconnectEpochMs = reconnectAt))
                 persisted = store.read()
@@ -399,16 +460,17 @@ class CgmCollectorService : Service() {
                     mapOf("expectedReadingEpoch" to scheduledCycle?.expectedReadingEpoch),
                 )
             }
-            CgmWakeHandoff.release()
+            CgmWakeHandoff.release(lease)
             return@synchronized
         }
-        launchCycle(request, scheduledCycle, serviceStartAt)
+        launchCycle(request, scheduledCycle, serviceStartAt, lease)
     }
 
     private fun launchCycle(
         request: CycleRequest,
         scheduledCycle: CollectorCycleTiming?,
         serviceStartAt: Long,
+        lease: Long,
     ) {
         if (request != CycleRequest.AUTOMATIC) {
             // Replace the existing PendingIntent alarm directly. Never cancel first: process death
@@ -422,30 +484,39 @@ class CgmCollectorService : Service() {
         val token = ++cycleToken
         collectionJob =
             scope.launch {
-                previous?.cancelAndJoin()
-                if (token != cycleToken) return@launch
-                val wakeAt = acquireCycleWakeLock(request)
-                CgmWakeHandoff.release()
-                val cycle =
-                    scheduledCycle?.copy(
-                        serviceOnStartCommandAt = serviceStartAt,
-                        wakeLockAcquiredAt = wakeAt,
+                try {
+                    previous?.cancelAndJoin()
+                    if (token != cycleToken) return@launch
+                    val wakeAt = cycleWakeLock.acquire(this, collectorAttemptDeadlineMs(store.read()))
+                    CgmWakeHandoff.release(lease)
+                    val cycle =
+                        scheduledCycle?.copy(
+                            serviceOnStartCommandAt = serviceStartAt,
+                            wakeLockAcquiredAt = wakeAt,
+                        )
+                    applicationContext.recordCgmDiagnostic(
+                        "G7-COLLECT-100",
+                        when (request) {
+                            CycleRequest.AUTOMATIC -> "Automatic collector cycle started"
+                            CycleRequest.MANUAL -> "Bounded manual sensor scan started"
+                            CycleRequest.RESTART -> "Collector runtime restarted with retained sensor/session state"
+                        },
+                        metadata =
+                            mapOf(
+                                "scheduled" to (cycle != null),
+                                "alarmLatenessMs" to cycle?.alarmLatenessMs,
+                                "serviceStartLatenessMs" to cycle?.serviceStartLatenessMs,
+                            ),
                     )
-                applicationContext.recordCgmDiagnostic(
-                    "G7-COLLECT-100",
-                    when (request) {
-                        CycleRequest.AUTOMATIC -> "Automatic collector cycle started"
-                        CycleRequest.MANUAL -> "Bounded manual sensor scan started"
-                        CycleRequest.RESTART -> "Collector runtime restarted with retained sensor/session state"
-                    },
-                    metadata =
-                        mapOf(
-                            "scheduled" to (cycle != null),
-                            "alarmLatenessMs" to cycle?.alarmLatenessMs,
-                            "serviceStartLatenessMs" to cycle?.serviceStartLatenessMs,
-                        ),
-                )
-                collectOnce(token, request, cycle)
+                    collectOnce(token, request, cycle)
+                } finally {
+                    try {
+                        finishCycle(token, scheduledCycle)
+                    } finally {
+                        CgmWakeHandoff.release(lease)
+                        cycleWakeLock.release()
+                    }
+                }
             }
     }
 
@@ -480,7 +551,6 @@ class CgmCollectorService : Service() {
                 if (request == CycleRequest.RESTART) resetCgmRuntimeForRestart(state) else state
             }
         if (!persist(persisted.copy(activeAttemptId = attemptId))) {
-            finishCycle(token)
             return
         }
         val configuredSensor = persisted.sensor
@@ -493,7 +563,6 @@ class CgmCollectorService : Service() {
                 "Collector ist deaktiviert",
             )
             persist(store.read().copy(activeAttemptId = null, lastAttemptCompletedAtEpochMs = System.currentTimeMillis()))
-            finishCycle(token)
             return
         }
         if (configuredSensor == null) {
@@ -508,7 +577,6 @@ class CgmCollectorService : Service() {
                 attemptId,
                 startedAt,
             )
-            finishCycle(token)
             return
         }
         val storedCredentials = credentials.read()
@@ -519,7 +587,6 @@ class CgmCollectorService : Service() {
                 attemptId,
                 startedAt,
             )
-            finishCycle(token)
             return
         }
 
@@ -681,7 +748,7 @@ class CgmCollectorService : Service() {
                                 }
                                 credentials.saveSharedKey(address, key)
                                 val current = store.read()
-                                if (current.sensor?.deviceAddress.isNullOrBlank()) {
+                                if (current.sensor?.deviceAddress?.equals(address, ignoreCase = true) != true) {
                                     if (!persist(current.copy(sensor = current.sensor?.copy(deviceAddress = address)))) {
                                         throw CancellationException("Collector association changed")
                                     }
@@ -738,13 +805,18 @@ class CgmCollectorService : Service() {
                             val started = live.sensorStartEpochMs
                             if (address != null && started != null && live.toCgm().status == CgmReadingStatus.VALID) {
                                 CgmHistoryIdentityStore(this).rememberAuthenticated(address, started, live.sensorId, live.sessionId)
-                                CgmReadingDatabase(this).use { it.getBackfillAnchorSensorClock(live.sensorId, live.sessionId) }
+                                val historyClock = CgmReadingDatabase(this).use { it.getBackfillAnchorSensorClock(live.sensorId, live.sessionId) }
+                                if (recoveryGap != null && historyClock != null) {
+                                    minOf(historyClock, lastStoredSensorClock ?: historyClock)
+                                } else {
+                                    historyClock
+                                }
                             } else {
                                 lastStoredSensorClock
                             }
                         },
                         allowFallbackScan = CgmCollectorReliability.shouldRunPresenceScan(store.read().health),
-                        expectedWindowElapsedMs = scheduledCycle?.expectedReadingElapsedMs,
+                        expectedWindowElapsedMs = scheduledCycle?.expectedReadingElapsedMs?.takeIf { hasEstablishedCgmSensorSession(persisted) },
                         onLiveReading = { live ->
                             cycleContext.ensureActive()
                             if (token != cycleToken || !store.read().collectorEnabled) throw CancellationException("Collector paused")
@@ -1090,6 +1162,7 @@ class CgmCollectorService : Service() {
                                 currentState.health,
                                 reading.timestampEpochMs,
                                 storedAt,
+                                attemptStore.activeAttempt(attemptId)?.cycle,
                             )
                         } else {
                             val retainedMeasurementAt =
@@ -1348,8 +1421,6 @@ class CgmCollectorService : Service() {
                 startedAt,
                 unexpectedFailureMetadata("COLLECT", error),
             )
-        } finally {
-            finishCycle(token)
         }
     }
 
@@ -1402,11 +1473,16 @@ class CgmCollectorService : Service() {
                 activeAttemptId = null,
                 lastAttemptCompletedAtEpochMs = System.currentTimeMillis(),
                 nextReconnectEpochMs =
-                    stagedSafety?.expectedReadingEpoch?.minus(CgmReconnectScheduler.PRECONNECT_LEAD_MS)
-                        ?: managed.nextReconnectEpochMs,
+                    if (managed.canAutoCollect()) {
+                        stagedSafety?.expectedReadingEpoch?.minus(CgmReconnectScheduler.PRECONNECT_LEAD_MS)
+                            ?: managed.nextReconnectEpochMs
+                    } else {
+                        null
+                    },
                 health = reliability,
             )
         store.saveFromCollector(next)
+        if (!next.canAutoCollect()) cancelScheduledReconnect(this)
         // The safety slot was armed with the PREVIOUS health/strategy. Reapply the same
         // canonical slot after failure so presence-first recovery gets its full scan lead.
         // scheduleReconnect replaces the PendingIntent directly; it never cancels first.
@@ -1597,7 +1673,11 @@ class CgmCollectorService : Service() {
                 CgmExpectedWindowLedger(this).markGattResult(
                     attemptStore.activeAttempt(attemptId)?.cycle?.expectedWindowId,
                     telemetry.result,
+                    telemetry.status,
                 )
+            }
+            is CgmGattStatusTelemetry -> {
+                CgmExpectedWindowLedger(this).markGattStatus(attemptStore.activeAttempt(attemptId)?.cycle?.expectedWindowId, telemetry.status)
             }
             is CgmScanTelemetry -> {
                 attemptStore.updateCycle(attemptId) { cycle ->
@@ -1630,7 +1710,8 @@ class CgmCollectorService : Service() {
                     telemetry.startedAtEpochMs,
                     telemetry.endedAtEpochMs,
                     telemetry.totalResults,
-                    telemetry.endedAtEpochMs.takeIf { telemetry.namedCgmResults > 0 || telemetry.exactAddressResults > 0 },
+                    telemetry.endedAtEpochMs.takeIf { telemetry.foundRssi != null },
+                    telemetry.foundRssi,
                 )
             }
             is CgmGattCleanupTelemetry ->
@@ -1734,54 +1815,21 @@ class CgmCollectorService : Service() {
         return cycle.requestedReconnectEpoch
     }
 
-    private fun acquireCycleWakeLock(request: CycleRequest): Long {
-        if (cycleWakeLock?.isHeld == true) return System.currentTimeMillis()
-        val initialPairing =
-            store
-                .read()
-                .sensor
-                ?.deviceAddress
-                .isNullOrBlank()
-        val timeout =
-            if (initialPairing &&
-                request == CycleRequest.AUTOMATIC
-            ) {
-                INITIAL_PAIRING_WAKE_LOCK_TIMEOUT_MS
-            } else {
-                NORMAL_CYCLE_WAKE_LOCK_TIMEOUT_MS
-            }
-        cycleWakeLock =
-            getSystemService(PowerManager::class.java)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:G7Collection")
-                .apply {
-                    setReferenceCounted(false)
-                    acquire(timeout)
-                }
-        return System.currentTimeMillis()
-    }
-
-    private fun releaseCycleWakeLock() {
-        cycleWakeLock?.let { wakeLock ->
-            if (wakeLock.isHeld) wakeLock.release()
-        }
-        cycleWakeLock = null
-    }
-
-    private fun finishCycle(token: Long) =
+    private fun finishCycle(token: Long, scheduledCycle: CollectorCycleTiming?) =
         synchronized(CgmSensorStateStore.lifecycleLock) {
-            releaseCycleWakeLock()
-            CgmWakeHandoff.release()
             if (token != cycleToken) return@synchronized
             collectionJob = null
             var current = store.read()
             val now = System.currentTimeMillis()
-            val pendingReconnect = attemptStore.pendingScheduledCycle()?.requestedReconnectEpoch
-            if (needsCgmFollowUpRepair(current.collectorEnabled, pendingReconnect, now)) {
-                val repaired = CgmReconnectAlarmScheduler.scheduleRecovery(this, current, now)
-                repaired?.requestedReconnectEpoch?.let { reconnectAt ->
-                    current = current.copy(nextReconnectEpochMs = reconnectAt)
-                    store.saveFromCollector(current)
-                }
+            val pending = CgmReconnectAlarmScheduler.confirmFollowUp(this, current, now)
+            val reconnectAt = pending?.requestedReconnectEpoch
+            if (reconnectAt != null && pending.receiverReceivedAt == null && reconnectAt != current.nextReconnectEpochMs) {
+                current = current.copy(nextReconnectEpochMs = reconnectAt)
+                store.saveFromCollector(current)
+            }
+            if (scheduledCycle != null && pending != null && pending.alternateWatchdog != scheduledCycle.alternateWatchdog) {
+                val completed = CgmExpectedWindowLedger(this).window(scheduledCycle.expectedWindowId)?.finalResult != null
+                if (completed) CgmSensorWindowWatchdog.cancelSlot(this, scheduledCycle.alternateWatchdog)
             }
             if (shouldKeepCgmRuntimeForeground(current.collectorEnabled)) {
                 // The ongoing notification is only a foreground-service anchor. Runtime phase and
@@ -1796,18 +1844,20 @@ class CgmCollectorService : Service() {
         }
 
     private fun stopRuntimeForeground() {
-        releaseCycleWakeLock()
-        CgmWakeHandoff.release()
+        cycleWakeLock.release()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
+        if (systemWakeRegistered) {
+            unregisterReceiver(systemWakeReceiver)
+            systemWakeRegistered = false
+        }
         vigilClockUpdates.stop()
         serviceRunning = false
         CgmCollectorRuntimeRegistry.unregister(this)
-        releaseCycleWakeLock()
-        CgmWakeHandoff.release()
+        cycleWakeLock.release()
         scope.cancel()
         super.onDestroy()
     }
@@ -1828,20 +1878,23 @@ class CgmCollectorService : Service() {
         const val ACTION_RECONNECT = "app.aapswear.g7watch.RECONNECT"
         internal const val CHANNEL = "g7_collector"
         internal const val NOTIFICATION_ID = 7001
-        private const val NORMAL_CYCLE_WAKE_LOCK_TIMEOUT_MS = 3L * 60_000L
-        private const val INITIAL_PAIRING_WAKE_LOCK_TIMEOUT_MS = 31L * 60_000L
+        private const val EXTRA_HANDOFF_LEASE = "g7_handoff_lease"
         private val SOFT_WINDOW_ERRORS =
             setOf(
                 CGM_GATT_133_ERROR_CODE,
                 CGM_DIRECT_CONNECT_TIMEOUT_ERROR_CODE,
+                CGM_DISCOVERY_CALLBACK_TIMEOUT_ERROR_CODE,
+                CGM_DESCRIPTOR_CALLBACK_TIMEOUT_ERROR_CODE,
+                CGM_WRITE_CALLBACK_TIMEOUT_ERROR_CODE,
+                CGM_RESPONSE_TIMEOUT_ERROR_CODE,
                 "G7-BLE-107",
                 "G7-BLE-111",
                 "G7-BLE-FALLBACK-107",
             )
 
-        fun start(context: Context) = start(context, ACTION_START)
+        fun start(context: Context) = start(context, ACTION_START, explicit = true)
 
-        private fun start(context: Context, action: String) =
+        private fun start(context: Context, action: String, explicit: Boolean = false) =
             synchronized(CgmSensorStateStore.lifecycleLock) {
                 val app = context.applicationContext
                 if (ProductMigrationLifecycle
@@ -1861,28 +1914,31 @@ class CgmCollectorService : Service() {
                 }
                 CgmSignalLossMonitor.scheduleFromState(app, stateStore.read())
                 app.startForegroundService(
-                    Intent(app, CgmCollectorService::class.java).setAction(action),
+                    Intent(app, CgmCollectorService::class.java).setAction(
+                        if (explicit && current.collectorEnabled && !current.canAutoCollect()) ACTION_RESTART else action,
+                    ),
                 )
                 CgmReadingDatabase(app).use { it.notifyCollectorStateChanged() }
             }
 
-        fun startScheduledReconnect(context: Context, wakeToken: String): Boolean {
+        fun startScheduledReconnect(context: Context, wakeToken: String, lease: Long): Boolean {
             val app = context.applicationContext
             val current = CgmSensorStateStore(app).read()
-            if (!current.collectorEnabled || current.sensor == null || CgmCredentialStore(app).read() == null) {
+            if (!current.canAutoCollect() || current.sensor == null || CgmCredentialStore(app).read() == null) {
                 return false
             }
             app.startForegroundService(
                 Intent(app, CgmCollectorService::class.java)
                     .setAction(ACTION_RECONNECT)
-                    .putExtra(CgmReconnectAlarmScheduler.EXTRA_WAKE_TOKEN, wakeToken),
+                    .putExtra(CgmReconnectAlarmScheduler.EXTRA_WAKE_TOKEN, wakeToken)
+                    .putExtra(EXTRA_HANDOFF_LEASE, lease),
             )
             return true
         }
 
         internal fun resumeEnabled(context: Context, restoringAfterBoot: Boolean) =
             synchronized(CgmSensorStateStore.lifecycleLock) {
-                if (!CgmSensorStateStore(context).read().collectorEnabled) return@synchronized
+                if (!CgmSensorStateStore(context).read().canAutoCollect()) return@synchronized
                 start(context, if (restoringAfterBoot) ACTION_BOOT_RECOVERY else ACTION_START)
             }
 

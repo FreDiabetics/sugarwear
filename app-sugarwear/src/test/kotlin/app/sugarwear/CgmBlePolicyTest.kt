@@ -21,6 +21,45 @@ import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CgmBlePolicyTest {
+    @Test fun `rotated address requires a fresh packet from the established sensor lifetime`() {
+        assertTrue(canAdoptCgmAddress(1_000_000L, 1_003_000L, true))
+        assertFalse(canAdoptCgmAddress(1_000_000L, 1_003_000L, false))
+        assertFalse(canAdoptCgmAddress(1_000_000L, 1_100_000L, true))
+        assertFalse(canAdoptCgmAddress(null, 1_003_000L, true))
+        assertFalse(canAdoptCgmAddress(1_000_000L, null, true))
+    }
+
+    @Test fun `unconfirmed address cannot suspend the established sensor after an auth rejection`() {
+        val rejected = CgmBleException("G7-AUTH-211", "other peer", false)
+        val candidate = unconfirmedCgmAddressFailure(rejected)
+        assertTrue(candidate.recoverable)
+        assertFalse(candidate.errorCode.startsWith("G7-AUTH-"))
+        val transient = CgmBleException("G7-GATT-133", "radio", true, gattStatus = 133)
+        assertEquals(transient, unconfirmedCgmAddressFailure(transient))
+    }
+
+    @Test fun `fast retry requires enough time for a complete connection and stops at four attempts`() {
+        val deadline = 45_000L
+        for (status in listOf(8, 19, 133)) {
+            val error = CgmBleException("G7-GATT-201", "failure", true, gattStatus = status)
+            assertTrue(canRetryCgmGatt(error, 3, deadline, 36_600L))
+            assertFalse(canRetryCgmGatt(error, 3, deadline, 36_601L))
+            assertFalse(canRetryCgmGatt(error, 4, deadline, 20_000L))
+        }
+        assertFalse(canRetryCgmGatt(CgmBleException("G7-AUTH-211", "rejected", false), 1, deadline, 0L))
+    }
+
+    @Test fun `a sixth scan must wait for the oldest start to leave the rolling window`() {
+        val budget = CgmScanBudget()
+        repeat(5) { assertTrue(budget.tryStart(1_000L + it * 100L)) }
+        assertFalse(budget.tryStart(30_999L))
+        assertTrue(budget.tryStart(31_000L))
+        assertFalse(budget.tryStart(31_001L))
+        budget.onThrottled(32_000L)
+        assertFalse(budget.tryStart(61_999L))
+        assertTrue(budget.tryStart(62_000L))
+    }
+
     @Test fun `exhausted 133 recovery requires a fresh advertisement and remaining connection budget`() =
         runTest {
             var scans = 0
@@ -44,7 +83,7 @@ class CgmBlePolicyTest {
     @Test fun `expired 133 retry budget skips the recovery scan`() =
         runTest {
             val result =
-                probeCgmGattSameWindow(20_000L, { testScheduler.currentTime }) {
+                probeCgmGattSameWindow(8_000L, { testScheduler.currentTime }) {
                     error("a scan would rely on time reserved for the connection")
                 }
             assertEquals(CgmGatt133ExtraOutcome.BUDGET_EXPIRED, result)

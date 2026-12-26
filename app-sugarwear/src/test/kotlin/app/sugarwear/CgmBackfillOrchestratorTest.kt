@@ -41,6 +41,57 @@ class CgmBackfillOrchestratorTest {
         CgmSensorStateStore(context).save(CgmPersistedState(sensor = CgmSensor("sensor-a", "session-a")))
     }
 
+    @Test fun `passive signal during a direct connection preserves the primary wake and ignores stale advertisements`() {
+        val ledger = CgmExpectedWindowLedger(context)
+        val id = ledger.create(300_000L, 282_000L).expectedWindowId
+        ledger.markPrimaryTriggered(id, 282_100L)
+        assertFalse(ledger.recordPassiveRssi(id, 100_000L, -91))
+        assertTrue(ledger.recordPassiveRssi(id, 300_100L, -61))
+        val row = requireNotNull(ledger.window(id))
+        assertEquals(-61, row.rssi)
+        assertEquals(282_100L, row.actualWakeupMs)
+        assertNull(row.scanStartToFoundMs)
+    }
+
+    @Test fun `completed ledger rows retain the actual wake and successful retry duration`() {
+        val ledger = CgmExpectedWindowLedger(context)
+        val window = ledger.create(300_000L, 282_000L)
+        val id = window.expectedWindowId
+        ledger.markPrimaryTriggered(id, 282_400L)
+        ledger.markGattStarted(id, 283_000L, 1)
+        ledger.markGattStarted(id, 299_000L, 2)
+        val live = CgmReading("live", DataSourceId.DEXCOM_G7_WATCH, "sensor-a", "session-a", 120.0, 300_000L, 302_000L)
+        assertTrue(ledger.markReading(id, live, 303_000L))
+        val row = context.getSharedPreferences("g7_expected_window_ledger", Context.MODE_PRIVATE).getString("windows_v1", null)!!
+        assertTrue(row.contains("\"expectedWakeupMs\":282000"))
+        assertTrue(row.contains("\"actualWakeupMs\":282400"))
+        assertTrue(row.contains("\"connectToReadMs\":3000"))
+        assertTrue(row.contains("\"retryCount\":1"))
+        assertTrue(row.contains("\"result\":\"RETRY_OK\""))
+    }
+
+    @Test fun `missed window keeps the GATT failure and accepted scan metrics after backfill`() {
+        val ledger = CgmExpectedWindowLedger(context)
+        val id = ledger.create(300_000L, 282_000L).expectedWindowId
+        ledger.markAdvertisementWake(id, 301_000L, -73)
+        ledger.markScan(id, 301_200L, 302_000L, 2, 302_000L, -68)
+        ledger.markGattStarted(id, 302_100L, 1)
+        ledger.markGattStatus(id, 19)
+        ledger.markFinal(id, CollectorCycleClassification.GATT_CONNECT_FAILED, true)
+        val missed = requireNotNull(ledger.window(id))
+        assertEquals("MISSED_TIMEOUT", missed.result?.name)
+        assertEquals(301_000L, missed.actualWakeupMs)
+        assertEquals(800L, missed.scanStartToFoundMs)
+        assertEquals(-68, missed.rssi)
+        assertEquals(19, missed.lastGattStatus)
+        assertNull(missed.connectToReadMs)
+        ledger.markNextLiveAndBackfill("sensor-a", "session-a", 600_000L, 601_000L, 602_000L, 601_500L, 601_700L, listOf(300_000L))
+        val recovered = requireNotNull(ledger.window(id))
+        assertEquals("BACKFILLED", recovered.result?.name)
+        assertEquals(CollectorCycleClassification.GATT_CONNECT_FAILED, recovered.finalResult)
+        assertEquals(19, recovered.lastGattStatus)
+    }
+
     @Test fun `initial discovery scan is not counted as recovery fallback`() {
         val ledger = CgmExpectedWindowLedger(context)
         val window = ledger.create(300_000L, 290_000L)
@@ -394,6 +445,20 @@ class CgmBackfillOrchestratorTest {
         assertEquals(CollectorCycleClassification.SUCCESS_FRESH, ledger.window(stored.expectedWindowId)?.finalResult)
         assertEquals(true, ledger.window(missing.expectedWindowId)?.recoveryRequired)
         assertEquals(CollectorCycleClassification.MISSED_SENSOR_WINDOW, ledger.window(missing.expectedWindowId)?.finalResult)
+    }
+
+    @Test fun `a missing callback preserves the last observed GATT status without inventing a new status`() {
+        val ledger = CgmExpectedWindowLedger(context)
+        val window = ledger.create(300_000L, 282_000L)
+        val id = window.expectedWindowId
+        ledger.markGattStarted(id, 282_000L, 1L)
+        ledger.markGattResult(id, app.sugarlicious.sensor.protocol.DirectConnectResult.STATUS_133, 133)
+        ledger.markGattStarted(id, 282_400L, 2L)
+        ledger.markGattResult(id, app.sugarlicious.sensor.protocol.DirectConnectResult.NO_CALLBACK)
+        val recorded = requireNotNull(ledger.window(id))
+        assertEquals(133, recorded.lastGattStatus)
+        assertEquals(1, recorded.retryCount)
+        assertEquals(1, recorded.noCallbackCount)
     }
 
     @Test fun `restart with only a backfilled value preserves the missed live outcome for seven days`() {

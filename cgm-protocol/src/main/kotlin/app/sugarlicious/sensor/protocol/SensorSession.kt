@@ -10,10 +10,20 @@ data class CgmReconnectPlan(
 
 object CgmReconnectScheduler {
     const val EXPECTED_READING_INTERVAL_MS = 5 * 60_000L
-    const val PRECONNECT_LEAD_MS = 30_000L
+    const val PRECONNECT_LEAD_MS = 18_000L
+    private const val MAX_LIVE_ARRIVAL_OFFSET_MS = 60_000L
     private const val MAX_BACKOFF_MS = 15 * 60_000L
     private const val GATT_133_INITIAL_RETRY_MS = 15_000L
     private const val MIN_WINDOW_LEAD_MS = 1_000L
+
+    // A buffered packet can arrive minutes after its measurement. Keep that packet on
+    // its original phase instead of shifting all subsequent windows by the delivery delay.
+    fun liveAnchor(reading: CgmReading): Long =
+        if (reading.receivedAtEpochMs - reading.timestampEpochMs in 0L..MAX_LIVE_ARRIVAL_OFFSET_MS) {
+            reading.receivedAtEpochMs
+        } else {
+            reading.timestampEpochMs
+        }
 
     fun afterReading(readingEpochMs: Long): CgmReconnectPlan =
         CgmReconnectPlan(
@@ -146,9 +156,9 @@ class CgmSessionManager(
         val acceptedFresh = fresh && reading.status == CgmReadingStatus.VALID
         val plan =
             if (acceptedFresh) {
-                CgmReconnectScheduler.afterReading(reading.timestampEpochMs)
+                CgmReconnectScheduler.afterReading(CgmReconnectScheduler.liveAnchor(reading))
             } else {
-                CgmReconnectScheduler.afterExpectedWindowMiss(nowEpochMs, state.lastReading?.timestampEpochMs)
+                CgmReconnectScheduler.afterExpectedWindowMiss(nowEpochMs, state.lastReading?.let(CgmReconnectScheduler::liveAnchor))
             }
         return transition(
             state.copy(
@@ -173,7 +183,8 @@ class CgmSessionManager(
             )
         }
         if (error.code in EXPECTED_WINDOW_ERROR_CODES) {
-            val plan = CgmReconnectScheduler.afterExpectedWindowMiss(error.occurredAtEpochMs, state.lastReading?.timestampEpochMs)
+            val anchor = state.lastReading?.let(CgmReconnectScheduler::liveAnchor)?.plus(state.lastReadingClockCorrectionMs)
+            val plan = CgmReconnectScheduler.afterExpectedWindowMiss(error.occurredAtEpochMs, anchor)
             return transition(
                 state.copy(
                     sessionState = CgmSessionState.RECOVERING,
@@ -199,9 +210,19 @@ class CgmSessionManager(
         return transition(
             state.copy(
                 sessionState = session,
-                authenticationState = if (error.code.startsWith("AUTH")) CgmAuthenticationState.FAILED else state.authenticationState,
+                authenticationState =
+                    if (error.code.startsWith("AUTH") || error.code.startsWith("G7-AUTH-")) {
+                        CgmAuthenticationState.FAILED
+                    } else {
+                        state.authenticationState
+                    },
                 retryCount = plan.retryCount,
-                nextReconnectEpochMs = plan.nextReconnectEpochMs,
+                nextReconnectEpochMs =
+                    if (session == CgmSessionState.USER_INTERVENTION_REQUIRED && error.code.startsWith("G7-AUTH-")) {
+                        null
+                    } else {
+                        plan.nextReconnectEpochMs
+                    },
                 lastError = error,
             ),
         )

@@ -49,7 +49,7 @@ class CgmSensorWindowWatchdogTest {
     }
 
     @Test fun `direct connect no callback timeout is hard bounded inside one sensor window`() {
-        assertEquals(20_000L, CGM_DIRECT_CONNECT_CALLBACK_TIMEOUT_MS)
+        assertEquals(8_000L, CGM_DIRECT_CONNECT_CALLBACK_TIMEOUT_MS)
         assertTrue(CGM_DIRECT_CONNECT_CALLBACK_TIMEOUT_MS < 5L * 60_000L)
     }
 

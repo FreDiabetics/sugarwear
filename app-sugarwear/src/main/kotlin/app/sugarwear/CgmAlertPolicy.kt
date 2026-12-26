@@ -98,10 +98,33 @@ internal object CgmSignalLossMonitor {
     ) = synchronized(CgmSensorStateStore.lifecycleLock) {
         val state = CgmSensorStateStore(context).read()
         if (!state.collectorEnabled || state.sensor == null) return@synchronized
-        CgmAlarmCoordinator.reevaluateSavedConditions(context, now)
-        scheduleFromState(context, state, now)
+        evaluateAndRearm(context, now, restoring = true)
         CgmAlarmCoordinator.restore(context, now)
     }
+
+    // A delivered one-shot wake must survive failures in notification delivery, storage
+    // or BLE recovery. Evaluate first, then rearm from the current session under the lock.
+    fun evaluateAndRearm(
+        context: Context,
+        now: Long,
+        restoring: Boolean = false,
+    ) = synchronized(CgmSensorStateStore.lifecycleLock) {
+        val state = CgmSensorStateStore(context).read()
+        if (!state.collectorEnabled || state.sensor == null) return@synchronized
+        try {
+            if (restoring) {
+                CgmAlarmCoordinator.reevaluateSavedConditions(context, now)
+            } else {
+                CgmAlarmCoordinator.onSignalLoss(context, state.lastReading, now)
+            }
+            scheduleFromState(context, CgmSensorStateStore(context).read(), now)
+        } catch (error: RuntimeException) {
+            scheduleRecoveryHealthCheck(context, now + RETRY_AFTER_FAILURE_MS)
+            throw error
+        }
+    }
+
+    private const val RETRY_AFTER_FAILURE_MS = 60_000L
 
     fun scheduleStartupRecovery(context: Context) {
         schedule(context, System.currentTimeMillis(), action = ACTION_STARTUP_ALARM_RECOVERY)
@@ -196,24 +219,18 @@ class CgmSignalLossReceiver : BroadcastReceiver() {
                         CgmSignalLossMonitor.refreshFromAppStart(app, now)
                         return@dispatcher
                     }
-                    // The signal-loss alarm is an independent, already proven wake path. Let it
-                    // repair a dead collector chain, but keep it out of the primary collection
-                    // cadence: reconciliation only arms the next plausible G7 slot.
-                    CgmRuntimeReconciler.reconcile(
-                        app,
-                        CgmRuntimeEntryPoint.SIGNAL_LOSS,
-                        nowEpochMs = now,
-                    )
+                    try {
+                        CgmSignalLossMonitor.evaluateAndRearm(app, now)
+                    } finally {
+                        // A failed alarm delivery must not strand the next collector slot.
+                        CgmRuntimeReconciler.reconcile(app, CgmRuntimeEntryPoint.SIGNAL_LOSS, nowEpochMs = now)
+                    }
                     val updatedState = CgmSensorStateStore(app).read()
                     if (!updatedState.collectorEnabled || updatedState.sensor == null) {
                         return@dispatcher
                     }
                     val updatedLastReadingAt = updatedState.correctedLiveContactAt(now)
 
-                    // Configured alarm deadlines can precede or fall between UI/health checks.
-                    // Both technical alarms use the same coordinator/notifier/audio as HIGH.
-                    CgmAlarmCoordinator.onSignalLoss(app, updatedState.lastReading, now)
-                    CgmSignalLossMonitor.scheduleFromState(app, updatedState, now)
                     if (!isCgmSignalLoss(updatedLastReadingAt, now)) {
                         return@dispatcher
                     }
@@ -232,7 +249,7 @@ class CgmSignalLossReceiver : BroadcastReceiver() {
                         }
                         return@dispatcher
                     }
-                } catch (error: Throwable) {
+                } catch (error: RuntimeException) {
                     runBlocking {
                         app.recordCgmDiagnostic(
                             code = "G7-SIGNAL-LOSS-500",

@@ -12,6 +12,7 @@ import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingOrigin
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import app.sugarlicious.sensor.protocol.CollectorAlarmKind
+import app.sugarlicious.sensor.protocol.CollectorCaptureResult
 import app.sugarlicious.sensor.protocol.CollectorCycleClassification
 import app.sugarlicious.sensor.protocol.CollectorExpectedWindow
 import app.sugarlicious.sensor.protocol.CollectorHardwareMetrics
@@ -73,6 +74,7 @@ internal class CgmExpectedWindowLedger(
                     windowCreatedAt = current?.windowCreatedAt ?: System.currentTimeMillis(),
                     expectedElapsedMs = current?.expectedElapsedMs ?: expectedElapsedMs,
                     primaryAlarmScheduledAt = primaryAlarmScheduledAt,
+                    expectedWakeupMs = primaryAlarmScheduledAt,
                     sensorId = current?.sensorId ?: sensor?.sensorId,
                     sessionId = current?.sessionId ?: sessionId,
                     alarmKind = alarmKind,
@@ -100,8 +102,19 @@ internal class CgmExpectedWindowLedger(
         id: String?,
         at: Long,
     ) = update(id) {
-        it.copy(primaryAlarmTriggeredAt = at, alarmDeliveredAt = at, receiverReachedAt = at)
+        it.copy(primaryAlarmTriggeredAt = at, alarmDeliveredAt = at, receiverReachedAt = at, actualWakeupMs = at)
     }
+
+    fun markAdvertisementWake(id: String?, at: Long, rssi: Int?) =
+        update(id) { it.copy(receiverReachedAt = at, actualWakeupMs = at, advertisementSeenAt = at, rssi = rssi) }
+
+    fun recordPassiveRssi(id: String?, at: Long, rssi: Int) =
+        update(id) { window ->
+            if (window.rssi != null || window.finalResult != null || kotlin.math.abs(at - window.expectedAt) > CGM_ADVERTISEMENT_SLOT_WINDOW_MS) {
+                return@update null
+            }
+            window.copy(rssi = rssi, advertisementSeenAt = at)
+        }
 
     fun markServiceRequested(
         id: String?,
@@ -136,6 +149,7 @@ internal class CgmExpectedWindowLedger(
         endedAt: Long,
         resultCount: Int,
         advertisementSeenAt: Long?,
+        rssi: Int? = null,
     ) = update(id) {
         it.copy(
             fallbackScanUsed = it.fallbackScanUsed || it.gattAttempts > 0,
@@ -143,6 +157,8 @@ internal class CgmExpectedWindowLedger(
             scanEndedAt = endedAt,
             scanResultCount = resultCount,
             advertisementSeenAt = advertisementSeenAt ?: it.advertisementSeenAt,
+            scanStartToFoundMs = advertisementSeenAt?.minus(startedAt)?.takeIf { duration -> duration >= 0 } ?: it.scanStartToFoundMs,
+            rssi = rssi ?: it.rssi,
         )
     }
 
@@ -151,19 +167,29 @@ internal class CgmExpectedWindowLedger(
         at: Long,
         generation: Long,
     ) = update(id) {
-        it.copy(gattStartedAt = it.gattStartedAt ?: at, gattGeneration = generation, gattAttempts = it.gattAttempts + 1)
+        it.copy(
+            gattStartedAt = it.gattStartedAt ?: at,
+            lastGattStartedAt = at,
+            gattGeneration = generation,
+            gattAttempts = it.gattAttempts + 1,
+            retryCount = it.gattAttempts,
+        )
     }
 
     fun markGattResult(
         id: String?,
         result: DirectConnectResult,
+        status: Int? = null,
     ) = update(id) {
         it.copy(
             gattResult = result,
+            lastGattStatus = status ?: it.lastGattStatus,
             gatt133Count = it.gatt133Count + if (result == DirectConnectResult.STATUS_133) 1 else 0,
             noCallbackCount = it.noCallbackCount + if (result == DirectConnectResult.NO_CALLBACK) 1 else 0,
         )
     }
+
+    fun markGattStatus(id: String?, status: Int) = update(id) { it.copy(lastGattStatus = status) }
 
     fun markGatt133ExtraOutcome(id: String?, outcome: String) =
         update(id) {
@@ -187,6 +213,7 @@ internal class CgmExpectedWindowLedger(
             }
             it.copy(
                 readingReceivedAt = reading.receivedAtEpochMs,
+                connectToReadMs = it.lastGattStartedAt?.let { start -> (reading.receivedAtEpochMs - start).takeIf { ms -> ms >= 0 } },
                 finalResult = CollectorCycleClassification.SUCCESS_FRESH,
                 recoveryRequired = false,
                 terminalState = CollectorWindowTerminalState.SUCCESS_FRESH,
@@ -582,7 +609,7 @@ internal class CgmExpectedWindowLedger(
         failureCandidates: List<CollectorExpectedWindow> = emptyList(),
     ) {
         failures.record(failureCandidates, values)
-        val retained = retainExpectedWindows(values)
+        val retained = retainExpectedWindows(values).map { it.withCaptureResult() }
         preferences.edit {
             putString(
                 KEY_WINDOWS,
@@ -625,6 +652,18 @@ internal class CgmExpectedWindowLedger(
         const val WINDOW_CANONICAL_TOLERANCE_MS = 60_000L
         val lock = Any()
     }
+}
+
+private fun CollectorExpectedWindow.withCaptureResult(): CollectorExpectedWindow {
+    val capture =
+        when {
+            terminalState == CollectorWindowTerminalState.SUCCESS_BACKFILL_ONLY -> CollectorCaptureResult.BACKFILLED
+            finalResult == CollectorCycleClassification.SUCCESS_FRESH && gattAttempts == 1 -> CollectorCaptureResult.FIRST_ATTEMPT_OK
+            finalResult == CollectorCycleClassification.SUCCESS_FRESH && gattAttempts > 1 -> CollectorCaptureResult.RETRY_OK
+            recoveryRequired && finalResult != CollectorCycleClassification.DEVICE_OFF_OR_REBOOT_GAP -> CollectorCaptureResult.MISSED_TIMEOUT
+            else -> null
+        }
+    return if (capture == result) this else copy(result = capture)
 }
 
 private fun List<CollectorExpectedWindow>.changedFailuresFrom(previous: List<CollectorExpectedWindow>): List<CollectorExpectedWindow> {

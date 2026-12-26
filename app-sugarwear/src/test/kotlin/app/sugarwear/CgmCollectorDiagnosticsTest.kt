@@ -225,6 +225,26 @@ class CgmCollectorDiagnosticsTest {
         assertEquals(CollectorDiagnosticResult.SUCCESS, CgmCollectorDiagnosticStore(context).snapshot().single().result)
     }
 
+    @Test fun `failed successor registration retains the delivered token and success preserves the new token`() {
+        val store = CgmCollectorDiagnosticStore(context)
+        val current = CollectorCycleTiming(wakeToken = "current", expectedReadingEpoch = 300_000L)
+        store.stageScheduledCycle(current)
+        store.markScheduledAlarmReceived("current", 282_000L)
+        val failed =
+            runCatching {
+                store.consumeScheduledCycle("current", 282_100L) { error("alarm service unavailable") }
+            }
+        assertTrue(failed.isFailure)
+        assertEquals("current", store.pendingScheduledCycle()?.wakeToken)
+        val delivered =
+            store.consumeScheduledCycle("current", 282_200L) {
+                store.stageScheduledCycle(current.copy(wakeToken = "next", expectedReadingEpoch = 600_000L))
+            }
+        assertEquals("current", delivered?.wakeToken)
+        assertEquals("next", store.pendingScheduledCycle()?.wakeToken)
+        assertNull(store.consumeScheduledCycle("current", 282_300L))
+    }
+
     @Test
     fun `scheduled cycle timing survives alarm receiver service handoff and derives lateness`() {
         val store = CgmCollectorDiagnosticStore(context)

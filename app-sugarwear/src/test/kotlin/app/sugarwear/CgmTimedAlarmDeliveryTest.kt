@@ -12,6 +12,7 @@ import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import app.sugarlicious.sensor.protocol.CgmSensor
 import app.sugarlicious.sensor.protocol.CgmSensorState
+import app.sugarlicious.sensor.protocol.CollectorAlarmKind
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -19,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlarmManager
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -107,6 +109,89 @@ class CgmTimedAlarmDeliveryTest {
         assertNull(shadowOf(manager).getNotification(7107))
         CgmAlarmCoordinator.onSignalLoss(app, last, start + 20 * 60_000L)
         assertDelivered(SugarWearAlarmType.SIGNAL_LOSS, 7107, CgmAlarmArtwork.SIGNAL_LOSS)
+    }
+
+    @Test fun `rejected exact alarm permission retains a scheduled fallback`() {
+        val alarms = app.getSystemService(AlarmManager::class.java)
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        val state = CgmSensorStateStore(app).read()
+        val cycle = requireNotNull(CgmReconnectAlarmScheduler.scheduleRecovery(app, state, start))
+        assertEquals(CollectorAlarmKind.INEXACT, cycle.alarmKind)
+        assertNull(alarms.nextAlarmClock)
+        assertTrue(shadowOf(alarms).scheduledAlarms.any { shadowOf(it.operation).savedIntent.component?.className == CgmReconnectReceiver::class.java.name })
+        CgmReconnectAlarmScheduler.cancel(app)
+    }
+
+    @Test fun `safety scheduling protects both the claimed window and its successor until completion`() {
+        val alarms = app.getSystemService(AlarmManager::class.java)
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        val state = CgmSensorStateStore(app).read()
+        val current = requireNotNull(CgmReconnectAlarmScheduler.scheduleRecovery(app, state, start))
+        val diagnostics = CgmCollectorDiagnosticStore(app)
+        diagnostics.markScheduledAlarmReceived(requireNotNull(current.wakeToken), start + 282_000L)
+        val next = requireNotNull(CgmReconnectAlarmScheduler.scheduleSafetyForCycle(app, current, state, start + 282_000L))
+        val registered = shadowOf(alarms).scheduledAlarms
+        assertEquals(2, registered.count { shadowOf(it.operation).savedIntent.component?.className == CgmSensorWindowWatchdogReceiver::class.java.name })
+        assertEquals(1, registered.count { shadowOf(it.operation).savedIntent.component?.className == CgmReconnectReceiver::class.java.name })
+        assertEquals(next.requestedReconnectEpoch, alarms.nextAlarmClock?.triggerTime)
+        CgmReconnectAlarmScheduler.cancel(app)
+        assertTrue(
+            shadowOf(alarms).scheduledAlarms.none {
+                shadowOf(it.operation).savedIntent.component?.className == CgmSensorWindowWatchdogReceiver::class.java.name
+            },
+        )
+    }
+
+    @Test fun `finishing a cycle restores a missing system alarm without shifting the next window`() {
+        val alarms = app.getSystemService(AlarmManager::class.java)
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        val state = CgmSensorStateStore(app).read()
+        val cycle = requireNotNull(CgmReconnectAlarmScheduler.scheduleRecovery(app, state, start))
+        val diagnostics = CgmCollectorDiagnosticStore(app)
+
+        fun primary() =
+            shadowOf(alarms).scheduledAlarms.filter {
+                shadowOf(it.operation).savedIntent.component?.className == CgmReconnectReceiver::class.java.name
+            }
+        alarms.cancel(requireNotNull(primary().single().operation))
+        assertNull(alarms.nextAlarmClock)
+
+        repeat(2) { CgmReconnectAlarmScheduler.confirmFollowUp(app, state, start) }
+        assertEquals(cycle.requestedReconnectEpoch, alarms.nextAlarmClock?.triggerTime)
+        assertEquals(cycle, diagnostics.pendingScheduledCycle())
+        assertEquals(cycle.wakeToken, shadowOf(primary().single().operation).savedIntent.getStringExtra(CgmReconnectAlarmScheduler.EXTRA_WAKE_TOKEN))
+
+        diagnostics.markScheduledAlarmReceived(requireNotNull(cycle.wakeToken), start + 1L)
+        alarms.cancel(requireNotNull(primary().single().operation))
+        CgmReconnectAlarmScheduler.confirmFollowUp(app, state, start + 1L)
+        assertTrue(primary().isEmpty())
+    }
+
+    @Test fun `regular sensor window uses the system alarm clock and cancels it on pause`() {
+        val alarms = app.getSystemService(AlarmManager::class.java)
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        val state = CgmSensorStateStore(app).read()
+        val cycle = requireNotNull(CgmReconnectAlarmScheduler.scheduleRecovery(app, state, start))
+        assertEquals(state.lastReading!!.receivedAtEpochMs + 282_000L, cycle.requestedReconnectEpoch)
+        assertEquals(cycle.requestedReconnectEpoch, alarms.nextAlarmClock?.triggerTime)
+        assertNotNull(alarms.nextAlarmClock?.showIntent)
+        CgmReconnectAlarmScheduler.cancel(app)
+        assertNull(alarms.nextAlarmClock)
+    }
+
+    @Test fun `a delayed collector wake delivers signal loss without opening the watch activity`() {
+        val last = sample(0)
+        save(last)
+        CgmAlarmCoordinator.onReading(app, last, start)
+        val now = start + 455 * 60_000L
+        val missed = CgmReconnectAlarmScheduler.scheduleRequested(app, start + 290_000L, start + 300_000L)
+        CgmRuntimeReconciler.checkAfterSystemWake(app, start + 290_001L)
+        assertEquals(missed.wakeToken, CgmCollectorDiagnosticStore(app).pendingScheduledCycle()?.wakeToken)
+        CgmRuntimeReconciler.checkAfterSystemWake(app, now)
+        assertTrue(requireNotNull(CgmCollectorDiagnosticStore(app).pendingScheduledCycle()?.requestedReconnectEpoch) > now)
+        assertDelivered(SugarWearAlarmType.SIGNAL_LOSS, 7107, CgmAlarmArtwork.SIGNAL_LOSS)
+        val wakes = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
+        assertTrue(wakes.any { shadowOf(it.operation).savedIntent.component?.className == CgmSignalLossReceiver::class.java.name })
     }
 
     @Test fun `opening SugarWear delivers an overdue enabled signal loss without waiting for the collector`() {

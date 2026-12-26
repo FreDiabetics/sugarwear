@@ -18,6 +18,7 @@ internal class CgmGattDisconnectSignal {
                 CGM_GATT_DISCONNECTED_ERROR_CODE,
                 "GATT-Verbindung unerwartet getrennt (status=$status, state=$newState)",
                 true,
+                gattStatus = status,
             ),
         )
     }

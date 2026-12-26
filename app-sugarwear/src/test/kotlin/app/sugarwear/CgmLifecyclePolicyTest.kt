@@ -30,12 +30,34 @@ class CgmLifecyclePolicyTest {
         assertEquals(null, sensorForCgmLivePublication(initial, authenticated.copy(sessionId = "other"), app.sugarlicious.sensor.protocol.CgmSensorState.ACTIVE).deviceAddress)
     }
 
+    @Test fun `recovery uses the last live packet arrival with clock correction and skips elapsed slots`() {
+        val received = 1_003_421L
+        val live = CgmReading("live", DataSourceId.DEXCOM_G7_WATCH, "sensor", "session", 123.0, received - 4_000L, received)
+        val state = CgmPersistedState(collectorEnabled = true, sensor = CgmSensor("sensor", "session"), lastReading = live)
+        val first = requireNotNull(cgmStartupSensorWindow(state, null, received + 60_000L))
+        assertEquals(received + 300_000L, first.expectedReadingEpoch)
+        assertEquals(received + 282_000L, first.requestedReconnectEpoch)
+        assertEquals(
+            received + 882_000L,
+            nextSafetyReconnectEpoch(null, state, received + 750_000L),
+        )
+        val moved = state.copy(lastReadingClockCorrectionMs = 3_600_000L)
+        val corrected = requireNotNull(cgmStartupSensorWindow(moved, null, received + 3_600_000L + 60_000L))
+        assertEquals(received + 3_600_000L + 282_000L, corrected.requestedReconnectEpoch)
+        val delayed = live.copy(receivedAtEpochMs = received + 250_000L)
+        assertEquals(
+            live.timestampEpochMs + 300_000L,
+            cgmStartupSensorWindow(state.copy(lastReading = delayed), null, received + 250_000L)?.expectedReadingEpoch,
+        )
+    }
+
     @Test fun `automatic restoration can wait only for the same sessions fresh live phase`() {
         val measuredAt = 1_000_000L
         val reading = CgmReading("live", DataSourceId.DEXCOM_G7_WATCH, "sensor", "session", 123.0, measuredAt, measuredAt)
         val state = CgmPersistedState(collectorEnabled = true, sensor = CgmSensor("sensor", "session"), lastReading = reading)
         assertTrue(shouldAwaitCgmSensorWindow(state, measuredAt + 120_000L))
-        assertFalse(shouldAwaitCgmSensorWindow(state, measuredAt + 270_000L))
+        assertTrue(shouldAwaitCgmSensorWindow(state, measuredAt + 281_999L))
+        assertFalse(shouldAwaitCgmSensorWindow(state, measuredAt + 282_000L))
         assertFalse(shouldAwaitCgmSensorWindow(state, measuredAt - 1L))
         assertFalse(shouldAwaitCgmSensorWindow(state.copy(lastReading = null), measuredAt))
         assertFalse(shouldAwaitCgmSensorWindow(state.copy(sensor = CgmSensor("new", "new-session")), measuredAt))
@@ -75,7 +97,7 @@ class CgmLifecyclePolicyTest {
         val state = CgmPersistedState(collectorEnabled = true, sensor = CgmSensor("sensor", "session"), lastReading = reading)
         val restored = cgmStartupSensorWindow(state, null, measured + 269_500L)
         assertEquals(measured + 300_000L, restored?.expectedReadingEpoch)
-        assertEquals(measured + 270_000L, restored?.requestedReconnectEpoch)
+        assertEquals(measured + 282_000L, restored?.requestedReconnectEpoch)
         assertEquals(restored, cgmStartupSensorWindow(state, null, measured + 269_500L, restoringAfterBoot = true))
     }
 
@@ -294,7 +316,7 @@ class CgmLifecyclePolicyTest {
         val expected = 1_000_000L
 
         assertEquals(
-            990_000L,
+            982_000L,
             alignReconnectRequestToStrategy(requested, expected, directReconnect = true),
         )
         assertEquals(
@@ -334,7 +356,7 @@ class CgmLifecyclePolicyTest {
         val firstRequested = alignReconnectRequestToStrategy(970_000L, expected, directReconnect = true)
         val rearmedRequested = alignReconnectRequestToStrategy(firstRequested, expected, directReconnect = true)
 
-        assertEquals(990_000L, firstRequested)
+        assertEquals(982_000L, firstRequested)
         assertEquals(firstRequested, rearmedRequested)
     }
 

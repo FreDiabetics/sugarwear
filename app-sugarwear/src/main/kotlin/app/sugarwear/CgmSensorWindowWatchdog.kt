@@ -46,6 +46,7 @@ internal fun evaluateCgmWindowWatchdog(
 internal object CgmSensorWindowWatchdog {
     const val WINDOW_TOLERANCE_MS = 45_000L
     private const val REQUEST_CODE = 7011
+    private const val ALTERNATE_REQUEST_CODE = 7013
     private const val EXTRA_WINDOW_ID = "expectedWindowId"
     private const val EXTRA_EXPECTED_AT = "expectedAt"
     private const val EXTRA_DUE_ELAPSED = "dueElapsed"
@@ -61,7 +62,7 @@ internal object CgmSensorWindowWatchdog {
         val dueElapsed =
             cycle.expectedReadingElapsedMs?.plus(WINDOW_TOLERANCE_MS)
                 ?: (SystemClock.elapsedRealtime() + (triggerAt - System.currentTimeMillis()))
-        val pending = pendingIntent(app, windowId, expectedAt, dueElapsed)
+        val pending = pendingIntent(app, windowId, expectedAt, dueElapsed, cycle.alternateWatchdog)
         val alarms = app.getSystemService(AlarmManager::class.java)
         val exactAllowed = alarms.canScheduleExactAlarms()
         if (exactAllowed) {
@@ -75,8 +76,13 @@ internal object CgmSensorWindowWatchdog {
 
     fun cancel(context: Context) {
         val app = context.applicationContext
-        val pending = pendingIntent(app, null, 0L)
-        app.getSystemService(AlarmManager::class.java).cancel(pending)
+        cancelSlot(app, false)
+        cancelSlot(app, true)
+    }
+
+    fun cancelSlot(context: Context, alternate: Boolean) {
+        val pending = pendingIntent(context, null, 0L, alternate = alternate)
+        context.getSystemService(AlarmManager::class.java).cancel(pending)
         pending.cancel()
     }
 
@@ -85,16 +91,17 @@ internal object CgmSensorWindowWatchdog {
         windowId: String?,
         expectedAt: Long,
         dueElapsed: Long = 0L,
+        alternate: Boolean = false,
     ): PendingIntent =
         PendingIntent.getBroadcast(
             context,
-            REQUEST_CODE,
+            if (alternate) ALTERNATE_REQUEST_CODE else REQUEST_CODE,
             Intent(context, CgmSensorWindowWatchdogReceiver::class.java).apply {
                 putExtra(EXTRA_WINDOW_ID, windowId)
                 putExtra(EXTRA_EXPECTED_AT, expectedAt)
                 putExtra(EXTRA_DUE_ELAPSED, dueElapsed)
             },
-            PendingIntent.FLAG_IMMUTABLE or if (windowId != null) PendingIntent.FLAG_CANCEL_CURRENT else 0,
+            PendingIntent.FLAG_IMMUTABLE or if (windowId != null) PendingIntent.FLAG_UPDATE_CURRENT else 0,
         )
 
     fun windowId(intent: Intent): String? = intent.getStringExtra(EXTRA_WINDOW_ID)
@@ -137,7 +144,7 @@ class CgmSensorWindowWatchdogReceiver : BroadcastReceiver() {
         val window = ledger.window(windowId) ?: return
         val state = CgmSensorStateStore(app).read()
         val sensor = state.sensor ?: return
-        if (!state.collectorEnabled ||
+        if (!state.canAutoCollect() ||
             CgmCredentialStore(app).read() == null ||
             window.sensorId != sensor.sensorId ||
             window.sessionId != (sensor.sessionId ?: sensor.sensorId)
@@ -164,7 +171,8 @@ class CgmSensorWindowWatchdogReceiver : BroadcastReceiver() {
                 readingReceivedAt = window.readingReceivedAt,
                 finalResult = window.finalResult,
                 activeCycle = CgmCollectorRuntimeRegistry.hasLiveCycle(),
-                plausibleFutureTriggerEpochMs = pending?.requestedReconnectEpoch?.let { decisionNow + (it - now) },
+                plausibleFutureTriggerEpochMs =
+                    pending?.takeIf { it.expectedWindowId == windowId }?.requestedReconnectEpoch?.let { decisionNow + (it - now) },
             )
         runBlocking {
             app.recordCgmDiagnostic(

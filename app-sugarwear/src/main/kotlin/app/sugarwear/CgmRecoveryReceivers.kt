@@ -42,6 +42,9 @@ internal class CgmReceiverWorkDispatcher(
                     val appContext = context.applicationContext
                     recoveryLock?.let { lock -> synchronized(lock) { recover(appContext, action) } }
                         ?: recover(appContext, action)
+                } catch (error: RuntimeException) {
+                    // A receiver worker exception must not kill the foreground collector.
+                    android.util.Log.e("CgmReceiverWork", "Background recovery failed for $action", error)
                 } finally {
                     finishOnce()
                 }
@@ -108,7 +111,7 @@ private object CgmBootRecovery {
                 val store = CgmSensorStateStore(context)
                 val current = store.read()
                 val now = System.currentTimeMillis()
-                if (current.collectorEnabled && CgmCredentialStore(context).read() != null) {
+                if (current.canAutoCollect() && CgmCredentialStore(context).read() != null) {
                     val sensor = current.sensor ?: return@synchronized
                     val pending =
                         CgmCollectorDiagnosticStore(context)
@@ -193,12 +196,19 @@ class CgmBluetoothStateReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CgmReceiverWork
             .dispatcher { app, action ->
+                if (adapterState == BluetoothAdapter.STATE_TURNING_OFF || adapterState == BluetoothAdapter.STATE_OFF) {
+                    synchronized(CgmSensorStateStore.lifecycleLock) {
+                        CgmCollectorRuntimeRegistry.cancelLiveCycle()
+                        SensorScanner.forceCleanup()
+                        CgmAdvertisementWakeScheduler.disarm(app)
+                    }
+                }
                 if (adapterState == BluetoothAdapter.STATE_OFF || adapterState == BluetoothAdapter.STATE_ON) {
                     CgmAlarmCoordinator.onBluetoothChanged(app, enabled = adapterState == BluetoothAdapter.STATE_ON)
                     CgmCollectorTileService.requestUpdate(app)
                 }
                 val state = CgmSensorStateStore(app).read()
-                if (!shouldRecoverCgmAfterBluetoothState(action, adapterState, state.collectorEnabled, state.sensor != null)) {
+                if (!shouldRecoverCgmAfterBluetoothState(action, adapterState, state.canAutoCollect(), state.sensor != null)) {
                     return@dispatcher
                 }
                 SensorScanner.forceCleanup()
@@ -217,22 +227,35 @@ class CgmBluetoothStateReceiver : BroadcastReceiver() {
  */
 internal object CgmWakeHandoff {
     private var wakeLock: PowerManager.WakeLock? = null
+    private var nextLease = 0L
+    private val leases = mutableSetOf<Long>()
 
     @Synchronized
-    fun acquire(context: Context) {
-        release()
-        wakeLock =
-            context.applicationContext
-                .getSystemService(PowerManager::class.java)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "${context.packageName}:G7AlarmHandoff")
-                .apply {
-                    setReferenceCounted(false)
-                    acquire(HANDOFF_TIMEOUT_MS)
-                }
+    fun acquire(context: Context): Long {
+        if (wakeLock?.isHeld != true) {
+            leases.clear()
+            wakeLock =
+                context.applicationContext
+                    .getSystemService(PowerManager::class.java)
+                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "${context.packageName}:G7AlarmHandoff")
+                    .apply {
+                        setReferenceCounted(false)
+                        acquire(HANDOFF_TIMEOUT_MS)
+                    }
+        }
+        val lease = ++nextLease
+        leases.add(lease)
+        return lease
+    }
+
+    @Synchronized
+    fun release(lease: Long) {
+        if (leases.remove(lease) && leases.isEmpty()) release()
     }
 
     @Synchronized
     fun release() {
+        leases.clear()
         wakeLock?.let { lock -> if (lock.isHeld) runCatching { lock.release() } }
         wakeLock = null
     }
@@ -259,22 +282,30 @@ class CgmReconnectReceiver : BroadcastReceiver() {
         val wakeToken = intent.getStringExtra(CgmReconnectAlarmScheduler.EXTRA_WAKE_TOKEN) ?: return
         val receivedAt = System.currentTimeMillis()
         val pendingResult = goAsync()
+        var lease = 0L
         CgmReceiverWork
-            .dispatcher { app, _ -> recoverScheduledReconnect(app, wakeToken, receivedAt) }
-            .dispatch(
+            .dispatcher { app, _ ->
+                var transferred = false
+                try {
+                    transferred = recoverScheduledReconnect(app, wakeToken, receivedAt, lease)
+                } finally {
+                    if (!transferred) CgmWakeHandoff.release(lease)
+                }
+            }.dispatch(
                 context = context,
                 action = intent.action,
+                onBeforeLaunch = { lease = CgmWakeHandoff.acquire(context) },
+                onLaunchFailure = { CgmWakeHandoff.release(lease) },
                 onFinished = pendingResult::finish,
             )
     }
 
-    private fun recoverScheduledReconnect(context: Context, wakeToken: String, receivedAt: Long) =
+    private fun recoverScheduledReconnect(context: Context, wakeToken: String, receivedAt: Long, lease: Long): Boolean =
         synchronized(CgmSensorStateStore.lifecycleLock) {
             val state = CgmSensorStateStore(context).read()
-            if (!state.collectorEnabled) return@synchronized
+            if (!state.canAutoCollect()) return@synchronized false
             val diagnosticStore = CgmCollectorDiagnosticStore(context)
-            val scheduled = diagnosticStore.markScheduledAlarmReceived(wakeToken, receivedAt) ?: return@synchronized
-            CgmWakeHandoff.acquire(context)
+            val scheduled = diagnosticStore.markScheduledAlarmReceived(wakeToken, receivedAt) ?: return@synchronized false
             var handedOffToService = false
             try {
                 val now = System.currentTimeMillis()
@@ -288,13 +319,9 @@ class CgmReconnectReceiver : BroadcastReceiver() {
                     nowEpochMs = now,
                 )
                 CgmExpectedWindowLedger(context).markServiceRequested(scheduled.expectedWindowId, System.currentTimeMillis())
-                runCatching { CgmCollectorService.startScheduledReconnect(context, wakeToken) }
+                runCatching { CgmCollectorService.startScheduledReconnect(context, wakeToken, lease) }
                     .onSuccess { handedOffToService = it }
                     .onFailure { error ->
-                        // The alarm that brought us here has already fired. Always stage another future
-                        // slot before returning, otherwise a transient FGS launch rejection can strand the
-                        // collector indefinitely.
-                        CgmReconnectAlarmScheduler.ensureCollectorSchedule(context, state, now)
                         val attempt =
                             diagnosticStore.begin(
                                 manual = false,
@@ -320,7 +347,10 @@ class CgmReconnectReceiver : BroadcastReceiver() {
                         )
                     }
             } finally {
-                if (!handedOffToService) CgmWakeHandoff.release()
+                if (!handedOffToService) {
+                    CgmReconnectAlarmScheduler.ensureCollectorSchedule(context, CgmSensorStateStore(context).read())
+                }
             }
+            handedOffToService
         }
 }

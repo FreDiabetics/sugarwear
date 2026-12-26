@@ -248,13 +248,21 @@ internal class CgmCollectorDiagnosticStore(
             updated
         }
 
-    /** Transfers one scheduled slot into the service attempt and clears only the pending envelope. */
-    fun consumeScheduledCycle(wakeToken: String, serviceStartEpochMs: Long): CollectorCycleTiming? =
+    /** Keep the delivered slot durable until the next alarm has been accepted. */
+    fun consumeScheduledCycle(
+        wakeToken: String,
+        serviceStartEpochMs: Long,
+        beforeConsume: (CollectorCycleTiming) -> Unit = {},
+    ): CollectorCycleTiming? =
         synchronized(lock) {
             val pending = loadPendingCycle() ?: return@synchronized null
             if (pending.wakeToken != wakeToken || pending.receiverReceivedAt == null) return@synchronized null
-            controlPreferences.edit(commit = true) { remove(KEY_PENDING_CYCLE) }
-            pending.copy(serviceOnStartCommandAt = serviceStartEpochMs)
+            val delivered = pending.copy(serviceOnStartCommandAt = serviceStartEpochMs)
+            beforeConsume(delivered)
+            if (loadPendingCycle()?.wakeToken == wakeToken) {
+                controlPreferences.edit(commit = true) { remove(KEY_PENDING_CYCLE) }
+            }
+            delivered
         }
 
     fun pendingScheduledCycle(): CollectorCycleTiming? = synchronized(lock) { loadPendingCycle() }
@@ -547,6 +555,7 @@ internal fun classifyCgmCycleFailure(
         errorCode == CGM_DISCOVERY_CALLBACK_TIMEOUT_ERROR_CODE -> CollectorCycleClassification.GATT_NO_CALLBACK
         errorCode == CGM_DESCRIPTOR_CALLBACK_TIMEOUT_ERROR_CODE -> CollectorCycleClassification.GATT_NO_CALLBACK
         errorCode == CGM_WRITE_CALLBACK_TIMEOUT_ERROR_CODE -> CollectorCycleClassification.GATT_NO_CALLBACK
+        errorCode == CGM_RESPONSE_TIMEOUT_ERROR_CODE -> CollectorCycleClassification.GLUCOSE_TIMEOUT
         errorCode == "G7-GATT-133" || errorCode?.startsWith("G7-GATT-") == true -> CollectorCycleClassification.GATT_CONNECT_FAILED
         errorCode?.startsWith("G7-AUTH-") == true || errorCode?.startsWith("AUTH") == true -> CollectorCycleClassification.AUTH_FAILED
         errorCode == "G7-BLE-111" -> CollectorCycleClassification.GLUCOSE_TIMEOUT

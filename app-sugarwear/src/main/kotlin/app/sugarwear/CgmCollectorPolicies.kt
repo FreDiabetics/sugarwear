@@ -10,9 +10,14 @@ import app.sugarlicious.sensor.protocol.CgmReadingOrigin
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import app.sugarlicious.sensor.protocol.CgmReconnectScheduler
 import app.sugarlicious.sensor.protocol.CgmSensor
+import app.sugarlicious.sensor.protocol.CgmSessionState
 import app.sugarlicious.sensor.protocol.CollectorCycleClassification
 import app.sugarlicious.sensor.protocol.CollectorCycleTiming
 import app.sugarlicious.sensor.protocol.CollectorDiagnosticAttempt
+
+// Keep signal-loss monitoring enabled while automatic BLE is waiting for user intervention.
+internal fun CgmPersistedState.canAutoCollect(): Boolean =
+    collectorEnabled && !(sessionState == CgmSessionState.USER_INTERVENTION_REQUIRED && lastError?.code?.startsWith("G7-AUTH-") == true)
 
 internal fun shouldKeepCgmRuntimeForeground(collectorEnabled: Boolean): Boolean = collectorEnabled
 
@@ -32,13 +37,18 @@ private fun trustedCgmCadenceReading(state: CgmPersistedState, nowEpochMs: Long)
     val reading = state.lastReading ?: return null
     if (reading.status != CgmReadingStatus.VALID || reading.origin != CgmReadingOrigin.LIVE) return null
     if (reading.sensorId != sensor.sensorId || reading.sessionId != (sensor.sessionId ?: sensor.sensorId)) return null
-    return reading.takeIf { it.timestampEpochMs <= nowEpochMs }
+    return reading.takeIf { it.timestampEpochMs + state.lastReadingClockCorrectionMs <= nowEpochMs }
 }
 
+internal fun CgmPersistedState.liveCadenceAnchor(now: Long): Long? =
+    trustedCgmCadenceReading(this, now)
+        ?.let(CgmReconnectScheduler::liveAnchor)
+        ?.plus(lastReadingClockCorrectionMs)
+        ?.takeIf { it in 1L..now }
+
 internal fun shouldAwaitCgmSensorWindow(state: CgmPersistedState, nowEpochMs: Long): Boolean {
-    val reading = trustedCgmCadenceReading(state, nowEpochMs) ?: return false
-    val nextLeadAt = reading.timestampEpochMs + CgmReconnectScheduler.EXPECTED_READING_INTERVAL_MS - CgmReconnectScheduler.PRECONNECT_LEAD_MS
-    return nowEpochMs < nextLeadAt
+    val anchor = state.liveCadenceAnchor(nowEpochMs) ?: return false
+    return nowEpochMs < CgmReconnectScheduler.afterReading(anchor).nextReconnectEpochMs
 }
 
 /** Restore the armed current-session window even when its last LIVE value is stale. */
@@ -65,7 +75,7 @@ internal fun cgmStartupSensorWindow(
         }
     }
     if (!shouldAwaitCgmSensorWindow(state, nowEpochMs)) return null
-    val expected = reading.timestampEpochMs + CgmReconnectScheduler.EXPECTED_READING_INTERVAL_MS
+    val expected = requireNotNull(state.liveCadenceAnchor(nowEpochMs)) + CgmReconnectScheduler.EXPECTED_READING_INTERVAL_MS
     return CollectorCycleTiming(expectedReadingEpoch = expected, requestedReconnectEpoch = expected - CgmReconnectScheduler.PRECONNECT_LEAD_MS)
 }
 
@@ -122,8 +132,12 @@ internal fun CgmPersistedState.correctedLiveContactAt(now: Long): Long? =
         .filter { it in 1L..now }
         .maxOrNull()
 
+// Backfill carries the measurement clock itself. Its age is relative to the later LIVE packet.
 internal fun CgmReading.measurementSensorClock(): Long? =
-    rawSourceTimestamp?.let { it - (sensorAgeSeconds ?: 0L) }?.takeIf { it >= 0L }
+    rawSourceTimestamp
+        ?.let { clock ->
+            if (origin == CgmReadingOrigin.BACKFILL) clock else clock - (sensorAgeSeconds ?: 0L)
+        }?.takeIf { it >= 0L }
 
 internal fun ensureCgmPairingAttempt(state: CgmPersistedState, nowEpochMs: Long): CgmPersistedState {
     if (!state.collectorEnabled) return state
@@ -219,11 +233,11 @@ private val RADIO_FAILURE_CLASSES =
         CgmFailureClass.SENSOR_UNREACHABLE,
     )
 
+internal const val SCAN_FIRST_THRESHOLD = 2
+
 /**
- * A known address remains the fast path while the radio is healthy. After a durable cluster of
- * complete radio failures, waiting for the sensor advertisement is safer than repeatedly asking a
- * degraded vendor Bluetooth stack to connect blindly. A successful reading clears the health
- * streak, so this is a temporary recovery mode and never rewrites the user's configured strategy.
+ * Prefer the scan that actually recovered consecutive LIVE readings. A failed scan resets this
+ * preference and lets the existing radio recovery policy choose the next attempt.
  */
 internal fun effectiveCgmReconnectStrategy(
     configured: CgmReconnectStrategy,
@@ -231,6 +245,7 @@ internal fun effectiveCgmReconnectStrategy(
 ): CgmReconnectStrategy =
     when {
         configured != CgmReconnectStrategy.KNOWN_ADDRESS_DIRECT -> configured
+        health.successfulFallbackStreak >= SCAN_FIRST_THRESHOLD -> CgmReconnectStrategy.BOUNDED_SCAN
         health.consecutiveFailures > 0 && health.lastFailureClass == CgmFailureClass.DIRECT_NO_CALLBACK -> CgmReconnectStrategy.BOUNDED_SCAN
         health.consecutiveFailures < RADIO_DEGRADED_CLUSTER_THRESHOLD -> configured
         health.lastFailureClass !in RADIO_FAILURE_CLASSES -> configured

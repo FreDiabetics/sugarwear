@@ -289,7 +289,7 @@ internal class CgmReadingDatabase(
                 """
                 sensor_id=? AND session_id=? AND status=? AND (
                 (sensor_clock IS NOT NULL AND sensor_clock=?) OR
-                ABS(sensor_clock-COALESCE(sensor_age,0)-?) <= CASE WHEN origin=? THEN 1 ELSE 60 END OR
+                ABS($MEASUREMENT_CLOCK-?) <= CASE WHEN origin=? THEN 1 ELSE 60 END OR
                 ((sensor_clock IS NULL OR sensor_start IS NULL OR CAST(? AS INTEGER)=0
                    OR ABS(sensor_start-?)<=120000) AND
                     ((origin=? AND measured_at=?) OR (origin!=? AND measured_at BETWEEN ? AND ?))))
@@ -394,7 +394,7 @@ internal class CgmReadingDatabase(
             selection = "status=? AND sensor_id=? AND session_id=? AND measured_at<? AND sensor_clock IS NOT NULL",
             args = identityArguments(sensorId, sessionId) + (expectedAt + IDENTITY_TOLERANCE_MS).toString(),
             limit = 1,
-        ).firstOrNull()?.rawSourceTimestamp
+        ).firstOrNull()?.measurementSensorClock()
 
     fun validReadingNear(
         sensorId: String,
@@ -440,9 +440,9 @@ internal class CgmReadingDatabase(
         return query(
             selection =
                 "status=? AND sensor_id=? AND session_id=? AND display_only=0 AND measured_at<? AND " +
-                    "(sensor_clock IS NULL OR sensor_clock-COALESCE(sensor_age,0)<CAST(? AS INTEGER))",
+                    "(sensor_clock IS NULL OR $MEASUREMENT_CLOCK<CAST(? AS INTEGER))",
             args = identityArguments(reading.sensorId, reading.sessionId) + arrayOf(reading.timestampEpochMs.toString(), clock.toString()),
-            orderBy = "sensor_clock-COALESCE(sensor_age,0) DESC, measured_at DESC",
+            orderBy = "$MEASUREMENT_CLOCK DESC, measured_at DESC",
             limit = 1,
         ).firstOrNull()
             ?.takeIf { previous -> previous.measurementSensorClock()?.let { clock - it in 120L..480L } != false }
@@ -540,6 +540,9 @@ internal class CgmReadingDatabase(
         // shortened the declared 30-day retention to under seven days, including audit data.
         const val MAX_ROWS = 10_000
         const val IDENTITY_TOLERANCE_MS = 60_000L
+
+        // Match CgmReading.measurementSensorClock() for existing rows as well as incoming packets.
+        private const val MEASUREMENT_CLOCK = "(CASE WHEN origin='BACKFILL' THEN sensor_clock ELSE sensor_clock-COALESCE(sensor_age,0) END)"
     }
 
     private data class ExistingValidIdentity(
@@ -552,7 +555,7 @@ internal class CgmReadingDatabase(
 internal fun backfillAnchorSensorClock(readings: List<CgmReading>): Long? {
     val ordered =
         readings
-            .mapNotNull { reading -> reading.rawSourceTimestamp?.let { it to reading } }
+            .mapNotNull { reading -> reading.measurementSensorClock()?.let { it to reading } }
             .sortedBy { it.first }
     val first = ordered.firstOrNull()
     val firstClock = first?.first

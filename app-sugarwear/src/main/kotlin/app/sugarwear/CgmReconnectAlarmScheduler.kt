@@ -22,11 +22,9 @@ import java.util.UUID
 /**
  * Owns the durable recovery wake paths for the Watch collector.
  *
- * The exact/inexact AlarmManager slot is the primary wake path. The legacy bounded-scan strategy
- * may additionally register a filtered PendingIntent scan; direct reconnect deliberately disarms
- * it so the OS does not scan continuously between sensor windows. A future alarm is staged before
- * risky BLE/GATT work begins, so process
- * death during a cycle cannot strand the collector.
+ * The scheduled slot starts direct reconnect before the sensor broadcasts. A filtered BLE
+ * wake can claim the same slot if Android does not deliver the scheduled alarm.
+ * Stage a future slot before risky BLE/GATT work to survive process death.
  */
 internal object CgmReconnectAlarmScheduler {
     const val EXTRA_WAKE_TOKEN = "g7_wake_token"
@@ -40,16 +38,49 @@ internal object CgmReconnectAlarmScheduler {
         nowEpochMs: Long = System.currentTimeMillis(),
     ): CollectorCycleTiming? {
         val sensor = state.sensor ?: return null
-        if (!state.collectorEnabled) return null
+        if (!state.canAutoCollect()) return null
         val pending = CgmCollectorDiagnosticStore(context.applicationContext).pendingScheduledCycle()
         val validPending =
             pending?.takeIf {
-                it.requestedReconnectEpoch?.let { requested -> requested > nowEpochMs + MIN_TRIGGER_LEAD_MS } == true &&
+                it.receiverReceivedAt == null &&
+                    it.requestedReconnectEpoch?.let { requested -> requested > nowEpochMs + MIN_TRIGGER_LEAD_MS } == true &&
                     it.matchesCgmSession(sensor.sensorId, sensor.sessionId ?: sensor.sensorId)
             }
         return validPending?.let { rearmScheduledCycle(context, it, state) }
             ?: scheduleRecovery(context, state, nowEpochMs)
     }
+
+    /** A persisted token alone does not prove that Android still has the alarm. */
+    fun confirmFollowUp(context: Context, state: CgmPersistedState, now: Long): CollectorCycleTiming? =
+        synchronized(CgmSensorStateStore.lifecycleLock) {
+            val sensor = state.sensor ?: return@synchronized null
+            if (!state.canAutoCollect()) return@synchronized null
+            val app = context.applicationContext
+            val pending = CgmCollectorDiagnosticStore(app).pendingScheduledCycle()
+            // The receiver owns this token until the service consumes it and stages its successor.
+            if (pending?.receiverReceivedAt != null) return@synchronized pending
+            val trigger = pending?.requestedReconnectEpoch
+            if (pending == null ||
+                trigger == null ||
+                trigger <= now ||
+                pending.wakeToken == null ||
+                !pending.matchesCgmSession(sensor.sensorId, sensor.sessionId ?: sensor.sensorId)
+            ) {
+                return@synchronized scheduleRecovery(app, state, now)
+            }
+            val alarms = app.getSystemService(AlarmManager::class.java)
+            val clock = if (hasEstablishedCgmSensorSession(state)) alarmClock(app, trigger) else null
+            val next = alarms.nextAlarmClock
+            if (clock != null && next?.triggerTime == trigger && next.showIntent == clock.showIntent) {
+                return@synchronized pending
+            }
+            // Another app can own the earliest visible alarm. Reusing the operation is idempotent.
+            val operation = reconnectPendingIntent(app, pending.wakeToken)
+            val elapsed = SystemClock.elapsedRealtime() + (trigger - now)
+            val exact = armPrimary(alarms, operation, clock, elapsed, alarms.canScheduleExactAlarms())
+            CgmSensorWindowWatchdog.arm(app, pending)
+            if (exact == (pending.alarmKind == CollectorAlarmKind.EXACT)) pending else rearmScheduledCycle(app, pending, state)
+        }
 
     fun rebaseAfterClockChange(
         context: Context,
@@ -58,7 +89,7 @@ internal object CgmReconnectAlarmScheduler {
         pending: CollectorCycleTiming?,
         expectedAt: Long?,
     ): CollectorCycleTiming? {
-        if (!state.collectorEnabled || state.sensor == null) return null
+        if (!state.canAutoCollect() || state.sensor == null) return null
         if (expectedAt == null || pending == null) {
             return scheduleRecovery(context, state.copy(lastReading = null), now)
         }
@@ -77,7 +108,7 @@ internal object CgmReconnectAlarmScheduler {
         context: Context,
         state: CgmPersistedState,
     ): CollectorCycleTiming? {
-        if (!state.collectorEnabled) return null
+        if (!state.canAutoCollect()) return null
         val requestedAt = state.nextReconnectEpochMs ?: return null
         return scheduleRequested(
             context,
@@ -93,11 +124,9 @@ internal object CgmReconnectAlarmScheduler {
         state: CgmPersistedState,
         nowEpochMs: Long,
     ): CollectorCycleTiming? {
-        if (!state.collectorEnabled) return null
+        if (!state.canAutoCollect()) return null
         val requestedAt = nextSafetyReconnectEpoch(scheduledCycle, state, nowEpochMs) ?: return null
-        val expectedAt =
-            scheduledCycle?.expectedReadingEpoch?.plus(CgmReconnectScheduler.EXPECTED_READING_INTERVAL_MS)
-                ?: requestedAt + CgmReconnectScheduler.PRECONNECT_LEAD_MS
+        val expectedAt = requestedAt + CgmReconnectScheduler.PRECONNECT_LEAD_MS
         return scheduleRequested(
             context,
             requestedAt,
@@ -112,8 +141,8 @@ internal object CgmReconnectAlarmScheduler {
         state: CgmPersistedState,
         nowEpochMs: Long = System.currentTimeMillis(),
     ): CollectorCycleTiming? {
-        if (!state.collectorEnabled) return null
-        val plan = CgmReconnectScheduler.afterExpectedWindowMiss(nowEpochMs, state.lastReading?.timestampEpochMs)
+        if (!state.canAutoCollect()) return null
+        val plan = CgmReconnectScheduler.afterExpectedWindowMiss(nowEpochMs, state.liveCadenceAnchor(nowEpochMs))
         return scheduleRequested(
             context,
             plan.nextReconnectEpochMs,
@@ -151,13 +180,14 @@ internal object CgmReconnectAlarmScheduler {
     ): CollectorCycleTiming =
         synchronized(CgmSensorStateStore.lifecycleLock) {
             val current = CgmSensorStateStore(context).read()
-            if (!current.collectorEnabled) throw kotlinx.coroutines.CancellationException("Collector paused")
+            if (!current.canAutoCollect()) throw kotlinx.coroutines.CancellationException("Collector paused")
             val app = context.applicationContext
 
-            if (directReconnect) {
-                CgmAdvertisementWakeScheduler.disarm(app)
-            } else {
+            // The optional BLE wake must never prevent the primary alarm from being armed.
+            try {
                 CgmAdvertisementWakeScheduler.arm(app)
+            } catch (error: RuntimeException) {
+                android.util.Log.w("CgmReconnect", "BLE wake registration failed", error)
             }
 
             val strategyRequest =
@@ -175,23 +205,14 @@ internal object CgmReconnectAlarmScheduler {
             val elapsedNow = SystemClock.elapsedRealtime()
             val triggerAt = maxOf(strategyRequest, wallNow + MIN_TRIGGER_LEAD_MS)
             val triggerElapsed = elapsedNow + (triggerAt - wallNow)
+            val diagnostics = CgmCollectorDiagnosticStore(app)
+            val previous = diagnostics.pendingScheduledCycle()
             val wakeToken = UUID.randomUUID().toString()
             val pending = reconnectPendingIntent(app, wakeToken)
             val alarmManager = app.getSystemService(AlarmManager::class.java)
             val exactAllowed = alarmManager.canScheduleExactAlarms()
-            val exactScheduled =
-                if (exactAllowed) {
-                    runCatching {
-                        alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerElapsed, pending)
-                        true
-                    }.getOrElse {
-                        alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerElapsed, pending)
-                        false
-                    }
-                } else {
-                    alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerElapsed, pending)
-                    false
-                }
+            val clock = if (hasEstablishedCgmSensorSession(current)) alarmClock(app, triggerAt) else null
+            val exactScheduled = armPrimary(alarmManager, pending, clock, triggerElapsed, exactAllowed)
             val power = app.getSystemService(PowerManager::class.java)
             val cycle =
                 canonicalCollectorCycle(
@@ -210,9 +231,16 @@ internal object CgmReconnectAlarmScheduler {
                         wakeToken = wakeToken,
                         expectedReadingElapsedMs = elapsedNow + (requireNotNull(it.expectedReadingEpoch) - wallNow),
                         wakeBootCount = currentWakeBootCount(app),
+                        alternateWatchdog = previous?.let { old -> old.alternateWatchdog xor (old.receiverReceivedAt != null) } ?: false,
                     )
                 }
-            CgmCollectorDiagnosticStore(app).stageScheduledCycle(cycle)
+            diagnostics.stageScheduledCycle(cycle)
+            // Keep the old operation until the replacement has been accepted and persisted.
+            previous?.wakeToken?.let { token ->
+                val replaced = reconnectPendingIntent(app, token)
+                alarmManager.cancel(replaced)
+                replaced.cancel()
+            }
             CgmSensorWindowWatchdog.arm(app, cycle)
             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                 app.recordCgmDiagnostic(
@@ -241,18 +269,48 @@ internal object CgmReconnectAlarmScheduler {
         val app = context.applicationContext
         CgmAdvertisementWakeScheduler.disarm(app)
         CgmSensorWindowWatchdog.cancel(app)
-        val pending = reconnectPendingIntent(app)
+        val diagnostics = CgmCollectorDiagnosticStore(app)
+        val pending = reconnectPendingIntent(app, diagnostics.pendingScheduledCycle()?.wakeToken)
         app.getSystemService(AlarmManager::class.java).cancel(pending)
         pending.cancel()
-        CgmCollectorDiagnosticStore(app).discardScheduledCycle()
+        diagnostics.discardScheduledCycle()
+    }
+
+    private fun alarmClock(context: Context, trigger: Long): AlarmManager.AlarmClockInfo {
+        val show = PendingIntent.getActivity(context, REQUEST_CODE, cgmOpenAppIntent(context), PendingIntent.FLAG_IMMUTABLE)
+        return AlarmManager.AlarmClockInfo(trigger, show)
+    }
+
+    private fun armPrimary(
+        alarms: AlarmManager,
+        operation: PendingIntent,
+        clock: AlarmManager.AlarmClockInfo?,
+        elapsed: Long,
+        exactAllowed: Boolean,
+    ): Boolean {
+        if (exactAllowed) {
+            try {
+                if (clock != null) {
+                    alarms.setAlarmClock(clock, operation)
+                } else {
+                    // Initial pairing has no confirmed sensor cadence.
+                    alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, elapsed, operation)
+                }
+                return true
+            } catch (error: RuntimeException) {
+                android.util.Log.w("CgmReconnect", "Exact wake rejected", error)
+            }
+        }
+        alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, elapsed, operation)
+        return false
     }
 
     private fun reconnectPendingIntent(context: Context, wakeToken: String? = null): PendingIntent =
         PendingIntent.getBroadcast(
             context,
             REQUEST_CODE,
-            Intent(context, CgmReconnectReceiver::class.java).putExtra(EXTRA_WAKE_TOKEN, wakeToken),
-            PendingIntent.FLAG_IMMUTABLE or if (wakeToken != null) PendingIntent.FLAG_CANCEL_CURRENT else 0,
+            Intent(context, CgmReconnectReceiver::class.java).setIdentifier(wakeToken).putExtra(EXTRA_WAKE_TOKEN, wakeToken),
+            PendingIntent.FLAG_IMMUTABLE,
         )
 
     private fun directReconnectAvailable(
@@ -311,9 +369,8 @@ internal fun CollectorCycleTiming.matchesCgmSession(sensorId: String, sessionId:
     return expectedWindowId == canonicalId || expectedWindowId?.startsWith("$canonicalId@") == true
 }
 
-// Healthy direct connections retain the short lead. Periodic direct probes during radio
-// recovery preserve the earlier scan wake so a 20 s GATT timeout leaves time to hear advertising.
-internal const val CGM_DIRECT_PRECONNECT_LEAD_MS = 10_000L
+// After repeated radio failures, retain the longer recovery scan budget.
+internal const val CGM_DIRECT_PRECONNECT_LEAD_MS = CgmReconnectScheduler.PRECONNECT_LEAD_MS
 
 internal fun alignReconnectRequestToStrategy(
     requestedReconnectEpochMs: Long,
@@ -321,10 +378,10 @@ internal fun alignReconnectRequestToStrategy(
     directReconnect: Boolean,
     reserveFallbackLead: Boolean = false,
 ): Long =
-    if (directReconnect && !reserveFallbackLead) {
-        maxOf(requestedReconnectEpochMs, expectedReadingEpochMs - CGM_DIRECT_PRECONNECT_LEAD_MS)
-    } else {
-        requestedReconnectEpochMs
+    when {
+        reserveFallbackLead -> requestedReconnectEpochMs
+        directReconnect -> expectedReadingEpochMs - CGM_DIRECT_PRECONNECT_LEAD_MS
+        else -> requestedReconnectEpochMs
     }
 
 internal fun nextSafetyReconnectEpoch(
@@ -332,11 +389,9 @@ internal fun nextSafetyReconnectEpoch(
     state: CgmPersistedState,
     nowEpochMs: Long,
 ): Long? {
-    if (!state.collectorEnabled) return null
+    if (!state.canAutoCollect()) return null
     scheduledCycle?.expectedReadingEpoch?.let { expected ->
-        return expected +
-            CgmReconnectScheduler.EXPECTED_READING_INTERVAL_MS -
-            CgmReconnectScheduler.PRECONNECT_LEAD_MS
+        return CgmReconnectScheduler.afterExpectedWindowMiss(maxOf(nowEpochMs, expected), expected).nextReconnectEpochMs
     }
     state.nextReconnectEpochMs
         ?.takeIf { it > nowEpochMs + 1_000L && state.lastReading?.timestampEpochMs?.let { measured -> measured > nowEpochMs } != true }
@@ -344,7 +399,7 @@ internal fun nextSafetyReconnectEpoch(
     return CgmReconnectScheduler
         .afterExpectedWindowMiss(
             nowEpochMs,
-            state.lastReading?.timestampEpochMs,
+            state.liveCadenceAnchor(nowEpochMs),
         ).nextReconnectEpochMs
 }
 

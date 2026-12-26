@@ -11,7 +11,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import androidx.core.content.edit
+import app.sugarlicious.sensor.protocol.CgmReconnectScheduler
 import app.sugarlicious.sensor.protocol.CollectorCycleClassification
 import app.sugarlicious.sensor.protocol.CollectorDiagnosticResult
 import app.sugarlicious.sensor.protocol.CollectorDiagnosticStage
@@ -19,10 +21,8 @@ import app.sugarlicious.sensor.protocol.CollectorDiagnosticStage
 /**
  * Durable, filtered BLE wake-up for the already paired G7 sensor.
  *
- * AlarmManager remains a watchdog, but a five-minute CGM cadence must not depend on repeated
- * allow-while-idle alarms. Android can deliver a PendingIntent BLE scan result while the app
- * process is asleep, so the exact known sensor advertisement becomes the primary event that wakes
- * the bounded foreground collection cycle.
+ * An advertisement can claim the same slot if the primary alarm was delayed. During
+ * a direct connection it can also supply RSSI without scheduling another radio operation.
  */
 internal object CgmAdvertisementWakeScheduler {
     const val ACTION_SENSOR_ADVERTISEMENT = "app.aapswear.g7watch.G7_SENSOR_ADVERTISEMENT"
@@ -37,11 +37,18 @@ internal object CgmAdvertisementWakeScheduler {
     private const val KEY_FORWARDED_COUNT = "forwarded_count"
     private const val KEY_LAST_FORWARDED_SLOT = "last_forwarded_slot"
 
+    // Keep the address filter across slots. A process restart, Bluetooth reset or scan
+    // error must invalidate the in-memory registration, even if preferences survived.
+    private var registeredAddress: String? = null
+    private var registeredAtElapsed = 0L
+    private const val REGISTRATION_REFRESH_MS = 30 * 60_000L
+
+    @Synchronized
     fun arm(context: Context): Int? {
         val app = context.applicationContext
         val state = CgmSensorStateStore(app).read()
         val address = state.sensor?.deviceAddress?.takeIf(String::isNotBlank)
-        if (!state.collectorEnabled || address == null) {
+        if (!state.canAutoCollect() || address == null) {
             disarm(app)
             return null
         }
@@ -60,6 +67,10 @@ internal object CgmAdvertisementWakeScheduler {
             return REGISTRATION_SCANNER_UNAVAILABLE
         }
 
+        val elapsed = SystemClock.elapsedRealtime()
+        if (registeredAddress == address && elapsed - registeredAtElapsed < REGISTRATION_REFRESH_MS) return 0
+        if (!cgmScanBudget.tryStart(elapsed)) return REGISTRATION_START_FAILED
+        registeredAddress = null
         val pending = scanPendingIntent(app)
         runCatching { scanner.stopScan(pending) }
         val status =
@@ -76,11 +87,20 @@ internal object CgmAdvertisementWakeScheduler {
                     pending,
                 )
             }.getOrElse { REGISTRATION_START_FAILED }
+        if (status == android.bluetooth.le.ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY) {
+            cgmScanBudget.onThrottled(elapsed)
+        }
+        if (status == 0) {
+            registeredAddress = address
+            registeredAtElapsed = elapsed
+        }
         rememberRegistration(app, address, status)
         return status
     }
 
+    @Synchronized
     fun disarm(context: Context) {
+        registeredAddress = null
         val app = context.applicationContext
         if (app.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED) {
             val scanner =
@@ -132,11 +152,13 @@ internal object CgmAdvertisementWakeScheduler {
         }
     }
 
+    @Synchronized
     fun markCallbackError(
         context: Context,
         errorCode: Int,
         nowEpochMs: Long,
     ) {
+        registeredAddress = null
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
             putInt(KEY_LAST_CALLBACK_ERROR, errorCode)
             putLong(KEY_LAST_CALLBACK_ERROR_AT, nowEpochMs)
@@ -148,6 +170,7 @@ internal object CgmAdvertisementWakeScheduler {
         address: String,
         status: Int,
     ) {
+        if (status != 0) registeredAddress = null
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
             putString(KEY_REGISTERED_ADDRESS, address)
             putInt(KEY_REGISTRATION_STATUS, status)
@@ -197,6 +220,15 @@ internal fun shouldForwardCgmAdvertisementForSlot(
     return kotlin.math.abs(nowEpochMs - slot) <= CGM_ADVERTISEMENT_SLOT_WINDOW_MS
 }
 
+internal fun advertisementSlot(expectedAt: Long, now: Long): Long? {
+    val interval = CgmReconnectScheduler.EXPECTED_READING_INTERVAL_MS
+    val elapsed = now - expectedAt
+    if (elapsed < -CGM_ADVERTISEMENT_SLOT_WINDOW_MS) return null
+    val periods = (elapsed + interval / 2) / interval
+    val slot = expectedAt + periods * interval
+    return slot.takeIf { kotlin.math.abs(now - it) <= CGM_ADVERTISEMENT_SLOT_WINDOW_MS }
+}
+
 internal const val CGM_ADVERTISEMENT_WAKE_THROTTLE_MS = 45_000L
 internal const val CGM_ADVERTISEMENT_SLOT_WINDOW_MS = 90_000L
 
@@ -213,89 +245,144 @@ class CgmAdvertisementWakeReceiver : BroadcastReceiver() {
                     BluetoothLeScanner.EXTRA_LIST_SCAN_RESULT,
                     ScanResult::class.java,
                 ).orEmpty()
+        val receivedAt = System.currentTimeMillis()
         val pending = goAsync()
+        var lease = 0L
         CgmReceiverWork
-            .dispatcher { app, _ -> handleAdvertisement(app, callbackError, results) }
-            .dispatch(context, intent.action, onFinished = pending::finish)
+            .dispatcher { app, _ ->
+                var transferred = false
+                try {
+                    synchronized(CgmSensorStateStore.lifecycleLock) {
+                        transferred = handleAdvertisement(app, callbackError, results, receivedAt, lease)
+                    }
+                } finally {
+                    if (!transferred) CgmWakeHandoff.release(lease)
+                }
+            }.dispatch(
+                context,
+                intent.action,
+                onBeforeLaunch = { lease = CgmWakeHandoff.acquire(context) },
+                onLaunchFailure = { CgmWakeHandoff.release(lease) },
+                onFinished = pending::finish,
+            )
     }
 
     private fun handleAdvertisement(
         app: Context,
         callbackError: Int,
         results: List<ScanResult>,
-    ) {
+        receivedAt: Long,
+        lease: Long,
+    ): Boolean {
         val state = CgmSensorStateStore(app).read()
-        if (!state.collectorEnabled) {
+        if (!state.canAutoCollect()) {
             CgmAdvertisementWakeScheduler.disarm(app)
-            return
+            return false
         }
 
-        val now = System.currentTimeMillis()
-        val effectiveStrategy =
-            effectiveCgmReconnectStrategy(
-                CgmReconnectStrategyStore.read(app),
-                state.health,
-            )
-        if (effectiveStrategy != CgmReconnectStrategy.BOUNDED_SCAN) {
-            CgmAdvertisementWakeScheduler.disarm(app)
-            return
-        }
+        val now = receivedAt
         if (callbackError != 0) {
+            if (callbackError == android.bluetooth.le.ScanCallback.SCAN_FAILED_SCANNING_TOO_FREQUENTLY) {
+                cgmScanBudget.onThrottled(SystemClock.elapsedRealtime())
+            }
             // The AlarmManager watchdog is already staged by the same scheduling operation that
             // armed this scan. Do not immediately re-arm from an error callback: that can create a
             // tight registration-failure loop on a broken Bluetooth stack.
             CgmAdvertisementWakeScheduler.markCallbackError(app, callbackError, now)
-            return
+            return false
         }
 
         val knownAddress = state.sensor?.deviceAddress
-        val hasMatchingResult =
-            knownAddress != null &&
-                results.any { result ->
-                    runCatching { result.device.address.equals(knownAddress, ignoreCase = true) }.getOrDefault(false)
+        val matchingResult =
+            knownAddress?.let { address ->
+                results.firstOrNull { result ->
+                    runCatching { result.device.address.equals(address, ignoreCase = true) }.getOrDefault(false)
                 }
+            }
+        val hasMatchingResult = matchingResult != null
         val diagnostics = CgmCollectorDiagnosticStore(app)
+        val sensor = state.sensor ?: return false
+        if (!hasMatchingResult) return false
+        if (CgmCollectorRuntimeRegistry.hasLiveCycle()) {
+            val active = diagnostics.activeAttempt(state.activeAttemptId)?.cycle
+            if (active != null && active.matchesCgmSession(sensor.sensorId, sensor.sessionId ?: sensor.sensorId)) {
+                CgmExpectedWindowLedger(app).recordPassiveRssi(active.expectedWindowId, receivedAt, matchingResult.rssi)
+            }
+            return false
+        }
         val pending = diagnostics.pendingScheduledCycle()
-        val expectedSlot = pending?.expectedReadingEpoch
+        if (pending == null) {
+            CgmRuntimeReconciler.checkAfterSystemWake(app, now)
+            return false
+        }
+        if (!pending.matchesCgmSession(sensor.sensorId, sensor.sessionId ?: sensor.sensorId)) return false
+        val expectedSlot = pending.expectedReadingEpoch ?: return false
+        if (pending.wakeBootCount != null && pending.wakeBootCount != currentWakeBootCount(app)) return false
+        val slot = advertisementSlot(expectedSlot, now) ?: return false
         if (!shouldForwardCgmAdvertisementForSlot(
                 collectorEnabled = state.collectorEnabled,
-                hasActiveCycle = diagnostics.hasActiveAttempt() || state.activeAttemptId != null,
+                hasActiveCycle = CgmCollectorRuntimeRegistry.hasLiveCycle(),
                 callbackErrorCode = callbackError,
                 hasMatchingResult = hasMatchingResult,
-                expectedSlotEpochMs = expectedSlot,
+                expectedSlotEpochMs = slot,
                 lastForwardedSlotEpochMs = CgmAdvertisementWakeScheduler.lastForwardedSlot(app),
                 nowEpochMs = now,
             )
         ) {
-            return
+            return false
         }
 
-        val wakeToken = pending?.wakeToken ?: return
-        if (diagnostics.markScheduledAlarmReceived(wakeToken, now, primary = false) == null) return
-        CgmAdvertisementWakeScheduler.markForwardedSlot(app, requireNotNull(expectedSlot), now)
-        CgmWakeHandoff.acquire(app)
-        runCatching { CgmCollectorService.startScheduledReconnect(app, wakeToken) }
-            .onSuccess { if (!it) CgmWakeHandoff.release() }
-            .onFailure { error ->
-                CgmWakeHandoff.release()
-                CgmReconnectAlarmScheduler.scheduleRecovery(app, state, now)
-                val attempt =
-                    diagnostics.begin(
-                        manual = false,
-                        restart = false,
-                        nowEpochMs = now,
-                    )
-                diagnostics.setClassification(
-                    attempt.attemptId,
-                    CollectorCycleClassification.SERVICE_START_FAILED,
+        val cycle =
+            if (slot == expectedSlot) {
+                pending
+            } else {
+                // Both timers may have been silent for hours. Claim the current physical
+                // window, never label the new sample as the old one or wait another period.
+                val ledger = CgmExpectedWindowLedger(app)
+                val old = ledger.window(pending.expectedWindowId) ?: return false
+                if (old.readingReceivedAt == null && old.finalResult == null) {
+                    ledger.markFinal(old.expectedWindowId, CollectorCycleClassification.MISSED_SENSOR_WINDOW, recoveryRequired = true)
+                }
+                ledger.reconstructMissed(
+                    sensorId = sensor.sensorId,
+                    sessionId = sensor.sessionId ?: sensor.sensorId,
+                    fromExpectedAt = expectedSlot + CgmReconnectScheduler.EXPECTED_READING_INTERVAL_MS,
+                    untilExclusive = slot,
+                    sensorStartAt = sensor.sensorStartEpochMs,
+                    sensorEndAt = sensor.sensorEndEpochMs,
+                    nowEpochMs = now,
                 )
-                diagnostics.record(
-                    attempt.attemptId,
-                    CollectorDiagnosticStage.ERROR,
-                    CollectorDiagnosticResult.RECOVERABLE_ERROR,
-                    "SERVICE_START_FAILED · G7-Advertisement erkannt, Foreground-Service konnte aber nicht gestartet werden; Recovery-Slot geplant (${error.javaClass.simpleName})",
-                    nowEpochMs = System.currentTimeMillis(),
-                )
+                CgmReconnectAlarmScheduler.scheduleRequested(app, now, slot)
             }
+        val wakeToken = cycle.wakeToken ?: return false
+        if (diagnostics.markScheduledAlarmReceived(wakeToken, now, primary = false) == null) return false
+        CgmExpectedWindowLedger(app).markAdvertisementWake(cycle.expectedWindowId, now, matchingResult.rssi)
+        CgmAdvertisementWakeScheduler.markForwardedSlot(app, slot, now)
+        var transferred = false
+        try {
+            transferred = CgmCollectorService.startScheduledReconnect(app, wakeToken, lease)
+        } catch (error: RuntimeException) {
+            val attempt =
+                diagnostics.begin(
+                    manual = false,
+                    restart = false,
+                    nowEpochMs = now,
+                )
+            diagnostics.setClassification(
+                attempt.attemptId,
+                CollectorCycleClassification.SERVICE_START_FAILED,
+            )
+            diagnostics.record(
+                attempt.attemptId,
+                CollectorDiagnosticStage.ERROR,
+                CollectorDiagnosticResult.RECOVERABLE_ERROR,
+                "SERVICE_START_FAILED · G7-Advertisement erkannt, Foreground-Service konnte aber nicht gestartet werden; Recovery-Slot geplant (${error.javaClass.simpleName})",
+                nowEpochMs = System.currentTimeMillis(),
+            )
+            CgmExpectedWindowLedger(app).markFinal(cycle.expectedWindowId, CollectorCycleClassification.SERVICE_START_FAILED, true)
+        } finally {
+            if (!transferred) CgmReconnectAlarmScheduler.ensureCollectorSchedule(app, CgmSensorStateStore(app).read())
+        }
+        return transferred
     }
 }

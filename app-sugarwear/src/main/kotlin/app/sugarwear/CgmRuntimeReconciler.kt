@@ -34,6 +34,7 @@ internal enum class CgmRuntimeEntryPoint {
     SIGNAL_LOSS,
     WATCH_APP,
     SYSTEM_STATUS,
+    SYSTEM_WAKE,
     WATCHDOG,
 }
 
@@ -71,6 +72,9 @@ internal fun enforceCgmCollectorEligibility(
                 bounded
             }
         if (eligible != before) store.save(eligible)
+        if (eligible.collectorEnabled && !eligible.canAutoCollect() && CgmCollectorDiagnosticStore(app).pendingScheduledCycle() != null) {
+            CgmReconnectAlarmScheduler.cancel(app)
+        }
         if (!eligible.collectorEnabled &&
             (before.collectorEnabled || CgmCollectorRuntimeRegistry.hasRuntimeService() || CgmCollectorDiagnosticStore(app).pendingScheduledCycle() != null)
         ) {
@@ -168,7 +172,7 @@ internal fun assessCgmRuntime(
     maxProgressInactivityMs: Long = CGM_RUNTIME_MAX_PROGRESS_INACTIVITY_MS,
     nowElapsedMs: Long? = null,
 ): CgmRuntimeAssessment {
-    if (!state.collectorEnabled || !sensorConfigured) return CgmRuntimeAssessment(CgmRuntimeHealth.INACTIVE)
+    if (!state.canAutoCollect() || !sensorConfigured) return CgmRuntimeAssessment(CgmRuntimeHealth.INACTIVE)
 
     val activeElapsed = nowElapsedMs?.takeIf { liveCycle }
     val attemptAge =
@@ -250,6 +254,21 @@ internal fun assessCgmRuntime(
  * accepted as proof that Android BLE objects survived process or service death.
  */
 internal object CgmRuntimeReconciler {
+    fun checkAfterSystemWake(context: Context, now: Long) =
+        synchronized(CgmSensorStateStore.lifecycleLock) {
+            val state = CgmSensorStateStore(context).read()
+            if (!state.canAutoCollect() || state.sensor == null || CgmCollectorRuntimeRegistry.hasLiveCycle()) return@synchronized
+            val pending = CgmCollectorDiagnosticStore(context).pendingScheduledCycle()
+            val reconnectAt = pending?.requestedReconnectEpoch
+            // Do not steal a slot from an alarm or BLE callback already in transit.
+            if (reconnectAt != null && now <= reconnectAt + CGM_RUNTIME_RECONNECT_TOLERANCE_MS) return@synchronized
+            try {
+                CgmSignalLossMonitor.evaluateAndRearm(context, now)
+            } finally {
+                reconcile(context, CgmRuntimeEntryPoint.SYSTEM_WAKE, nowEpochMs = now)
+            }
+        }
+
     fun reconcile(
         context: Context,
         entryPoint: CgmRuntimeEntryPoint,

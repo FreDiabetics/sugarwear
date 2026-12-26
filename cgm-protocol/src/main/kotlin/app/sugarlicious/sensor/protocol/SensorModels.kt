@@ -225,6 +225,7 @@ data class CgmCollectorHealth(
     val lastReachabilityEvidenceAt: Long? = null,
     val recoveryStageEnteredAt: Long? = null,
     val releaseRequestedAt: Long? = null,
+    val successfulFallbackStreak: Int = 0,
 )
 
 @Serializable
@@ -268,6 +269,7 @@ data class CollectorCycleTiming(
     val wakeToken: String? = null,
     val expectedReadingElapsedMs: Long? = null,
     val wakeBootCount: Int? = null,
+    val alternateWatchdog: Boolean = false,
     val expectedReadingEpoch: Long? = null,
     val requestedReconnectEpoch: Long? = null,
     val alarmKind: CollectorAlarmKind = CollectorAlarmKind.NONE,
@@ -393,7 +395,18 @@ data class CollectorExpectedWindow(
     val gapRecoveryState: CgmGapRecoveryState = CgmGapRecoveryState.OPEN,
     val firstRecoveryOpportunityAt: Long? = null,
     val terminalGapReason: String? = null,
+    val expectedWakeupMs: Long? = null,
+    val actualWakeupMs: Long? = null,
+    val scanStartToFoundMs: Long? = null,
+    val rssi: Int? = null,
+    val lastGattStartedAt: Long? = null,
+    val connectToReadMs: Long? = null,
+    val lastGattStatus: Int? = null,
+    val result: CollectorCaptureResult? = null,
 )
+
+@Serializable
+enum class CollectorCaptureResult { FIRST_ATTEMPT_OK, RETRY_OK, MISSED_TIMEOUT, BACKFILLED }
 
 @Serializable
 data class CollectorHardwareMetrics(

@@ -159,7 +159,7 @@ class CgmFoundationTest {
         val state = manager.readingReceived(reading(112.0))
         assertEquals(CgmSessionState.WAITING_FOR_NEXT_READING, state.sessionState)
         assertEquals(0, state.retryCount)
-        assertEquals(now + 270_000L, state.nextReconnectEpochMs)
+        assertEquals(now + 282_000L, state.nextReconnectEpochMs)
     }
 
     @Test fun `sensor error packet preserves last valid reading and schedules its next window`() {
@@ -172,7 +172,7 @@ class CgmFoundationTest {
                 .readingReceived(sensorError)
 
         assertEquals(lastValid, state.lastReading)
-        assertEquals(now + 270_000L, state.nextReconnectEpochMs)
+        assertEquals(now + 282_000L, state.nextReconnectEpochMs)
     }
 
     @Test fun `recovery is bounded and eventually requires user`() {
@@ -184,7 +184,7 @@ class CgmFoundationTest {
 
     @Test fun `direct and fallback window misses retain cadence from last real reading`() {
         val lastReading = reading(112.0, now - 60_000L, "last")
-        val expectedReconnect = now + 210_000L
+        val expectedReconnect = now + 222_000L
         val windowErrors =
             listOf(
                 "G7-GATT-133",
