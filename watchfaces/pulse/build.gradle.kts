@@ -8,7 +8,7 @@ android {
         applicationId = "app.sugarwear.watchface.pulse"
         minSdk = 36
         targetSdk = 37
-        versionCode = 100105094
+        versionCode = 100105097
         versionName = rootProject.extra["sugarwearVersionName"] as String
     }
     buildTypes {

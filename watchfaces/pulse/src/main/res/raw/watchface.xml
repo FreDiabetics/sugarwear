@@ -635,16 +635,16 @@
         </ComplicationSlot>
         <ComplicationSlot x="0" y="0" width="480" height="480" slotId="107" displayName="slot_7" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="com.samsung.android.watch.weather/com.samsung.android.watch.weather.complication.UvIndexComplicationService" primaryProviderType="RANGED_VALUE" />
-            <BoundingBox x="5" y="239" width="55" height="86" />
+            <BoundingBox x="2" y="238" width="66" height="90" />
             <Complication type="SHORT_TEXT">
-                <PartText x="5" y="274" width="52" height="38" angle="-104">
+                <PartText x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="20" color="#FFFFFFFF">
+                    <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="249" endAngle="261" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
                             </Template>
                         </Font>
-                    </Text>
+                    </TextCircular>
                 </PartText>
                 <Condition>
                     <Expressions>
@@ -653,27 +653,27 @@
                     <Compare expression="is_glucose">
                         <Group name="ambient_glucose_11" x="0" y="0" width="480" height="480" alpha="0">
                             <Variant mode="AMBIENT" target="alpha" value="255" />
-                            <PartText x="5" y="274" width="52" height="38" angle="-104">
-                                <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                                    <Font family="SYNC_TO_DEVICE" weight="BOLD" size="20" color="#FFFFFFFF">
+                            <PartText x="0" y="0" width="480" height="480">
+                                <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="249" endAngle="261" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                                    <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                                         <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
                                         </Template>
                                     </Font>
-                                </Text>
+                                </TextCircular>
                             </PartText>
                         </Group>
                     </Compare>
                 </Condition>
             </Complication>
             <Complication type="RANGED_VALUE">
-                <PartText x="5" y="274" width="52" height="38" angle="-104">
+                <PartText x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="20" color="#FFFFFFFF">
+                    <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="249" endAngle="261" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="round([COMPLICATION.RANGED_VALUE_VALUE])" />
                             </Template>
                         </Font>
-                    </Text>
+                    </TextCircular>
                 </PartText>
                 <PartDraw x="0" y="0" width="1" height="1">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
@@ -690,13 +690,13 @@
                     <Compare expression="is_glucose">
                         <Group name="ambient_glucose_12" x="0" y="0" width="480" height="480" alpha="0">
                             <Variant mode="AMBIENT" target="alpha" value="255" />
-                            <PartText x="5" y="274" width="52" height="38" angle="-104">
-                                <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                                    <Font family="SYNC_TO_DEVICE" weight="BOLD" size="20" color="#FFFFFFFF">
+                            <PartText x="0" y="0" width="480" height="480">
+                                <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="249" endAngle="261" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                                    <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                                         <Template>%s<Parameter expression="round([COMPLICATION.RANGED_VALUE_VALUE])" />
                                         </Template>
                                     </Font>
-                                </Text>
+                                </TextCircular>
                             </PartText>
                         </Group>
                     </Compare>
@@ -711,21 +711,45 @@
             </Complication>
         </ComplicationSlot>
         <ComplicationSlot x="0" y="0" width="480" height="480" slotId="116" displayName="edge_text" isCustomizable="TRUE" supportedTypes="LONG_TEXT SHORT_TEXT RANGED_VALUE EMPTY">
-            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="app.sugarwear/app.sugarlicious.complications.TirRangedValueComplication" primaryProviderType="RANGED_VALUE" />
-            <BoundingBox x="390" y="153" width="89" height="200" />
+            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="app.sugarwear/app.sugarlicious.complications.TirPairTextComplication" primaryProviderType="LONG_TEXT" />
+            <BoundingBox x="348" y="144" width="132" height="276" />
             <Complication type="LONG_TEXT">
-                <PartText x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="75" endAngle="133" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
-                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
-                            <Upper>
-                                <Template>%s %s<Parameter expression="[COMPLICATION.TITLE]" />
-                                    <Parameter expression="[COMPLICATION.TEXT]" />
-                                </Template>
-                            </Upper>
-                        </Font>
-                    </TextCircular>
-                </PartText>
+                <Condition>
+                    <Expressions>
+                        <Expression name="pair">[COMPLICATION.TITLE] != ""</Expression>
+                    </Expressions>
+                    <Compare expression="pair">
+                        <PartText x="0" y="0" width="480" height="480">
+                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                            <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="72" endAngle="109" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                                <Font family="SYNC_TO_DEVICE" weight="BOLD" size="14" color="#FFFFFFFF">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                                    </Template>
+                                </Font>
+                            </TextCircular>
+                        </PartText>
+                        <PartText x="0" y="0" width="480" height="480">
+                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                            <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="109" endAngle="145" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                                <Font family="SYNC_TO_DEVICE" weight="BOLD" size="14" color="#FFFFFFFF">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                                    </Template>
+                                </Font>
+                            </TextCircular>
+                        </PartText>
+                    </Compare>
+                    <Default>
+                        <PartText x="0" y="0" width="480" height="480">
+                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                            <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="74" endAngle="144" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                                <Font family="SYNC_TO_DEVICE" weight="BOLD" size="14" color="#FFFFFFFF">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                                    </Template>
+                                </Font>
+                            </TextCircular>
+                        </PartText>
+                    </Default>
+                </Condition>
                 <Condition>
                     <Expressions>
                         <Expression name="is_glucose">[COMPLICATION.TITLE] == "Glukose"</Expression>
@@ -896,59 +920,6 @@
                 </PartImage>
             </Complication>
         </ComplicationSlot>
-        <Condition>
-            <Expressions>
-                <Expression name="clocktype_clock_analog">[CONFIGURATION.clocktype] == "clock_analog"</Expression>
-            </Expressions>
-            <Compare expression="clocktype_clock_analog">
-                <AnalogClock x="0" y="0" width="480" height="480">
-                    <HourHand x="212" y="0" width="56" height="480" resource="dial_hr" pivotX="0.5" pivotY="0.5">
-                        <Variant mode="AMBIENT" target="alpha" value="0" />
-                    </HourHand>
-                    <MinuteHand x="212" y="0" width="56" height="480" resource="dial_min" pivotX="0.5" pivotY="0.5">
-                        <Variant mode="AMBIENT" target="alpha" value="0" />
-                    </MinuteHand>
-                    <SecondHand x="212" y="0" width="56" height="480" resource="hand_shadow" pivotX="0.5" pivotY="0.5">
-                        <Variant mode="AMBIENT" target="alpha" value="0" />
-                        <Sweep frequency="SYNC_TO_DEVICE" />
-                    </SecondHand>
-                    <SecondHand x="212" y="0" width="56" height="480" resource="dial_sec" pivotX="0.5" pivotY="0.5" tintColor="[CONFIGURATION.accent.0]">
-                        <Variant mode="AMBIENT" target="alpha" value="0" />
-                        <Sweep frequency="SYNC_TO_DEVICE" />
-                    </SecondHand>
-                </AnalogClock>
-                <PartImage x="212" y="212" width="56" height="56">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Image resource="pivot" />
-                </PartImage>
-                <Group name="ambient_time" x="0" y="0" width="480" height="480" alpha="0">
-                    <Variant mode="AMBIENT" target="alpha" value="255" />
-                    <DigitalClock x="108" y="198" width="264" height="84">
-                        <TimeText x="0" y="0" width="264" height="84" align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE">
-                            <BitmapFont family="radial" size="56" color="#FFFFFFFF" />
-                        </TimeText>
-                    </DigitalClock>
-                </Group>
-            </Compare>
-            <Default>
-                <DigitalClock x="108" y="198" width="264" height="84">
-                    <TimeText x="0" y="0" width="264" height="84" align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE">
-                        <BitmapFont family="radial" size="56" color="#FFFFFFFF" />
-                    </TimeText>
-                </DigitalClock>
-                <PartImage x="108" y="108" width="264" height="264" tintColor="#FF101010">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Image resource="digital_ring" />
-                </PartImage>
-                <PartDraw x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Arc centerX="240" centerY="240" width="262" height="262" startAngle="0" endAngle="360">
-                        <Transform target="endAngle" value="[SECOND_MILLISECOND] * 6" />
-                        <Stroke cap="ROUND" thickness="2" color="[CONFIGURATION.accent.0]" />
-                    </Arc>
-                </PartDraw>
-            </Default>
-        </Condition>
         <PartDraw x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Line startX="26.61" startY="190.74" endX="15.89" endY="188.26">
@@ -1101,14 +1072,14 @@
                 </Stroke>
             </Line>
         </PartDraw>
-        <PartText x="2" y="169" width="52" height="42" angle="-76">
+        <PartText x="0" y="0" width="480" height="480">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+            <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="273" endAngle="286" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                 <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                     <Template>%s%%<Parameter expression="[BATTERY_PERCENT]" />
                     </Template>
                 </Font>
-            </Text>
+            </TextCircular>
         </PartText>
         <PartImage x="226" y="9" width="28" height="28" tintColor="#FFFFFFFF">
             <Variant mode="AMBIENT" target="alpha" value="0" />
@@ -1401,6 +1372,46 @@
                     </PartDraw>
                 </Group>
             </Compare>
+        </Condition>
+        <Condition>
+            <Expressions>
+                <Expression name="clocktype_clock_analog">[CONFIGURATION.clocktype] == "clock_analog"</Expression>
+            </Expressions>
+            <Compare expression="clocktype_clock_analog">
+                <AnalogClock x="0" y="0" width="480" height="480">
+                    <HourHand x="212" y="0" width="56" height="480" resource="dial_hr" pivotX="0.5" pivotY="0.5" />
+                    <MinuteHand x="212" y="0" width="56" height="480" resource="dial_min" pivotX="0.5" pivotY="0.5" />
+                    <SecondHand x="212" y="0" width="56" height="480" resource="hand_shadow" pivotX="0.5" pivotY="0.5">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                        <Sweep frequency="SYNC_TO_DEVICE" />
+                    </SecondHand>
+                    <SecondHand x="212" y="0" width="56" height="480" resource="dial_sec" pivotX="0.5" pivotY="0.5" tintColor="[CONFIGURATION.accent.0]">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                        <Sweep frequency="SYNC_TO_DEVICE" />
+                    </SecondHand>
+                </AnalogClock>
+                <PartImage x="212" y="212" width="56" height="56">
+                    <Image resource="pivot" />
+                </PartImage>
+            </Compare>
+            <Default>
+                <DigitalClock x="108" y="198" width="264" height="84">
+                    <TimeText x="0" y="0" width="264" height="84" align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE">
+                        <BitmapFont family="radial" size="56" color="#FFFFFFFF" />
+                    </TimeText>
+                </DigitalClock>
+                <PartImage x="108" y="108" width="264" height="264" tintColor="#FF101010">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="digital_ring" />
+                </PartImage>
+                <PartDraw x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Arc centerX="240" centerY="240" width="262" height="262" startAngle="0" endAngle="360">
+                        <Transform target="endAngle" value="[SECOND_MILLISECOND] * 6" />
+                        <Stroke cap="ROUND" thickness="2" color="[CONFIGURATION.accent.0]" />
+                    </Arc>
+                </PartDraw>
+            </Default>
         </Condition>
     </Scene>
 </WatchFace>

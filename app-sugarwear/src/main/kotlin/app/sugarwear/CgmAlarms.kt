@@ -53,6 +53,16 @@ internal object CgmAlarmSettingsStore {
         CgmAlarmCoordinator.onGlucoseRulesEnabled(context, previous.forProfile(selected), settings.forProfile(selected), now)
         CgmSignalLossMonitor.scheduleFromState(context, CgmSensorStateStore(context).read(), now)
         CgmCollectorTileService.requestUpdate(context)
+        val previousRules = previous.forProfile(previous.activeProfile(now).profile)
+        val currentRules = settings.forProfile(selected)
+        val rangeChanged =
+            listOf(SugarWearAlarmType.LOW, SugarWearAlarmType.HIGH).any {
+                previousRules.ruleFor(it).thresholdMgDl != currentRules.ruleFor(it).thresholdMgDl
+            }
+        if (rangeChanged) {
+            app.sugarlicious.complications.ActiveProviderUpdates.requestKnownActive(context, app.sugarlicious.complications.TitrTextComplication::class.java)
+            app.sugarlicious.complications.ActiveProviderUpdates.requestKnownActive(context, app.sugarlicious.complications.TirPairTextComplication::class.java)
+        }
     }
 }
 

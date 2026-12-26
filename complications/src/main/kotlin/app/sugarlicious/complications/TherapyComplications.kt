@@ -162,6 +162,7 @@ abstract class TherapyComplicationService(
     private val graphProfile: WatchfaceGraphProfile = WatchfaceGraphProfile.APEX,
     private val exposeApexGlucoseRange: Boolean = false,
     private val packOrbitGraphInPrimaryImage: Boolean = false,
+    private val rangeText: GlucoseRangeText = GlucoseRangeText.TIR,
 ) : TrackedComplicationService() {
     private val catalogId: Int?
         get() =
@@ -376,6 +377,23 @@ abstract class TherapyComplicationService(
         }
 
         if (kind == ProviderKind.TIR) {
+            if (type == ComplicationType.LONG_TEXT) {
+                fun format(range: CgmThresholds?): String {
+                    if (range == null) return DASH
+                    val percent = tirStats(state, now, range).text
+                    return "${range.lowMgDl.toInt()}-${range.highMgDl.toInt()}mg/dl: $percent"
+                }
+                val alarmRange = (applicationContext as? ComplicationGraphGuideSource)?.graphGuideThresholds(now)
+                val title = if (rangeText == GlucoseRangeText.BOTH) format(CgmThresholds.DEFAULT) else null
+                val text = format(if (rangeText == GlucoseRangeText.TIR) CgmThresholds.DEFAULT else alarmRange)
+                val description = listOfNotNull(title, text).joinToString(" · ")
+                val builder = LongTextComplicationData.Builder(
+                    PlainComplicationText.Builder(text).build(),
+                    PlainComplicationText.Builder(description).build(),
+                )
+                title?.let { builder.setTitle(PlainComplicationText.Builder(it).build()) }
+                return builder.setTapAction(tap).build()
+            }
             val stats = tirStats(state, now, thresholds)
             if (type == ComplicationType.RANGED_VALUE) {
                 val builder =
@@ -1405,6 +1423,14 @@ class SensorAgeRangedValueComplication :
     )
 
 class TirComplication : TherapyComplicationService(ProviderKind.TIR, ComplicationType.SHORT_TEXT)
+
+class TirTextComplication : TherapyComplicationService(ProviderKind.TIR, ComplicationType.LONG_TEXT)
+
+enum class GlucoseRangeText { TIR, TITR, BOTH }
+
+class TitrTextComplication : TherapyComplicationService(ProviderKind.TIR, ComplicationType.LONG_TEXT, rangeText = GlucoseRangeText.TITR)
+
+class TirPairTextComplication : TherapyComplicationService(ProviderKind.TIR, ComplicationType.LONG_TEXT, rangeText = GlucoseRangeText.BOTH)
 
 class TirRangedValueComplication : TherapyComplicationService(ProviderKind.TIR, ComplicationType.RANGED_VALUE, SugarliciousComplicationIds.TIR_RANGED)
 
