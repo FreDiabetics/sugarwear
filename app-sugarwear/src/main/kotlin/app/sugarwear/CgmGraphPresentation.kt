@@ -144,12 +144,7 @@ internal fun cgmSharedGraphInput(
                 emptyText = colors.signalLoss,
             ),
         style =
-            (styleOverride ?: settings.graphStyle()).copy(
-                maximumScaleEnabled = true,
-                dotOutlineWidthDp = 0.95f,
-                historicalDotOutlineWidthDp = 0.95f,
-                currentDotOutlineWidthDp = 0.95f,
-            ),
+            (styleOverride ?: settings.graphStyle()).copy(maximumScaleEnabled = true),
         maximumMgDl = maximumMgDl,
         displayUnit = displayUnit,
         decimalSeparator = ',',

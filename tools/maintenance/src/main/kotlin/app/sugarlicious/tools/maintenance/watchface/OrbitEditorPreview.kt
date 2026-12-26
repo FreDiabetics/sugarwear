@@ -1,15 +1,14 @@
 package app.sugarlicious.tools.maintenance.watchface
 
+import org.w3c.dom.Element
 import java.awt.AlphaComposite
 import java.awt.BasicStroke
 import java.awt.Color
-import java.awt.Font
 import java.awt.Graphics2D
 import java.awt.RenderingHints
 import java.awt.geom.Arc2D
-import java.awt.geom.Area
 import java.awt.geom.Ellipse2D
-import java.awt.geom.Rectangle2D
+import java.awt.geom.Line2D
 import java.awt.image.BufferedImage
 import java.nio.file.Path
 import javax.imageio.ImageIO
@@ -19,107 +18,113 @@ import kotlin.math.sin
 private const val ORBIT_PREVIEW_SIDE = 512
 private const val ORBIT_PREVIEW_CENTER = ORBIT_PREVIEW_SIDE / 2
 
-/** Fixed demonstration values, shared by the catalog and the Metallic editor option. */
-internal fun generateOrbitEditorPreview(drawable: Path) {
-    val preview = BufferedImage(ORBIT_PREVIEW_SIDE, ORBIT_PREVIEW_SIDE, BufferedImage.TYPE_INT_ARGB)
-    val graphics = preview.createGraphics()
-    try {
-        graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
-        graphics.clip = Ellipse2D.Double(0.0, 0.0, ORBIT_PREVIEW_SIDE.toDouble(), ORBIT_PREVIEW_SIDE.toDouble())
-        val dial = ImageIO.read(drawable.resolve("$ORBIT_STOCK_GRAY.png").toFile())
-        val light = ImageIO.read(drawable.resolve("$ULTRA_METALLIC_LIGHT.png").toFile())
-        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
-        graphics.drawImage(dial, 0, 0, ORBIT_PREVIEW_SIDE, ORBIT_PREVIEW_SIDE, null)
-        graphics.composite = AlphaComposite.SrcOver.derive(ORBIT_DIAL_LIGHT_ALPHA / 255f)
-        graphics.drawImage(light, 0, 0, ORBIT_PREVIEW_SIDE, ORBIT_PREVIEW_SIDE, null)
-        graphics.composite = AlphaComposite.SrcOver
-        graphics.drawOrbitDialSample(drawable)
-    } finally {
-        graphics.dispose()
+internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
+    val configs = face.need("UserConfigurations")
+    val options = configs.all("ListConfiguration")
+    val defaults = options.associate { it.attr("id") to it.attr("defaultValue") }
+    val previews = mutableMapOf("orbit_catalog_preview" to defaults)
+    for (setting in options) {
+        val key = setting.attr("id")
+        for (option in setting.all("ListOption")) {
+            val value = option.attr("id")
+            val resource = "orbit_option_${key.lowercase()}_$value"
+            option.set("icon" to resource)
+            previews[resource] = defaults + (key to value)
+        }
     }
-    ImageIO.write(preview, "png", drawable.resolve("orbit_catalog_preview.png").toFile())
-
-    val icon = BufferedImage(160, 160, BufferedImage.TYPE_INT_ARGB)
-    val small = icon.createGraphics()
-    try {
-        small.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-        small.drawImage(preview, 0, 0, icon.width, icon.height, null)
-    } finally {
-        small.dispose()
+    val metallicDial = ImageIO.read(drawable.resolve("$ORBIT_STOCK_GRAY.png").toFile())
+    val light = ImageIO.read(drawable.resolve("$ULTRA_METALLIC_LIGHT.png").toFile())
+    val indices = ImageIO.read(drawable.resolve("hour_indices.png").toFile())
+    val graph = ImageIO.read(drawable.resolve("orbit_graph_panel.png").toFile())
+    for ((resource, values) in previews) {
+        val metallic = values.getValue("orbitDisplayMode") == "normal"
+        val accent = if (metallic) defaultPreviewInk(configs, "normalAccent") else defaultPreviewInk(configs, "primary", 2)
+        val ink = if (metallic) Color.WHITE else defaultPreviewInk(configs, "primary")
+        val bar = if (metallic) accent else defaultPreviewInk(configs, "secondary", 2)
+        val seconds = values.getValue("secondSweep").substringBefore('_')
+        val secondsInk =
+            when (seconds) {
+                "0" -> Color.WHITE
+                "2" -> Color(0xFF4040)
+                else -> if (metallic) accent else defaultPreviewInk(configs, "tertiary", 1)
+            }
+        val size = if (resource == "orbit_catalog_preview") PREVIEW_CATALOG_SIZE else PREVIEW_OPTION_SIZE
+        val preview = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
+        val graphics = preview.createGraphics()
+        try {
+            graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+            val scale = size.toDouble() / ORBIT_PREVIEW_SIDE
+            graphics.scale(scale, scale)
+            graphics.clip = Ellipse2D.Double(0.0, 0.0, 512.0, 512.0)
+            graphics.color = Color.BLACK
+            graphics.fillRect(0, 0, 512, 512)
+            if (metallic) {
+                graphics.drawImage(metallicDial, 0, 0, 512, 512, null)
+                graphics.composite = AlphaComposite.SrcOver.derive(ORBIT_DIAL_LIGHT_ALPHA / 255f)
+                graphics.drawImage(light, 0, 0, 512, 512, null)
+                graphics.composite = AlphaComposite.SrcOver
+            }
+            val indexInk = if (values.getValue("dialInk") == "0") accent else ink
+            graphics.drawOrbitDialSample(indices, graph, indexInk, ink, accent, metallic)
+            for ((key, option) in values) {
+                if (key.startsWith("outer_progress_")) {
+                    graphics.drawOuterPreview(face, key, option, bar, ink, Color.BLACK)
+                }
+            }
+            graphics.drawPreviewHands(face, drawable, values.getValue("apexHands"), seconds, secondsInk, accent, metallic)
+        } finally {
+            graphics.dispose()
+        }
+        ImageIO.write(preview, "png", drawable.resolve("$resource.png").toFile())
     }
-    ImageIO.write(icon, "png", drawable.resolve("orbit_option_orbitdisplaymode_normal.png").toFile())
 }
 
-private fun Graphics2D.drawOrbitDialSample(drawable: Path) {
-    val accent = Color(0xFFFF5F0D.toInt())
-    val track = Color(0x242424)
+private fun Graphics2D.drawOrbitDialSample(
+    indices: BufferedImage,
+    graph: BufferedImage,
+    indexInk: Color,
+    ink: Color,
+    accent: Color,
+    metallic: Boolean,
+) {
     val center = ORBIT_PREVIEW_CENTER
-    color = Color.WHITE
+    color = indexInk
     for (tick in 0 until 60) {
         val angle = Math.toRadians(tick * 6.0)
         val inside = if (tick % 5 == 0) 239 else 247
-        stroke = BasicStroke(if (tick % 5 == 0) 4f else 2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-        drawLine(center + (sin(angle) * inside).toInt(), center - (cos(angle) * inside).toInt(), center + (sin(angle) * 251).toInt(), center - (cos(angle) * 251).toInt())
+        stroke = roundedStroke(if (tick % 5 == 0) 4f else 2f)
+        draw(Line2D.Double(center + sin(angle) * inside, center - cos(angle) * inside, center + sin(angle) * 251, center - cos(angle) * 251))
     }
-    drawImage(ImageIO.read(drawable.resolve("hour_indices.png").toFile()), 0, 0, ORBIT_PREVIEW_SIDE, ORBIT_PREVIEW_SIDE, null)
-    for ((start, progress) in listOf(17 to 45, 205 to 31, 294 to 23)) {
-        stroke = BasicStroke(18f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-        color = track
-        drawArc(34, 34, 444, 444, start, 58)
-        color = accent
-        drawArc(34, 34, 444, 444, start, progress)
-    }
+    drawImage(tintedPreviewImage(indices, indexInk), 0, 0, 512, 512, null)
+    drawImage(tintedPreviewImage(graph, Color.BLACK), 91, 91, 330, 143, null)
+    drawPreviewHistory(135.0, 135.0, 242.0, 83.0, accent, accent, if (metallic) Color.WHITE else ink)
 
-    val graph = Area(Ellipse2D.Double(91.0, 91.0, 330.0, 330.0))
-    graph.intersect(Area(Rectangle2D.Double(91.0, 91.0, 330.0, 153.0)))
     color = Color.BLACK
-    fill(graph)
-    color = Color(0x535353)
-    stroke = BasicStroke(2f)
-    drawLine(133, 154, 379, 154)
-    drawLine(133, 199, 379, 199)
-    color = Color.WHITE
-    for ((index, y) in listOf(165, 169, 171, 173, 174, 172, 173, 175, 177, 175, 176, 174, 173, 172, 171, 170).withIndex()) {
-        fillOval(154 + index * 13, y, 7, 7)
-    }
-
-    val roundSlot = Ellipse2D.Double(67.0, 287.0, 162.0, 162.0)
-    color = Color.BLACK
-    fill(roundSlot)
-    color = Color(0x414141)
-    stroke = BasicStroke(9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-    drawArc(80, 300, 136, 136, 137, 265)
+    fill(Ellipse2D.Double(67.0, 287.0, 162.0, 162.0))
+    color = Color(0x292929)
+    stroke = roundedStroke(13.6533f)
+    draw(Arc2D.Double(80.87, 300.87, 134.26, 134.26, -130.0, -280.0, Arc2D.OPEN))
     color = accent
-    drawArc(80, 300, 136, 136, 144, 60)
-    color = Color.WHITE
-    orbitPreviewLabel("123", 148, 371, 44)
-    orbitPreviewLabel("→", 148, 405, 24)
+    draw(Arc2D.Double(80.87, 300.87, 134.26, 134.26, -130.0, -100.0, Arc2D.OPEN))
+    color = ink
+    drawCenteredSample(sampleGlucose, 148.0, 374.0, 44)
+    color = accent
+    drawPreviewTrend(148.0, 419.0, 18.0)
 
-    val band = BasicStroke(40.96f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER)
     color = Color.BLACK
+    stroke = BasicStroke(40.96f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER)
     for (diameter in listOf(191.14, 289.0)) {
         val start = center - diameter / 2
-        val arc = Arc2D.Double(start, start, diameter, diameter, 0.0, -90.0, Arc2D.OPEN)
-        fill(band.createStrokedShape(arc))
+        draw(Arc2D.Double(start, start, diameter, diameter, 0.0, -90.0, Arc2D.OPEN))
     }
-    val weather = ImageIO.read(drawable.resolve("orbit_weather_google_ic_partly_cloudy_day_2.png").toFile())
-    drawImage(weather, 314, 297, 23, 23, null)
-    color = Color.WHITE
-    orbitPreviewLabel("23°", 360, 317, 28)
-    orbitPreviewLabel("11:00", 351, 372, 23)
-
-    for ((hand, angle) in listOf("hour" to 304.0, "minute" to 48.0, "second" to 180.0)) {
-        val previous = transform
-        rotate(Math.toRadians(angle), center.toDouble(), center.toDouble())
-        val image = ImageIO.read(drawable.resolve("orbit_custom_${hand}_4.png").toFile())
-        drawImage(image, 0, 0, ORBIT_PREVIEW_SIDE, ORBIT_PREVIEW_SIDE, null)
-        transform = previous
-    }
-    drawImage(ImageIO.read(drawable.resolve("orbit_custom_hub_4.png").toFile()), 0, 0, null)
-}
-
-private fun Graphics2D.orbitPreviewLabel(text: String, x: Int, y: Int, size: Int) {
-    font = Font(Font.SANS_SERIF, Font.BOLD, size)
-    drawString(text, x - fontMetrics.stringWidth(text) / 2, y)
+    color = ink
+    val original = transform
+    rotate(Math.toRadians(-32.0), 336.0, 307.0)
+    drawCenteredSample("$sampleDelta $sampleAge", 336.0, 316.0, 25)
+    transform = original
+    rotate(Math.toRadians(-44.0), 361.0, 355.0)
+    drawCenteredSample("11:00", 361.0, 364.0, 27)
+    transform = original
 }

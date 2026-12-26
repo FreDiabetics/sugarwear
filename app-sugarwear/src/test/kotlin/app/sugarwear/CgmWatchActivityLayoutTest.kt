@@ -213,14 +213,44 @@ class CgmWatchActivityLayoutTest {
         assertEquals("Tiefer Glukosewert", titleText.text.toString())
         assertEquals(Color.WHITE, titleText.currentTextColor)
         assertEquals(Color.WHITE, (title.getChildAt(0) as ImageView).imageTintList?.defaultColor)
-        assertEquals(minOf(card.width, card.height), circle.height)
+        val availableSide = minOf(card.width - card.paddingLeft - card.paddingRight, card.height - card.paddingTop - card.paddingBottom)
+        assertEquals(availableSide, circle.height)
+        assertEquals(availableSide, circle.width)
         assertTrue(circle.height > 0)
+        assertTrue(kotlin.math.abs(circle.top - (card.height - circle.bottom)) <= 1)
+        assertTrue(kotlin.math.abs(circle.left - (card.width - circle.right)) <= 1)
+        val icon = title.getChildAt(0)
+        assertTrue(kotlin.math.abs(icon.left - (title.width - titleText.right)) <= 1)
+        assertTrue(kotlin.math.abs(icon.top - (title.height - icon.bottom)) <= 1)
+        assertTrue(kotlin.math.abs(titleText.top - (title.height - titleText.bottom)) <= 1)
+        assertEquals(
+            app.sugarlicious.uishared.WearSettingsUi
+                .dp(activity, 16),
+            icon.width,
+        )
+        assertEquals(
+            app.sugarlicious.uishared.WearSettingsUi
+                .dp(activity, 3),
+            titleText.left - icon.right,
+        )
         assertTrue(title.bottom <= card.top)
         assertTrue(card.bottom <= ok.top)
         assertEquals(title.left, card.left)
-        assertEquals(title.left, ok.left)
+        assertTrue(kotlin.math.abs(title.left + title.right - ok.left - ok.right) <= 1)
         assertEquals(title.width, card.width)
-        assertEquals(title.width, ok.width)
+        assertTrue(ok.width < title.width)
+        assertEquals(
+            app.sugarlicious.uishared.WearSettingsUi
+                .dp(activity, 34),
+            title.height,
+        )
+        assertEquals(
+            app.sugarlicious.uishared.WearSettingsUi
+                .dp(activity, 40),
+            ok.height,
+        )
+        assertEquals(1, titleText.lineCount)
+        assertEquals(titleText.text.length, titleText.layout.getLineEnd(0))
         val cardColor = (card.background as GradientDrawable).color!!.defaultColor
         assertTrue(Color.red(cardColor) in 16..56)
         assertEquals(Color.red(cardColor), Color.green(cardColor))
@@ -228,6 +258,13 @@ class CgmWatchActivityLayoutTest {
         val panel = drawer.findViewWithTag<View>("overview-alarm-panel")
         val frame = panel.layoutParams as android.widget.FrameLayout.LayoutParams
         assertEquals(android.view.Gravity.BOTTOM, frame.gravity)
+        assertFalse(panel is android.widget.ScrollView)
+        assertEquals(panel.height - panel.paddingBottom, alarmView.height)
+        assertEquals(alarmView.height, ok.bottom)
+        assertEquals(drawer.height * .09f, panel.paddingBottom.toFloat(), 1f)
+        assertTrue(card.height > drawer.height * .73f - 2 * ok.height - 2 * (card.top - title.bottom))
+        assertFalse(panel.canScrollVertically(1))
+        assertFalse(panel.canScrollVertically(-1))
         assertEquals(drawer.height * .85f, panel.height.toFloat(), 1f)
         assertEquals(Color.BLACK, (panel.background as GradientDrawable).color?.defaultColor)
         assertTrue(panel.top > 0)
@@ -370,6 +407,44 @@ class CgmWatchActivityLayoutTest {
     }
 
     @Test
+    @Config(sdk = [37], qualifiers = "w226dp-h226dp-round-night-xhdpi")
+    fun `gesture only confirms the attached visible alarm and never a closed drawer`() {
+        val controller = Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup().visible()
+        try {
+            val activity = controller.get()
+            var clicks = 0
+            val content =
+                android.widget.LinearLayout(activity).apply {
+                    addView(View(activity).apply { tag = "glucose-alarm-title" })
+                    addView(View(activity).apply { tag = "alarm-content-card" })
+                    addView(
+                        android.widget.Button(activity).apply {
+                            tag = "alarm-acknowledge"
+                            setOnClickListener { clicks++ }
+                        },
+                    )
+                }
+            val drawer = CgmAlarmDrawer(activity, content, animateOpening = false)
+            drawer.confirmByGesture()
+            assertEquals(0, clicks)
+            activity.setContentView(drawer)
+            controller.windowFocusChanged(true)
+            measureAndLayout(activity.window.decorView)
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(drawer.isAttachedToWindow)
+            assertTrue(drawer.hasWindowFocus())
+            assertTrue(drawer.findViewWithTag<View>("alarm-acknowledge").isShown)
+            drawer.confirmByGesture()
+            assertEquals(1, clicks)
+            drawer.close {}
+            drawer.confirmByGesture()
+            assertEquals(1, clicks)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
     @Config(qualifiers = "w192dp-h192dp-round-notnight-xhdpi")
     fun `technical alarm variants keep their own text inside the common dark drawer`() {
         val context =
@@ -396,10 +471,22 @@ class CgmWatchActivityLayoutTest {
             assertEquals(Color.BLACK, (panel.background as GradientDrawable).color?.defaultColor)
             assertNull(drawer.findViewWithTag<View>("glucose-alarm-circle"))
             assertEquals(description, card.text.toString())
+            val headline = (banner as ViewGroup).getChildAt(banner.childCount - 1) as TextView
+            assertEquals(1, headline.maxLines)
+            assertEquals(1, headline.lineCount)
+            assertEquals(android.text.TextUtils.TruncateAt.MARQUEE, headline.ellipsize)
+            assertEquals(-1, headline.marqueeRepeatLimit)
+            assertTrue(headline.isSelected)
+            assertEquals(headline.text.length, headline.layout.getLineEnd(0))
             assertEquals(banner.width, card.width)
-            assertEquals(banner.width, button.width)
+            assertTrue(button.width < banner.width)
+            assertTrue(banner.height < button.height)
+            assertFalse(panel is android.widget.ScrollView)
+            assertEquals(panel.height - panel.paddingBottom, button.bottom)
+            assertTrue(card.height > 0)
+            assertTrue(banner.width > drawer.width * .70f)
             assertEquals(banner.left, card.left)
-            assertEquals(banner.left, button.left)
+            assertTrue(kotlin.math.abs(banner.left + banner.right - button.left - button.right) <= 1)
             val bannerBounds = android.graphics.Rect(0, 0, banner.width, banner.height)
             val buttonBounds = android.graphics.Rect(0, 0, button.width, button.height)
             drawer.offsetDescendantRectToMyCoords(banner, bannerBounds)
@@ -407,7 +494,10 @@ class CgmWatchActivityLayoutTest {
             val centerX = drawer.width / 2.0
             val centerY = drawer.height / 2.0
             val radius = minOf(centerX, centerY)
-            assertTrue(kotlin.math.hypot(bannerBounds.right - centerX, bannerBounds.top - centerY) <= radius)
+            val corner = (banner.background as GradientDrawable).cornerRadius
+            val bannerX = bannerBounds.right - corner - centerX
+            val bannerY = bannerBounds.top + corner - centerY
+            assertTrue(kotlin.math.hypot(bannerX, bannerY) + corner <= radius)
             val capRadius = minOf(button.width, button.height) / 2.0
             val capX = buttonBounds.right - capRadius - centerX
             val capY = buttonBounds.bottom - capRadius - centerY

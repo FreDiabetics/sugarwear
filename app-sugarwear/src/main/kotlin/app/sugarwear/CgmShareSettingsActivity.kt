@@ -55,8 +55,7 @@ class CgmShareSettingsActivity : CgmSettingsHostActivity() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                app.sugarlicious.uishared.WearSettingsUi
-                    .pagePadding(this)
+                this.applyCgmMenuPadding()
                 setBackgroundColor(background)
             }
         root.addView(cgmSettingsHeader("Follower Funktion", palette))

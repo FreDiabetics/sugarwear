@@ -9,6 +9,7 @@ internal fun configureSugarWearHandSelection(face: Element, module: String, draw
     when (module) {
         "apex" -> {
             val styles = face.need("Scene//Group[@name='hand-variants']")
+            styles.restoreStandardSecondsBranch("hand-style")
             styles.all(".//Group[@name='seconds-variants']").forEach { it.selectHands("seconds-color-") }
             styles.all(".//Group[@name='hand-style-3']").single().selectHands("orbit-custom-seconds-")
             styles.selectHands("hand-style-")
@@ -20,6 +21,7 @@ internal fun configureSugarWearHandSelection(face: Element, module: String, draw
         "orbit" -> {
             face.need("Scene/Group[@name='original-metal-background']").selectParts("PartImage", "orbit_metal_")
             val hands = face.need("Scene/Group[@name='hands']")
+            hands.restoreStandardSecondsBranch("hands")
             val colors = hands.all(".//Group[starts-with(@name,'seconds-') and not(starts-with(@name,'seconds-motion-'))]")
             colors.forEach { it.selectHands("seconds-motion-") }
             for (style in 0..3) hands.need(".//Group[@name='hands-$style']").selectHands("seconds-$style-")
@@ -44,14 +46,19 @@ private fun restoreHandCenterArtwork(styles: Element, styleName: String) {
     setThree.restoreSharedSecondsArtwork()
     setThree.one("PartImage[@name='transparent-center-black']/Transform[@target='alpha']")?.remove()
     styles.need(".//Group[@name='$styleName-2']").restoreSetFourSecondsArtwork()
+    styles
+        .need(".//Group[@name='$styleName-3']")
+        .all(".//SecondHand[not(ancestor::Group[@name='native-second-hand-shadow'])]")
+        .forEach { it.set("resource" to MINIMAL_ANALOG_SECONDS) }
 }
 
 internal fun configureApexHandSetTwoFill(face: Element) {
     val scene = face.need("Scene")
     val tint =
-        "$APEX_METALLIC_STYLE ? [CONFIGURATION.$APEX_METALLIC_ACCENT.0] : " +
+        "$APEX_SOLID_OR_METALLIC_BUNT ? $APEX_BUNT_HAND_INK : " +
+            "($APEX_METALLIC_STYLE ? [CONFIGURATION.$APEX_METALLIC_ACCENT.0] : " +
             "($APEX_BLACK_STYLE ? [CONFIGURATION.$APEX_BLACK_ACCENT.0] : " +
-            "($APEX_NORMAL_STYLE ? [REFERENCE.apexSolidSurface] : [CONFIGURATION.$APEX_AMOLED_ACCENT.2]))"
+            "($APEX_NORMAL_STYLE ? [REFERENCE.apexSolidSurface] : [CONFIGURATION.$APEX_AMOLED_ACCENT.2])))"
     scene.setApexColorReference("apexHandSetTwoFill", tint)
     val solidSurface = scene.need("PartDraw[@name='apexSolidSurface']")
     val fillColor = scene.need("PartDraw[@name='apexHandSetTwoFill']")

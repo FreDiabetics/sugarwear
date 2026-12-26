@@ -242,6 +242,51 @@ class CgmGraphTileTest {
             else -> emptyList()
         }
 
+    @Test fun `circle renders ring segment arrow and triangle in independent colors`() {
+        val data =
+            OverviewGlucoseCircleData(
+                "123",
+                "mg/dL",
+                Color.WHITE,
+                trend = app.sugarlicious.model.Trend.FLAT,
+                isOutdated = false,
+                showRing = true,
+                range = CircleControl.TARGET,
+            ).withCircleStyle(
+                GlucoseCircleStyle(
+                    mapOf(
+                        CircleControl.RING_COLOR to Color.BLUE,
+                        CircleControl.SEGMENT_COLOR to Color.RED,
+                        CircleControl.ARROW_COLOR to Color.GREEN,
+                        CircleControl.TRIANGLE_COLOR to Color.MAGENTA,
+                        CircleControl.VALUE_COLOR to Color.YELLOW,
+                        CircleControl.UNIT_COLOR to Color.CYAN,
+                        CircleControl.TARGET to 0x55112233,
+                        CircleControl.RING_WIDTH to 9,
+                        CircleControl.VALUE_X to -4,
+                        CircleControl.UNIT_Y to 4,
+                    ),
+                ),
+            )
+        val bitmap = Bitmap.createBitmap(348, 348, Bitmap.Config.ARGB_8888)
+        try {
+            CanvasDrawScope().draw(
+                Density(2f),
+                LayoutDirection.Ltr,
+                ComposeCanvas(Canvas(bitmap)),
+                Size(348f, 348f),
+            ) { drawOverviewGlucoseCircle(data) }
+            val colors = mutableSetOf<Int>()
+            for (x in 0 until bitmap.width) for (y in 0 until bitmap.height) colors += bitmap.getPixel(x, y)
+            for (ink in listOf(Color.BLUE, Color.RED, Color.GREEN, Color.MAGENTA, Color.YELLOW, Color.CYAN)) {
+                assertTrue("Missing circle element $ink", ink in colors)
+            }
+            assertEquals(0x55, Color.alpha(bitmap.getPixel(174, 90)))
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
     @Test fun `both units start the same distance below the digits regardless of the decimal comma`() {
         for (size in listOf(348, 276)) {
             val center = size / 2
@@ -566,6 +611,8 @@ class CgmGraphTileTest {
         appearance.saveTileGraphColor(CgmAppearanceRole.GRAPH_BACKGROUND, Color.MAGENTA)
         appearance.save(CgmAppearanceRole.GRAPH_BACKGROUND, Color.CYAN)
         appearance.setInAppGraphTimeAxisEnabled(false)
+        appearance.setInAppDotOutlineWidths(historical = 0.55f)
+        appearance.setInAppDotOutlineWidths(current = 2.25f)
         val activeProfile = SugarWearAlarmProfile.NIGHT
         val profileRules =
             mapOf(
@@ -581,6 +628,8 @@ class CgmGraphTileTest {
             assertEquals(3, snapshot.graphHours)
             assertEquals(Color.CYAN, input.palette.background)
             assertEquals(appearance.inAppGraphStyle().timeAxisEnabled, input.style.timeAxisEnabled)
+            assertEquals(0.55f, input.style.historicalDotOutlineWidthDp, 0.001f)
+            assertEquals(2.25f, input.style.currentDotOutlineWidthDp, 0.001f)
             assertTrue(input.compactLowRange)
             assertEquals(83.0, input.guideThresholds.lowMgDl, 0.0)
             assertEquals(195.0, input.guideThresholds.highMgDl, 0.0)

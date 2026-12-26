@@ -30,6 +30,20 @@ class CgmSettingsPresentationTest {
     @get:org.junit.Rule val mainDispatcher = CgmMainDispatcherRule()
 
     @Test
+    @Config(sdk = [37], qualifiers = "w226dp-h226dp-round-night-xhdpi")
+    fun `new round menus use wide cards with compact rows and retain touch targets`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val page = LinearLayout(context).apply { applyCgmMenuPadding() }
+        val row = WearSettingsUi.navigationRow(context, "Alarme", "Aktiv", Color.WHITE, Color.GRAY) {}
+        val originalPadding = row.paddingTop
+        page.addView(cgmMenuGroup(context, listOf(row), Color.DKGRAY))
+        assertEquals(WearSettingsUi.dp(context, 6), page.paddingLeft)
+        assertEquals(page.paddingLeft, page.paddingRight)
+        assertTrue(row.paddingTop < originalPadding)
+        assertTrue(row.minimumHeight >= WearSettingsUi.dp(context, 48))
+    }
+
+    @Test
     fun `about places the untinted wordmark above a centered installed version`() {
         val controller = Robolectric.buildActivity(CgmSettingsActivity::class.java).setup().visible()
         val activity = controller.get()
@@ -68,7 +82,7 @@ class CgmSettingsPresentationTest {
     }
 
     @Test
-    fun `fifteenth version tap reveals and marks both Sugarstyle menus across launches`() {
+    fun `fifteenth version tap toggles both Sugarstyle menus across launches`() {
         val controller = Robolectric.buildActivity(CgmSettingsActivity::class.java).setup().visible()
         val activity = controller.get()
         val decor = activity.window.decorView
@@ -113,7 +127,17 @@ class CgmSettingsPresentationTest {
         val reopened = Robolectric.buildActivity(CgmSettingsActivity::class.java).setup().visible()
         try {
             awaitReady(reopened.get())
-            assertSugarstyleRows(reopened.get().window.decorView)
+            val root = reopened.get().window.decorView
+            assertSugarstyleRows(root)
+            root.findViewWithTag<View>("settings-category-about").performClick()
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            val version = checkNotNull(root.findViewWithTag<View>("about-version"))
+            repeat(14) { assertTrue(version.performClick()) }
+            assertSugarstyleRows(root)
+            assertTrue(version.performClick())
+            awaitReady(reopened.get()) { root.findViewWithTag<View>(tags.first()) == null }
+            tags.forEach { assertNull(root.findViewWithTag<View>(it)) }
+            assertFalse(reopened.get().isSugarstyleModeEnabled())
         } finally {
             reopened.pause().stop().destroy()
         }
@@ -298,6 +322,18 @@ class CgmSettingsPresentationTest {
             assertTrue(labels.any { it.text.toString() == "Glukosekreis" })
             labels.filter { it.text.toString() in listOf("Hell", "Dunkel") }.forEach {
                 assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, it.layoutParams.height)
+            }
+            assertEquals(before, preferences.all)
+            val root = controller.get().window.decorView
+            root.findViewWithTag<View>("settings-element-Glukosekreis").performClick()
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            for (part in CirclePart.entries) {
+                root.findViewWithTag<View>("circle-part-${part.name}").performClick()
+                val controls = CircleControl.entries.filter { it.part == part && it != CircleControl.STATIC_COLOR }
+                shadowOf(android.os.Looper.getMainLooper()).idle()
+                controls.forEach { checkNotNull(root.findViewWithTag<View>("circle-control-${it.name}")) }
+                controller.get().onBackPressedDispatcher.onBackPressed()
+                shadowOf(android.os.Looper.getMainLooper()).idle()
             }
             assertEquals(before, preferences.all)
         } finally {

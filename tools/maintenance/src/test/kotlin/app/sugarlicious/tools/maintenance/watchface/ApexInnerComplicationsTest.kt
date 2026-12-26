@@ -37,7 +37,13 @@ class ApexInnerComplicationsTest {
                 assertTrue(kotlin.math.abs(iconCenterY - expectedY) <= 1.0)
                 assertEquals(plain.attr("y"), withIcon.attr("y"))
                 assertEquals(plain.attr("height"), withIcon.attr("height"))
-                assertNull(withIcon.one("Transform[@target='y']"))
+                val vertical = withIcon.one("Transform[@target='y']")
+                if (id == "5" && choice.parentNode.nodeName == "Default") {
+                    assertTrue("[COMPLICATION.TITLE]" in checkNotNull(vertical).attr("value"))
+                    assertTrue(vertical.attr("value").endsWith("? 58 : 60"))
+                } else {
+                    assertNull(vertical)
+                }
                 assertEquals(plain.all(".//Parameter").map { it.attr("expression") }, withIcon.all(".//Parameter").map { it.attr("expression") })
                 assertEquals("[REFERENCE.apexAmoledDetailInk1]", icon.attr("tintColor"))
                 assertEquals("TRUE", withIcon.need("Text").attr("isAutoSize"))

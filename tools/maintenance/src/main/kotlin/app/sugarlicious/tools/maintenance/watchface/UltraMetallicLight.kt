@@ -11,4 +11,6 @@ internal fun Element.addUltraMetallicLight(x: Int, y: Int, size: Int, alpha: Int
         set("pivotX" to "0.5", "pivotY" to "0.5")
         add("Image", "resource" to ULTRA_METALLIC_LIGHT)
         add("Gyro", "angle" to ULTRA_METALLIC_TILT)
+        // Sweep into the live tilt angle during the device's ambient transition.
+        add("Variant", "mode" to "AMBIENT", "target" to "angle", "value" to -90, "interpolation" to "EASE_OUT")
     }

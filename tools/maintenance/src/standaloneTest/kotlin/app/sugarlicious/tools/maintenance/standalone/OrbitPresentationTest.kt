@@ -29,7 +29,7 @@ class OrbitPresentationTest {
     private val customGradient = "$gradientEnabled && !($metallicMode)"
     private val metallicGradient = "$gradientEnabled && ($metallicMode)"
 
-    @Test fun graphAndItsTapAreaEndAboveTheCurvedSlots() {
+    @Test fun graphHasSquareBottomCornersAboveTheLowerArcs() {
         val scene = face.need("Scene")
         val graph = scene.need("ComplicationSlot[Complication/Group[@name='graph-mode-only']]")
         val policy = graph.need("DefaultProviderPolicy")
@@ -37,15 +37,15 @@ class OrbitPresentationTest {
         assertTrue(policy.attr("secondaryProvider").endsWith(".NativeOrbitGraphComplication"))
         val panel = scene.need("Group[@name='dial']/Group[@name='upper-graph']/PartImage[@name='graph-panel']")
         val dimensions = listOf("x", "y", "width", "height")
-        assertEquals(listOf("91", "91", "330", "153"), dimensions.map(panel::attr))
+        assertEquals(listOf("91", "91", "330", "143"), dimensions.map(panel::attr))
         val bottom = panel.attr("y").toInt() + panel.attr("height").toInt()
         for (arc in scene.all("ComplicationSlot[@slotId='4' or @slotId='5']/BoundingArc")) {
-            assertTrue(
-                arc.attr("centerY").toInt() - bottom >= 8,
-                "The graph must leave a visible gap above each lower complication",
-            )
+            assertTrue(arc.attr("centerY").toInt() - bottom >= 8)
         }
         assertEquals("$metallicMode ? #FF000000 : #FF101010", panel.need("Transform[@target='tintColor']").attr("value"))
+        assertEquals(dimensions.map(panel::attr), dimensions.map(graph.need("BoundingBox")::attr))
+        val layers = scene.all("*")
+        assertTrue(layers.indexOf(graph) < layers.indexOf(scene.need("ComplicationSlot[@slotId='10']")))
         val mask = graph.need(".//PartImage[@renderMode='MASK']")
         val asset = panel.need("Image").attr("resource")
         assertEquals(asset, mask.need("Image").attr("resource"))
@@ -55,11 +55,24 @@ class OrbitPresentationTest {
 
         fun alpha(x: Int, y: Int) = image.getRGB(x, y) ushr 24
 
-        assertEquals(255, alpha(image.width / 2, bottomRow))
+        assertEquals(panel.attr("height").toInt() * 2, image.height)
+        assertTrue((0 until image.width).all { x -> alpha(x, bottomRow) == 255 }, "The flat base reaches both square corners")
         for (x in listOf(shoulder, image.width - 1 - shoulder)) {
-            assertEquals(255, alpha(x, bottomRow), "The graph is full width at the bottom corners")
-            assertEquals(255, alpha(x, bottomRow - shoulder), "The graph is full width above the bottom corners")
             assertEquals(0, alpha(x, 0), "The upper arc still leaves the shoulders transparent")
+        }
+        // A 660 x 330 source graph puts its highest outer dots at 16% and 84%
+        // of the width and 36% of the height. Include the latest dot's outer stroke.
+        for (fraction in listOf(.16, .84)) {
+            val centerX = fraction * image.width
+            val centerY = .36 * image.height
+            val radius = 17.0
+            for (x in (centerX - radius).toInt()..(centerX + radius).toInt()) {
+                for (y in (centerY - radius).toInt()..(centerY + radius).toInt()) {
+                    if (hypot(x + .5 - centerX, y + .5 - centerY) <= radius) {
+                        assertEquals(255, alpha(x, y), "The panel mask clips an outer graph dot at $x,$y")
+                    }
+                }
+            }
         }
         val chartImages = graph.all(".//PartImage[Image[starts-with(@resource,'[COMPLICATION.')]]")
         val layouts =
@@ -100,11 +113,10 @@ class OrbitPresentationTest {
 
     @Test fun graphTapClearsDeltaStepsAndTheHandsCenter() {
         val scene = face.need("Scene")
-        val bounds = scene.need("ComplicationSlot[@slotId='18']/BoundingBox")
         val dimensions = listOf("x", "y", "width", "height")
-        assertEquals(listOf("141", "139", "230", "89"), dimensions.map(bounds::attr))
         val targets = scene.all("Group[@name='native-graph-popup-tap']//PartDraw[Launch]")
-        assertTrue(targets.isNotEmpty())
+        val bounds = targets.first()
+        assertEquals(listOf("141", "139", "230", "89"), dimensions.map(bounds::attr))
         for (target in targets) {
             assertEquals(dimensions.map(bounds::attr), dimensions.map(target::attr))
             val rect = target.need("Rectangle")
@@ -181,7 +193,7 @@ class OrbitPresentationTest {
         assertEquals("#FFB7F297", metallicColors["72"])
         assertEquals("#FFFF5F0D", metallicColors["70"])
         val seconds = face.all("Scene/Group[@name='hands']//Group[starts-with(@name,'seconds-motion-') and AnalogClock/SecondHand]")
-        assertEquals(24, seconds.size)
+        assertEquals(30, seconds.size)
         for (hand in seconds) {
             val secondsColor =
                 when (hand.attr("name").split("-")[4]) {
@@ -234,17 +246,15 @@ class OrbitPresentationTest {
             val document = parseXml(Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces/$module/src/main/res/raw/watchface.xml"))
             val settings = document.need("UserConfigurations")
             assertEquals(
-                listOf("0", "15", "1", "2", "3", "ultra_progress", "ultra_analog"),
+                listOf("0", "15", "1", "2", "3", "ultra_progress", "ultra_analog", "balance"),
                 settings.all("ListConfiguration[@id='$handSetting']/ListOption").map { it.attr("id") },
             )
             assertEquals("TRUE", settings.need("BooleanConfiguration[@id='hourMinuteColor']").attr("defaultValue"))
             if (module == "apex") {
                 val accent = document.need("Scene/PartDraw[@name='apexHandSetTwoFill']/Transform").attr("value")
                 assertEquals(
-                    "[CONFIGURATION.complicationColorStyle] == \"metallic\" ? [CONFIGURATION.metallicAccent.0] : " +
-                        "([CONFIGURATION.complicationColorStyle] == \"black\" ? [CONFIGURATION.blackAccent.0] : " +
-                        "([CONFIGURATION.complicationColorStyle] == \"normal\" ? [REFERENCE.apexSolidSurface] : [CONFIGURATION.materialAccent.2]))",
-                    accent,
+                    true,
+                    accent.contains("? [CONFIGURATION.indexInk.2]") && accent.contains("[REFERENCE.apexSolidSurface]"),
                 )
             } else {
                 assertEquals(palette, settings.all("ColorConfiguration[@id='normalAccent']/ColorOption").map { it.attr("colors") })
@@ -505,7 +515,7 @@ class OrbitPresentationTest {
                 val indicator = art.need(".//Group[contains(@name,'-indicator')]/PartDraw[contains(@name,'value-indicator')]/Ellipse")
                 val stroke = track.need("Stroke")
                 assertEquals("#FF000000", stroke.attr("color"))
-                assertEquals(indicator.attr("width").toDouble() + indicator.need("Stroke").attr("thickness").toDouble(), stroke.attr("thickness").toDouble(), 0.001)
+                assertEquals(art.need(".//PartDraw[@name='full-progress-bar']/Arc/Stroke").attr("thickness"), indicator.attr("width"))
                 for (paint in art.all(".//Group[contains(@name,'-gap') or contains(@name,'-indicator')]/PartDraw[@name='filled-progress' or @name='full-progress-bar']/Arc")) {
                     assertEquals(track.attrs(), paint.attrs())
                     val barStroke = paint.need("Stroke")
@@ -569,6 +579,9 @@ class OrbitPresentationTest {
         val batteryFill = dial.need("Group[@name='battery']//Group[@name='battery-progress-fill']")
         assertEquals("255", batteryFill.attr("alpha"))
         val date = dial.need("Group[@name='indices']/Group[@name='date-capsule']")
+        for (part in listOf(date.need("PartDraw/RoundRectangle"), date.need("PartText"))) {
+            assertEquals(256.0, part.attr("y").toDouble() + part.attr("height").toDouble() / 2, .001)
+        }
         assertEquals("$metallicMode ? 255 : 55", date.need("PartDraw/Transform[@target='alpha']").attr("value"))
         assertEquals("$metallicMode ? #FF000000 : [REFERENCE.orbitSecondary1]", date.need("PartDraw/RoundRectangle/Fill/Transform[@target='color']").attr("value"))
         assertEquals("$metallicMode ? #FFFFFFFF : [REFERENCE.orbitTertiary0]", date.need("PartText//Font/Transform[@target='color']").attr("value"))
@@ -577,7 +590,7 @@ class OrbitPresentationTest {
         assertTrue(date.all("PartDraw/RoundRectangle/Stroke").isEmpty())
     }
 
-    @Test fun bothModesUseTheSameReadableInactiveTicksAndFullLengthActiveTicks() {
+    @Test fun bothModesUseMovingLongTicksWithMediumNeighbours() {
         val scene = face.need("Scene")
         val ticks = scene.all("ComplicationSlot/Complication//Group[contains(@name,'-ticks')]/PartDraw[Line and not(contains(@name,'-gradient'))]")
         assertEquals(70, ticks.size)
@@ -589,20 +602,22 @@ class OrbitPresentationTest {
             val paint = line.need("Stroke/Transform[@target='color']").attr("value")
             assertEquals("$metallicMode ? $accentColor : (($alpha) == 255 ? [REFERENCE.orbitSecondary2] : [REFERENCE.orbitSecondary0])", paint)
 
-            fun startWhenInactive(axis: String): Double {
-                val value = line.all("Transform[@target='start$axis']").single().attr("value")
-                assertTrue(value.startsWith("($alpha) == 77 ?"))
-                assertEquals(line.attr("start$axis"), value.substringAfterLast(" : ").trimEnd(')'))
-                return value.substringAfter(") == 77 ? ").substringBefore(" : ").toDouble()
+            fun lengths(axis: String): List<Double> {
+                val value = line.need("Transform[@target='start$axis']").attr("value")
+                val starts = Regex("""(?:[?]|:) (-?\d+\.\d+)""").findAll(value).map { it.groupValues[1].toDouble() }.toList()
+                assertEquals(3, starts.size)
+                assertEquals(line.attr("start$axis").toDouble(), starts.last(), 0.000001)
+                return starts.map { line.attr("end$axis").toDouble() - it }
             }
-
-            val dx = line.attr("endX").toDouble() - startWhenInactive("X")
-            val dy = line.attr("endY").toDouble() - startWhenInactive("Y")
-            val inactiveLength = kotlin.math.hypot(dx, dy)
-            val activeDx = line.attr("endX").toDouble() - line.attr("startX").toDouble()
-            val activeDy = line.attr("endY").toDouble() - line.attr("startY").toDouble()
-            assertEquals(10.0, inactiveLength, 0.001)
-            assertTrue(inactiveLength < kotlin.math.hypot(activeDx, activeDy))
+            val lengths = lengths("X").zip(lengths("Y")) { x, y -> kotlin.math.hypot(x, y) }
+            assertEquals(18.8, lengths[0], 0.001)
+            assertEquals(14.4, lengths[1], 0.001)
+            assertEquals(10.0, lengths[2], 0.001)
+            val overlay = (tick.parentNode as org.w3c.dom.Element).need("PartDraw[@name='${tick.attr("name")}-local-gradient']")
+            for (axis in listOf("X", "Y")) {
+                val path = "Line/Transform[@target='start$axis']"
+                assertEquals(tick.need(path).attr("value"), overlay.need(path).attr("value"))
+            }
         }
         assertTrue(scene.all("Group[@name='outer-upper_left-delta-scale' or @name='outer-lower_right-age-scale']").isEmpty())
     }

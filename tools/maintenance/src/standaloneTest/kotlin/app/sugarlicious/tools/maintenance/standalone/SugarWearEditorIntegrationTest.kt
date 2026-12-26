@@ -47,7 +47,11 @@ class SugarWearEditorIntegrationTest {
         assertEquals(24, black.size)
         assertEquals(24, normal.size)
         val combinations = source.filter { ' ' in it.substringAfter(',') }.map { it.substringBefore(',') }.toSet()
-        val metallicColors = metallic.associate { it.toPair() } + ("apex_salbei" to "#FF729789")
+        val spectrum = "#FFFF4747 #FFFFBA36 #FF27ADFF #FFB64EFF"
+        val metallicColors =
+            metallic.associate { it.toPair() } +
+                ("apex_salbei" to "#FF729789") +
+                (APEX_DEFAULT_METALLIC to "#FFB6C620 $spectrum")
         val rendered =
             Files
                 .readAllLines(watchfaces.parent.resolve("tools/watchface-assets/ultra_analog_rendered_colors.csv"))
@@ -56,7 +60,7 @@ class SugarWearEditorIntegrationTest {
         assertEquals(originals.keys, rendered.keys)
         val expected =
             mapOf(
-                "solidAccent" to normal.associate { it.toPair() } + ("apex_salbei" to "#FFE1ECE9"),
+                "solidAccent" to normal.associate { it.toPair() } + ("apex_salbei" to "#FFE1ECE9") + ("apex_solid_bunt" to "#FF46DF7A $spectrum"),
                 "blackAccent" to black.associate { it.toPair() } + ("apex_salbei" to "#FFE1ECE9"),
                 "metallicAccent" to metallicColors,
             )
@@ -89,7 +93,7 @@ class SugarWearEditorIntegrationTest {
                     it.attr("id") to colors.first()
                 }
             assertEquals(options.size, options.values.toSet().size, id)
-            assertEquals(choices.keys.sortedBy { it in combinations }, options.keys.toList(), id)
+            assertEquals(choices.keys.sortedBy { it in combinations || it == "apex_solid_bunt" }, options.keys.toList(), id)
             assertTrue(config.attr("defaultValue") in options)
         }
         assertTrue(settings.all("*[@id='amoledSage']").isEmpty())
@@ -97,7 +101,7 @@ class SugarWearEditorIntegrationTest {
         val labels = parseXml(watchfaces.resolve("apex/src/main/res/values/ultra_analog_colors.xml"))
         assertEquals("Bunt", labels.need("string[@name='$APEX_DEFAULT_METALLIC']").textContent)
         assertEquals("#FFE1ECE9", settings.need("ColorConfiguration[@id='materialAccent']/ColorOption[@id='apex_salbei']").attr("colors").substringBefore(' '))
-        assertEquals(18, settings.all("*[@id]").size)
+        assertEquals(19, settings.all("*[@id]").size)
         assertTrue(settings.all("ColorConfiguration[@id='normalAccent']").isEmpty())
         val amoled = settings.all("ColorConfiguration[@id='materialAccent']/ColorOption")
         assertEquals(80, amoled.size)
@@ -178,6 +182,7 @@ class SugarWearEditorIntegrationTest {
                 "indexInk",
                 "indexStyle",
                 "outerIndexRing",
+                "outerIndexBrightness",
                 "backgroundPattern",
             ),
             apex.takeWhile { it != "hourMinuteColor" },
@@ -257,7 +262,7 @@ class SugarWearEditorIntegrationTest {
                 assertEquals(setOf("0", "1", "2", "3", "0_tick", "1_tick", "2_tick"), config.all("ListOption").map { it.attr("id") }.toSet())
                 val ticks = document.all(".//Group[starts-with(@name,'seconds-motion-')]//AnalogClock[not(parent::Group[@name='native-second-hand-shadow'])]/SecondHand/Tick")
                 val shadowTicks = document.all(".//Group[@name='native-second-hand-shadow']/AnalogClock/SecondHand/Tick")
-                assertEquals(12, ticks.size)
+                assertEquals(15, ticks.size)
                 assertEquals(ticks.size, shadowTicks.size)
                 assertTrue((ticks + shadowTicks).all { it.attr("duration") == "0.1" && it.attr("strength") == "0.2" })
             }
@@ -353,6 +358,7 @@ class SugarWearEditorIntegrationTest {
                             listOf(
                                 "hour_indices",
                                 "original_outer_indices",
+                                "original_outer_hour_markers",
                                 "ultra_analog_metal_comp_13",
                                 "ultra_analog_metal_comp_13_small",
                                 "orbit_custom_hub_4",
@@ -360,13 +366,12 @@ class SugarWearEditorIntegrationTest {
                         } else {
                             listOf(
                                 "hour_indices",
-                                "orbit_weather_google_ic_partly_cloudy_day_2",
                                 "orbit_custom_hour_4",
                                 "orbit_custom_hub_4",
                                 "ultra_metal_bg_10",
                                 "sugarwear_ultra_metallic_light",
                                 "orbit_custom_minute_4",
-                                "orbit_custom_second_4",
+                                "minimal_analog_seconds",
                             )
                         }
                     val handResources =
@@ -379,7 +384,7 @@ class SugarWearEditorIntegrationTest {
                     val originalLayers = face.all("Scene//Group[@name='$handsGroup']//AnalogClock/*[starts-with(@resource,'ultra_')]")
                     val names =
                         previewInputs + (handResources + originalLayers).map { it.attr("resource") } +
-                            listOfNotNull(metallicTexture, "second_hand_tblack")
+                            listOfNotNull(metallicTexture, "second_hand_tblack", "base_hands_hr", "base_hands_min", "base_hands_sec")
                     for (asset in names.distinct()) {
                         val file = "$asset.png"
                         Files.copy(watchfaces.resolve("$module/src/main/res/drawable-nodpi").resolve(file), drawable.resolve(file))
@@ -398,25 +403,25 @@ class SugarWearEditorIntegrationTest {
         }
     }
 
-    @Test fun `ApeX catalogue and mode previews show the right-hand temperature sample`() {
-        val resources = watchfaces.resolve("apex/src/main/res")
-        val metadata = parseXml(resources.resolve("xml/watch_face_info.xml"))
-        val catalogue = metadata.need("Preview").attr("value").removePrefix("@drawable/")
-        val face = parseXml(resources.resolve("raw/watchface.xml"))
-        val modes = face.all("UserConfigurations/ListConfiguration[@id='complicationColorStyle']/ListOption")
-        val previews = (listOf(catalogue, "apex_option_default_dial") + modes.map { it.attr("icon") }).distinct()
-        for (resource in previews) {
-            val image = ImageIO.read(resources.resolve("drawable-nodpi/$resource.png").toFile())
-            assertEquals(if (resource == catalogue) 480 else 160, image.width, resource)
-            assertEquals(image.width, image.height, resource)
-            val temperaturePixels =
-                (image.width * 67 / 100 until image.width * 78 / 100).sumOf { x ->
-                    (image.height * 51 / 100 until image.height * 56 / 100).count { y ->
-                        val rgb = image.getRGB(x, y)
-                        (rgb ushr 24) == 255 && listOf(16, 8, 0).all { shift -> ((rgb ushr shift) and 255) >= 215 }
-                    }
-                }
-            assertTrue(temperaturePixels > 10, resource)
+    @Test fun `catalogue and editor previews use the same complete dial`() {
+        for (module in listOf("apex", "orbit")) {
+            val resources = watchfaces.resolve("$module/src/main/res")
+            val metadata = parseXml(resources.resolve("xml/watch_face_info.xml"))
+            val catalogue = metadata.need("Preview").attr("value")
+            val manifest = parseXml(resources.parent.resolve("AndroidManifest.xml"))
+            assertEquals(catalogue, manifest.need("application").attr("android:icon"))
+            val face = parseXml(resources.resolve("raw/watchface.xml"))
+            val previews = face.all("UserConfigurations/ListConfiguration/ListOption").map { it.attr("icon") }.distinct()
+            val master = ImageIO.read(resources.resolve("drawable-nodpi/${catalogue.removePrefix("@drawable/")}.png").toFile())
+            assertEquals(480, master.width)
+            assertEquals(480, master.height)
+            for (resource in previews) {
+                val image = ImageIO.read(resources.resolve("drawable-nodpi/$resource.png").toFile())
+                assertEquals(160, image.width, resource)
+                assertEquals(160, image.height, resource)
+                assertEquals(0, image.getRGB(0, 0) ushr 24, resource)
+                assertTrue((20..60).any { x -> (39..63).any { y -> image.getRGB(x, y) and 0xFFFFFF > 0xB0B0B0 } }, resource)
+            }
         }
     }
 

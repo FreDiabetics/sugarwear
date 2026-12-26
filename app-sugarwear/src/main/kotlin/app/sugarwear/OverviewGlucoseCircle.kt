@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import app.sugarlicious.model.CgmBoundaryDisplay
 import app.sugarlicious.model.CgmQuality
+import app.sugarlicious.model.CgmRangeClass
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.Freshness
 import app.sugarlicious.model.GlucoseTrendSizing
@@ -57,19 +58,17 @@ internal fun centeredGlucoseCircleSideDp(screenSideDp: Float): Float = minOf(174
 
 private const val OVERVIEW_GLUCOSE_RING_OUTSET_DP = 13f
 private const val OVERVIEW_GLUCOSE_LABEL_DP = 45f
-private const val OVERVIEW_GLUCOSE_NUMERIC_DP = 48f
-private const val OVERVIEW_GLUCOSE_NUMERIC_WEIGHT = 900
+private const val OVERVIEW_GLUCOSE_NUMERIC_DP = 50f
+private const val OVERVIEW_GLUCOSE_NUMERIC_WEIGHT = 700
 private const val OVERVIEW_GLUCOSE_UNIT_DP = 14f
-private const val OVERVIEW_GLUCOSE_UNIT_GAP_DP = 9f
-private const val OVERVIEW_GLUCOSE_COMMA_SCALE = 0.50f
+private const val OVERVIEW_GLUCOSE_UNIT_GAP_DP = 7f
+private const val OVERVIEW_GLUCOSE_FRACTION_SCALE = 0.65f
 internal const val OVERVIEW_GLUCOSE_MAX_TEXT_SCALE_PERCENT = 115
 private const val OVERVIEW_GLUCOSE_LOW_LIMIT = 41.0
 private const val OVERVIEW_GLUCOSE_HIGH_LIMIT = 399.0
-private val RingStrokeWidth = 10.dp
-private val AppRingStrokeWidth = 8.dp
+private val BackgroundRingStrokeWidth = 6.dp
 private val TrendTipScale = 8.dp
-private val TrendRingGap = 4.dp
-private val InnerRingGap = 8.dp
+private val InnerRingGap = 5.dp
 private val TextInset = 7.dp
 private val TextRingInset = 15.dp
 private val ValueInset = 3.dp
@@ -103,15 +102,29 @@ internal data class OverviewGlucoseCircleData(
     val proportionalRing: Boolean = false,
     val trendColor: Int = Color.White.toArgb(),
     val backgroundColor: Int = Color.Black.toArgb(),
-    val ringStrokeWidth: Dp = RingStrokeWidth,
+    val ringStrokeWidth: Dp = BackgroundRingStrokeWidth,
+    val range: CircleControl? = null,
+    val style: GlucoseCircleStyle = GlucoseCircleStyle(),
 )
+
+internal fun OverviewGlucoseCircleData.withCircleStyle(style: GlucoseCircleStyle): OverviewGlucoseCircleData {
+    val fill = style.fill(range, fillColor)
+    val autoInk = if (fill == fillColor || fill == null) valueColor else graphTextContrast(ColorUtils.compositeColors(fill, android.graphics.Color.BLACK))
+    return copy(
+        style = style,
+        fillColor = fill,
+        valueColor = style.color(CircleControl.VALUE_COLOR, autoInk),
+        ringColor = style.color(CircleControl.RING_COLOR, ringColor),
+        trendColor = style.color(CircleControl.SEGMENT_COLOR, trendColor),
+        ringStrokeWidth = style.values[CircleControl.RING_WIDTH]?.dp ?: ringStrokeWidth,
+    )
+}
 
 internal fun OverviewGlucoseCircleData.withAppChrome(palette: CgmAppearancePalette): OverviewGlucoseCircleData {
     val lightMode = palette.mode == app.sugarlicious.model.AppearanceMode.LIGHT
     val ring = if (lightMode) CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb else palette.argb(CgmAppearanceRole.MENU_SURFACE)
     return copy(
         ringColor = ring,
-        ringStrokeWidth = AppRingStrokeWidth,
         trendColor = if (lightMode) palette.argb(CgmAppearanceRole.GLUCOSE_TREND) else trendColor,
         backgroundColor = if (lightMode) palette.argb(CgmAppearanceRole.MENU_BACKGROUND) else backgroundColor,
     )
@@ -138,6 +151,7 @@ internal fun alarmGlucoseCircleData(
         unit = unit.label.takeIf { value != null && boundary == null },
         valueColor = ink,
         fillColor = fill,
+        range = if (cgmAlarmColorRole(alarm.type, null) == CgmAppearanceRole.GLUCOSE_HIGH) CircleControl.HIGH else CircleControl.LOW,
         trend = alarm.triggerTrend?.let { name -> Trend.entries.firstOrNull { it.name == name } }.takeIf { boundary == null && value != null },
         isOutdated = false,
         showRing = true,
@@ -209,11 +223,25 @@ internal fun overviewGlucoseCircleData(
                 else -> Color.White.toArgb()
             },
         fillColor = fillColor,
+        range =
+            when {
+                value == null -> null
+                isHighAlarm -> CircleControl.HIGH
+                colorAlarm != null -> CircleControl.LOW
+                else -> CircleControl.TARGET
+            },
         trend = presentation.trend.takeIf { boundary == null },
         isOutdated = presentation.freshness == Freshness.STALE || presentation.freshness == Freshness.SIGNAL_LOSS,
         showRing = presentation.displayable || boundary != null,
     )
 }
+
+internal fun CgmThresholds.glucoseAlertColorRole(valueMgDl: Double): CgmAppearanceRole? =
+    when (classify(valueMgDl)) {
+        CgmRangeClass.VERY_LOW, CgmRangeClass.LOW -> CgmAppearanceRole.GLUCOSE_LOW
+        CgmRangeClass.VERY_HIGH, CgmRangeClass.HIGH -> CgmAppearanceRole.GLUCOSE_HIGH
+        CgmRangeClass.IN_RANGE, null -> null
+    }
 
 internal fun overviewGlucoseForStatus(
     display: CgmOverviewPresentation,
@@ -241,20 +269,23 @@ internal fun overviewGlucoseForStatus(
     }
 
     val reading = latestOverviewGlucoseReading(snapshot, now) ?: return null
-    val settings = snapshot.alarmSettings?.let { it.forProfile(it.activeProfile(now).profile) }
-    val lowLimit = settings?.ruleFor(SugarWearAlarmType.LOW)?.thresholdMgDl ?: thresholds.lowMgDl
-    val highLimit = settings?.ruleFor(SugarWearAlarmType.HIGH)?.thresholdMgDl ?: thresholds.highMgDl
-    val tileColor = CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb
-    val displayData =
-        overviewGlucoseCircleData(reading, thresholds, now, displayUnit = displayUnit, targetColor = tileColor)
-            .withAppChrome(palette)
-    val ringColor =
-        when {
-            reading.glucoseMgDl <= lowLimit -> palette.argb(CgmAppearanceRole.GLUCOSE_LOW)
-            reading.glucoseMgDl >= highLimit -> palette.argb(CgmAppearanceRole.GLUCOSE_HIGH)
-            else -> displayData.ringColor
-        }
-    return displayData.copy(ringColor = ringColor)
+    val profile = snapshot.alarmSettings?.let { it.forProfile(it.activeProfile(now).profile) }
+    val limits = profile?.let(::cgmGraphAlarmGuides) ?: thresholds
+    val role = limits.glucoseAlertColorRole(reading.glucoseMgDl)
+    val gray = CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb
+    val fill = role?.let(palette::argb) ?: gray
+    return overviewGlucoseCircleData(reading, thresholds, now, displayUnit = displayUnit, targetColor = fill)
+        .withAppChrome(palette)
+        .copy(
+            ringColor = gray,
+            range =
+                when (role) {
+                    CgmAppearanceRole.GLUCOSE_HIGH -> CircleControl.HIGH
+                    CgmAppearanceRole.GLUCOSE_LOW -> CircleControl.LOW
+                    else -> CircleControl.TARGET
+                },
+            valueColor = if (role == CgmAppearanceRole.GLUCOSE_HIGH) Color.Black.toArgb() else Color.White.toArgb(),
+        )
 }
 
 internal fun latestOverviewGlucoseReading(snapshot: CgmOverviewSnapshot, now: Long): CgmReading? =
@@ -312,10 +343,13 @@ internal fun DrawScope.drawOverviewGlucoseCircle(data: OverviewGlucoseCircleData
     val referenceSize = OVERVIEW_GLUCOSE_CIRCLE_DP.dp.toPx() + 2 * outset
     val ringScale = if (data.proportionalRing) size.minDimension / referenceSize else 1f
     inset(outset * ringScale) {
-        val inkColor = overviewGlucoseInkColor(data.fillColor)
+        val style = data.style
+        val inkColor = style.color(CircleControl.UNIT_COLOR, overviewGlucoseInkColor(data.fillColor))
         if (data.showRing) drawOverviewGlucoseRing(data, ringScale)
         val circleScale = size.minDimension / OVERVIEW_GLUCOSE_CIRCLE_DP.dp.toPx()
         val textRadius = (size.minDimension / 2f - (TextRingInset + InnerRingGap).toPx() * ringScale).coerceAtLeast(0f)
+        val valueOffset = Offset(style[CircleControl.VALUE_X].dp.toPx(), style[CircleControl.VALUE_Y].dp.toPx()) * circleScale
+        val unitOffset = Offset(style[CircleControl.UNIT_X].dp.toPx(), style[CircleControl.UNIT_Y].dp.toPx()) * circleScale
         if (textRadius <= 0f) return@inset
 
         val valueTypeface =
@@ -341,15 +375,16 @@ internal fun DrawScope.drawOverviewGlucoseCircle(data: OverviewGlucoseCircleData
         val valueScale = GlucoseTrendSizing.scaleFactor(data.valueScalePercent.coerceAtMost(OVERVIEW_GLUCOSE_MAX_TEXT_SCALE_PERCENT))
         val baseValueSize = if (data.unit != null) OVERVIEW_GLUCOSE_NUMERIC_DP else OVERVIEW_GLUCOSE_LABEL_DP
         val valueSize = baseValueSize.dp.toPx() * circleScale * valueScale
-        val unitSize = OVERVIEW_GLUCOSE_UNIT_DP.dp.toPx() * circleScale
+        val baseUnitSize = OVERVIEW_GLUCOSE_UNIT_DP.dp.toPx() * circleScale
+        val unitSize = baseUnitSize * style[CircleControl.UNIT_SIZE] / 100f
         val unitGap = if (data.unit == null) 0f else OVERVIEW_GLUCOSE_UNIT_GAP_DP.dp.toPx() * circleScale
         val separator = data.value.indexOf(',')
         val valueRuns =
             if (separator in 1 until data.value.lastIndex) {
                 listOf(
                     data.value.substring(0, separator) to 1f,
-                    "," to OVERVIEW_GLUCOSE_COMMA_SCALE,
-                    data.value.substring(separator + 1) to CGM_GLUCOSE_FRACTION_TEXT_SCALE,
+                    "," to OVERVIEW_GLUCOSE_FRACTION_SCALE,
+                    data.value.substring(separator + 1) to OVERVIEW_GLUCOSE_FRACTION_SCALE,
                 )
             } else {
                 listOf(data.value to 1f)
@@ -380,10 +415,10 @@ internal fun DrawScope.drawOverviewGlucoseCircle(data: OverviewGlucoseCircleData
             return width
         }
 
-        fun measureUnit(fit: Float): Float {
+        fun measureUnit(textSize: Float): Float {
             val unit = data.unit ?: return 0f
             paint.typeface = unitTypeface
-            paint.textSize = unitSize * fit
+            paint.textSize = textSize
             paint.getTextBounds(unit, 0, unit.length, unitInk)
             // Fit to the larger unit so switching units cannot resize the glucose value.
             val reference = GlucoseUnit.MMOL_L.label
@@ -396,7 +431,7 @@ internal fun DrawScope.drawOverviewGlucoseCircle(data: OverviewGlucoseCircleData
         }
 
         var width = measureValue(1f)
-        val unitWidth = measureUnit(1f)
+        val unitWidth = measureUnit(baseUnitSize)
         val isBoundary = data.value == CgmBoundaryDisplay.HIGH.label || data.value == CgmBoundaryDisplay.LOW.label
         val fit =
             if (isBoundary) {
@@ -418,15 +453,13 @@ internal fun DrawScope.drawOverviewGlucoseCircle(data: OverviewGlucoseCircleData
                     minOf(digitFit, (availableRadius - unitGap).coerceAtLeast(0f) / unitRadius)
                 }
             }
-        if (fit < 1f) {
-            width = measureValue(fit)
-            measureUnit(fit)
-        }
+        if (fit < 1f) width = measureValue(fit)
+        measureUnit(unitSize * fit)
         val digitBottom = center.y + valueInk.height() / 2f
 
         drawIntoCanvas { canvas ->
-            var x = center.x - width / 2f
-            val baseline = digitBottom - valueInk.bottom
+            var x = center.x - width / 2f + valueOffset.x
+            val baseline = digitBottom - valueInk.bottom + valueOffset.y
             paint.typeface = valueTypeface
             for ((text, scale) in valueRuns) {
                 paint.textSize = valueSize * fit * scale
@@ -440,47 +473,45 @@ internal fun DrawScope.drawOverviewGlucoseCircle(data: OverviewGlucoseCircleData
                 paint.isStrikeThruText = false
                 paint.typeface = unitTypeface
                 paint.textSize = unitSize * fit
-                canvas.nativeCanvas.drawText(unit, center.x, unitTop - unitInk.top, paint)
+                canvas.nativeCanvas.drawText(unit, center.x + unitOffset.x, unitTop - unitInk.top + unitOffset.y, paint)
             }
         }
     }
 }
 
 internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, ringScale: Float = 1f) {
-    val strokeWidth = RingStrokeWidth.toPx() * ringScale
-    val diameter = size.minDimension - strokeWidth
+    val style = data.style
+    val strokeWidth = style[CircleControl.SEGMENT_WIDTH].dp.toPx() * ringScale
+    val ringWidth = data.ringStrokeWidth.toPx() * ringScale
+    val diameter = size.minDimension * style[CircleControl.RING_SIZE] / 100f - maxOf(strokeWidth, ringWidth)
     if (diameter <= 0f) return
     val arcSize = Size(diameter, diameter)
-    val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
+    val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
     val ringRadius = diameter / 2
-    val ringGap = TrendRingGap.toPx() * ringScale
+    val ringGap = style[CircleControl.SEGMENT_GAP].dp.toPx() * ringScale
     drawCircle(
         color = Color(data.fillColor ?: data.backgroundColor),
-        radius = (ringRadius - strokeWidth / 2f - InnerRingGap.toPx() * ringScale).coerceAtLeast(0f),
+        radius =
+            (ringRadius - maxOf(strokeWidth, ringWidth) / 2f - InnerRingGap.toPx() * ringScale)
+                .coerceAtLeast(0f) * style[CircleControl.FILL_SIZE] / 100f,
     )
     val ringStroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-    val indicator = data.trend?.toArcIndicator()
+    val indicator =
+        data.trend?.toArcIndicator()?.let {
+            it.copy(
+                centerAngle = it.centerAngle + style[CircleControl.SEGMENT_ROTATION],
+                sweepAngle = style[CircleControl.SEGMENT_LENGTH].toFloat(),
+            )
+        }
     val arcStart = indicator?.let { it.centerAngle - it.sweepAngle / 2 } ?: 0f
     val gapAngle =
         indicator?.let {
-            val ringCap = asin((strokeWidth / 2 / ringRadius).coerceAtMost(1f))
-            ((2 * ringCap + ringGap / ringRadius) * 180f / PI.toFloat())
+            val ringCap = asin((ringWidth / 2 / ringRadius).coerceAtMost(1f))
+            val segmentCap = asin((strokeWidth / 2 / ringRadius).coerceAtMost(1f))
+            ((ringCap + segmentCap + ringGap / ringRadius) * 180f / PI.toFloat())
                 .coerceAtMost((360f - it.sweepAngle) / 2)
         } ?: 0f
     val trendSweep = indicator?.sweepAngle ?: 0f
-
-    if (indicator != null) {
-        // Both colored strokes end in round caps over the black separation.
-        drawArc(
-            color = Color(data.backgroundColor),
-            startAngle = arcStart - gapAngle,
-            sweepAngle = trendSweep + 2 * gapAngle,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt),
-        )
-    }
 
     drawArc(
         color = Color(data.ringColor),
@@ -489,7 +520,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, 
         useCenter = false,
         topLeft = topLeft,
         size = arcSize,
-        style = Stroke(width = data.ringStrokeWidth.toPx() * ringScale, cap = StrokeCap.Round),
+        style = Stroke(width = ringWidth, cap = StrokeCap.Round),
     )
 
     if (indicator != null) {
@@ -507,16 +538,20 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, 
         val ringCenterX = topLeft.x + arcSize.width / 2
         val ringCenterY = topLeft.y + arcSize.height / 2
         val tipScale = TrendTipScale.toPx() * ringScale
-        val triHeight = tipScale * 1.9f
-        val triHalfBase = tipScale * 2.0f
+        val triHalfBase = tipScale * 2.0f * style[CircleControl.ARROW_WIDTH] / 100f
         val n = indicator.triangleCount
-        val baseDist = ringRadius + tipScale * 0.3f
+        val baseDist = ringRadius + tipScale * 0.3f + style[CircleControl.ARROW_POSITION].dp.toPx() * ringScale
+        val canvasRadius = size.minDimension / 2f + OVERVIEW_GLUCOSE_RING_OUTSET_DP.dp.toPx() * ringScale
+        val triHeight = minOf(tipScale * 1.9f * style[CircleControl.ARROW_HEIGHT] / 100f, canvasRadius - baseDist)
         val segmentOuterRadius = ringRadius + strokeWidth / 2f
         // Offset both flanks by the same perpendicular distance, then intersect them at the base.
         val cutoutBorder = tipScale * 0.30f
         val flankLength = sqrt(triHeight * triHeight + triHalfBase * triHalfBase)
         val cutoutTipInset = cutoutBorder * flankLength / triHalfBase
-        val cutoutHeight = baseDist + triHeight - cutoutTipInset - segmentOuterRadius
+        val cutoutRadius = segmentOuterRadius + style[CircleControl.TRIANGLE_POSITION].dp.toPx() * ringScale
+        val cutoutHeight =
+            (baseDist + triHeight - cutoutTipInset - segmentOuterRadius)
+                .coerceAtLeast(0f) * style[CircleControl.TRIANGLE_SIZE] / 100f
         val cutoutHalfBase = cutoutHeight * triHalfBase / triHeight
         // Same expressions the JDK's Math.toDegrees / Math.toRadians use, written out
         // so they work on every platform. Note the order: toRadians divides first.
@@ -533,7 +568,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, 
             val baseY = ringCenterY + baseDist * dirY
             val tipX = baseX + triHeight * dirX
             val tipY = baseY + triHeight * dirY
-            val tipRounding = 0.35f
+            val tipRounding = style[CircleControl.ARROW_ROUNDING] / 100f
             val roundedTipX = tipX - triHeight * tipRounding * dirX
             val roundedTipY = tipY - triHeight * tipRounding * dirY
             val tipHalfWidth = triHalfBase * tipRounding
@@ -553,10 +588,11 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, 
                         lineTo(baseX - triHalfBase * perpX, baseY - triHalfBase * perpY)
                         close()
                     },
-                color = Color(data.trendColor),
+                color = Color(style.color(CircleControl.ARROW_COLOR, data.trendColor)),
             )
-            val cutoutBase = Offset(ringCenterX + segmentOuterRadius * dirX, ringCenterY + segmentOuterRadius * dirY)
-            val cutoutTip = Offset(tipX - cutoutTipInset * dirX, tipY - cutoutTipInset * dirY)
+            if (cutoutHeight <= 0f) continue
+            val cutoutBase = Offset(ringCenterX + cutoutRadius * dirX, ringCenterY + cutoutRadius * dirY)
+            val cutoutTip = cutoutBase + Offset(cutoutHeight * dirX, cutoutHeight * dirY)
             val baseOffset = Offset(perpX * cutoutHalfBase, perpY * cutoutHalfBase)
             val baseTop = cutoutBase + baseOffset
             val baseBottom = cutoutBase - baseOffset
@@ -578,7 +614,7 @@ internal fun DrawScope.drawOverviewGlucoseRing(data: OverviewGlucoseCircleData, 
                         quadraticTo(baseBottom.x, baseBottom.y, end.x, end.y)
                         close()
                     },
-                color = Color(data.backgroundColor),
+                color = Color(style.color(CircleControl.TRIANGLE_COLOR, data.backgroundColor)),
             )
         }
     }

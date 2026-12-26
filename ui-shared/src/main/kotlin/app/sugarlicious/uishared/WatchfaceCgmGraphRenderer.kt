@@ -143,6 +143,15 @@ object WatchfaceCgmGraphRenderer {
         val timeAxisReserve = if (showTimeAxis) labelHeight else 0f
         val graphHeight = height - timeAxisReserve
         val preferredMinimumBaseline = graphHeight - labelHeight + endpointBaselineOffset
+        val packedApex =
+            semicircle &&
+                alwaysShowThresholdGuides &&
+                layer in
+                setOf(
+                    WatchfaceGraphLayer.BELOW_RANGE,
+                    WatchfaceGraphLayer.IN_RANGE,
+                    WatchfaceGraphLayer.ABOVE_RANGE,
+                )
         val top =
             if (semicircle) {
                 height * .36f
@@ -283,21 +292,58 @@ object WatchfaceCgmGraphRenderer {
                     canvas.drawText(tick.label, tickX, baseline, axisPaint)
                 }
         }
+        val current =
+            samples.lastOrNull {
+                !app.sugarlicious.model.CgmGraphHistoryPresentation
+                    .isRetired(it, activeIdentity)
+            }
+
+        val historicalRadius = 3.1f * unit
+        val currentRadius = 4.4f * unit
+        val currentStroke = 1.25f * unit
+        // ApeX composites three color bands and Orbit can tint guides separately.
+        // Reserve every point in each guide layer, including the hollow current ring.
+        val pointMask =
+            if (semicircle && drawGuides && samples.isNotEmpty()) {
+                Path().apply {
+                    for (sample in samples) {
+                        val radius = if (sample == current) currentRadius + currentStroke / 2 else historicalRadius
+                        addCircle(x(sample), y(sample.valueMgDl), radius, Path.Direction.CW)
+                    }
+                }
+            } else {
+                null
+            }
+
         if (drawGuides) {
             // Leave room beyond the outer edge of the newest sample's ring.
             val guideInset = if (semicircle) inset - 5.4f * unit else 0f
             val guideEnd = width - guideInset
             val guide =
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    strokeWidth = 1.4f * unit
+                    strokeWidth = (if (alwaysShowThresholdGuides) 2.4f else 1.4f) * unit
+                }
+
+            // The ApeX bands are downscaled independently by WFF. Give both guides a
+            // pixel-aligned, opaque core so sampling cannot make one look faint.
+            fun drawGuide(value: Double, ink: Int) =
+                canvas.withSave {
+                    if (pointMask != null) canvas.clipOutPath(pointMask)
+                    guide.color = ink
+                    val position = y(value)
+                    if (packedApex) {
+                        val heightPx = (3.2f * unit).roundToInt().coerceAtLeast(2)
+                        val topPx = (position - heightPx / 2f).roundToInt().toFloat()
+                        canvas.drawRect(guideInset, topPx, guideEnd, topPx + heightPx, guide)
+                    } else {
+                        canvas.drawLine(guideInset, position, guideEnd, position, guide)
+                    }
                 }
             if (layer.showsThreshold(high = true) && yScale.includes(thresholds.highMgDl)) {
-                guide.color = rangeInk?.guideColor ?: rangeInk?.high ?: toneColor(184)
-                canvas.drawLine(guideInset, y(thresholds.highMgDl), guideEnd, y(thresholds.highMgDl), guide)
+                drawGuide(thresholds.highMgDl, rangeInk?.guideColor ?: rangeInk?.high ?: toneColor(184))
             }
             if (layer.showsThreshold(high = false) && yScale.includes(thresholds.lowMgDl)) {
-                guide.color = rangeInk?.guideColor ?: rangeInk?.low ?: toneColor(120)
-                canvas.drawLine(guideInset, y(thresholds.lowMgDl), guideEnd, y(thresholds.lowMgDl), guide)
+                drawGuide(thresholds.lowMgDl, rangeInk?.guideColor ?: rangeInk?.low ?: toneColor(120))
             }
             if (showThresholdLabels) {
                 label.textAlign = if (popupLabels) Paint.Align.LEFT else Paint.Align.RIGHT
@@ -343,11 +389,6 @@ object WatchfaceCgmGraphRenderer {
                 }
             return toneColor(tone)
         }
-        val current =
-            samples.lastOrNull {
-                !app.sugarlicious.model.CgmGraphHistoryPresentation
-                    .isRetired(it, activeIdentity)
-            }
 
         fun drawHistoricalDot(target: Canvas, sample: GlucoseSample, color: Int, retired: Boolean) {
             dot.color = color
@@ -356,10 +397,13 @@ object WatchfaceCgmGraphRenderer {
                 dot.strokeWidth = app.sugarlicious.model.CgmGraphHistoryPresentation.RETIRED_OUTLINE_WIDTH_DP * unit
                 dot.alpha = app.sugarlicious.model.CgmGraphHistoryPresentation.RETIRED_ALPHA
             }
-            target.drawCircle(x(sample), y(sample.valueMgDl), 3.1f * unit, dot)
+            target.drawCircle(x(sample), y(sample.valueMgDl), historicalRadius, dot)
         }
 
-        val currentHole = current?.let { Path().apply { addCircle(x(it), y(it.valueMgDl), 4.4f * unit, Path.Direction.CW) } }
+        val currentHole =
+            current?.takeUnless { packedApex }?.let {
+                Path().apply { addCircle(x(it), y(it.valueMgDl), currentRadius, Path.Direction.CW) }
+            }
         canvas.withSave {
             val rangeSave = inRangeCanvas?.save()
             try {
@@ -368,12 +412,12 @@ object WatchfaceCgmGraphRenderer {
                     inRangeCanvas?.clipOutPath(currentHole)
                 }
                 samples.forEach { sample ->
-                    if (sample == current || !layer.accepts(sample.valueMgDl, thresholds)) return@forEach
+                    if (sample == current || !layer.accepts(sample.valueMgDl, pointColorThresholds)) return@forEach
                     val retired =
                         app.sugarlicious.model.CgmGraphHistoryPresentation
                             .isRetired(sample, activeIdentity)
                     drawHistoricalDot(canvas, sample, pointColor(sample.valueMgDl), retired)
-                    if (inRangeCanvas != null && WatchfaceGraphLayer.IN_RANGE.accepts(sample.valueMgDl, thresholds)) {
+                    if (inRangeCanvas != null && WatchfaceGraphLayer.IN_RANGE.accepts(sample.valueMgDl, pointColorThresholds)) {
                         drawHistoricalDot(inRangeCanvas, sample, Color.WHITE, retired)
                     }
                 }
@@ -381,25 +425,25 @@ object WatchfaceCgmGraphRenderer {
                 if (rangeSave != null) inRangeCanvas.restoreToCount(rangeSave)
             }
         }
-        if (current == null || !layer.accepts(current.valueMgDl, thresholds)) return
+        if (current == null || !layer.accepts(current.valueMgDl, pointColorThresholds)) return
         val currentX = x(current)
         val currentY = y(current.valueMgDl)
 
         fun drawCurrent(target: Canvas, color: Int) {
             // Orbit's opaque center hides guide labels beneath the newest sample.
-            if (semicircle) {
+            if (semicircle && !packedApex) {
                 dot.style = Paint.Style.FILL
                 dot.color = Color.BLACK
-                target.drawCircle(currentX, currentY, 4.4f * unit, dot)
+                target.drawCircle(currentX, currentY, currentRadius, dot)
             }
             // The ring marks the newest real sample, never the wall-clock edge.
             dot.color = color
             dot.style = Paint.Style.STROKE
-            dot.strokeWidth = 1.25f * unit
-            target.drawCircle(currentX, currentY, 4.4f * unit, dot)
+            dot.strokeWidth = currentStroke
+            target.drawCircle(currentX, currentY, currentRadius, dot)
         }
         drawCurrent(canvas, pointColor(current.valueMgDl))
-        if (inRangeCanvas != null && WatchfaceGraphLayer.IN_RANGE.accepts(current.valueMgDl, thresholds)) {
+        if (inRangeCanvas != null && WatchfaceGraphLayer.IN_RANGE.accepts(current.valueMgDl, pointColorThresholds)) {
             drawCurrent(inRangeCanvas, Color.WHITE)
         }
     }

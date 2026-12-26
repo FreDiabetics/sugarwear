@@ -2,6 +2,7 @@ package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
 
+internal const val APEX_UV_INDEX = "clamp(floor(9 * [COMPLICATION.RANGED_VALUE_VALUE] / [COMPLICATION.RANGED_VALUE_MAX] + 0.5), 0, 9)"
 private const val UV_TEXT = "[COMPLICATION.TEXT]"
 private const val UV_TEXT_LENGTH = "textLength($UV_TEXT)"
 private const val UV_TEXT_END = "subText($UV_TEXT, clamp($UV_TEXT_LENGTH - 1, 0, $UV_TEXT_LENGTH), $UV_TEXT_LENGTH)"
@@ -28,12 +29,10 @@ internal fun configureApexUvTicks(face: Element) {
     for ((clockwiseIndex, tick) in ticks.withIndex()) {
         // Ultra Analog reads from low UV on the right toward high UV nearer the top.
         val index = ticks.lastIndex - clockwiseIndex
-        val bandBoundary = index in setOf(0, 3, 5, 7, 9)
-        val value = "[COMPLICATION.RANGED_VALUE_VALUE]"
-        val selected = "clamp(floor(9 * $value / [COMPLICATION.RANGED_VALUE_MAX] + 0.5), 0, 9) == $index"
+        val selected = "$APEX_UV_INDEX == $index"
         tick.need("Transform[@target='alpha']").set("value" to "$selected ? 255 : 152")
         val line = tick.need("Line")
-        line.setTickLength(if (bandBoundary) 15.0 else 10.24)
+        line.setTickLength(APEX_SHORT_TICK)
         val stroke = line.need("Stroke")
         stroke.one("Transform[@target='color']")?.remove()
         stroke.set("color" to "[CONFIGURATION.materialAccent.0]")

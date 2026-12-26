@@ -11,7 +11,8 @@ private val tickCoordinate = Regex("""(?:^|(?<= \? )|(?<= : ))-?\d+(?:\.\d+)?(?=
 internal fun alignOuterProgressTicks(face: Element, shortLength: Double) {
     val scene = face.need("Scene")
     for (quadrant in listOf("upper_left", "upper_right", "lower_right", "lower_left")) {
-        val groups = scene.all(".//Group[starts-with(@name,'outer-$quadrant-') and PartDraw/Line]").toMutableList()
+        val tickLines = "PartDraw/Line | Condition/Compare/PartDraw/Line | Condition/Default/PartDraw/Line"
+        val groups = scene.all(".//Group[starts-with(@name,'outer-$quadrant-') and ($tickLines)]").toMutableList()
         if (quadrant == "upper_right") groups += scene.all(".//Group[@name='apex-uv-ticks']")
         if (groups.isEmpty()) continue
 
@@ -21,7 +22,7 @@ internal fun alignOuterProgressTicks(face: Element, shortLength: Double) {
         val centerX = track.attr("centerX").toDouble()
         val centerY = track.attr("centerY").toDouble()
         val radius = track.attr("width").toDouble() / 2
-        for (line in groups.flatMap { it.all("PartDraw/Line") }) {
+        for (line in groups.flatMap { it.all(tickLines) }) {
             val endX = line.attr("endX").toDouble()
             val endY = line.attr("endY").toDouble()
             val dx = line.attr("startX").toDouble() - endX
@@ -49,6 +50,7 @@ private fun Element.translateTickAxis(axis: String, offset: Double) {
     // Orbit also has conditional short starts and a separate zero-Delta start.
     one("Transform[@target='$start']")?.let { transform ->
         val value = transform.attr("value")
+        if (INACTIVE_TICK_BRANCH !in value) return
         val condition = value.substringBeforeLast(INACTIVE_TICK_BRANCH)
         val positions = value.substringAfterLast(INACTIVE_TICK_BRANCH)
         val translated = tickCoordinate.replace(positions) { fixed(it.value.toDouble() + offset, 6) }
@@ -56,4 +58,86 @@ private fun Element.translateTickAxis(axis: String, offset: Double) {
     }
 }
 
-internal fun alignOrbitProgressTicks(face: Element) = alignOuterProgressTicks(face, ORBIT_SHORT_TICK)
+internal fun alignOrbitProgressTicks(face: Element) {
+    alignOuterProgressTicks(face, ORBIT_SHORT_TICK)
+    for (group in face.all("Scene/ComplicationSlot/Complication//Group[starts-with(@name,'outer-') and contains(@name,'-ticks')]")) {
+        val name = group.attr("name")
+        group.one("Group[@name='orbit-tick-outlines']")?.remove()
+        val firstMark = group.need("PartDraw[Line]")
+        val outlines = group.add("Group", "name" to "orbit-tick-outlines", "width" to 512, "height" to 512, "x" to 0, "y" to 0)
+        group.insertBefore(outlines, firstMark)
+        outlines.add("Transform", "target" to "alpha", "value" to "[CONFIGURATION.orbitDisplayMode] == \"normal\" ? 255 : 0")
+        val cgm = name.endsWith("-cgm-ticks")
+        val goal = group.need("ancestor::Complication").attr("type") == "GOAL_PROGRESS"
+        val fraction =
+            if (goal) {
+                "([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE] > 0 ? [COMPLICATION.GOAL_PROGRESS_VALUE] / [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE] : 0)"
+            } else {
+                RANGE_FRACTION
+            }
+        val active =
+            when {
+                name.startsWith("outer-upper_left") -> "clamp(floor(abs([COMPLICATION.RANGED_VALUE_VALUE]) * 0.6), 0, 6)"
+                name.startsWith("outer-upper_right") -> "clamp(floor(12 * $fraction + 0.5), 0, 12)"
+                cgm -> "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] * 2), 0, 10)"
+                else -> "floor(10 * $fraction)"
+            }
+        for (marker in group.all("PartDraw[Line and not(contains(@name,'-local-gradient'))]")) {
+            val id = marker.attr("name")
+            val index = id.substringAfterLast('-').toInt()
+            val overlay = group.one("PartDraw[@name='$id-local-gradient']")
+            val delta = id.startsWith("delta-tick-")
+            val position =
+                when {
+                    delta -> kotlin.math.abs(index - 6)
+                    id.startsWith("age-") -> index
+                    else -> index + 1
+                }
+            val signed = if (index < 6) "[COMPLICATION.RANGED_VALUE_VALUE] <= 0" else "[COMPLICATION.RANGED_VALUE_VALUE] >= 0"
+            val selected =
+                when {
+                    delta && cgm -> deltaTickRange(index).deltaCondition()
+                    delta && position != 0 -> "$signed && $active == $position"
+                    else -> "$active == $position"
+                }
+            val nearby =
+                if (delta && cgm) {
+                    val low = deltaTickRange((index - 1).coerceAtLeast(0)).first
+                    val high = deltaTickRange((index + 1).coerceAtMost(12)).last
+                    (low..high).deltaCondition()
+                } else if (delta) {
+                    "($signed || $active == 0) && abs($active - $position) <= 1"
+                } else {
+                    "$active > 0 && abs($active - $position) <= 1"
+                }
+            if (delta) {
+                val value = if (cgm) ROUNDED_DELTA else "[COMPLICATION.RANGED_VALUE_VALUE]"
+                val previous = if (index < 6) index + 1 else index - 1
+                val threshold = if (cgm) deltaThresholds[previous].toString() else fixed((previous - 6) * 10.0 / 6, 6)
+                val visible =
+                    when {
+                        index == 6 -> "true"
+                        index < 6 -> "$value <= $threshold"
+                        else -> "$value >= $threshold"
+                    }
+                val alpha = marker.need("Transform[@target='alpha']")
+                val prior = alpha.attr("value")
+                val next = "$visible ? 255 : 77"
+                alpha.set("value" to next)
+                for (paint in listOfNotNull(marker.one("Line/Stroke/Transform[@target='color']"), overlay?.one("Transform[@target='alpha']"))) {
+                    paint.set("value" to paint.attr("value").replace(prior, next))
+                }
+            }
+            for (tick in listOfNotNull(marker, overlay)) {
+                tick.need("Line").setMovingLength(selected, nearby, ORBIT_SHORT_TICK, 18.8)
+            }
+            val border = outlines.add("PartDraw", "width" to 512, "height" to 512, "x" to 0, "y" to 0)
+            border.add("Transform", "target" to "alpha", "value" to "($selected) || ($nearby) ? 255 : 0")
+            val line = marker.need("Line").copy()
+            border.appendChild(line)
+            val stroke = line.need("Stroke")
+            stroke.clear()
+            stroke.set("cap" to "ROUND", "color" to "#FF000000", "thickness" to "8.09")
+        }
+    }
+}

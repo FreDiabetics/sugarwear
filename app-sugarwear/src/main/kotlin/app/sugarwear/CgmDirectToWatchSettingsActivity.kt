@@ -76,8 +76,7 @@ class CgmDirectToWatchSettingsActivity : CgmSettingsHostActivity() {
             pageRoot.apply {
                 removeAllViews()
                 orientation = LinearLayout.VERTICAL
-                app.sugarlicious.uishared.WearSettingsUi
-                    .pagePadding(this)
+                this.applyCgmMenuPadding()
                 setBackgroundColor(palette.settingsArgb(CgmAppearanceRole.MENU_BACKGROUND))
             }
         root.addView(topBar(palette))
@@ -339,8 +338,7 @@ class CgmDirectToWatchSettingsActivity : CgmSettingsHostActivity() {
             }
         rows.chunked(4).forEach { group ->
             pageRoot.addView(
-                app.sugarlicious.uishared.WearSettingsUi
-                    .navigationGroup(this, group, palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)),
+                cgmMenuGroup(this, group, palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)),
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = 12.dp },
             )
         }

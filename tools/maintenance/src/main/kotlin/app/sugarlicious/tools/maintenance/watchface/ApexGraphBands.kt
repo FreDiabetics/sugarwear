@@ -51,12 +51,6 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
     configureGraphPaint(face.need("Scene"), palette)
     val origin = graph.parentNode as Element
     listOf("pivotX", "pivotY", "scaleX", "scaleY").forEach(origin::removeAttribute)
-    origin.need("ancestor::ComplicationSlot/BoundingBox").set(
-        "x" to GRAPH_TAP_X,
-        "y" to GRAPH_TAP_Y,
-        "width" to GRAPH_TAP_WIDTH,
-        "height" to GRAPH_TAP_HEIGHT,
-    )
     val rasterBounds =
         arrayOf(
             "x" to x - GRAPH_RASTER_PADDING,
@@ -64,7 +58,6 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
             "width" to width + 2 * GRAPH_RASTER_PADDING,
             "height" to GRAPH_PANEL_HEIGHT + 2 * GRAPH_RASTER_PADDING,
         )
-    graph.need("PartImage[@name='graph-panel-mask']").set(*rasterBounds)
     oldBase.need("PartImage").set("x" to x, "y" to y, "width" to width, "height" to height)
     oldRange.need("PartImage").set("x" to x, "y" to y, "width" to width, "height" to height)
     oldBase.one("PartDraw")?.remove()
@@ -98,22 +91,27 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
     configureApexGraphPopup(face, graph.need("Group[@name='native-graph-popup-tap']"), palette)
     val slot = origin.need("ancestor::ComplicationSlot")
     layerApexGraphBelowDialMarks(face, slot)
-    configureGraphFrame(face.need("Scene"), slot, rasterBounds, palette)
+    val scene = face.need("Scene")
+    configureGraphFrame(scene, slot, rasterBounds, palette)
+    val panel = scene.need("Group[@name='inset-graph-panel-backing']/PartImage[@name='graph-panel-backing']")
+    slot.alignGraphPanel(panel)
 }
 
 private fun configureGraphFrame(scene: Element, slot: Element, bounds: Array<Pair<String, Int>>, palette: List<ApexGraphColor>) {
     val inset = slot.need("Complication[@type='LONG_TEXT']/Group[@name='inset-complication']")
-    val artwork = scene.need("Group[@name='inset-dial-decoration']")
     for (isOutline in listOf(false, true)) {
         val name = if (isOutline) "graph-panel-outline" else "graph-panel-backing"
         val groupName = "inset-$name"
         scene.one("Group[@name='$groupName']")?.remove()
         val group = scene.add("Group", *inset.attrs().map { it.key to it.value }.toTypedArray()).set("name" to groupName)
-        scene.insertBefore(group, if (isOutline) artwork else slot)
+        scene.insertBefore(group, slot)
         inset.all("Transform").forEach { group.appendChild(it.copy()) }
         val image = group.add("PartImage", "name" to name, *bounds, "tintColor" to if (isOutline) "#FFFFFFFF" else "#FF000000")
         image.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
-        if (isOutline) image.set("alpha" to APEX_OUTLINE_ALPHA)
+        if (isOutline) {
+            image.set("alpha" to APEX_OUTLINE_ALPHA)
+            image.add("Transform", "target" to "alpha", "value" to "$APEX_METALLIC_STYLE ? 0 : $APEX_OUTLINE_ALPHA")
+        }
         image.add("Transform", "target" to "tintColor", "value" to if (isOutline) GRAPH_OUTLINE else GRAPH_SURFACE)
         image.add("Image", "resource" to if (isOutline) "apex_graph_panel_outline" else "apex_graph_panel")
         if (!isOutline) {
@@ -125,10 +123,9 @@ private fun configureGraphFrame(scene: Element, slot: Element, bounds: Array<Pai
             for (entry in palette.filter { it.texture != null }) {
                 expressions.add("Expression", "name" to entry.id).textContent = entry.selection
                 val option = choice.add("Compare", "expression" to entry.id)
-                val rotate = !entry.usesCgmRangeColors
-                val texture = if (rotate) option.addMaskedMetallicTexture() else option.add("PartImage", *bounds)
+                val texture = option.addMaskedMetallicTexture()
                 texture.add("Image", "resource" to "${entry.texture}_small")
-                if (rotate) texture.addApexMetallicRotation(entry.id.removePrefix("graph_metallic_"), inset = true)
+                texture.addApexMetallicRotation(entry.id.removePrefix("graph_metallic_"), inset = true)
             }
         }
     }
@@ -187,6 +184,7 @@ private fun apexGraphPalette(face: Element): List<ApexGraphColor> {
         palettes.getValue(id).map { option ->
             val name = option.id
             val colors = option.inks
+            val bunt = name in setOf(APEX_DEFAULT_METALLIC, APEX_SOLID_BUNT_ID)
             val sage = name == "apex_salbei"
             val texture = if (mode == "metallic") apexMetallicInsetTexture(name) else null
             val background =
@@ -218,9 +216,9 @@ private fun apexGraphPalette(face: Element): List<ApexGraphColor> {
                 selection,
                 background,
                 readableApexInk(graphInk, background, 4.5),
-                if (name == APEX_DEFAULT_METALLIC) WHITE else readableApexInk(accent, background, 3.0),
+                if (bunt) WHITE else readableApexInk(accent, background, 3.0),
                 texture,
-                name == APEX_DEFAULT_METALLIC,
+                bunt,
             )
         }
     } +

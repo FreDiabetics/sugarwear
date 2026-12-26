@@ -10,6 +10,7 @@ class MaintenanceCliParityTest {
         mapOf(
             "configure-ambient-clock" to listOf("--resources", "res", "--face", "apex"),
             "configure-apex-progress" to listOf("--resources", "res"),
+            "configure-balance-hands" to emptyList(),
             "configure-indicator-gradient" to listOf("--resources", "res", "--face", "apex"),
             "configure-trend-icon-geometry" to emptyList(),
             "curated-palettes" to listOf("--resources", "res"),

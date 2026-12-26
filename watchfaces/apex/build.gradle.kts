@@ -10,8 +10,8 @@ val generateApexWff5Resources =
     tasks.register<Sync>("generateApexWff5Resources") {
         val modeSettings =
             mapOf(
-                "apex_complication_color_custom" to "materialAccent backgroundPattern progressGradient",
-                "apex_complication_color_black" to "blackAccent backgroundPattern progressGradient",
+                "apex_complication_color_custom" to "materialAccent materialSubTheme indexInk progressGradient backgroundPattern",
+                "apex_complication_color_black" to "blackAccent progressGradient backgroundPattern",
                 "apex_complication_color_normal" to "solidAccent backgroundPattern",
                 "apex_complication_color_metallic" to "metallicAccent",
             )
@@ -60,6 +60,7 @@ android {
     }
 }
 if (apexWff5) {
+    apply(from = "../wff5-editor.gradle.kts")
     tasks.named("preBuild") { dependsOn(generateApexWff5Resources) }
 }
 

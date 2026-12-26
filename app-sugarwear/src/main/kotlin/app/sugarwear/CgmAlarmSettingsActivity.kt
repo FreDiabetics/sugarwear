@@ -86,8 +86,7 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
             removeAllViews()
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            app.sugarlicious.uishared.WearSettingsUi
-                .pagePadding(this)
+            this.applyCgmMenuPadding()
             setBackgroundColor(background)
             addView(topBar(palette), fullWidth())
 
@@ -145,8 +144,7 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                         }
                     }
                 addView(
-                    app.sugarlicious.uishared.WearSettingsUi
-                        .navigationGroup(this@CgmAlarmSettingsActivity, glucoseRows, palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)),
+                    cgmMenuGroup(this@CgmAlarmSettingsActivity, glucoseRows, palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)),
                     cardParams(6),
                 )
 
@@ -179,8 +177,7 @@ class CgmAlarmSettingsActivity : CgmSettingsHostActivity() {
                         }
                     }
                 addView(
-                    app.sugarlicious.uishared.WearSettingsUi
-                        .navigationGroup(this@CgmAlarmSettingsActivity, systemRows, palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)),
+                    cgmMenuGroup(this@CgmAlarmSettingsActivity, systemRows, palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)),
                     cardParams(6),
                 )
                 if (editedProfile == SugarWearAlarmProfile.NIGHT && configured.secondaryProfileEnabled) {

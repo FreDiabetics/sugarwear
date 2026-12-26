@@ -2,13 +2,14 @@ package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
 
-private const val REFERENCE_DIAL_CONDITION = "($APEX_SOLID_STYLE || ($APEX_METALLIC_STYLE && !($APEX_METALLIC_MULTICOLOR)))"
+private const val REFERENCE_DIAL_CONDITION = "($APEX_REFERENCE_COLORS && !($APEX_SOLID_OR_METALLIC_BUNT))"
 internal const val APEX_REFERENCE_DIAL = "[REFERENCE.apexReferencePaintMode] == #FFFFFFFF"
 internal const val APEX_OUTER_REFERENCE_INK = "[REFERENCE.apexOuterReferenceInk]"
 internal const val APEX_MINOR_INDEX_INK = "[REFERENCE.apexMinorReferenceInk]"
 private const val INNER_VALUE_INK = "#FFFAFAFA"
 private const val INNER_ICON_INK = "[REFERENCE.apexInnerReferenceIcon]"
 private const val INNER_TREND_INK = "(($APEX_METALLIC_STYLE || $APEX_BLACK_STYLE) && !($APEX_METALLIC_SAGE) && !$APEX_GLUCOSE_RANGE ? $APEX_REFERENCE_ICON : $INNER_VALUE_INK)"
+private const val WHILE_OTHER_PROVIDER = "($APEX_REFERENCE_DIAL && !($GLUCOSE_STATUS))"
 private const val OUTER_SLOT = "ComplicationSlot[@slotId='1' or @slotId='3' or @slotId='10' or @slotId='11']"
 private const val INNER_SLOT = "ComplicationSlot[@slotId='4' or @slotId='5' or @slotId='6']"
 private const val NON_PROVIDER = "not(ancestor::Group[@name='apex-provider-palette'])"
@@ -26,6 +27,7 @@ internal fun configureApexReferenceModePaint(scene: Element) {
         val ink = if (inner) INNER_VALUE_INK else APEX_OUTER_REFERENCE_INK
         val icons = if (inner) INNER_ICON_INK else ink
         slot.all(".//Font[$NON_PROVIDER] | .//Stroke[$NON_PROVIDER and $SOLID_PAINT]").forEach { it.applyReferenceModeInk("color", ink) }
+        slot.all(".//PartDraw[contains(@name,'value-indicator') and $NON_PROVIDER]/Ellipse/Fill").forEach { it.applyReferenceModeInk("color", ink) }
         for (icon in slot.all(".//PartImage[$NON_PROVIDER and (@tintColor or Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]')]")) {
             val bottomRangedIcon =
                 slot.attr("slotId") == "6" &&
@@ -44,12 +46,8 @@ internal fun configureApexReferenceModePaint(scene: Element) {
         .all(".//$scales//Stroke[not(ancestor::ComplicationSlot) and $SOLID_PAINT]")
         .forEach { it.applyReferenceModeInk("color", APEX_OUTER_REFERENCE_INK) }
 
-    val dial = scene.need("Group[@name='inset-dial-decoration']")
-    dial
-        .all(".//PartImage[@name='numeric-dial'] | .//Group[@name='hour-lines']")
-        .forEach { it.applyReferenceModeInk("tintColor", APEX_REFERENCE_INDEX) }
     scene
-        .all("Group[@name='fixed-outer-indices'] | .//Group[@name='minute-dots']")
+        .all(".//Group[@name='minute-dots']")
         .forEach { it.applyReferenceModeInk("tintColor", APEX_MINOR_INDEX_INK) }
     scene
         .all(".//Group[@name='background-web' or @name='background-target']")
@@ -74,12 +72,14 @@ internal fun clearApexReferenceModePaint(scene: Element) {
 
 private fun String.hasReferenceModeInk(): Boolean =
     startsWith("$APEX_REFERENCE_DIAL ? ") ||
+        startsWith("$WHILE_OTHER_PROVIDER ? ") ||
         startsWith("($APEX_REFERENCE_DIAL || ($APEX_METALLIC_SAGE)) ? ")
 
 private fun Element.applyReferenceModeInk(attribute: String, ink: String) {
     val existing = one("Transform[@target='$attribute']")
     val prior = existing?.attr("value")?.ifBlank { attr(attribute) } ?: attr(attribute)
     if (prior.hasReferenceModeInk()) return
+    val condition = if (prior.startsWith("($GLUCOSE_STATUS) ? ")) WHILE_OTHER_PROVIDER else APEX_REFERENCE_DIAL
     val transform = existing ?: add("Transform", "target" to attribute).also { insertBefore(it, firstChild) }
-    transform.set("value" to "$APEX_REFERENCE_DIAL ? $ink : (${prior.ifBlank { "#FFFFFFFF" }})")
+    transform.set("value" to "$condition ? $ink : (${prior.ifBlank { "#FFFFFFFF" }})")
 }

@@ -102,6 +102,18 @@ class CgmCollectorTilePresentationTest {
     }
 
     @Test
+    fun `circle background switches between the three ranges and a static color`() {
+        val colors = mapOf(CircleControl.LOW to 0x22551111, CircleControl.HIGH to 0x77555511, CircleControl.TARGET to 0x33115511)
+        val style = GlucoseCircleStyle(colors)
+        val fixed = GlucoseCircleStyle(colors + mapOf(CircleControl.STATIC to 1, CircleControl.STATIC_COLOR to 0x66001122))
+        for ((value, range) in listOf(65.0 to CircleControl.LOW, 120.0 to CircleControl.TARGET, 220.0 to CircleControl.HIGH)) {
+            val data = overviewGlucoseCircleData(reading(value), CgmThresholds.DEFAULT, now, alarmSettings = SugarWearAlarmDefaults.defaultSettings())
+            assertEquals(colors.getValue(range), data.withCircleStyle(style).fillColor)
+            assertEquals(0x66001122, data.withCircleStyle(fixed).fillColor)
+        }
+    }
+
+    @Test
     fun `high alarm uses black value text while low and normal keep white`() {
         val low = overviewGlucoseCircleData(reading(69.0, delta = -3.0), CgmThresholds.DEFAULT, now, alarm = SugarWearAlarmInstance(SugarWearAlarmType.LOW, SugarWearAlarmState.ACTIVE))
         val normal = overviewGlucoseCircleData(reading(123.0, now - 120_000L, delta = 5.0), CgmThresholds.DEFAULT, now)
@@ -149,13 +161,13 @@ class CgmCollectorTilePresentationTest {
 
             for (circle in listOf(inRangeApp, highApp)) {
                 assertEquals(expectedRing, circle.ringColor)
-                assertEquals(8.dp, circle.ringStrokeWidth)
+                assertEquals(6.dp, circle.ringStrokeWidth)
                 assertEquals(palette.argb(CgmAppearanceRole.GLUCOSE_TREND), circle.trendColor)
             }
             assertEquals(targetColor, inRangeApp.fillColor)
             assertEquals(CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb, highApp.fillColor)
             assertEquals(0xFFFFFFFF.toInt(), inRange.ringColor)
-            assertEquals(10.dp, inRange.ringStrokeWidth)
+            assertEquals(6.dp, inRange.ringStrokeWidth)
         }
     }
 
@@ -235,7 +247,7 @@ class CgmCollectorTilePresentationTest {
     }
 
     @Test
-    fun `app overview keeps a dark tile and only colors the ring at the glucose limits`() {
+    fun `app overview colors the inner circle and keeps the outer ring dark across glucose ranges`() {
         val low = SugarWearAlarmDefaults.defaultRule(SugarWearAlarmType.LOW).copy(enabled = false, thresholdMgDl = 72.0)
         val high = SugarWearAlarmDefaults.defaultRule(SugarWearAlarmType.HIGH).copy(enabled = false, thresholdMgDl = 175.0)
         val settings = SugarWearAlarmSettings(rules = mapOf(low.type to low, high.type to high))
@@ -253,10 +265,9 @@ class CgmCollectorTilePresentationTest {
                         alarmSettings = settings,
                     )
                 val data = checkNotNull(overviewGlucoseForStatus(CgmOverviewPresentation(CgmOverviewMode.LIVE), snapshot, CgmThresholds.DEFAULT, now, palette))
-                val ring = role?.let(palette::argb) ?: data.withAppChrome(palette).ringColor
-                assertEquals(CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb, data.fillColor)
-                assertEquals(Color.WHITE, data.valueColor)
-                assertEquals(ring, data.ringColor)
+                assertEquals(role?.let(palette::argb) ?: CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb, data.fillColor)
+                assertEquals(if (role == CgmAppearanceRole.GLUCOSE_HIGH) Color.BLACK else Color.WHITE, data.valueColor)
+                assertEquals(CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb, data.ringColor)
             }
         }
     }

@@ -1,6 +1,5 @@
 package app.sugarlicious.tools.maintenance.standalone
 
-import app.sugarlicious.tools.maintenance.watchface.APEX_DEFAULT_METALLIC
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_ACCENT
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_SAGE
 import app.sugarlicious.tools.maintenance.watchface.BRUSHED_METAL
@@ -102,7 +101,9 @@ class ApeXOrbitPresentationTest {
             val shared = root.need("Scene//Group[@name='$sharedName']")
             val compare = shared.parentNode as org.w3c.dom.Element
             val selector = (compare.parentNode as org.w3c.dom.Element).need("Expressions/Expression[@name='${compare.attr("expression")}']")
-            assertEquals(setOf("second_hand", "second_hand_shadow"), shared.all(".//SecondHand").map { it.attr("resource") }.toSet())
+            val seconds = shared.need("Condition[Expressions/Expression[@name='use_minimal_analog_seconds']]")
+            assertEquals(setOf("second_hand", "second_hand_shadow"), seconds.all("Default//SecondHand").map { it.attr("resource") }.toSet())
+            assertEquals(setOf("minimal_analog_seconds", "minimal_analog_seconds_shadow"), seconds.all("Compare//SecondHand").map { it.attr("resource") }.toSet())
             for (variant in OriginalUltraHands.entries) {
                 assertTrue("[CONFIGURATION.$config] == \"${variant.id}\"" in selector.textContent)
                 val option = root.need("UserConfigurations/ListConfiguration[@id='$config']/ListOption[@id='${variant.id}']")
@@ -144,12 +145,19 @@ class ApeXOrbitPresentationTest {
     }
 
     @Test fun `seconds shadows follow the same enabled style and movement`() {
-        for ((face, count) in mapOf("apex" to 12, "orbit" to 24)) {
+        for ((face, count) in mapOf("apex" to 16, "orbit" to 31)) {
             val root = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
             val styles = root.all("Scene//Group[AnalogClock[SecondHand] and not(@name='native-second-hand-shadow')]")
             assertEquals(count, styles.size, face)
             for (style in styles) {
                 val clock = style.need("AnalogClock[SecondHand]")
+                if (style.attr("name") == "balance-seconds") {
+                    val hands = clock.all("SecondHand")
+                    assertEquals(listOf("base_hands_sec_shadow", "base_hands_sec"), hands.map { it.attr("resource") })
+                    assertEquals("0", hands.first().need("Variant[@mode='AMBIENT']").attr("value"))
+                    assertEquals(hands.first().need("Sweep").attr("frequency"), hands.last().need("Sweep").attr("frequency"))
+                    continue
+                }
                 val shadow = style.need("Group[@name='native-second-hand-shadow']")
                 assertEquals(style.children().indexOf(clock) - 1, style.children().indexOf(shadow))
                 assertEquals("0", shadow.need("Variant[@mode='AMBIENT']").attr("value"))
@@ -206,7 +214,10 @@ class ApeXOrbitPresentationTest {
             assertTrue(transparent.need(cap) == transparent.children().last(), face)
             assertNull(dark.one(cap), face)
             val ultraHub = shared.need("Group[@name='ultra-styles-hand-hub']")
-            assertTrue(ultraHub == shared.children().last(), face)
+            val sharedSeconds = shared.need("*[.//SecondHand]")
+            assertTrue(shared.children().indexOf(ultraHub) < shared.children().indexOf(sharedSeconds), face)
+            assertTrue(shared.children().indexOf(sharedSeconds) < shared.children().indexOf(shared.need(cap)), face)
+            assertEquals("[CONFIGURATION.$secondsSetting] != \"$off\" ? 255 : 0", shared.need(cap).need("Transform").attr("value"), face)
             assertTrue(originalCustom.isEqualNode(ultraHub.need("PartImage")), face)
             val setting = if (apex) "handStyle" else "apexHands"
             assertEquals(
@@ -215,7 +226,14 @@ class ApeXOrbitPresentationTest {
             )
 
             val customStyle = root.need("Scene//Group[@name='$style-3']")
-            assertTrue(originalCustom.isEqualNode(customStyle.children().last()), face)
+            val customHub = customStyle.need("PartImage[Image/@resource='orbit_custom_hub_4']")
+            val customSeconds = customStyle.need("*[.//SecondHand]")
+            assertTrue(originalCustom.isEqualNode(customHub), face)
+            assertTrue(customStyle.children().indexOf(customHub) < customStyle.children().indexOf(customSeconds), face)
+            assertTrue(customStyle.children().indexOf(customSeconds) < customStyle.children().indexOf(customStyle.need(cap)), face)
+            assertTrue(shared.need("$cap/Ellipse").isEqualNode(customStyle.need("$cap/Ellipse")), face)
+            assertEquals(shared.need(cap).need("Transform").attr("value"), customStyle.need(cap).need("Transform").attr("value"), face)
+            assertEquals(sharedSeconds.all("Compare//SecondHand").map { it.attr("resource") }, customSeconds.all(".//SecondHand").map { it.attr("resource") }, face)
         }
     }
 
@@ -276,25 +294,19 @@ class ApeXOrbitPresentationTest {
             assertEquals(3, plates.size, id)
             val graphTexture = graph.need("Condition/Compare[@expression='graph_metallic_$id']/PartImage")
             for (surface in listOfNotNull(dial, graphTexture) + plates) {
-                if (id == APEX_DEFAULT_METALLIC) {
-                    assertNull(surface.one("Gyro"))
-                } else {
-                    val tilt =
-                        when {
-                            id == "apex_salbei" -> BRUSHED_METAL_TILT
-                            surface == dial -> "[ACCELEROMETER_IS_SUPPORTED] ? -1.33333 * [ACCELEROMETER_ANGLE_XY] : 0"
-                            else -> "[ACCELEROMETER_IS_SUPPORTED] ? 2.22222 * [ACCELEROMETER_ANGLE_XY] : 0"
-                        }
-                    assertEquals(tilt, surface.need("Gyro").attr("angle"), id)
-                    assertEquals(listOf("0.5", "0.5"), listOf(surface.attr("pivotX"), surface.attr("pivotY")))
-                }
+                val tilt =
+                    when {
+                        id == "apex_salbei" -> BRUSHED_METAL_TILT
+                        surface == dial -> "[ACCELEROMETER_IS_SUPPORTED] ? -1.33333 * [ACCELEROMETER_ANGLE_XY] : 0"
+                        else -> "[ACCELEROMETER_IS_SUPPORTED] ? 2.22222 * [ACCELEROMETER_ANGLE_XY] : 0"
+                    }
+                assertEquals(tilt, surface.need("Gyro").attr("angle"), id)
+                assertEquals(listOf("0.5", "0.5"), listOf(surface.attr("pivotX"), surface.attr("pivotY")))
             }
-            if (id != APEX_DEFAULT_METALLIC) {
-                val textureSize = graphTexture.attr("width").toInt()
-                val maskRadius = hypot(mask.attr("width").toDouble(), mask.attr("height").toDouble()) / 2
-                assertEquals(textureSize.toString(), graphTexture.attr("height"))
-                assertTrue(textureSize / 2.0 > maskRadius)
-            }
+            val textureSize = graphTexture.attr("width").toInt()
+            val maskRadius = hypot(mask.attr("width").toDouble(), mask.attr("height").toDouble()) / 2
+            assertEquals(textureSize.toString(), graphTexture.attr("height"))
+            assertTrue(textureSize / 2.0 > maskRadius)
         }
         for (group in listOf(background, insets, graph)) {
             assertEquals("0", group.need("Variant[@mode='AMBIENT']").attr("value"))
@@ -348,14 +360,24 @@ class ApeXOrbitPresentationTest {
         val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
         val indices = face.need("Scene/Group[@name='fixed-outer-indices']")
         assertEquals("0", indices.need("Variant[@mode='AMBIENT']").attr("value"))
-        val lines = indices.all("PartDraw[@name='outer-hour-ticks']/Line")
-        assertEquals(12, lines.size)
-        for ((hour, line) in lines.withIndex()) {
-            val x = line.attr("startX").toDouble() - 256
-            val y = 256 - line.attr("startY").toDouble()
-            val angle = (Math.toDegrees(atan2(x, y)).roundToInt() + 360) % 360
-            assertEquals(hour * 30, angle)
-            assertEquals(240.0, hypot(x, y), 0.001)
+        val hours = indices.need("PartImage[@name='outer-hour-markers']")
+        assertEquals("original_outer_hour_markers", hours.need("Image").attr("resource"))
+        assertEquals("512", hours.attr("width"))
+        val brightness = face.need("UserConfigurations/ListConfiguration[@id='outerIndexBrightness']")
+        assertEquals("100", brightness.attr("defaultValue"))
+        assertEquals((0..100 step 10).map(Int::toString), brightness.all("ListOption").map { it.attr("id") })
+        val alpha = indices.need("Transform[@target='alpha']").attr("value")
+        assertContains(alpha, "[CONFIGURATION.outerIndexBrightness] == \"50\" ? 128")
+        assertContains(alpha, "[CONFIGURATION.outerIndexBrightness] == \"0\" ? 0")
+        assertContains(hours.need("Transform[@target='alpha']").attr("value"), "? 166 : 255")
+        assertContains(indices.need("PartImage[Image/@resource='original_outer_indices']/Transform[@target='alpha']").attr("value"), "? 92 : 255")
+    }
+
+    @Test fun `ApeX brightness labels are safe for the Samsung editor formatter`() {
+        val strings = parseXml(watchfaces.resolve("apex/src/main/res/values/outer_progress.xml"))
+        for (level in 0..100 step 10) {
+            val label = strings.need("string[@name='outer_index_brightness_$level']").textContent
+            assertEquals("$level Prozent", String.format(label, ""))
         }
     }
 
@@ -373,7 +395,15 @@ class ApeXOrbitPresentationTest {
         val shared = dots.need("PartDraw[not(@name)]")
         val additional = dots.need("PartDraw[@name='minute-dots-between-hour-lines']")
         assertEquals(26, shared.all("Ellipse").size)
-        assertNull(shared.one("Transform"))
+        assertNull(shared.one("Transform[@target='alpha']"))
+        assertNull(dots.one("PartImage[@name='inner-minute-markers']"))
+        for (dot in dots.all("PartDraw/Ellipse")) {
+            val diameter = dot.attr("width").toDouble()
+            assertEquals(diameter, dot.attr("height").toDouble())
+            val x = dot.attr("x").toDouble() + diameter / 2 - 256
+            val y = dot.attr("y").toDouble() + diameter / 2 - 256
+            assertEquals(214.8, hypot(x, y), .001)
+        }
         assertEquals("([CONFIGURATION.indexStyle] == \"1\" || [CONFIGURATION.indexStyle] == \"lines_colored\") ? 255 : 0", additional.need("Transform[@target='alpha']").attr("value"))
     }
 

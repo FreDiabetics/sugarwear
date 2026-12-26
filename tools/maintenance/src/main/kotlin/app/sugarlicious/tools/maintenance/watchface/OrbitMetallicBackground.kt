@@ -7,8 +7,7 @@ private const val ORBIT_METALLIC_MODE = "[CONFIGURATION.orbitDisplayMode] == \"n
 private const val ORBIT_BODY_SWATCH = "[CONFIGURATION.metallicBackground.0]"
 internal const val ORBIT_STOCK_GRAY = "ultra_metal_bg_10"
 
-// Match the light layer's opacity over the original substrate on the Galaxy Watch.
-internal const val ORBIT_DIAL_LIGHT_ALPHA = 45
+internal const val ORBIT_DIAL_LIGHT_ALPHA = 90
 
 private val originalMetallicDials =
     mapOf(

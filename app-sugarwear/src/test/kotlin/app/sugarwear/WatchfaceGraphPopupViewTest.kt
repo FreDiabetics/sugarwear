@@ -115,7 +115,7 @@ class WatchfaceGraphPopupViewTest {
     }
 
     @Test
-    fun `editor colors use popup range settings while guide lines use display thresholds`() {
+    fun `editor colors follow popup ranges while guides follow the active alarm profile`() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val displayThresholds = CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0)
         assertTrue(CgmDirectToWatchSettingsStore(context).saveThresholds(displayThresholds))
@@ -146,6 +146,15 @@ class WatchfaceGraphPopupViewTest {
             fun containsColor(image: Bitmap, columns: IntRange, color: Int) =
                 columns.any { x -> (40..180).any { y -> image.getPixel(x, y) == color } }
 
+            val day = SugarWearAlarmDefaults.defaultSettings()
+            val night =
+                day.rules +
+                    mapOf(
+                        SugarWearAlarmType.LOW to day.ruleFor(SugarWearAlarmType.LOW).copy(thresholdMgDl = 90.0),
+                        SugarWearAlarmType.HIGH to day.ruleFor(SugarWearAlarmType.HIGH).copy(thresholdMgDl = 210.0),
+                    )
+            val settings = day.copy(nightRules = night)
+            SugarWearAlarmMigration.writeSettings(context, settings)
             val inRange = render(180.0)
             val outside = render(160.0)
             try {
@@ -157,6 +166,22 @@ class WatchfaceGraphPopupViewTest {
                 val guideRows = (0 until view.height).filter { inRange.getPixel(20, it) == highGuide }
                 assertTrue(guideRows.isNotEmpty())
                 assertEquals(guideRows, (0 until view.height).filter { outside.getPixel(20, it) == highGuide })
+
+                SugarWearAlarmMigration.writeSettings(context, settings.copy(manualProfile = SugarWearAlarmProfile.NIGHT))
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                val updated = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                try {
+                    view.draw(Canvas(updated))
+                    val nightHigh = (0 until view.height).filter { updated.getPixel(20, it) == highGuide }
+                    val lowGuide = Color.rgb(120, 120, 0)
+                    val dayLow = (0 until view.height).filter { outside.getPixel(20, it) == lowGuide }
+                    val nightLow = (0 until view.height).filter { updated.getPixel(20, it) == lowGuide }
+                    assertTrue(nightHigh.first() < guideRows.first())
+                    assertTrue(nightLow.first() < dayLow.first())
+                    assertTrue(containsColor(updated, 50..150, Color.YELLOW))
+                } finally {
+                    updated.recycle()
+                }
             } finally {
                 inRange.recycle()
                 outside.recycle()
@@ -169,6 +194,18 @@ class WatchfaceGraphPopupViewTest {
     @Test
     fun `ApeX and Orbit popup dots use the compact low range`() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val alarms = SugarWearAlarmDefaults.defaultSettings()
+        SugarWearAlarmMigration.writeSettings(
+            context,
+            alarms.copy(
+                rules =
+                    alarms.rules +
+                        mapOf(
+                            SugarWearAlarmType.LOW to alarms.ruleFor(SugarWearAlarmType.LOW).copy(thresholdMgDl = 100.0),
+                            SugarWearAlarmType.HIGH to alarms.ruleFor(SugarWearAlarmType.HIGH).copy(thresholdMgDl = 160.0),
+                        ),
+            ),
+        )
         assertTrue(CgmDirectToWatchSettingsStore(context).saveThresholds(CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0)))
         assertTrue(
             context
@@ -214,12 +251,13 @@ class WatchfaceGraphPopupViewTest {
                             image.getPixel(8, y) != dotColor && columns.any { x -> image.getPixel(x, y) == dotColor }
                         }
                     assertTrue("$profile: sample visible", rows.isNotEmpty())
-                    rows.average()
+                    // A guide can cross the sample. Measure the dot from its outer edges.
+                    (rows.first() + rows.last()) / 2.0
                 }
             val lower = centers[0] - centers[1]
             val upper = centers[1] - centers[2]
             assertTrue("$profile: 40 and 80 have separate positions", lower > 0)
-            assertEquals("$profile: compact interval", upper * (0.03 * 320.0 / (0.97 * 40.0)), lower, 1.0)
+            assertEquals("$profile: compact interval $centers", upper * (0.03 * 320.0 / (0.97 * 40.0)), lower, 1.0)
         }
     }
 

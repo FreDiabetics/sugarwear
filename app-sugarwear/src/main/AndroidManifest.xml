@@ -44,12 +44,6 @@
         android:theme="@style/CgmWatchTheme"
         android:usesCleartextTraffic="false">
         <provider android:name=".ProductMigrationProvider" android:authorities="${applicationId}.product-migration" android:exported="true" android:initOrder="1000" tools:ignore="ExportedContentProvider" />
-        <provider
-            android:name="app.sugarlicious.complications.SamsungFaceProvider"
-            android:authorities="${applicationId}.face-artwork"
-            android:exported="true"
-            android:permission="app.sugarwear.permission.READ_G7_DATA" />
-
         <service android:name=".CgmAlarmAudioService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <activity android:name=".CgmAlarmActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:launchMode="singleTop" android:showWhenLocked="true" android:turnScreenOn="true" android:taskAffinity="" />
         <meta-data android:name="com.google.android.wearable.marketplace.DEFAULT_WATCHFACE_VALIDATION_TOKEN" android:value="@string/vigil_watchface_token" />

@@ -3,6 +3,7 @@ package app.sugarlicious.tools.maintenance.standalone
 import app.sugarlicious.tools.maintenance.migration.verifyCodefreeVigil
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
+import app.sugarlicious.tools.maintenance.watchface.attrs
 import app.sugarlicious.tools.maintenance.watchface.complicationArtwork
 import app.sugarlicious.tools.maintenance.watchface.need
 import app.sugarlicious.tools.maintenance.watchface.one
@@ -33,6 +34,7 @@ class StandaloneBuildTest {
                 ":watchfaces:vigil",
                 ":watchfaces:apex",
                 ":watchfaces:orbit",
+                ":watchfaces:aapsv4",
                 ":watchfaces:axis",
                 ":watchfaces:pulse",
                 ":watchfaces:atlas",
@@ -149,7 +151,7 @@ class StandaloneBuildTest {
                 assertNull(fullBar.one(".//Transform[@target!='color']"))
                 assertEquals(
                     listOf("full-progress-bar", "cgm-value-indicator"),
-                    indicator.all("PartDraw[not(contains(@name,'-gradient'))]").map { it.attr("name") },
+                    indicator.all("PartDraw[not(@renderMode='MASK') and not(contains(@name,'-gradient'))]").map { it.attr("name") },
                 )
                 assertNotNull(indicator.one("PartDraw[@name='full-progress-bar-local-gradient']/Arc/Stroke/SweepGradient"))
                 val marker = indicator.need("PartDraw[@name='cgm-value-indicator']/Ellipse/Transform[@target='x']")
@@ -185,14 +187,15 @@ class StandaloneBuildTest {
                     assertEquals((0..12).map { "delta-tick-$it" }, marks.map { it.attr("name") })
                     val thresholds = listOf(-10, -9, -7, -5, -4, -1, 0, 1, 4, 5, 7, 9, 10)
                     val inactiveAlpha = if (name == "orbit") "77" else "0"
-                    marks.zip(thresholds).forEach { (mark, threshold) ->
+                    marks.forEachIndexed { index, mark ->
                         val comparison =
                             when {
-                                threshold < 0 -> "<= $threshold"
-                                threshold > 0 -> ">= $threshold"
-                                else -> "!= 0"
+                                index < 6 -> "$stepExpression <= ${thresholds[index + 1]}"
+                                index > 6 -> "$stepExpression >= ${thresholds[index - 1]}"
+                                name == "orbit" -> "true"
+                                else -> "$stepExpression != 0"
                             }
-                        assertEquals("$stepExpression $comparison ? 255 : $inactiveAlpha", mark.need("Transform[@target='alpha']").attr("value"))
+                        assertEquals("$comparison ? 255 : $inactiveAlpha", mark.need("Transform[@target='alpha']").attr("value"))
                     }
                     assertEquals(13, marks.count { it.one("Line") != null })
                     val arc = track.need("PartDraw/Arc")
@@ -218,13 +221,7 @@ class StandaloneBuildTest {
                             kotlin.math.hypot(dx, dy)
                         }
                     if (name == "orbit") {
-                        val shortLength = 2 * marks[6].need("Line/Stroke").attr("thickness").toDouble() + 1.5
-                        assertEquals(shortLength, lengths[6], 0.001)
-                        assertEquals(shortLength, lengths[7], 0.001)
-                        for (distance in 1..6) {
-                            assertEquals(lengths[6 - distance], lengths[6 + distance], 0.001)
-                            if (distance > 1) assertTrue(lengths[6 + distance] > lengths[5 + distance])
-                        }
+                        lengths.forEach { assertEquals(10.0, it, 0.001) }
                     }
                 } else {
                     val ageMarks = ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]")
@@ -268,7 +265,7 @@ class StandaloneBuildTest {
                     ageMarks.zip(genericMarks).forEachIndexed { index, (ageMark, genericMark) ->
                         val ageLine = ageMark.need("Line")
                         val genericLine = genericMark.need("Line")
-                        for (coordinate in listOf("startX", "startY", "endX", "endY")) {
+                        for (coordinate in listOf("endX", "endY")) {
                             assertEquals(genericLine.attr(coordinate), ageLine.attr(coordinate))
                         }
                         val angle =
@@ -357,13 +354,28 @@ class StandaloneBuildTest {
             }
             val groups = face.all("Scene//Group[starts-with(@name,'outer-')]")
             val markers = groups.flatMap { it.all("PartDraw[@name='value-indicator' or @name='cgm-value-indicator']/Ellipse") }
-            val diameter = if (name == "apex") "20.984" else "19.528"
-            val stroke = if (name == "apex") "4.964" else "4.506"
             assertEquals(if (name == "apex") 21 else 6, markers.size)
             for (marker in markers) {
+                val group = marker.need("../..")
+                val bar = group.need(".//PartDraw[@name='full-progress-bar']/Arc")
+                val diameter = bar.need("Stroke | WeightedStroke").attr("thickness")
                 assertEquals(diameter, marker.attr("width"))
                 assertEquals(diameter, marker.attr("height"))
-                assertEquals(stroke, marker.need("Stroke").attr("thickness"))
+                assertNull(marker.one("Stroke"))
+                assertNotNull(marker.one("Fill"))
+                val mask = group.need("PartDraw[@renderMode='MASK']")
+                val segments = mask.all("Arc")
+                assertEquals(2, segments.size)
+                for (segment in segments) {
+                    assertEquals(bar.attrs(), segment.attrs())
+                    assertEquals(diameter, segment.need("Stroke").attr("thickness"))
+                    assertEquals("ROUND", segment.need("Stroke").attr("cap"))
+                }
+                val before = segments.first().need("Transform[@target='endAngle']").attr("value")
+                val after = segments.last().need("Transform[@target='startAngle']").attr("value")
+                assertEquals(before.count { it == '(' }, before.count { it == ')' }, before)
+                assertContains(before, " - 7")
+                assertEquals(before.replace(" - 7", " + 7"), after)
                 val halfDiameter = diameter.toDouble() / 2
                 for (axis in listOf("x", "y")) {
                     val expression = marker.need("Transform[@target='$axis']").attr("value")
@@ -395,6 +407,7 @@ class StandaloneBuildTest {
                         "indexInk",
                         "indexStyle",
                         "outerIndexRing",
+                        "outerIndexBrightness",
                         "backgroundPattern",
                         "hourMinuteColor",
                     )

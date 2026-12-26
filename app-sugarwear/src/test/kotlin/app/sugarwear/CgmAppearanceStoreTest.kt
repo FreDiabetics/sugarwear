@@ -25,6 +25,24 @@ class CgmAppearanceStoreTest {
         assertTrue(store.trendArrowStyle().outlineEnabled)
     }
 
+    @Test fun `circle colors retain alpha by theme while geometry is shared`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = CgmAppearanceStore(context)
+        val dark = AppearanceMode.DARK
+        val light = AppearanceMode.LIGHT
+        store.saveCircleControl(dark, CircleControl.LOW, 0x44123456)
+        store.saveCircleControl(light, CircleControl.LOW, 0x77123456)
+        store.saveCircleControl(dark, CircleControl.VALUE_X, -8)
+        store.saveCircleControl(dark, CircleControl.UNIT_Y, 7)
+        val restored = CgmAppearanceStore(context)
+        assertEquals(0x44123456, restored.glucoseCircleStyle(dark)[CircleControl.LOW])
+        assertEquals(0x77123456, restored.glucoseCircleStyle(light)[CircleControl.LOW])
+        assertEquals(-8, restored.glucoseCircleStyle(light)[CircleControl.VALUE_X])
+        assertEquals(7, restored.glucoseCircleStyle(dark)[CircleControl.UNIT_Y])
+        restored.saveCircleControl(dark, CircleControl.LOW, null)
+        assertEquals(0xFF123456.toInt(), restored.glucoseCircleStyle(dark).fill(CircleControl.LOW, 0xFF123456.toInt()))
+    }
+
     @Test fun `fresh installation defaults to dark mode`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context

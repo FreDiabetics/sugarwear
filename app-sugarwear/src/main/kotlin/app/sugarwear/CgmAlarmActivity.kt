@@ -137,6 +137,7 @@ internal data class CgmAlarmScreenState(
     val palette: CgmAppearancePalette = CgmAppearancePalette(emptyMap()),
     val unit: GlucoseUnit = GlucoseUnit.MG_DL,
     val glucoseScalePercent: Int = GlucoseTrendSizing.DEFAULT_SCALE_PERCENT,
+    val circleStyle: GlucoseCircleStyle = GlucoseCircleStyle(),
 )
 
 @dagger.hilt.android.lifecycle.HiltViewModel
@@ -181,6 +182,7 @@ class CgmAlarmViewModel
                             palette = appearance.load(),
                             unit = CgmDirectToWatchSettingsStore(context).glucoseUnit(),
                             glucoseScalePercent = appearance.tileGlucoseScalePercent(),
+                            circleStyle = appearance.glucoseCircleStyle(),
                         )
                     }
                 if (selected == type && selectedEpisode == selection && revision == refreshRevision) mutable.value = next
@@ -225,10 +227,18 @@ internal fun CgmAlarmScreenContent(
 ) {
     val alarm = state.alarm?.takeIf { state.visible } ?: return
     val currentSnooze = androidx.compose.runtime.rememberUpdatedState(onSnooze)
-    androidx.compose.runtime.key(alarm, state.palette, state.unit, state.glucoseScalePercent) {
+    androidx.compose.runtime.key(alarm, state.palette, state.unit, state.glucoseScalePercent, state.circleStyle) {
         androidx.compose.ui.viewinterop.AndroidView(
             factory = {
-                val content = buildCgmAlarmDrawerContent(it, alarm, state.palette, state.unit, state.glucoseScalePercent) { currentSnooze.value() }
+                val content =
+                    buildCgmAlarmDrawerContent(
+                        it,
+                        alarm,
+                        state.palette,
+                        state.unit,
+                        state.glucoseScalePercent,
+                        state.circleStyle,
+                    ) { currentSnooze.value() }
                 CgmAlarmDrawer(
                     it,
                     content,

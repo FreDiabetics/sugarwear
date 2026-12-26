@@ -27,29 +27,23 @@ import androidx.wear.watchface.complications.data.SmallImageType
 import androidx.wear.watchface.complications.data.WeightedElementsComplicationData
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import app.sugarlicious.model.BasalState
-import app.sugarlicious.model.CarbState
 import app.sugarlicious.model.CgmRangeClass
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.ComplicationPresentationFormatter
-import app.sugarlicious.model.DataCapability
 import app.sugarlicious.model.DataSourceId
-import app.sugarlicious.model.DeviceState
 import app.sugarlicious.model.Freshness
 import app.sugarlicious.model.GlucoseSample
 import app.sugarlicious.model.GlucoseState
 import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.GraphTimeWindow
-import app.sugarlicious.model.InsulinState
-import app.sugarlicious.model.LoopState
 import app.sugarlicious.model.LoopVisualState
-import app.sugarlicious.model.ProfileState
-import app.sugarlicious.model.PumpState
 import app.sugarlicious.model.SugarliciousComplicationIds
 import app.sugarlicious.model.TargetState
 import app.sugarlicious.model.TherapyBridgeDisplayField
 import app.sugarlicious.model.TherapyDisplayFormatter
 import app.sugarlicious.model.TherapyDisplayState
 import app.sugarlicious.model.Trend
+import app.sugarlicious.model.WatchfacePreview
 import app.sugarlicious.model.loopPresentation
 import app.sugarlicious.protocol.WatchGraphColors
 import app.sugarlicious.protocol.WatchGraphStyle
@@ -209,8 +203,13 @@ abstract class TherapyComplicationService(
 
     override fun getPreviewData(type: ComplicationType): ComplicationData {
         // One instant for both fixture samples and viewport boundaries, including the oldest dot.
-        val now = System.currentTimeMillis()
-        return build(if (kind == ProviderKind.GRAPH && type == ComplicationType.LONG_TEXT) type else declaredType ?: type, preview(now), now, previewMode = true)
+        val now =
+            if (kind == ProviderKind.DATE && packageName == "app.sugarwear") {
+                WatchfacePreview.date.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            } else {
+                System.currentTimeMillis()
+            }
+        return build(if (kind == ProviderKind.GRAPH && type == ComplicationType.LONG_TEXT) type else declaredType ?: type, WatchfacePreview.state(now), now, previewMode = true)
     }
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData {
@@ -582,10 +581,14 @@ abstract class TherapyComplicationService(
                                     ).build(),
                             ).setTapAction(tap)
 
+                    val currentReading = freshness == Freshness.CURRENT || freshness == Freshness.DELAYED
+                    val range =
+                        glucose?.valueMgDl?.takeIf { displayable && currentReading }?.let { valueMgDl ->
+                            (applicationContext as? ApexGlucoseRangeSource)?.apexGlucoseRange(valueMgDl, now)
+                                ?: thresholds.classify(valueMgDl)
+                        }
                     val title =
                         if (exposeApexGlucoseRange) {
-                            val currentReading = freshness == Freshness.CURRENT || freshness == Freshness.DELAYED
-                            val range = glucose?.valueMgDl?.takeIf { displayable && currentReading }?.let(thresholds::classify)
                             when (range) {
                                 CgmRangeClass.VERY_LOW, CgmRangeClass.LOW -> "ApexGlucoseLow"
                                 CgmRangeClass.IN_RANGE -> "ApexGlucoseTarget"
@@ -611,15 +614,13 @@ abstract class TherapyComplicationService(
                     complicationIcon(kind, therapyState, glucoseRanged = true)?.let(builder::setMonochromaticImage)
                     boundaryTrendIcon?.let(builder::setMonochromaticImage)
 
-                    if (!exposeApexGlucoseRange) {
-                        if (freshness == Freshness.SIGNAL_LOSS) {
-                            builder.setColorRamp(ColorRamp(intArrayOf(0xFF9E9E9E.toInt()), false))
-                        } else if (displayable && glucose != null) {
-                            (applicationContext as? ComplicationGlucoseColorSource)
-                                ?.outOfRangeGlucoseColor(glucose.valueMgDl)
-                                ?.let { builder.setColorRamp(ColorRamp(intArrayOf(it), false)) }
+                    val hostColor =
+                        if (!exposeApexGlucoseRange && displayable && currentReading && glucose != null) {
+                            (applicationContext as? ComplicationGlucoseColorSource)?.outOfRangeGlucoseColor(glucose.valueMgDl)
+                        } else {
+                            null
                         }
-                    }
+                    builder.setColorRamp(ColorRamp(intArrayOf(hostColor ?: NativeProgressColors.glucose(range)), false))
                     return builder.build()
                 }
 
@@ -657,6 +658,11 @@ abstract class TherapyComplicationService(
                             .setText(PlainComplicationText.Builder(pair.first).build())
                             .setTapAction(tap)
                     complicationIcon(kind, therapyState)?.let(builder::setMonochromaticImage)
+                    when (kind) {
+                        ProviderKind.IOB -> builder.setColorRamp(ColorRamp(intArrayOf(NativeProgressColors.IOB), false))
+                        ProviderKind.COB -> builder.setColorRamp(ColorRamp(intArrayOf(NativeProgressColors.COB), false))
+                        else -> Unit
+                    }
                     return builder.build()
                 }
 
@@ -1020,7 +1026,8 @@ abstract class TherapyComplicationService(
                         height,
                         samples,
                         timeWindow,
-                        thresholds,
+                        guides,
+                        pointColorThresholds = thresholds,
                         targetLines = targetLines,
                         semicircle = true,
                         dynamicScale = true,
@@ -1068,6 +1075,7 @@ abstract class TherapyComplicationService(
                     timeWindow = timeWindow,
                     nowEpochMs = now,
                     thresholds = thresholds,
+                    guideThresholds = guides,
                     palette =
                         SharedWearCgmGraphPalette(
                             background = colors.graphBackground,
@@ -1338,52 +1346,6 @@ abstract class TherapyComplicationService(
         t: TargetState?,
         u: GlucoseUnit,
     ) = TherapyDisplayFormatter.target(t, u)
-
-    private fun preview(now: Long): TherapyDisplayState {
-        val history =
-            (0..36).map { index ->
-                val minutesAgo = (36 - index) * 5L
-                val wave =
-                    when {
-                        index < 10 -> 108.0 + index * 2.0
-                        index < 22 -> 128.0 - (index - 10) * 1.3
-                        else -> 112.0 + (index - 22) * 0.8
-                    }
-                GlucoseSample(
-                    valueMgDl = wave,
-                    measuredAtEpochMs = now - minutesAgo * 60_000L,
-                )
-            }
-
-        return TherapyDisplayState(
-            receivedAtEpochMs = now,
-            sourceVersion = "Lokale Quelle",
-            glucose =
-                GlucoseState(
-                    valueMgDl = 123.0,
-                    displayUnit = GlucoseUnit.MG_DL,
-                    trend = Trend.FORTY_FIVE_UP,
-                    measuredAtEpochMs = now - 2 * 60_000L,
-                    deltaMgDl = 5.0,
-                    averageDeltaMgDl = 3.0,
-                ),
-            glucoseHistory = history,
-            insulin = InsulinState(1.2, 0.8, 0.4),
-            carbs = CarbState(15.0, 0.0),
-            basal =
-                BasalState(
-                    currentUnitsPerHour = 0.8,
-                    tempPercent = 120,
-                    displayText = "120%",
-                ),
-            target = TargetState(80.0, 160.0),
-            loop = LoopState("enacted", now),
-            pump = PumpState("OK", 120.0, 80),
-            device = DeviceState(85, 90),
-            profile = ProfileState("Default"),
-            capabilities = DataCapability.entries.toSet(),
-        )
-    }
 
     companion object {
         private const val ORBIT_GRAPH_STYLES = 3

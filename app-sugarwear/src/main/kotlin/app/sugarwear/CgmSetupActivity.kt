@@ -71,7 +71,9 @@ class CgmSetupActivity : CgmSettingsHostActivity() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                setPadding((18 * density).toInt(), (30 * density).toInt(), (18 * density).toInt(), (32 * density).toInt())
+                val insetDp = if (android.os.Build.VERSION.SDK_INT >= 37) cgmMenuInsetDp(resources.configuration) else 18
+                val inset = (insetDp * density).toInt()
+                setPadding(inset, (30 * density).toInt(), inset, (32 * density).toInt())
                 setBackgroundColor(palette.settingsArgb(CgmAppearanceRole.MENU_BACKGROUND))
             }
 

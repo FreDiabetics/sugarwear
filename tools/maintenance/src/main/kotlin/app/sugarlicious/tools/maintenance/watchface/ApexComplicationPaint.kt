@@ -4,7 +4,7 @@ import org.w3c.dom.Element
 
 private const val PAINT_REFERENCE = "apexComplicationPaint_"
 private const val MIN_SHARED_PAINT_LENGTH = 500
-private const val MIN_SHARED_PAINT_USES = 3
+private const val MIN_SHARED_PAINT_USES = 2
 
 internal fun shareApexComplicationPaint(face: Element) {
     // Keep the right-middle slot's expressions inline for Samsung's complication editor.
@@ -12,7 +12,7 @@ internal fun shareApexComplicationPaint(face: Element) {
         for (complication in slot.all("Complication")) {
             val shared =
                 complication
-                    .all(".//Transform[@target='color' or @target='tintColor']")
+                    .all(".//Transform[(@target='color' or @target='tintColor') and not(ancestor::PartDraw[@renderMode='MASK'])]")
                     .filter { it.attr("value").length >= MIN_SHARED_PAINT_LENGTH }
                     .groupBy { it.attr("value") }
                     .filterValues { it.size >= MIN_SHARED_PAINT_USES }

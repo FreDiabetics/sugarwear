@@ -7,7 +7,9 @@ import kotlin.math.hypot
 internal const val APEX_SHORT_TICK = 10.24
 private const val BASE_LONG_TICK = 16.896
 private const val LONG_TICK = BASE_LONG_TICK + 0.8
-private const val DELTA_FILL_EXTENSION = 1.5
+private const val MOVING_LONG_TICK = BASE_LONG_TICK + 1.5
+internal const val ROUNDED_DELTA = "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] + 0.5), -10, 10)"
+internal val deltaThresholds = listOf(-10, -9, -7, -5, -4, -1, 0, 1, 4, 5, 7, 9, 10)
 private const val DELTA_CENTER = 6
 private const val DELTA_ZERO_HIGHLIGHT = "delta-zero-highlight"
 private const val GRADIENT_SUFFIX = "-local-gradient"
@@ -24,14 +26,10 @@ internal fun configureApexTickProfiles(face: Element) {
                 when {
                     id.startsWith("delta-tick-") -> {
                         if (position == DELTA_CENTER) configureDeltaCenter(group, tick, overlay, name.endsWith("-cgm-ticks"))
-                        deltaTickLength(position)
+                        APEX_SHORT_TICK
                     }
-                    name == "outer-upper_right-ticks" ->
-                        when (position) {
-                            9 -> LONG_TICK
-                            8 -> (APEX_SHORT_TICK + LONG_TICK) / 2
-                            else -> APEX_SHORT_TICK
-                        }
+                    name == "outer-upper_right-ticks" || name == "outer-lower_left-ticks" -> APEX_SHORT_TICK
+                    id.startsWith("age-tick-") && name.endsWith("-cgm-ticks") -> APEX_SHORT_TICK
                     id.startsWith("age-tick-") && position % 2 == 0 -> LONG_TICK
                     else -> continue
                 }
@@ -45,14 +43,119 @@ internal fun configureApexTickProfiles(face: Element) {
     }
 }
 
-private fun deltaTickLength(position: Int): Double {
-    val distance = abs(position - DELTA_CENTER)
-    return APEX_SHORT_TICK + DELTA_FILL_EXTENSION + (distance - 1).coerceAtLeast(0) * (BASE_LONG_TICK - APEX_SHORT_TICK) / (DELTA_CENTER - 1)
+// Each tick stays selected until the next threshold away from zero lights up.
+internal fun deltaTickRange(index: Int): IntRange {
+    val lower = if (index in 1 until DELTA_CENTER) deltaThresholds[index - 1] + 1 else deltaThresholds[index]
+    val upper = if (index in DELTA_CENTER + 1 until deltaThresholds.lastIndex) deltaThresholds[index + 1] - 1 else deltaThresholds[index]
+    return lower..upper
+}
+
+internal fun IntRange.deltaCondition(): String =
+    if (first == last) "$ROUNDED_DELTA == $first" else "$ROUNDED_DELTA >= $first && $ROUNDED_DELTA <= $last"
+
+internal fun configureMovingProgressTicks(face: Element) {
+    configureMovingDeltaTicks(face)
+    configureMovingOuterTicks(face)
+    val ageGroups =
+        face.all(
+            "Scene/ComplicationSlot[@slotId='11']/Complication[@type='RANGED_VALUE']//Group[" +
+                "@name='outer-lower_right-cgm-ticks' or @name='apex-bunt-underlay-outer-lower_right-age-scale']",
+        )
+    val activeTick = "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] * 2), 0, 10)"
+    for (group in ageGroups) {
+        for (marker in group.all(".//PartDraw[Line]")) {
+            val position =
+                marker
+                    .attr("name")
+                    .removeSuffix(GRADIENT_SUFFIX)
+                    .substringAfterLast('-')
+                    .toInt()
+            val nearby = "$activeTick > 0 && abs($activeTick - $position) <= 1"
+            marker.need("Line").setMovingLength("$activeTick == $position", nearby)
+        }
+    }
+}
+
+private fun configureMovingOuterTicks(face: Element) {
+    val groups =
+        face.all(
+            "Scene/ComplicationSlot//Group[@name='outer-upper_right-ticks' or " +
+                "@name='outer-lower_left-ticks' or @name='apex-uv-ticks']",
+        )
+    for (group in groups) {
+        val uv = group.attr("name") == "apex-uv-ticks"
+        val goal = group.need("ancestor::Complication").attr("type") == "GOAL_PROGRESS"
+        val fraction =
+            if (goal) {
+                "([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE] > 0 ? [COMPLICATION.GOAL_PROGRESS_VALUE] / [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE] : 0)"
+            } else {
+                RANGE_FRACTION
+            }
+        // The ten ordinary marks light up at the midpoints of the ten equal segments.
+        val active = if (uv) APEX_UV_INDEX else "clamp(floor(10 * $fraction + 0.5), 0, 10)"
+        for (marker in group.all(".//PartDraw[Line]")) {
+            val index =
+                marker
+                    .attr("name")
+                    .removeSuffix(GRADIENT_SUFFIX)
+                    .substringAfterLast('-')
+                    .toInt()
+            val position = if (uv) 9 - index else index + 1
+            val nearby = "abs($active - $position) <= 1"
+            val adjacent = if (uv) nearby else "$active > 0 && $nearby"
+            marker.need("Line").setMovingLength("$active == $position", adjacent)
+        }
+    }
+}
+
+private fun configureMovingDeltaTicks(face: Element) {
+    val groups =
+        face.all(
+            "Scene/ComplicationSlot[@slotId='10']/Complication[@type='RANGED_VALUE']//Group[" +
+                "@name='outer-upper_left-cgm-ticks' or @name='apex-bunt-underlay-outer-upper_left-delta-scale']",
+        )
+    for (group in groups) {
+        for (marker in group.all(".//PartDraw[Line]")) {
+            val name = marker.attr("name").removeSuffix(GRADIENT_SUFFIX)
+            val index = if (name == DELTA_ZERO_HIGHLIGHT) DELTA_CENTER else name.substringAfterLast('-').toInt()
+            if (group.attr("name") == "outer-upper_left-cgm-ticks" && index != DELTA_CENTER) {
+                val direction = if (index < DELTA_CENTER) "<=" else ">="
+                val previous = if (index < DELTA_CENTER) index + 1 else index - 1
+                val threshold = "$ROUNDED_DELTA $direction ${deltaThresholds[index]} ? 255 : 0"
+                val highlight = "$ROUNDED_DELTA $direction ${deltaThresholds[previous]} ? 255 : 0"
+                val alpha = marker.need("Transform[@target='alpha']")
+                alpha.set("value" to alpha.attr("value").replace(threshold, highlight))
+            }
+            val selected = deltaTickRange(index).deltaCondition()
+            val previous = deltaTickRange((index - 1).coerceAtLeast(0))
+            val next = deltaTickRange((index + 1).coerceAtMost(deltaThresholds.lastIndex))
+            val nearby = (previous.first..next.last).deltaCondition()
+            marker.need("Line").setMovingLength(selected, nearby)
+        }
+    }
+}
+
+internal fun Element.setMovingLength(
+    selected: String,
+    nearby: String,
+    shortLength: Double = APEX_SHORT_TICK,
+    longLength: Double = MOVING_LONG_TICK,
+) {
+    all("Transform[@target='startX' or @target='startY']").forEach(Element::remove)
+    setTickLength(shortLength)
+    for (axis in listOf("X", "Y")) {
+        val start = attr("start$axis")
+        val end = attr("end$axis").toDouble()
+        val direction = (start.toDouble() - end) / shortLength
+        val long = fixed(end + direction * longLength, 6)
+        val medium = fixed(end + direction * ((shortLength + longLength) / 2), 6)
+        add("Transform", "target" to "start$axis", "value" to "($selected) ? $long : (($nearby) ? $medium : $start)")
+    }
 }
 
 private fun configureDeltaCenter(group: Element, tick: Element, overlay: Element?, rounded: Boolean) {
     val value = "[COMPLICATION.RANGED_VALUE_VALUE]"
-    val delta = if (rounded) "clamp(floor($value + 0.5), -10, 10)" else value
+    val delta = if (rounded) ROUNDED_DELTA else value
     val zero =
         group.one("PartDraw[@name='$DELTA_ZERO_HIGHLIGHT']") ?: tick.copy().set("name" to DELTA_ZERO_HIGHLIGHT).also {
             group.insertBefore(it, tick)

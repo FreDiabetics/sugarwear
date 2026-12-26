@@ -125,8 +125,7 @@ class CgmSystemStatusActivity : CgmSettingsHostActivity() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                app.sugarlicious.uishared.WearSettingsUi
-                    .pagePadding(this)
+                applyCgmMenuPadding()
                 setBackgroundColor(background)
                 addView(
                     cgmSettingsHeader(selectedSection?.let(::sectionTitle) ?: "Systemstatus", palette),
@@ -429,8 +428,7 @@ class CgmSystemStatusActivity : CgmSettingsHostActivity() {
                                 }.apply { tag = "status-details-$key" }
                         }
                     addView(
-                        app.sugarlicious.uishared.WearSettingsUi
-                            .navigationGroup(this@CgmSystemStatusActivity, rows, palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)),
+                        cgmMenuGroup(this@CgmSystemStatusActivity, rows, palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)),
                         cardParams(),
                     )
                 }

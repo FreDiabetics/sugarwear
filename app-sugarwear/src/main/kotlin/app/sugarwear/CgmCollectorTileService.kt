@@ -135,6 +135,7 @@ class CgmCollectorTileService : TileService() {
                 targetColor = appPalette.argb(CgmAppearanceRole.MENU_SURFACE),
                 alarmSettings = alarmSettings,
             ).copy(valueScalePercent = glucoseScalePercent)
+                .withCircleStyle(appearanceStore.glucoseCircleStyle(appPalette.mode))
         val warmup = CgmWarmupPolicy.evaluate(persistedState, reading, now)
         val warmingUp = warmup != CgmWarmupPresentation.NotWarmingUp
         val warning = cgmWearTileWarning(this, persistedState, pillState, latestReading != null, includeGlucoseAlarms = false, warmingUp = warmingUp)

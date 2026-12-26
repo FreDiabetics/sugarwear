@@ -65,7 +65,6 @@ import app.sugarlicious.model.GlucoseUnit
 import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
-import kotlin.math.roundToInt
 
 class FingerstickActivity : ComponentActivity() {
     private val model by viewModels<FingerstickModel>()
@@ -519,7 +518,7 @@ private fun FingerstickDialog(
 private fun fingerstickPadding(): PaddingValues {
     val configuration = LocalConfiguration.current
     val round = configuration.isScreenRound
-    val horizontal = if (round) (configuration.screenWidthDp * .085f).roundToInt().coerceIn(16, 28) else 12
+    val horizontal = cgmMenuInsetDp(configuration)
     return PaddingValues(horizontal.dp, if (round) 32.dp else 16.dp, horizontal.dp, if (round) 56.dp else 24.dp)
 }
 

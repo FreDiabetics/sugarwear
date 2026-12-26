@@ -107,7 +107,7 @@ object ComplicationUpdatePlanner {
             TherapyStatusComplication::class.java,
         )
 
-    private val graphProviders =
+    val graphProviders =
         listOf(
             GlucoseGraphComplication::class.java,
             OrbitGlucoseGraphComplication::class.java,

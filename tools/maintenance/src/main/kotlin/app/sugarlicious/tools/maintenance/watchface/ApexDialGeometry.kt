@@ -1,0 +1,142 @@
+package app.sugarlicious.tools.maintenance.watchface
+
+import org.w3c.dom.Element
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+private const val DIAL_CENTER = 256.0
+private const val NATIVE_MINUTE_RADIUS = 214.8
+private const val HOUR_LINE_INNER_RADIUS = 201.0
+private const val HOUR_LINE_OUTER_RADIUS = 229.0
+private const val PROGRESS_RADIUS = 195.6978
+
+// The original Ultra Analog progress track is about five pixels farther out on a 480px display.
+private const val PROGRESS_OUTSET = 6.0
+
+internal fun configureApexIndexGeometry(face: Element) {
+    val scene = face.need("Scene")
+    val outer = scene.need("Group[@name='fixed-outer-indices']")
+    outer.one("PartDraw[@name='outer-hour-ticks']")?.remove()
+    if (outer.one("PartImage[@name='outer-hour-markers']") == null) {
+        outer.addDialImage("outer-hour-markers", "original_outer_hour_markers")
+    }
+
+    val dial = scene.need("Group[@name='inset-dial-decoration']/Group[@name='dial-decoration']")
+    val insetScale = 0.91
+    dial.set("pivotX" to 0.5, "pivotY" to 0.5)
+    for (axis in listOf("scaleX", "scaleY")) {
+        val scale =
+            dial.one("Transform[@target='$axis']") ?: dial.add("Transform", "target" to axis).also {
+                dial.insertBefore(it, dial.firstChild)
+            }
+        // Match the source with outer indices enabled, and keep the gap to the bars when they expand.
+        scale.set("value" to (1 / insetScale))
+    }
+
+    val dots = dial.need("Group[@name='minute-dots']")
+    dots.one("PartImage[@name='inner-minute-markers']")?.remove()
+    dots.need("PartDraw[not(@name)]").one("Transform[@target='alpha']")?.remove()
+    for (dot in dots.all("PartDraw/Ellipse")) {
+        val half = dot.attr("width").toDouble() / 2
+        val x = dot.attr("x").toDouble() + half - DIAL_CENTER
+        val y = dot.attr("y").toDouble() + half - DIAL_CENTER
+        val step = PI / 30
+        val angle = (atan2(x, -y) / step).roundToInt() * step
+        dot.set("x" to fixed(DIAL_CENTER + sin(angle) * NATIVE_MINUTE_RADIUS - half, 6), "y" to fixed(DIAL_CENTER - cos(angle) * NATIVE_MINUTE_RADIUS - half, 6))
+    }
+    for (line in dial.all("Group[@name='hour-lines']//Line")) {
+        for ((side, radius) in listOf("start" to HOUR_LINE_INNER_RADIUS, "end" to HOUR_LINE_OUTER_RADIUS)) {
+            val x = line.attr("${side}X").toDouble() - DIAL_CENTER
+            val y = line.attr("${side}Y").toDouble() - DIAL_CENTER
+            val step = PI / 6
+            val angle = (atan2(x, -y) / step).roundToInt() * step
+            line.set("${side}X" to fixed(DIAL_CENTER + sin(angle) * radius, 6), "${side}Y" to fixed(DIAL_CENTER - cos(angle) * radius, 6))
+        }
+    }
+}
+
+private fun Element.addDialImage(name: String, image: String): Element =
+    add("PartImage", "name" to name, "x" to 0, "y" to 0, "width" to 512, "height" to 512).apply {
+        add("Image", "resource" to image)
+    }
+
+internal fun configureApexOuterProgressPlacement(face: Element) {
+    val scene = face.need("Scene")
+    val sections =
+        scene.all(
+            "ComplicationSlot[@slotId='1' or @slotId='3' or @slotId='10' or @slotId='11'] | Group[starts-with(@name,'inset-outer-')]",
+        )
+    for (section in sections) {
+        val originalWidth = fixed(PROGRESS_RADIUS * 2, 4)
+        if (section.one(".//Arc[@width='$originalWidth']") == null) continue
+        for (curve in section.all(".//Arc | .//TextCircular")) {
+            for (dimension in listOf("width", "height")) {
+                curve.set(dimension to fixed(curve.attr(dimension).toDouble() + 2 * PROGRESS_OUTSET, 4))
+            }
+        }
+        for (transform in section.all(".//Ellipse/Transform[@target='x' or @target='y']")) {
+            val radius = fixed(PROGRESS_RADIUS, 4)
+            val outward = fixed(PROGRESS_RADIUS + PROGRESS_OUTSET, 4)
+            transform.set("value" to transform.attr("value").replace("$radius * ", "$outward * "))
+        }
+        for (icon in section.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]' or Image/@resource='[COMPLICATION.SMALL_IMAGE]']")) {
+            val x = icon.attr("x").toDouble() + icon.attr("width").toDouble() / 2 - DIAL_CENTER
+            val y = icon.attr("y").toDouble() + icon.attr("height").toDouble() / 2 - DIAL_CENTER
+            val shift = PROGRESS_OUTSET / hypot(x, y)
+            icon.set("x" to (icon.attr("x").toDouble() + x * shift).roundToInt(), "y" to (icon.attr("y").toDouble() + y * shift).roundToInt())
+        }
+        // Tick endpoints are moved the same distance by alignOuterProgressTicks, using the new track radius.
+    }
+}
+
+internal const val APEX_OUTER_ICON_SIZE = 26
+internal const val APEX_OUTER_LABEL_SIZE = 22
+internal const val APEX_OUTER_MINOR_ALPHA = 92
+internal const val APEX_OUTER_HOUR_ALPHA = 166
+
+private data class ApexOuterLayout(
+    val slot: String,
+    val quadrant: String,
+    val barRotation: Int,
+    val iconAngle: Double,
+    val captionStart: Int,
+    val captionEnd: Int,
+)
+
+// Angles measured on the 480-pixel Ultra Analog dial, clockwise from twelve.
+private val apexOuterLayouts =
+    listOf(
+        ApexOuterLayout("10", "upper_left", 3, 280.5, 340, 360),
+        ApexOuterLayout("1", "upper_right", 6, 12.5, 71, 90),
+        ApexOuterLayout("11", "lower_right", 5, 99.1, 180, 160),
+        ApexOuterLayout("3", "lower_left", 6, 192.8, 271, 253),
+    )
+
+internal fun configureApexOuterLabelsAndAngles(face: Element) {
+    val scene = face.need("Scene")
+    val radius = PROGRESS_RADIUS + PROGRESS_OUTSET
+    for (layout in apexOuterLayouts) {
+        val slot = scene.need("ComplicationSlot[@slotId='${layout.slot}']")
+        val progress = "Group[starts-with(@name,'outer-${layout.quadrant}-') or @name='apex-uv-ticks']"
+        for (group in slot.all(".//$progress") + scene.all("Group/$progress")) {
+            group.set("angle" to layout.barRotation, "pivotX" to 0.5, "pivotY" to 0.5)
+        }
+
+        val angle = Math.toRadians(layout.iconAngle)
+        val iconLeft = (DIAL_CENTER + radius * sin(angle) - APEX_OUTER_ICON_SIZE / 2.0).roundToInt()
+        val iconTop = (DIAL_CENTER - radius * cos(angle) - APEX_OUTER_ICON_SIZE / 2.0).roundToInt()
+        for (icon in slot.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]' or Image/@resource='[COMPLICATION.SMALL_IMAGE]']")) {
+            icon.all("Transform[@target='x' or @target='y']").forEach(Element::remove)
+            icon.set("width" to APEX_OUTER_ICON_SIZE, "height" to APEX_OUTER_ICON_SIZE, "x" to iconLeft, "y" to iconTop)
+        }
+        for (caption in slot.all(".//TextCircular")) {
+            caption.all(".//Font").forEach { it.set("size" to APEX_OUTER_LABEL_SIZE) }
+            if (caption.need("ancestor::Complication").attr("type") == "SHORT_TEXT") continue
+            caption.set("startAngle" to layout.captionStart, "endAngle" to layout.captionEnd)
+        }
+    }
+}

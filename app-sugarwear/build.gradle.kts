@@ -24,6 +24,7 @@ android {
         versionCode = rootProject.extra["sugarwearVersionCode"] as Int
         versionName = rootProject.extra["sugarwearVersionName"] as String
     }
+    useLibrary("wear-sdk", false)
     buildFeatures { compose = true }
     testOptions { unitTests.isIncludeAndroidResources = true }
 }

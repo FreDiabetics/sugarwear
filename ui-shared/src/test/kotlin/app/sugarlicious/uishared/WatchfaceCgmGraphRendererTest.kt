@@ -124,7 +124,7 @@ class WatchfaceCgmGraphRendererTest {
         val thresholds = CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0)
         val history = listOf(GlucoseSample(68.0, now - 60 * minute), GlucoseSample(172.0, now - 40 * minute), GlucoseSample(120.0, now))
 
-        fun rows(layer: WatchfaceGraphLayer): List<Int> {
+        fun rows(layer: WatchfaceGraphLayer, guides: CgmThresholds = thresholds): List<Int> {
             val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             WatchfaceCgmGraphRenderer.render(
                 Canvas(bitmap),
@@ -132,7 +132,8 @@ class WatchfaceCgmGraphRendererTest {
                 height,
                 history,
                 GraphTimeWindow.live(now, 90 * minute),
-                thresholds,
+                guides,
+                pointColorThresholds = thresholds,
                 layer = layer,
                 semicircle = true,
                 dynamicScale = true,
@@ -145,6 +146,9 @@ class WatchfaceCgmGraphRendererTest {
         assertTrue(low.isNotEmpty() && high.isNotEmpty())
         assertTrue(low.first() > high.last())
         assertTrue(rows(WatchfaceGraphLayer.IN_RANGE).isEmpty())
+        val alarmGuides = thresholds.copy(lowMgDl = 90.0, highMgDl = 170.0)
+        assertTrue(rows(WatchfaceGraphLayer.BELOW_RANGE, alarmGuides).first() < low.first())
+        assertTrue(rows(WatchfaceGraphLayer.ABOVE_RANGE, alarmGuides).first() < high.first())
     }
 
     @Test
@@ -377,6 +381,102 @@ class WatchfaceCgmGraphRendererTest {
             assertTrue(graph(samples, later).sameAs(empty))
             assertTrue((0 until empty.height).any { Color.alpha(empty.getPixel(empty.width / 2, it)) > 0 })
         }
+    }
+
+    @Test
+    fun `ApeX keeps an earlier dot whole when the newest ring overlaps it across color bands`() {
+        val earlier = GlucoseSample(179.0, now - minute)
+        val later = GlucoseSample(185.0, now)
+        val bitmap = Bitmap.createBitmap(660, 194, Bitmap.Config.ARGB_8888)
+        WatchfaceCgmGraphRenderer.render(
+            Canvas(bitmap),
+            bitmap.width,
+            bitmap.height,
+            listOf(earlier, later),
+            GraphTimeWindow.live(now, 90 * minute),
+            CgmThresholds(),
+            semicircle = true,
+            layer = WatchfaceGraphLayer.IN_RANGE,
+            alwaysShowThresholdGuides = true,
+        )
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        // A filled circle with a radius of 3.1 scaled units covers about 230 pixels.
+        assertTrue(pixels.count { Color.alpha(it) >= 128 } >= 210)
+    }
+
+    @Test
+    fun `separate complication guides leave the historical dot and current ring clear at both limits`() {
+        val thresholds = CgmThresholds(lowMgDl = 80.0, highMgDl = 160.0)
+        val samples = listOf(GlucoseSample(80.0, now - 45 * minute), GlucoseSample(160.0, now))
+        val dots = Bitmap.createBitmap(660, 194, Bitmap.Config.ARGB_8888)
+        WatchfaceCgmGraphRenderer.render(
+            Canvas(dots),
+            dots.width,
+            dots.height,
+            samples,
+            GraphTimeWindow.live(now, 90 * minute),
+            thresholds,
+            semicircle = true,
+            dynamicScale = true,
+            showThresholdLabels = false,
+            targetLines = false,
+        )
+        val ringColumns =
+            (400 until dots.width).filter { x ->
+                (0 until dots.height).any { y -> Color.alpha(dots.getPixel(x, y)) > 127 }
+            }
+        val center = (ringColumns.first() + ringColumns.last()) / 2
+        for (layer in listOf(WatchfaceGraphLayer.BELOW_RANGE, WatchfaceGraphLayer.ABOVE_RANGE, WatchfaceGraphLayer.ALL)) {
+            val bitmap = Bitmap.createBitmap(660, 194, Bitmap.Config.ARGB_8888)
+            WatchfaceCgmGraphRenderer.render(
+                Canvas(bitmap),
+                bitmap.width,
+                bitmap.height,
+                samples,
+                GraphTimeWindow.live(now, 90 * minute),
+                thresholds,
+                layer = layer,
+                semicircle = true,
+                dynamicScale = true,
+                showThresholdLabels = false,
+                alwaysShowThresholdGuides = true,
+                drawSamples = false,
+            )
+            val guideRows = (0 until bitmap.height).filter { Color.alpha(bitmap.getPixel(270, it)) > 127 }
+            assertTrue(guideRows.isNotEmpty())
+            if (layer != WatchfaceGraphLayer.ABOVE_RANGE) {
+                assertEquals(0, Color.alpha(bitmap.getPixel(330, guideRows.last())))
+            }
+            if (layer != WatchfaceGraphLayer.BELOW_RANGE) {
+                assertEquals(0, Color.alpha(bitmap.getPixel(center, guideRows.first())))
+            }
+        }
+    }
+
+    @Test
+    fun `both ApeX threshold bands have the same solid stroke before downsampling`() {
+        fun opaqueRows(layer: WatchfaceGraphLayer): Int {
+            val bitmap = Bitmap.createBitmap(660, 194, Bitmap.Config.ARGB_8888)
+            WatchfaceCgmGraphRenderer.render(
+                Canvas(bitmap),
+                bitmap.width,
+                bitmap.height,
+                emptyList(),
+                GraphTimeWindow.live(now, 90 * minute),
+                CgmThresholds(),
+                semicircle = true,
+                showThresholdLabels = false,
+                layer = layer,
+                dynamicScale = true,
+                alwaysShowThresholdGuides = true,
+            )
+            return (0 until bitmap.height).count { Color.alpha(bitmap.getPixel(bitmap.width / 2, it)) == 255 }
+        }
+
+        val high = opaqueRows(WatchfaceGraphLayer.ABOVE_RANGE)
+        assertTrue(high >= 8)
+        assertEquals(high, opaqueRows(WatchfaceGraphLayer.BELOW_RANGE))
     }
 
     @Test

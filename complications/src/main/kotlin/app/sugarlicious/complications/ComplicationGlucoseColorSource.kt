@@ -22,7 +22,6 @@ interface ApexGlucoseRangeSource {
     fun apexGlucoseRange(valueMgDl: Double, now: Long): CgmRangeClass?
 }
 
-
 // Native ranged-value colors. A watch face may override the ramp with its own theme.
 internal object NativeProgressColors {
     const val LOW = 0xFFFF4137.toInt()

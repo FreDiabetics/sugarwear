@@ -9,9 +9,11 @@ internal fun configureIndicatorGradient(root: Element, family: String) {
             restoreApexComplicationPaint(root)
             rebuildApexCustomProgress(root) { configureSugarWearProgressGradients(root) }
             shareApexComplicationPaint(root)
+            configureMovingProgressTicks(root)
         } else {
             configureSugarWearProgressGradients(root)
         }
+        configureOuterProgressIndicators(root)
         return
     }
 

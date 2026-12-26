@@ -158,6 +158,7 @@ class CgmWatchActivity : ComponentActivity() {
     private var stopRequested = false
     private var shownOverviewStatus: String? = null
     private var renderedGlucoseData: OverviewGlucoseCircleData? = null
+    private var openAlarmCircleStyle: GlucoseCircleStyle? = null
     private lateinit var glucoseHost: LinearLayout
     private lateinit var graphHost: LinearLayout
     private var fingersticks = emptyList<FingerstickEntry>()
@@ -187,7 +188,14 @@ class CgmWatchActivity : ComponentActivity() {
         onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, systemBackCallback)
         val setup = getSharedPreferences("g7_setup", MODE_PRIVATE)
         // Imported pending cycles refer to the old UID's alarms; rearm them for this package.
-        CgmRuntimeReconciler.reconcile(this, if (setup.getBoolean("productAccessReview", false)) CgmRuntimeEntryPoint.PACKAGE_REPLACED else CgmRuntimeEntryPoint.WATCH_APP)
+        val entry = if (setup.getBoolean("productAccessReview", false)) CgmRuntimeEntryPoint.PACKAGE_REPLACED else CgmRuntimeEntryPoint.WATCH_APP
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                CgmRuntimeReconciler.reconcile(applicationContext, entry)
+            } catch (error: RuntimeException) {
+                android.util.Log.e("CgmWatchActivity", "Collector recovery failed", error)
+            }
+        }
         // Pairing credentials must not be copied into the Activity saved-state bundle.
         val restoredStep =
             savedInstanceState?.getString(KEY_PAIRING_STEP)?.let {
@@ -1054,13 +1062,15 @@ class CgmWatchActivity : ComponentActivity() {
         val sameEpisode = episode == previousEpisode
         openAlarms = ordered
         seenAlarmEpisodes.addAll(notices.keys)
+        val circleStyle = appearanceStore.glucoseCircleStyle(palette.mode)
         val existing = alarmDrawer?.takeIf { sameEpisode && it.parent === screenHost && !it.isClosing }
         existing?.bringToFront()
-        if (existing != null && previousAlarm == alarm && openAlarmPalette == palette) return
+        if (existing != null && previousAlarm == alarm && openAlarmPalette == palette && openAlarmCircleStyle == circleStyle) return
 
         openAlarmPalette = palette
+        openAlarmCircleStyle = circleStyle
         val content =
-            buildCgmAlarmDrawerContent(this, alarm, palette, directSettings.glucoseUnit(), appearanceStore.tileGlucoseScalePercent()) {
+            buildCgmAlarmDrawerContent(this, alarm, palette, directSettings.glucoseUnit(), appearanceStore.tileGlucoseScalePercent(), circleStyle) {
                 confirmOverviewAlarm(alarm)
             }
         if (existing != null) {
@@ -1145,6 +1155,7 @@ class CgmWatchActivity : ComponentActivity() {
                 palette,
                 displayUnit = directSettings.glucoseUnit(),
             )?.copy(valueScalePercent = appearanceStore.tileGlucoseScalePercent())
+                ?.withCircleStyle(appearanceStore.glucoseCircleStyle(palette.mode))
         if (renderedPairingStep == null && renderedGlucoseData == data && (data != null || glucoseHost.childCount == 1)) return
         if (glucoseHost.childCount > 1) glucoseHost.removeViewAt(1)
         renderedPairingStep = null

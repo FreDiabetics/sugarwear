@@ -20,6 +20,9 @@ import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
 import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
+import app.sugarlicious.complications.ActiveProviderUpdates
+import app.sugarlicious.complications.ApexGlucoseRangeComplication
+import app.sugarlicious.complications.ComplicationUpdatePlanner
 import app.sugarlicious.model.TherapyDisplayFormatter
 import app.sugarlicious.model.Trend
 import app.sugarlicious.sensor.protocol.CgmCollectorError
@@ -60,8 +63,10 @@ internal object CgmAlarmSettingsStore {
                 previousRules.ruleFor(it).thresholdMgDl != currentRules.ruleFor(it).thresholdMgDl
             }
         if (rangeChanged) {
-            app.sugarlicious.complications.ActiveProviderUpdates.requestKnownActive(context, app.sugarlicious.complications.TitrTextComplication::class.java)
-            app.sugarlicious.complications.ActiveProviderUpdates.requestKnownActive(context, app.sugarlicious.complications.TirPairTextComplication::class.java)
+            ActiveProviderUpdates.requestKnownActive(context, ApexGlucoseRangeComplication::class.java)
+            ActiveProviderUpdates.requestKnownActive(context, app.sugarlicious.complications.TitrTextComplication::class.java)
+            ActiveProviderUpdates.requestKnownActive(context, app.sugarlicious.complications.TirPairTextComplication::class.java)
+            ComplicationUpdatePlanner.graphProviders.forEach { ActiveProviderUpdates.requestKnownActive(context, it) }
         }
     }
 }
@@ -1086,7 +1091,11 @@ internal object CgmAlarmNotifier {
                 glucose != null -> "$glucose ${unit.label} $arrow".trimEnd()
                 else -> cgmAlarmTitle(alarm.type)
             }
-        val alarmColor = color(context, alarm.type)
+        val rangeRole =
+            alarm.triggerGlucoseMgDl
+                ?.takeIf { alarm.type.usesGlucoseReading }
+                ?.let { cgmGraphAlarmGuides(settings).glucoseAlertColorRole(it) }
+        val alarmColor = color(context, alarm.type, rangeRole)
         val alarmTitle =
             when {
                 alarm.isCalibrationRejectedAlarm -> context.getString(R.string.fingerstick_calibration_failure)
@@ -1135,7 +1144,6 @@ internal object CgmAlarmNotifier {
                 .addAction(NotificationCompat.Action.Builder(icon, "Stumm", CgmAlarmDelivery.pending(context, alarm.type, "mute", episode)).build())
                 .addAction(NotificationCompat.Action.Builder(icon, "Vibrieren", CgmAlarmDelivery.pending(context, alarm.type, "vibrate", episode)).build())
         }
-        val usesSamsungNowBar = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && Build.MANUFACTURER.equals("samsung", ignoreCase = true)
         if (usesSamsungNowBar) {
             val cardColor =
                 when {
@@ -1145,24 +1153,8 @@ internal object CgmAlarmNotifier {
                     else -> alarmColor
                 }
             val cardTitle = if (alarm.type.usesGlucoseReading) nowBarTitle.uppercase() else nowBarTitle
-            val card =
-                Bundle().apply {
-                    putInt("type", 1)
-                    putString("cardContents", nowBarGlucose?.let { "$cardTitle $it" } ?: cardTitle)
-                    putString("expandPrimaryInfo", cardTitle)
-                    putString("expandSecondaryInfo", nowBarGlucose ?: body)
-                    putParcelable("cardIconLeft", Icon.createWithResource(context, app.sugarlicious.uishared.R.drawable.ic_sugarwear_filled))
-                    putInt("cardColorStart", cardColor)
-                    putInt("cardColorEnd", cardColor)
-                }
             // One UI Watch chooses the uncolored Wear OS chip when the notification contains both cards.
-            builder.extras.putBundle(
-                "customDisplayBundle",
-                Bundle().apply {
-                    putBoolean("enableNowBar", true)
-                    putBundle("nowBarData", card)
-                },
-            )
+            builder.addExtras(samsungNowBarExtras(context, cardTitle, nowBarGlucose, body, cardColor))
         } else {
             try {
                 OngoingActivity
@@ -1198,6 +1190,31 @@ internal object CgmAlarmNotifier {
 
     fun cancelAll(context: Context) = SugarWearAlarmType.entries.forEach { cancel(context, it) }
 
+    private val usesSamsungNowBar: Boolean
+        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+
+    private fun samsungNowBarExtras(context: Context, title: String, glucose: String?, body: String, color: Int): Bundle {
+        val card =
+            Bundle().apply {
+                putInt("type", 1)
+                putString("cardContents", glucose?.let { "$title $it" } ?: title)
+                putString("expandPrimaryInfo", title)
+                putString("expandSecondaryInfo", glucose ?: body)
+                putParcelable("cardIconLeft", Icon.createWithResource(context, app.sugarlicious.uishared.R.drawable.ic_sugarwear_filled))
+                putInt("cardColorStart", color)
+                putInt("cardColorEnd", color)
+            }
+        return Bundle().apply {
+            putBundle(
+                "customDisplayBundle",
+                Bundle().apply {
+                    putBoolean("enableNowBar", true)
+                    putBundle("nowBarData", card)
+                },
+            )
+        }
+    }
+
     fun showTest(
         context: Context,
         type: SugarWearAlarmType,
@@ -1206,21 +1223,25 @@ internal object CgmAlarmNotifier {
         val channelId = channelId(context, type, settings)
         ensureAllChannels(context, settings)
         playAlarm(context, type, settings, test = true)
-        context.getSystemService(NotificationManager::class.java).notify(
-            testNotificationId(type),
+        val title = "Test · ${cgmAlarmTitle(type)}"
+        val body = audioAwareBody(context, "Sound, Vibration und Nicht-stören-Verhalten dieses Alarms werden geprüft.", settings)
+        val accent = color(context, type)
+        val builder =
             Notification
                 .Builder(context, channelId)
                 .setSmallIcon(R.drawable.ic_cgm_notification)
-                .setColor(color(context, type))
-                .setContentTitle("Test · ${cgmAlarmTitle(type)}")
-                .setContentText(audioAwareBody(context, "Sound, Vibration und Nicht-stören-Verhalten dieses Alarms werden geprüft.", settings))
+                .setColor(accent)
+                .setContentTitle(title)
+                .setContentText(body)
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setSilent(true)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
                 .setTimeoutAfter(10_000L)
-                .build(),
-        )
+        if (usesSamsungNowBar && type.usesGlucoseReading) {
+            builder.addExtras(samsungNowBarExtras(context, title, null, body, accent))
+        }
+        context.getSystemService(NotificationManager::class.java).notify(testNotificationId(type), builder.build())
     }
 
     private fun audioAwareBody(context: Context, body: String, settings: SugarWearAlarmSettings): String {
@@ -1287,9 +1308,9 @@ internal object CgmAlarmNotifier {
         )
     }
 
-    private fun color(context: Context, type: SugarWearAlarmType): Int =
+    private fun color(context: Context, type: SugarWearAlarmType, rangeRole: CgmAppearanceRole? = null): Int =
         CgmAppearanceStore(context).load().argb(
-            when (type) {
+            rangeRole ?: when (type) {
                 SugarWearAlarmType.HIGH, SugarWearAlarmType.RAPID_RISE, SugarWearAlarmType.SENSOR_END_24H -> CgmAppearanceRole.GLUCOSE_HIGH
                 SugarWearAlarmType.LOW,
                 SugarWearAlarmType.URGENT_LOW,

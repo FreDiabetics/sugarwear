@@ -25,17 +25,21 @@ internal fun generateSugarWearEditor(root: Path) {
         val face = parseXml(source, preserveLayout = true)
         if (module == "apex") {
             restoreApexComplicationPaint(face)
-            clearApexReferenceModePaint(face.need("Scene"))
+            val scene = face.need("Scene")
+            clearApexReferenceModePaint(scene)
+            clearApexModeOverrides(scene)
         }
         configureSugarWearHandSelection(face, module, source.parent.parent.resolve("drawable-nodpi"))
         if (module != "vigil") {
             configureBalanceHands(face, module, source.parent.parent.resolve("drawable-nodpi"))
         }
         if (module == "apex") {
-            completeApexOuterIndices(face)
             completeApexMinuteDots(face)
+            configureApexIndexGeometry(face)
+            configureApexOuterProgressPlacement(face)
             configureApexTickProfiles(face)
             configureApexUvTicks(face)
+            configureApexOuterLabelsAndAngles(face)
             configureApexNormalStyle(face)
             configureApexHandSetTwoFill(face)
             configureApexIndexColors(face)
@@ -46,13 +50,24 @@ internal fun generateSugarWearEditor(root: Path) {
         if (module == "vigil") writeXml(face, source)
         if (module == "apex" || module == "orbit") {
             if (module == "apex") alignOuterProgressTicks(face, APEX_SHORT_TICK) else alignOrbitProgressTicks(face)
-            if (module == "orbit") configureOrbitMetallicBackground(face)
+            if (module == "orbit") {
+                configureOrbitMetallicBackground(face)
+                // Orbit has no Bunt option. Its value text follows the selected palette.
+                for (paint in face.all("Scene/ComplicationSlot[@slotId='3']//Font/Transform[@target='color']")) {
+                    val value = paint.attr("value")
+                    if ("[COMPLICATION.RANGED_VALUE_COLORS]" in value) {
+                        paint.set("value" to value.replace("[COMPLICATION.RANGED_VALUE_COLORS]", "[REFERENCE.orbitPrimary1]"))
+                    }
+                }
+            }
             orderDialSettings(face, module)
             configureDeltaSignalLossTicker(face)
             configureEditorPresets(face, module)
             if (module == "apex") {
                 configureApexReferenceModePaint(face.need("Scene"))
-                shareApexComplicationPaint(face)
+                configureIndicatorGradient(face, "apex")
+            } else {
+                configureOuterProgressIndicators(face)
             }
         }
         val resources = if (module == "vigil") root.resolve("watchfaces/vigil/src/wff4/res") else source.parent.parent
@@ -63,7 +78,7 @@ internal fun generateSugarWearEditor(root: Path) {
         if (module == "apex") writeApexBrushedMetal(drawable)
         if (module == "orbit") {
             configureOrbitGraphPanel(face, drawable)
-            generateOrbitEditorPreview(drawable)
+            generateOrbitEditorPreview(face, drawable)
         }
         val width = face.attr("width").toInt()
         val height = face.attr("height").toInt()
@@ -182,6 +197,7 @@ private fun orderDialSettings(
                 APEX_AMOLED_INDEX,
                 "indexStyle",
                 "outerIndexRing",
+                APEX_OUTER_BRIGHTNESS,
                 "backgroundPattern",
             )
         for (id in appearance) settings.insertBefore(settings.need("*[@id='$id']"), afterHands)
@@ -189,30 +205,6 @@ private fun orderDialSettings(
     }
     val beforeProgress = settings.need("*[@id='outer_progress_upper_left']")
     settings.insertBefore(settings.need("*[@id='dialInk']"), beforeProgress)
-}
-
-private fun completeApexOuterIndices(face: Element) {
-    val outerIndices = face.need("Scene/Group[@name='fixed-outer-indices']").set("tintColor" to "#FF8A8D94")
-    if (outerIndices.one("PartDraw[@name='outer-hour-ticks']") != null) return
-
-    // The existing 480px artwork has a gap at each hour. Match the length and width of its long ticks in WFF coordinates.
-    val size = outerIndices.attr("width").toInt()
-    val center = size / 2.0
-    val innerRadius = 240.0
-    val outerRadius = 249.0
-    val strokeWidth = 2.6
-    val ticks = outerIndices.add("PartDraw", "name" to "outer-hour-ticks", "x" to 0, "y" to 0, "width" to size, "height" to size)
-    for (hour in 0 until 12) {
-        val angle = hour * PI / 6
-        ticks
-            .add(
-                "Line",
-                "startX" to (center + innerRadius * sin(angle)),
-                "startY" to (center - innerRadius * cos(angle)),
-                "endX" to (center + outerRadius * sin(angle)),
-                "endY" to (center - outerRadius * cos(angle)),
-            ).add("Stroke", "color" to "#FFFFFFFF", "cap" to "ROUND", "thickness" to strokeWidth)
-    }
 }
 
 private fun completeApexMinuteDots(face: Element) {
@@ -300,6 +292,7 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
                 "progressGradient" to EditorArea("progress", slots),
                 "indexStyle" to EditorArea("indices", listOf(indices)),
                 "backgroundPattern" to EditorArea("background", listOf(background)),
+                APEX_OUTER_BRIGHTNESS to EditorArea("outer_indices", listOf(band(213.0, 250.0), handSweep, graph) + slots),
                 "outerIndexRing" to EditorArea("outer_indices", listOf(band(213.0, 250.0), handSweep, graph) + slots),
                 APEX_COLOR_STYLE to EditorArea("color_mode", slots + graph),
             )

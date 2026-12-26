@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = "Stop"
 $projectRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 if (-not $WatchfaceModules) {
-    $WatchfaceModules = @('vigil', 'apex', 'orbit')
+    $WatchfaceModules = @('vigil', 'apex', 'orbit', 'axis', 'pulse', 'atlas')
 }
 $apks = @(
     foreach ($module in $WatchfaceModules) {

@@ -4,6 +4,7 @@ import org.w3c.dom.Element
 import java.awt.Color
 import java.awt.Graphics2D
 import java.awt.RenderingHints
+import java.awt.geom.Ellipse2D
 import java.awt.image.BufferedImage
 import java.nio.file.Path
 import javax.imageio.ImageIO
@@ -39,7 +40,7 @@ private enum class ClockHand(
 internal fun configureOriginalUltraHands(face: Element, styles: Element, module: String) {
     val apex = module == "apex"
     val configId = if (apex) "handStyle" else "apexHands"
-    // Both Ultra hour/minute sets share the seconds from Hand set 1.
+    // The Ultra hour/minute sets share this branch and select their own seconds artwork.
     val sourceExpression = if (apex) "hand_style_0" else "hands_0"
     val selector = styles.need("Condition[Expressions/Expression[@name='$sourceExpression']]")
     val baseExpression = selector.need("Expressions/Expression[@name='$sourceExpression']")
@@ -187,9 +188,10 @@ internal fun writeOriginalOrbitHandPreviews(drawables: Path) {
             graphic.scale(scale, scale)
             graphic.color = Color(0x42494B)
             graphic.fillRect(0, 0, HAND_CANVAS, HAND_CANVAS)
-            graphic.drawOriginalHands(style, drawables)
-            graphic.drawRotatedHand(ImageIO.read(drawables.resolve("second_hand.png").toFile()), 192.0)
+            graphic.drawOriginalHands(style, drawables, listOf(304.0, 48.0), metallic = true)
             graphic.drawImage(ImageIO.read(drawables.resolve("orbit_custom_hub_4.png").toFile()), 0, 0, null)
+            graphic.drawRotatedHand(ImageIO.read(drawables.resolve("$MINIMAL_ANALOG_SECONDS.png").toFile()), 192.0)
+            graphic.drawSecondsPreviewCap()
         } finally {
             graphic.dispose()
         }
@@ -197,15 +199,20 @@ internal fun writeOriginalOrbitHandPreviews(drawables: Path) {
     }
 }
 
-internal fun Graphics2D.drawOriginalHands(style: OriginalUltraHands, drawables: Path) {
-    val angles = mapOf(ClockHand.HOUR to 304.0, ClockHand.MINUTE to 48.0)
+internal fun Graphics2D.drawSecondsPreviewCap() {
+    val size = SECONDS_CAP_DIAMETER.toDouble()
+    color = Color.BLACK
+    fill(Ellipse2D.Double(HAND_CENTER - size / 2, HAND_CENTER - size / 2, size, size))
+}
 
+internal fun Graphics2D.drawOriginalHands(style: OriginalUltraHands, drawables: Path, angles: List<Double>, metallic: Boolean) {
     fun layer(part: ClockHand, suffix: String): BufferedImage = ImageIO.read(drawables.resolve("${style.resource(part.asset + suffix)}.png").toFile())
 
-    for ((part, angle) in angles) {
+    for (part in ClockHand.entries) {
+        val angle = angles[part.ordinal]
         drawRotatedHand(layer(part, "_shadow"), angle, drop = HAND_SHADOW_DROP)
         if (style == OriginalUltraHands.PROGRESS) {
-            drawRotatedHand(layer(part, "_metallic"), angle)
+            drawRotatedHand(layer(part, if (metallic) "_metallic" else ""), angle)
         } else {
             drawRotatedHand(layer(part, ""), angle)
             val inset = layer(part, "_inset")

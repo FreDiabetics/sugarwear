@@ -18,7 +18,7 @@ private const val TITLE = "[COMPLICATION.TITLE]"
 private const val TEXT = "[COMPLICATION.TEXT]"
 private const val MIN = "[COMPLICATION.RANGED_VALUE_MIN]"
 private const val MAX = "[COMPLICATION.RANGED_VALUE_MAX]"
-private const val GLUCOSE_STATUS = "subText($TITLE, 0, 11) == \"ApexGlucose\""
+internal const val GLUCOSE_STATUS = "subText($TITLE, 0, 11) == \"ApexGlucose\""
 internal const val APEX_GLUCOSE_RANGE = "($GLUCOSE_STATUS || ($MIN == 40 && $MAX >= 200))"
 internal const val GREEN = "#FF14DC6F"
 private const val BLUE = "#FF42B9E1"
@@ -27,6 +27,8 @@ internal const val YELLOW = "#FFFEBA18"
 internal const val RED = "#FFFF4137"
 internal const val PINK = "#FFFF3174"
 private const val WHITE = "#FFFAFAFA"
+internal val APEX_WEEKDAY_TITLE = titleIs("MON", "DIE", "MIT", "DON", "FRE", "SAM", "SON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
+private const val APEX_BUNT_SET_TWO = "$APEX_SOLID_OR_METALLIC_BUNT && [CONFIGURATION.handStyle] == \"15\" && [CONFIGURATION.hourMinuteColor] == \"TRUE\""
 private const val UNAVAILABLE_COLOR = "#FF9E9E9E"
 internal const val APEX_METALLIC_LIGHT_SURFACE = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FFE3E3E3"
 internal const val APEX_LIGHT_MIDDLE_PROGRESS = "$APEX_NORMAL_STYLE || ($APEX_METALLIC_LIGHT_SURFACE)"
@@ -131,12 +133,16 @@ private fun configureInactiveApexScales(scene: Element) {
 }
 
 internal fun rebuildApexCustomProgress(face: Element, rebuild: () -> Unit) {
-    clearApexReferenceModePaint(face.need("Scene"))
+    val sourceScene = face.need("Scene")
+    clearApexReferenceModePaint(sourceScene)
+    clearApexModeOverrides(sourceScene)
     for (mode in face.all("Scene/ComplicationSlot//Condition[Expressions/Expression[@name='$APEX_PALETTE_EXPRESSION']]")) {
         val artwork = mode.parentNode as Element
         for (child in mode.need("Default/Group[@name='$APEX_CUSTOM_ARTWORK']").children()) artwork.insertBefore(child, mode)
         mode.remove()
     }
+    configureApexTickProfiles(face)
+    alignOuterProgressTicks(face, APEX_SHORT_TICK)
     rebuild()
     applyApexPalettes(face, hideStatusTitles = false)
     val scene = face.need("Scene")
@@ -150,6 +156,9 @@ internal fun rebuildApexCustomProgress(face: Element, rebuild: () -> Unit) {
 private fun configureApexEditorAccent(face: Element) {
     configureApexModeColors(face)
     val scene = face.need("Scene")
+    val previousNativePalette = "(($APEX_METALLIC_MULTICOLOR) || ($APEX_AMOLED_MULTICOLOR))"
+    scene.rewriteAttributes { it.replace(previousNativePalette, APEX_NATIVE_PALETTE) }
+    scene.all(".//Expression").forEach { it.textContent = it.textContent.replace(previousNativePalette, APEX_NATIVE_PALETTE) }
     scene.all(".//Compare[@expression='apex_provider_palette']").forEach(Element::remove)
     scene.all(".//Transform[@target='color' or @target='tintColor']").forEach(Element::removeLegacyMetallicOverride)
     scene.all(".//Expression[@name='$APEX_PALETTE_EXPRESSION']").forEach { it.textContent = APEX_BUILT_IN_PALETTE }
@@ -159,7 +168,7 @@ private fun configureApexEditorAccent(face: Element) {
         scene.all("ComplicationSlot[@slotId='4' or @slotId='5' or @slotId='6']//PartImage[@tintColor] | .//PartImage[@tintColor='$EDITOR_ACCENT']")
     referenceIcons.forEach(Element::applyReferenceIconTint)
     val progressPaint =
-        face.all("Scene//Complication[@type='RANGED_VALUE' or @type='GOAL_PROGRESS']//*[self::Stroke or self::Fill][@color and not(ancestor::PartDraw[contains(@name,'-local-gradient')]) and not(SweepGradient)]")
+        face.all("Scene//Complication[@type='RANGED_VALUE' or @type='GOAL_PROGRESS']//*[self::Stroke or self::Fill][@color and not(ancestor::PartDraw[@renderMode='MASK' or contains(@name,'-local-gradient')]) and not(SweepGradient)]")
     progressPaint.forEach { it.applyEditorAccent("color", wholePaint = true) }
     configureApexCenterProgressContrast(scene)
     configureApexMiddleTextContrast(scene)
@@ -175,7 +184,7 @@ private fun configureApexEditorAccent(face: Element) {
         val color =
             when (variant.attr("name").substringAfterLast('-')) {
                 "0" -> "#FFFFFFFF"
-                "1" -> "$APEX_NATIVE_PALETTE ? #FFFFFFFF : ($APEX_REFERENCE_COLORS ? $APEX_REFERENCE_SECONDS : ($ACCENT_ENABLED ? $EDITOR_ACCENT : $RED))"
+                "1" -> "($APEX_BUNT_SET_TWO) ? $APEX_BUNT_HAND_INK : ($APEX_NATIVE_PALETTE ? #FFFFFFFF : ($APEX_REFERENCE_COLORS ? $APEX_REFERENCE_SECONDS : ($ACCENT_ENABLED ? $EDITOR_ACCENT : $RED)))"
                 else -> "$APEX_REFERENCE_DIAL ? #FFFF4040 : ($APEX_REFERENCE_COLORS ? $APEX_REFERENCE_SECONDS : #FFFF4040)"
             }
         variant.one("Transform[@target='tintColor']")?.set("value" to color)
@@ -197,6 +206,7 @@ private fun configureApexEditorAccent(face: Element) {
     configureApexSageProgressTracks(scene)
     configureApexProviderPalette(scene)
     configureApexComplicationInks(face)
+    configureApexGlucoseRangeInk(scene)
 }
 
 private fun Element.applyReferenceIconTint() {
@@ -281,7 +291,10 @@ private fun applyNormalColors(content: Element, slotId: String, type: String) {
         val attribute = if (node.hasAttribute("color")) "color" else "tintColor"
         val existing = node.one("Transform[@target='$attribute']")
         val prior = existing?.attr("value") ?: node.attr(attribute)
-        if (!apexComplicationPaletteInk.containsMatchIn(prior) && "[COMPLICATION.RANGED_VALUE_COLORS]" !in prior) continue
+        // Old generated artwork can already contain a semantic glucose tint instead
+        // of a palette placeholder. Rebuild that paint when changing modes as well.
+        val legacyGlucoseInk = type == "RANGED_VALUE" && "ApexGlucoseLow" in prior
+        if (!legacyGlucoseInk && !apexComplicationPaletteInk.containsMatchIn(prior) && "[COMPLICATION.RANGED_VALUE_COLORS]" !in prior) continue
         val transform = existing ?: node.add("Transform", "target" to attribute).also { node.insertBefore(it, node.firstChild) }
         val normal = normalColor(slotId, type, WHITE)
         transform.set("value" to normal)
@@ -340,7 +353,7 @@ private fun configureApexBackgroundPatterns(scene: Element) {
         val tint =
             pattern.one("Transform[@target='tintColor']")
                 ?: pattern.add("Transform", "target" to "tintColor").also { pattern.insertBefore(it, pattern.need("PartDraw")) }
-        tint.set("value" to "$APEX_SOLID_STYLE ? $EDITOR_ACCENT : #FFFFFFFF")
+        tint.set("value" to "$APEX_SOLID_STYLE && !($APEX_SOLID_MULTICOLOR) ? $EDITOR_ACCENT : #FFFFFFFF")
     }
 }
 
@@ -350,32 +363,55 @@ private fun applyOutlineColor(artwork: Element, slotId: String, color: String) {
     val center = size / 2.0
     val outline = artwork.add("PartDraw", "name" to "apex-inner-outline", "x" to 0, "y" to 0, "width" to artwork.attr("width"), "height" to artwork.attr("height"), "alpha" to APEX_OUTLINE_ALPHA)
     outline.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
+    outline.add("Transform", "target" to "alpha", "value" to "$APEX_METALLIC_STYLE ? 0 : $APEX_OUTLINE_ALPHA")
     val arc = outline.add("Arc", "centerX" to center, "centerY" to center, "width" to size - 2, "height" to size - 2, "startAngle" to 0, "endAngle" to 360)
     val stroke = arc.add("Stroke", "color" to WHITE, "thickness" to 2)
     stroke.add("Transform", "target" to "color", "value" to color)
 }
 
-private fun normalColor(slotId: String, type: String, prior: String, glucoseTargetColor: String = GREEN): String {
+// Samples from Ultra Analog in interactive mode. Only the Bunt artwork uses them.
+internal const val APEX_AGE_INK = "#FFFF5D99"
+internal const val APEX_DELTA_TITLE = "([COMPLICATION.TITLE] == \"Delta\" || [COMPLICATION.TITLE] == \"Δ\")"
+internal val apexUvTones =
+    listOf(
+        "#FF9DC600",
+        "#FFCCC100",
+        "#FFFFB901",
+        "#FFFEA600",
+        "#FFFC8C06",
+        "#FFF85F19",
+        "#FFE64D40",
+        "#FFCA4A75",
+        "#FFB248A4",
+        "#FF9E46CD",
+    )
+
+private fun apexDeltaInk(): String =
+    apexUvTones.indices.drop(1).foldRight(apexUvTones.last()) { threshold, fallback ->
+        "abs([COMPLICATION.RANGED_VALUE_VALUE]) < $threshold ? ${apexUvTones[threshold - 1]} : ($fallback)"
+    }
+
+internal fun normalColor(slotId: String, type: String, prior: String, nativeGlucose: Boolean = false): String {
     val conditions = mutableListOf<Pair<String, String>>()
-    if (type == "RANGED_VALUE") {
-        conditions += "$TITLE == \"ApexGlucoseLow\"" to RED
-        conditions += "$TITLE == \"ApexGlucoseTarget\"" to glucoseTargetColor
-        conditions += "$TITLE == \"ApexGlucoseHigh\"" to YELLOW
+    if (type == "RANGED_VALUE" && nativeGlucose) {
+        conditions += "$TITLE == \"ApexGlucoseLow\"" to "#FFFF3931"
+        conditions += "$TITLE == \"ApexGlucoseTarget\"" to "#FF26DF66"
+        conditions += "$TITLE == \"ApexGlucoseHigh\"" to "#FFFFB901"
         conditions += "$TITLE == \"ApexGlucoseUnavailable\"" to UNAVAILABLE_COLOR
         if (slotId == "6") conditions += "$MIN == 40 && $MAX >= 200" to UNAVAILABLE_COLOR
     }
-    conditions += titleIs("Delta", "Δ") to YELLOW
-    conditions += titleIs("Alter", "Age", "Sensor age", "Sensoralter") to RED
+    conditions += APEX_DELTA_TITLE to if (nativeGlucose && type == "RANGED_VALUE") apexDeltaInk() else YELLOW
+    conditions += titleIs("Alter", "Age", "Sensor age", "Sensoralter") to if (nativeGlucose) APEX_AGE_INK else RED
     val lastCharacter = shortTextSuffix(1)
-    conditions += "${titleIs("IOB", "Insulin")} || (textLength($TEXT) > 1 && $lastCharacter == \"U\")" to BLUE
-    conditions += "${titleIs("COB", "Kohlenhydrate", "Carbs")} || (textLength($TEXT) > 1 && $lastCharacter == \"g\")" to ORANGE
+    conditions += "${titleIs("IOB", "Insulin")} || (textLength($TEXT) > 1 && $lastCharacter == \"U\")" to if (nativeGlucose) "#FF68BFFF" else BLUE
+    conditions += "${titleIs("COB", "Kohlenhydrate", "Carbs")} || (textLength($TEXT) > 1 && $lastCharacter == \"g\")" to if (nativeGlucose) "#FFFC8C06" else ORANGE
     conditions += titleIs("Schritte", "Steps") to GREEN
     conditions += titleIs("Akku", "Battery") to BLUE
     conditions += titleIs("UV", "UV-Index", "UV index") to YELLOW
     if (slotId == "1" && type == "RANGED_VALUE") conditions += APEX_UV_SOURCE to YELLOW
     if (type == "RANGED_VALUE") {
-        conditions += "$MIN == 0 && $MAX == 10 && $TITLE == \"\"" to BLUE
-        conditions += "$MIN == 0 && $MAX == 150 && $TITLE == \"\"" to ORANGE
+        conditions += "$MIN == 0 && $MAX == 10 && $TITLE == \"\"" to if (nativeGlucose) "#FF68BFFF" else BLUE
+        conditions += "$MIN == 0 && $MAX == 150 && $TITLE == \"\"" to if (nativeGlucose) "#FFFC8C06" else ORANGE
     }
     if (slotId == "1" && type == "RANGED_VALUE") {
         conditions += "$MIN == 0 && $MAX > 100 && $TITLE == \"\"" to GREEN
@@ -438,7 +474,7 @@ private fun configureApexMiddleTextContrast(scene: Element) {
     for (font in right.all(".//PartText//Font[.//Parameter[contains(@expression,'$TITLE')]]")) {
         val tint = font.one("Transform[@target='color']") ?: font.add("Transform", "target" to "color").also { font.insertBefore(it, font.firstChild) }
         val original = tint.attr("value").ifBlank { font.attr("color") }
-        if (!original.startsWith(blackTitle)) tint.set("value" to "$blackTitle$original)")
+        if (blackTitle !in original) tint.set("value" to "$blackTitle$original)")
     }
 }
 
@@ -465,11 +501,15 @@ private fun configureApexSageProgressTracks(scene: Element) {
     }
 }
 
-private fun configureApexWeatherIcons(scene: Element) {
-    val weather = "apex_weather_provider_icon"
+private fun apexWeatherExpression(): String {
     val degree = shortTextSuffix(1)
     val degreeUnit = shortTextSuffix(2)
-    val isWeather = "(${titleIs("Wetter", "Weather")}) || (textLength($TEXT) > 1 && ($degree == \"°\" || $degreeUnit == \"°C\" || $degreeUnit == \"°F\"))"
+    return "(${titleIs("Wetter", "Weather")}) || (textLength($TEXT) > 1 && ($degree == \"°\" || $degreeUnit == \"°C\" || $degreeUnit == \"°F\"))"
+}
+
+private fun configureApexWeatherIcons(scene: Element) {
+    val weather = "apex_weather_provider_icon"
+    val isWeather = apexWeatherExpression()
     for (slot in scene.all("ComplicationSlot[@isCustomizable='TRUE']")) {
         val normal = slot.one("Complication[@type='SHORT_TEXT']//Group[@name='$NORMAL_ARTWORK']") ?: continue
         for (icon in normal.all("PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
@@ -488,7 +528,7 @@ private fun configureApexWeatherIcons(scene: Element) {
 
 private fun configureApexSlotText(scene: Element) {
     val date = scene.need("ComplicationSlot[@slotId='4']/Complication[@type='SHORT_TEXT']//Compare/Group[@name='$NORMAL_ARTWORK']")
-    val weekday = titleIs("MON", "DIE", "MIT", "DON", "FRE", "SAM", "SON")
+    val weekday = APEX_WEEKDAY_TITLE
     val weekdayCase = "($weekday) ? "
     val titleFont = ".//PartText//Font[.//Parameter[contains(@expression,'$TITLE')]]"
     for (font in date.all(titleFont)) {
@@ -502,7 +542,7 @@ private fun configureApexSlotText(scene: Element) {
     glucose.all(".//PartText[.//Parameter[contains(@expression,'$TITLE')]]").forEach { it.remove() }
     glucose.all(".//Condition[not(Compare/* or Default/*)]").forEach { it.remove() }
     val normalGlucose = glucose.need(".//Group[@name='$NORMAL_ARTWORK']")
-    val valueColor = normalColor(slotId = "6", type = "RANGED_VALUE", prior = WHITE, glucoseTargetColor = "#FFFFFFFF")
+    val valueColor = normalColor(slotId = "6", type = "RANGED_VALUE", prior = WHITE)
     for (font in normalGlucose.all(".//PartText//Font[.//Parameter[contains(@expression,'$TEXT')]]")) {
         font.need("Transform[@target='color']").set("value" to valueColor)
     }
@@ -530,6 +570,45 @@ private fun configureApexWeatherValueFallback(scene: Element) {
         template.firstChild.nodeValue = "%s°"
         template.need("Parameter").set("expression" to "numberFormat(\"0\", [WEATHER.TEMPERATURE])")
         fallback.add("Compare", "expression" to "apex_weather_value_from_system").appendChild(system)
+
+        // Match the visible cloud and temperature on the 480 px Ultra Analog dial.
+        val weather = "(${apexWeatherExpression()}) || ($titleTemperature)"
+        for (icon in palette.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
+            for ((target, value) in mapOf("x" to 47, "y" to 17, "width" to 39, "height" to 39)) {
+                icon.all("Transform[@target='$target']").forEach(Element::remove)
+                icon.add("Transform", "target" to target, "value" to "$weather ? $value : ${icon.attr(target)}")
+            }
+        }
+        for (caption in listOf(text, title, system)) {
+            caption.all("Transform[@target='x' or @target='y']").forEach(Element::remove)
+            caption.add("Transform", "target" to "x", "value" to "$weather ? 7 : ${caption.attr("x")}")
+            caption.add("Transform", "target" to "y", "value" to "$weather ? 58 : ${caption.attr("y")}")
+        }
+    }
+}
+
+private fun configureApexGlucoseRangeInk(scene: Element) {
+    val glucose = scene.need("ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']")
+    val native = glucose.need(".//Group[@name='apex-provider-palette']")
+    for (font in native.all(".//Font[.//Parameter[contains(@expression,'$TEXT')]]")) {
+        font.setApexPaint("color", "($GLUCOSE_STATUS)", "#FFFFFFFF")
+    }
+
+    // The provider branch owns range colors. Keep ordinary palettes in the same
+    // foreground roles as their other complications, including the AMOLED detail tint.
+    val dialInk =
+        "$APEX_AMOLED_DETAIL_ENABLED ? [REFERENCE.apexAmoledDetailInk1] : " +
+            "($APEX_METALLIC_SAGE ? #FF9FC7B5 : [REFERENCE.apexInnerReferenceIcon])"
+    for (artwork in glucose.all(".//Group[@name='$NORMAL_ARTWORK' or @name='$APEX_CUSTOM_ARTWORK']")) {
+        for (icon in artwork.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
+            icon.setApexPaint("tintColor", "($GLUCOSE_STATUS)", dialInk)
+        }
+        val fills = artwork.all(".//Group[starts-with(@name,'progress-solid-') or starts-with(@name,'progress-gradient-')]/PartDraw[not(@name)]")
+        for (part in fills) {
+            for (stroke in part.all("Arc/Stroke[not(SweepGradient)]")) {
+                stroke.setApexPaint("color", "($GLUCOSE_STATUS)", dialInk)
+            }
+        }
     }
 }
 

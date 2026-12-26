@@ -12,6 +12,7 @@ internal data class CgmAppearanceSettingsSnapshot(
     val glucoseScalePercent: Int,
     val trendScalePercent: Int,
     val tileGlucoseScalePercent: Int,
+    val circleStyle: GlucoseCircleStyle,
     val historicalDotOutlineEnabled: Boolean,
     val currentDotOutlineEnabled: Boolean,
     val graphHours: Int,
@@ -38,6 +39,7 @@ internal class CgmAppearanceSettingsViewModel(
             glucoseScalePercent = store.glucoseScalePercent(),
             trendScalePercent = store.trendScalePercent(),
             tileGlucoseScalePercent = store.tileGlucoseScalePercent(),
+            circleStyle = store.glucoseCircleStyle(),
             historicalDotOutlineEnabled = store.historicalDotOutlineEnabled(),
             currentDotOutlineEnabled = store.currentDotOutlineEnabled(),
             graphHours = store.graphHours(),
@@ -103,6 +105,12 @@ internal class CgmAppearanceSettingsViewModel(
         worker.submit({ store.setTrendScalePercent(value) })
     }
 
+    fun circleStyle(): GlucoseCircleStyle = worker.snapshot().circleStyle
+
+    fun saveCircleControl(mode: AppearanceMode, control: CircleControl, value: Int?) {
+        worker.submit({ store.saveCircleControl(mode, control, value) })
+    }
+
     fun setTileGlucoseScalePercent(value: Int) {
         worker.submit({ store.setTileGlucoseScalePercent(value) })
     }
@@ -139,15 +147,8 @@ internal class CgmAppearanceSettingsViewModel(
         worker.submit({ store.setCurrentDotOutlineEnabled(value) })
     }
 
-    fun setInAppDotOutlineWidths(historical: Float, current: Float) {
-        val baseline = inAppGraphStyle()
-        worker.submit({
-            val latest = store.inAppGraphStyle()
-            store.setInAppDotOutlineWidths(
-                if (historical != baseline.historicalDotOutlineWidthDp) historical else latest.historicalDotOutlineWidthDp,
-                if (current != baseline.currentDotOutlineWidthDp) current else latest.currentDotOutlineWidthDp,
-            )
-        })
+    fun setInAppDotOutlineWidths(historical: Float? = null, current: Float? = null) {
+        worker.submit({ store.setInAppDotOutlineWidths(historical, current) })
     }
 
     fun save(

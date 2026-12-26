@@ -4,39 +4,13 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":core-model"))
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("net.java.dev.jna:jna:5.18.1")
     testImplementation(kotlin("test"))
 }
 
 application { mainClass.set("app.sugarlicious.tools.maintenance.MaintenanceCliKt") }
-
-val samsungSource = providers.gradleProperty("samsungFaceSource")
-val samsungApktool = providers.gradleProperty("samsungApktool")
-val samsungSdk = providers.environmentVariable("ANDROID_HOME").orElse(providers.environmentVariable("ANDROID_SDK_ROOT"))
-val samsungOutput = layout.buildDirectory.dir("samsung")
-val samsungOverlay = rootProject.layout.projectDirectory.file("watchfaces/samsung/src/main/kotlin/app/sugarwear/watchface/SamsungOverlay.kt")
-
-tasks.register<JavaExec>("buildSamsungFaces") {
-    group = "watchfaces"
-    description = "Build Axis, Pulse and Atlas from the three local Samsung APKs."
-    mainClass.set("app.sugarlicious.tools.maintenance.watchface.SamsungFacesKt")
-    // Load a single immutable archive while apktool runs, even if another build recompiles the tools.
-    classpath = files(tasks.named("jar")) + configurations.getByName("runtimeClasspath") + configurations.getByName("kotlinCompilerClasspath")
-    inputs.file(samsungOverlay)
-    val source = file(samsungSource.get())
-    inputs.files(listOf("balance.apk", "informative.apk", "ultra.apk").map { source.resolve(it) })
-    inputs.file(samsungApktool.get())
-    outputs.dir(samsungOutput)
-    args(
-        samsungOutput.get().asFile.absolutePath,
-        "build",
-        source.absolutePath,
-        samsungApktool.get(),
-        samsungSdk.get(),
-        samsungOverlay.asFile.absolutePath,
-    )
-}
 
 if (rootProject.file("app-sugarwear/build.gradle.kts").isFile) {
     kotlin.sourceSets.named("test") { kotlin.srcDir("src/standaloneTest/kotlin") }

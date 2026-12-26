@@ -213,6 +213,28 @@ class CgmAppearanceStore(
         notifyTileChanged()
     }
 
+    private fun circleKey(mode: AppearanceMode, control: CircleControl): String =
+        "glucose_circle." + (if (control.range == null) mode.storageKey + "." else "") + control.name
+
+    internal fun glucoseCircleStyle(mode: AppearanceMode = activeMode()): GlucoseCircleStyle =
+        GlucoseCircleStyle(
+            CircleControl.entries
+                .mapNotNull { control ->
+                    val key = circleKey(mode, control)
+                    if (!preferences.contains(key)) return@mapNotNull null
+                    val value = preferences.getInt(key, control.default)
+                    control to (control.range?.let { value.coerceIn(it) } ?: value)
+                }.toMap(),
+        )
+
+    internal fun saveCircleControl(mode: AppearanceMode, control: CircleControl, value: Int?) {
+        preferences.edit {
+            val key = circleKey(mode, control)
+            if (value == null) remove(key) else putInt(key, control.range?.let { value.coerceIn(it) } ?: value)
+        }
+        notifyTileChanged()
+    }
+
     fun tileGlucoseScalePercent(): Int =
         tileGlucosePreferences
             .getInt(KEY_TILE_GLUCOSE_SCALE, GlucoseTrendSizing.DEFAULT_SCALE_PERCENT)
@@ -292,10 +314,10 @@ class CgmAppearanceStore(
         notifyTileChanged()
     }
 
-    fun setInAppDotOutlineWidths(historical: Float, current: Float) {
+    fun setInAppDotOutlineWidths(historical: Float? = null, current: Float? = null) {
         preferences.edit {
-            putFloat(KEY_HISTORICAL_OUTLINE_WIDTH, historical.coerceIn(.25f, 3f))
-            putFloat(KEY_CURRENT_OUTLINE_WIDTH, current.coerceIn(.25f, 3f))
+            if (historical != null) putFloat(KEY_HISTORICAL_OUTLINE_WIDTH, historical.coerceIn(.25f, 3f))
+            if (current != null) putFloat(KEY_CURRENT_OUTLINE_WIDTH, current.coerceIn(.25f, 3f))
         }
         notifyTileChanged()
     }

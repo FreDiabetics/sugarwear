@@ -9,6 +9,10 @@ import javax.imageio.ImageIO
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
+internal const val APEX_SOLID_BUNT_ID = "apex_solid_bunt"
+private const val SOLID_BUNT_SWATCH = "#FF46DF7A"
+private const val METALLIC_BUNT_SWATCH = "#FFB6C620"
+private const val SPECTRUM = "#FFFF4747 #FFFFBA36 #FF27ADFF #FFB64EFF"
 internal const val APEX_SOLID_ACCENT = "solidAccent"
 internal const val APEX_BLACK_ACCENT = "blackAccent"
 internal const val APEX_METALLIC_ACCENT = "metallicAccent"
@@ -35,10 +39,13 @@ internal const val APEX_AMOLED_DETAIL = "materialSubTheme"
 internal const val APEX_AMOLED_INDEX = "indexInk"
 internal const val APEX_AMOLED_BUNT_ID = "apex_amoled_bunt"
 internal const val APEX_AMOLED_BUNT_SWATCH = "#FF000000 #FFFF4137 #FFFEBA18"
-internal const val APEX_METALLIC_MULTICOLOR = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FFB6C620"
+internal const val APEX_METALLIC_MULTICOLOR = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == $METALLIC_BUNT_SWATCH"
+internal const val APEX_SOLID_MULTICOLOR = "$APEX_NORMAL_STYLE && [CONFIGURATION.$APEX_SOLID_ACCENT.0] == $SOLID_BUNT_SWATCH"
+internal const val APEX_SOLID_OR_METALLIC_BUNT = "(($APEX_SOLID_MULTICOLOR) || ($APEX_METALLIC_MULTICOLOR))"
+internal const val APEX_BUNT_HAND_INK = "[CONFIGURATION.$APEX_AMOLED_INDEX.2]"
 internal const val APEX_AMOLED_MULTICOLOR = "$APEX_AMOLED_STYLE && [CONFIGURATION.$APEX_AMOLED_ACCENT.0] == #FF000000 && [CONFIGURATION.$APEX_AMOLED_ACCENT.1] == #FFFF4137"
-private const val APEX_AMOLED_DETAIL_ENABLED = "($APEX_AMOLED_STYLE && !($APEX_AMOLED_MULTICOLOR))"
-internal const val APEX_NATIVE_PALETTE = "(($APEX_METALLIC_MULTICOLOR) || ($APEX_AMOLED_MULTICOLOR))"
+internal const val APEX_AMOLED_DETAIL_ENABLED = "($APEX_AMOLED_STYLE && !($APEX_AMOLED_MULTICOLOR))"
+internal const val APEX_NATIVE_PALETTE = "($APEX_SOLID_OR_METALLIC_BUNT || ($APEX_AMOLED_MULTICOLOR))"
 internal const val APEX_REFERENCE_INDEX = "[REFERENCE.apexReferenceIndex]"
 internal const val APEX_REFERENCE_ICON = "[REFERENCE.apexReferenceIcon]"
 internal const val APEX_REFERENCE_SECONDS = "[REFERENCE.apexReferenceSeconds]"
@@ -63,7 +70,7 @@ internal fun apexModePalettes(): Map<String, List<ApexPaletteChoice>> {
     val sage = "apex_salbei,$SAGE_ACCENT"
     val palettes =
         mapOf(
-            APEX_SOLID_ACCENT to solid + sage,
+            APEX_SOLID_ACCENT to solid + sage + "$APEX_SOLID_BUNT_ID,$SOLID_BUNT_SWATCH $SPECTRUM",
             APEX_BLACK_ACCENT to black + sage,
             APEX_METALLIC_ACCENT to metallic + "$APEX_SAGE_METALLIC_ID,$APEX_SAGE_METALLIC_SWATCH",
         )
@@ -71,7 +78,12 @@ internal fun apexModePalettes(): Map<String, List<ApexPaletteChoice>> {
         val usedSwatches = mutableSetOf<String>()
         palette.sortedBy { ' ' in it.substringAfter(',') }.map { row ->
             val label = row.substringBefore(',')
-            val tones = row.substringAfter(',').split(' ')
+            val tones =
+                if (label == APEX_DEFAULT_METALLIC) {
+                    "$METALLIC_BUNT_SWATCH $SPECTRUM".split(' ')
+                } else {
+                    row.substringAfter(',').split(' ')
+                }
             val swatch = tones.first()
             // Samsung has a few identical-looking swatches with distinct dial colors.
             val selection =
@@ -84,7 +96,7 @@ internal fun apexModePalettes(): Map<String, List<ApexPaletteChoice>> {
                 }
             val inks =
                 renderedColors[label]?.let { listOf(it[1], it[2], it[4], it[5]) }
-                    ?: listOf("#FFFAFAFA", swatch, "#FFBBF6E6", "#FFBBF6E6")
+                    ?: listOf("#FFFAFAFA", if (label == APEX_SOLID_BUNT_ID) "#FF252525" else swatch, "#FFBBF6E6", "#FFBBF6E6")
             val dial = renderedColors[label]?.first() ?: swatch
             val rendering =
                 if (id == APEX_SOLID_ACCENT) {
@@ -285,27 +297,58 @@ internal fun configureApexComplicationInks(face: Element) {
                 if (paintValue != value) element.set(attribute to paintValue)
             }
         }
-        if (slotId in setOf("4", "5")) applyApexAmoledMiddleDetail(slot)
+        if (slotId in setOf("4", "5", "6")) applyApexAmoledMiddleDetail(slot)
     }
 }
 
 private fun applyApexAmoledMiddleDetail(slot: Element) {
-    // AMOLED normally shows the built-in artwork. Keep its semantic colors and recolor only its accents.
+    val bottom = slot.attr("slotId") == "6"
     for (artwork in slot.all(".//Group[@name='apex-normal-palette']")) {
-        val icons = artwork.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']/Transform[@target='tintColor']")
-        val titles = artwork.all(".//Font[.//Parameter[contains(@expression,'[COMPLICATION.TITLE]')]]/Transform[@target='color']")
-        for (paint in icons + titles) {
-            val value = paint.attr("value")
-            val accent = "$ACCENT_ENABLED ? $EDITOR_ACCENT"
-            val detail = "$ACCENT_ENABLED ? [REFERENCE.apexAmoledDetailAccent]"
-            // The date title deliberately keeps a separate weekday accent.
-            val renamed =
-                value
-                    .replace("$ACCENT_ENABLED ? [REFERENCE.apexAmoledDetailInk1]", detail)
-                    .replace(accent, detail)
-                    .replace("$detail : #FFFF4137", "$accent : #FFFF4137")
-            if (renamed != value) paint.set("value" to renamed)
+        val ranged = artwork.need("ancestor::Complication").attr("type") == "RANGED_VALUE"
+        for (font in artwork.all(".//Font[@color and .//Parameter]")) {
+            if (bottom && ranged) continue
+            val title = font.one(".//Parameter[contains(@expression,'[COMPLICATION.TITLE]')]") != null
+            val weekday = slot.attr("slotId") == "4" && title
+            val condition = if (weekday) "$APEX_AMOLED_DETAIL_ENABLED && !($APEX_WEEKDAY_TITLE)" else APEX_AMOLED_DETAIL_ENABLED
+            val role = if (bottom && !title) 0 else 1
+            val ink = if (role == 0) "[REFERENCE.apexAmoledDetailInk0]" else "[REFERENCE.apexAmoledDetailAccent]"
+            font.setApexPaint("color", condition, ink)
         }
+        for (icon in artwork.all(".//PartImage[@tintColor and Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
+            icon.setApexPaint("tintColor", APEX_AMOLED_DETAIL_ENABLED, "[REFERENCE.apexAmoledDetailInk1]")
+        }
+    }
+}
+
+internal fun Element.setApexPaint(attribute: String, condition: String, color: String) {
+    val transform = one("Transform[@target='$attribute']")
+    val prior = transform?.attr("value")?.ifBlank { attr(attribute) } ?: attr(attribute)
+    if (prior.startsWith("$condition ? ($color) :")) return
+    val fallback = prior.ifBlank { "#FFFFFFFF" }
+    (transform ?: add("Transform", "target" to attribute).also { insertBefore(it, firstChild) })
+        .set("value" to "$condition ? ($color) : ($fallback)")
+}
+
+internal fun clearApexModeOverrides(scene: Element) {
+    val guards = listOf("($GLUCOSE_STATUS)", "$APEX_AMOLED_DETAIL_ENABLED && !($APEX_WEEKDAY_TITLE)", APEX_AMOLED_DETAIL_ENABLED)
+    for (transform in scene.all("ComplicationSlot//Transform[@target='color' or @target='tintColor']")) {
+        val original = transform.attr("value")
+        var value = original
+        while (true) {
+            val guard = guards.firstOrNull { value.startsWith("$it ? (") } ?: break
+            // The chosen paint is parenthesized, so the first closing parenthesis at depth zero ends it.
+            var depth = 1
+            val end =
+                (guard.length + 4 until value.length).first { index ->
+                    when (value[index]) {
+                        '(' -> depth++
+                        ')' -> depth--
+                    }
+                    depth == 0
+                }
+            value = value.substring(end + " : (".length + 1, value.lastIndex)
+        }
+        if (value != original) transform.set("value" to value)
     }
 }
 
@@ -399,7 +442,7 @@ internal fun configureApexMetallicDial(face: Element) {
         if (number.toIntOrNull() != null) {
             val image = choice.add("PartImage", "name" to name, "x" to 0, "y" to 0, "width" to 512, "height" to 512)
             image.add("Image", "resource" to "ultra_analog_metal_bg_${apexMetallicTexture(number)}")
-            if (id != APEX_DEFAULT_METALLIC) image.addApexMetallicRotation(id)
+            image.addApexMetallicRotation(id)
             continue
         }
         val part = choice.add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to 512, "height" to 512)
@@ -415,6 +458,7 @@ internal fun configureApexMetallicDial(face: Element) {
             "positions" to sageMetallicPositions.joinToString(" "),
         )
     }
+    (palette.parentNode as Element).addUltraMetallicLight(0, 0, 512, 90)
     configureApexReferenceSurfaces(face, scene, palette)
     metallicDial.addBrushedMetal().add(
         "Transform",
@@ -440,6 +484,8 @@ private fun configureApexReferenceSurfaces(face: Element, scene: Element, palett
         solidColors.add("Expression", "name" to name).textContent = "[CONFIGURATION.$APEX_SOLID_ACCENT.0] == $swatch"
         solid.add("Compare", "expression" to name).addApexDialFill(dial)
     }
+    solidColors.add("Expression", "name" to "apex_solid_bunt_dial").textContent = APEX_SOLID_MULTICOLOR
+    solid.add("Compare", "expression" to "apex_solid_bunt_dial").addApexDialFill("#FF252525")
     solid.add("Default").addApexDialFill("[CONFIGURATION.$APEX_SOLID_ACCENT.0]")
     val black = background.add("Compare", "expression" to "apex_black_dial_active").add("Condition")
     val blackColors = black.add("Expressions")
@@ -475,7 +521,7 @@ private fun configureApexReferenceSurfaces(face: Element, scene: Element, palett
             val bounds = listOf("x", "y", "width", "height").map { attribute -> attribute to ellipse.attr(attribute).toDouble().roundToInt() }
             val image = group.add("PartImage", *bounds.toTypedArray())
             image.add("Image", "resource" to "$texture$suffix")
-            if (id != APEX_DEFAULT_METALLIC) image.addApexMetallicRotation(id, inset = true)
+            image.addApexMetallicRotation(id, inset = true)
         }
     }
 }

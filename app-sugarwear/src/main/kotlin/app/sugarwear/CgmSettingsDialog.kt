@@ -91,7 +91,7 @@ internal fun Activity.showCgmSettingsDialog(
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(background)
-            WearSettingsUi.pagePadding(this)
+            this.applyCgmMenuPadding()
             if (centeredConfirmation) gravity = Gravity.CENTER
             addView(header)
             content?.let {

@@ -10,6 +10,9 @@ private const val CUSTOM_CENTER = "PartImage[Image[@resource='orbit_custom_hub_4
 private const val HAND_CENTER_BOUNDS = 512
 private const val STATIC_HUB_DIAMETER = 24
 private const val STATIC_CAP_DIAMETER = 14
+internal const val SECONDS_CAP_DIAMETER = 10
+internal const val MINIMAL_ANALOG_SECONDS = "minimal_analog_seconds"
+private const val ULTRA_SECONDS = "use_minimal_analog_seconds"
 private const val FOURTH_HAND_OUTLINE = "#FFB3B3B3"
 
 internal fun configureHandCenters(
@@ -41,8 +44,15 @@ internal fun configureHandCenters(
     shared.one("Group[@name='ultra-progress-hand-hub']")?.remove()
     shared.keepHubBelowSeconds("(!($ultra) && $withSeconds)")
     shared.addHub(STATIC_HUB, "(!($ultra) && $withoutSeconds)", standard)
-    shared.addBlackCap("(!($ultra) && $withSeconds)")
-    shared.addHub(ULTRA_HUB, ultra, listOf(custom))
+    shared.addBlackCap(withSeconds)
+    val ultraHub = shared.addHub(ULTRA_HUB, ultra, listOf(custom))
+    val sharedSeconds = shared.need("*[.//SecondHand]")
+    shared.insertBefore(ultraHub, sharedSeconds)
+    shared.selectUltraSeconds(sharedSeconds, ultra)
+
+    val customStyle = styles.need(".//Group[@name='$styleName-3']")
+    customStyle.insertBefore(customStyle.need(CUSTOM_CENTER), customStyle.need("*[.//SecondHand]"))
+    customStyle.addBlackCap(withSeconds)
 
     val transparent = styles.need(".//Group[@name='$styleName-1']")
     transparent.keepHubBelowSeconds(withSeconds)
@@ -65,6 +75,25 @@ internal fun configureHandCenters(
     for (style in OriginalUltraHands.entries) {
         ambient.need("Compare[@expression='ambient_hand_${style.id}']").replaceAmbientHub(listOf(custom))
     }
+}
+
+internal fun Element.restoreStandardSecondsBranch(styleName: String) {
+    val shared = need(".//Group[@name='$styleName-0']")
+    val selector = shared.one("Condition[Expressions/Expression[@name='$ULTRA_SECONDS']]") ?: return
+    shared.replaceChild(selector.need("Default/*"), selector)
+}
+
+private fun Element.selectUltraSeconds(standard: Element, visibility: String) {
+    val selector = add("Condition")
+    insertBefore(selector, standard)
+    selector.add("Expressions").add("Expression", "name" to ULTRA_SECONDS).textContent = visibility
+    val original = standard.copy()
+    original.all(".//SecondHand").forEach { hand ->
+        val resource = if (hand.attr("resource").endsWith("_shadow")) "${MINIMAL_ANALOG_SECONDS}_shadow" else MINIMAL_ANALOG_SECONDS
+        hand.set("resource" to resource)
+    }
+    selector.add("Compare", "expression" to ULTRA_SECONDS).appendChild(original)
+    selector.add("Default").appendChild(standard)
 }
 
 private fun Element.resizeCenteredCap(diameter: Int) {
@@ -105,7 +134,7 @@ private fun Element.addBlackCap(visible: String) {
     add("PartDraw", "name" to BLACK_CAP, "x" to 0, "y" to 0, "width" to HAND_CENTER_BOUNDS, "height" to HAND_CENTER_BOUNDS).apply {
         add("Transform", "target" to "alpha", "value" to "$visible ? 255 : 0")
         add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
-        addCenteredCap(10, "#FF000000")
+        addCenteredCap(SECONDS_CAP_DIAMETER, "#FF000000")
     }
 }
 

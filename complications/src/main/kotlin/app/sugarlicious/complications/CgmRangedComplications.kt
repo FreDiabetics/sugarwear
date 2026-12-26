@@ -3,6 +3,7 @@ package app.sugarlicious.complications
 import android.app.PendingIntent
 import android.content.Context
 import android.graphics.drawable.Icon
+import androidx.wear.watchface.complications.data.ColorRamp
 import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.CountUpTimeReference
@@ -26,6 +27,7 @@ import app.sugarlicious.model.FreshnessPolicy
 import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.TherapyDisplayFormatter
 import app.sugarlicious.model.TherapyDisplayState
+import app.sugarlicious.model.WatchfacePreview
 import app.sugarlicious.sensor.protocol.CgmReconnectScheduler
 import java.time.Instant
 import java.util.concurrent.TimeUnit
@@ -41,7 +43,7 @@ internal fun deltaComplicationWireText(text: String): String =
     if (text == ComplicationPresentationFormatter.DELTA_SIGNAL_LOSS) "Signalv" else text
 
 class CgmDeltaRangedComplication : TrackedTimelineComplicationService() {
-    override fun getPreviewData(type: ComplicationType): ComplicationData = cgmDeltaProgress(this, 5.0)
+    override fun getPreviewData(type: ComplicationType): ComplicationData = cgmDeltaProgress(this, WatchfacePreview.DELTA)
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationDataTimeline {
         ActiveProviderUpdates.activate(this, javaClass, request.complicationInstanceId)
@@ -61,7 +63,7 @@ internal fun pulseDeltaAge(
     val measuredAt = state?.glucose?.takeIf { it.quality == CgmQuality.VALID }?.measuredAtEpochMs
         ?.takeIf { it in 1..nowMs }
     val age = if (preview) {
-        PlainComplicationText.Builder("2 Min.").build()
+        PlainComplicationText.Builder("${WatchfacePreview.AGE_MINUTES} Min.").build()
     } else {
         measuredAt?.let {
             TimeDifferenceComplicationText.Builder(
@@ -86,7 +88,7 @@ abstract class TrackedTimelineComplicationService : SuspendingTimelineComplicati
 }
 
 class CgmValueAgeRangedComplication : TrackedTimelineComplicationService() {
-    override fun getPreviewData(type: ComplicationType): ComplicationData = cgmAgeProgress(this, 2 * MINUTE_MS)
+    override fun getPreviewData(type: ComplicationType): ComplicationData = cgmAgeProgress(this, WatchfacePreview.AGE_MINUTES * MINUTE_MS)
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationDataTimeline {
         ActiveProviderUpdates.activate(this, javaClass, request.complicationInstanceId)
@@ -186,6 +188,7 @@ internal fun cgmDeltaProgress(
         ).setText(PlainComplicationText.Builder(deltaComplicationWireText(text)).build())
         .setTitle(PlainComplicationText.Builder("Delta").build())
         .setMonochromaticImage(metadataIcon(context, R.drawable.ic_delta))
+        .setColorRamp(ColorRamp(intArrayOf(if (delta == null) NativeProgressColors.UNAVAILABLE else NativeProgressColors.HIGH), false))
         .setTapAction(tap)
         .build()
 }
@@ -204,6 +207,7 @@ internal fun cgmAgeProgress(context: Context, ageMs: Long?, minimumAge: Boolean 
         ).setText(PlainComplicationText.Builder(text).build())
         .setTitle(PlainComplicationText.Builder("Alter").build())
         .setMonochromaticImage(metadataIcon(context, R.drawable.ic_clock))
+        .setColorRamp(ColorRamp(intArrayOf(NativeProgressColors.LOW), false))
         .setTapAction(tap)
         .build()
 }

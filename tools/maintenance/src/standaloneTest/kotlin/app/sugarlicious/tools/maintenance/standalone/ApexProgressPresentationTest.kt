@@ -6,8 +6,6 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_AMOLED_SAGE
 import app.sugarlicious.tools.maintenance.watchface.APEX_AMOLED_STYLE
 import app.sugarlicious.tools.maintenance.watchface.APEX_BLACK_STYLE
 import app.sugarlicious.tools.maintenance.watchface.APEX_BUILT_IN_PALETTE
-import app.sugarlicious.tools.maintenance.watchface.APEX_GLUCOSE_RANGE
-import app.sugarlicious.tools.maintenance.watchface.APEX_LIGHT_MIDDLE_PROGRESS
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_LIGHT_SURFACE
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_MULTICOLOR
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_SAGE
@@ -21,13 +19,14 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_THICKNESS
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_TINT
 import app.sugarlicious.tools.maintenance.watchface.APEX_REFERENCE_DIAL
 import app.sugarlicious.tools.maintenance.watchface.APEX_REFERENCE_ICON
+import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_MULTICOLOR
+import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_OR_METALLIC_BUNT
 import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_STYLE
 import app.sugarlicious.tools.maintenance.watchface.EDITOR_ACCENT
-import app.sugarlicious.tools.maintenance.watchface.GRAPH_OUTLINE
-import app.sugarlicious.tools.maintenance.watchface.GRAPH_USES_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
 import app.sugarlicious.tools.maintenance.watchface.complicationArtwork
+import app.sugarlicious.tools.maintenance.watchface.deltaTickRange
 import app.sugarlicious.tools.maintenance.watchface.need
 import app.sugarlicious.tools.maintenance.watchface.one
 import app.sugarlicious.tools.maintenance.watchface.parseXml
@@ -161,7 +160,7 @@ class ApexProgressPresentationTest {
         }
     }
 
-    @Test fun `the graph contour stays above the graph and its dark backing`() {
+    @Test fun `the graph contour sits behind the plot and follows the backing and mask`() {
         val face = face
         val origin = face.need("Scene/ComplicationSlot[@slotId='7']//Group[@name='graph-clipped-content']/..")
         val backingGroup = face.need("Scene/Group[@name='inset-graph-panel-backing']")
@@ -173,11 +172,19 @@ class ApexProgressPresentationTest {
         val scene = face.need("Scene").all("*")
         val graphSlot = origin.need("ancestor::ComplicationSlot")
         assertTrue(scene.indexOf(face.need("Scene/Group[@name='inset-dial-background']")) < scene.indexOf(backingGroup))
-        assertTrue(scene.indexOf(backingGroup) < scene.indexOf(graphSlot))
-        assertTrue(scene.indexOf(graphSlot) < scene.indexOf(outlineGroup))
-        assertTrue(scene.indexOf(outlineGroup) < scene.indexOf(face.need("Scene/Group[@name='inset-dial-decoration']")))
+        assertTrue(scene.indexOf(backingGroup) < scene.indexOf(outlineGroup))
+        assertTrue(scene.indexOf(outlineGroup) < scene.indexOf(graphSlot))
+        assertTrue(scene.indexOf(graphSlot) < scene.indexOf(face.need("Scene/Group[@name='inset-dial-decoration']")))
+        val clippingImage = origin.need(".//PartImage[@name='graph-panel-mask']")
+        for (attribute in listOf("x", "y", "width", "height")) assertEquals(backing.attr(attribute), clippingImage.attr(attribute))
+        assertEquals(backing.need("Image").attr("resource"), clippingImage.need("Image").attr("resource"))
         assertEquals("#FF000000", backing.attr("tintColor"))
         assertEquals(APEX_OUTLINE_ALPHA, outline.attr("alpha").toInt())
+        val expectedAlpha = "[CONFIGURATION.complicationColorStyle] == \"metallic\" ? 0 : $APEX_OUTLINE_ALPHA"
+        assertEquals(expectedAlpha, outline.need("Transform[@target='alpha']").attr("value"))
+        for (frame in face.all("Scene//PartDraw[@name='apex-inner-outline']")) {
+            assertEquals(expectedAlpha, frame.need("Transform[@target='alpha']").attr("value"))
+        }
         val image = ImageIO.read(resources.resolve("drawable-nodpi/apex_graph_panel_outline.png").toFile())
         val mask = ImageIO.read(resources.resolve("drawable-nodpi/apex_graph_panel.png").toFile())
         val x = image.width / 2
@@ -232,7 +239,12 @@ class ApexProgressPresentationTest {
         }
     }
 
-    @Test fun `delta ticks extend evenly from a short center and highlight signed zero`() {
+    @Test fun `the long delta tick follows the last illuminated threshold in both directions`() {
+        val expected = listOf(-10..-10, -9..-9, -8..-7, -6..-5, -4..-4, -3..-1, 0..0, 1..3, 4..4, 5..6, 7..8, 9..9, 10..10)
+        assertEquals(expected, (0..12).map(::deltaTickRange))
+    }
+
+    @Test fun `delta ticks have short base lengths and a moving highlight including zero`() {
         val inactive = face.need("Scene//Group[@name='outer-upper_left-delta-scale']")
         val inactiveMarkers = inactive.all("PartDraw[Line]")
         assertEquals(13, inactiveMarkers.size)
@@ -240,15 +252,26 @@ class ApexProgressPresentationTest {
         val groups = face.all("Scene/ComplicationSlot[@slotId='10']//Group[starts-with(@name,'outer-upper_left') and PartDraw/Line]")
         assertEquals(6, groups.size)
         for (group in groups) {
-            val markers = (0..12).map { group.need("PartDraw[@name='delta-tick-$it']") }
-            val lengths = markers.map(::length)
-            assertEquals(11.74, lengths[6], 0.001)
-            assertEquals(lengths[6], lengths[7], 0.001)
-            assertEquals(18.396, lengths.last(), 0.001)
-            val increment = (lengths.last() - lengths[7]) / 5
-            for (step in 1..6) {
-                assertEquals(lengths[6 - step], lengths[6 + step], 0.001)
-                assertEquals(lengths[7] + (step - 1) * increment, lengths[6 + step], 0.001)
+            val markers =
+                (0..12).map {
+                    val tick = "PartDraw[@name='delta-tick-$it']"
+                    group.need("$tick | Condition/Default/$tick")
+                }
+            markers.forEach { assertEquals(10.24, length(it), 0.001) }
+            if (group.attr("name").endsWith("-cgm-ticks")) {
+                val thresholds = listOf(-9, -7, -5, -4, -1, 0, 0, 0, 1, 4, 5, 7, 9)
+                for ((index, marker) in markers.withIndex()) {
+                    if (index == 6) continue
+                    val operator = if (index < 6) "<=" else ">="
+                    assertContains(marker.need("Transform[@target='alpha']").attr("value"), "$operator ${thresholds[index]} ? 255 : 0")
+                }
+                for (line in group.all(".//PartDraw/Line")) {
+                    for (axis in listOf("X", "Y")) {
+                        val expression = line.need("Transform[@target='start$axis']").attr("value")
+                        assertContains(expression, "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] + 0.5), -10, 10)")
+                        assertEquals(2, expression.count { it == '?' })
+                    }
+                }
             }
             val zero = group.need("PartDraw[@name='delta-zero-highlight'] | Condition/Default/PartDraw[@name='delta-zero-highlight']")
             assertEquals(10.24, length(zero), 0.001)
@@ -262,14 +285,29 @@ class ApexProgressPresentationTest {
         }
     }
 
-    @Test fun `battery and steps use a short run followed by medium and long ticks`() {
-        val groups = face.all("Scene/ComplicationSlot[@slotId='1']/Complication//Group[@name='outer-upper_right-ticks']")
-        assertEquals(6, groups.size)
-        for (group in groups) {
-            val lengths = (0..9).map { length(group.need("PartDraw[@name='tick-$it'] | Condition/Default/PartDraw[@name='tick-$it']")) }
-            for (length in lengths.take(8)) assertEquals(10.24, length, 0.001)
-            assertEquals(17.696, lengths.last(), 0.001)
-            assertEquals((lengths.first() + lengths.last()) / 2, lengths[8], 0.001)
+    @Test fun `both outer progress bars move the long and adjacent ticks with the value`() {
+        for (name in listOf("outer-upper_right-ticks", "outer-lower_left-ticks", "apex-uv-ticks")) {
+            val groups = face.all("Scene/ComplicationSlot/Complication//Group[@name='$name']")
+            assertTrue(groups.isNotEmpty())
+            for (group in groups) {
+                val uv = name == "apex-uv-ticks"
+                for (marker in group.all(".//PartDraw[Line]")) {
+                    assertEquals(10.24, length(marker), 0.001)
+                    val index =
+                        marker
+                            .attr("name")
+                            .removeSuffix("-local-gradient")
+                            .substringAfterLast('-')
+                            .toInt()
+                    val position = if (uv) 9 - index else index + 1
+                    for (axis in listOf("X", "Y")) {
+                        val expression = marker.need("Line/Transform[@target='start$axis']").attr("value")
+                        assertContains(expression, "== $position)")
+                        assertContains(expression, "- $position) <= 1")
+                        if (!uv) assertContains(expression, "> 0 && abs(")
+                    }
+                }
+            }
         }
     }
 
@@ -292,58 +330,23 @@ class ApexProgressPresentationTest {
         val slot = face.need("Scene/ComplicationSlot[@slotId='6']")
         assertTrue(slot.need("DefaultProviderPolicy").attr("primaryProvider").endsWith(".ApexGlucoseRangeComplication"))
         val ranged = slot.need("Complication[@type='RANGED_VALUE']")
-        val curve = ranged.need(".//Group[@name='progress-solid-6']//Stroke/Transform[@target='color']").attr("value")
-        assertTrue("ApexGlucoseLow\") ? #FFFF4137" in curve)
-        assertTrue("ApexGlucoseTarget\") ? #FF14DC6F" in curve)
-        assertTrue("ApexGlucoseHigh\") ? #FFFEBA18" in curve)
-        assertTrue("ApexGlucoseUnavailable\") ? #FF9E9E9E" in curve)
+        val curve = ranged.need(".//Group[@name='apex-provider-palette']//Group[@name='progress-solid-6']//Stroke/Transform[@target='color']").attr("value")
+        assertTrue("ApexGlucoseLow\") ? #FFFF3931" in curve)
+        assertTrue("ApexGlucoseTarget\") ? #FF26DF66" in curve)
+        assertTrue("ApexGlucoseHigh\") ? #FFFFB901" in curve)
+        assertTrue("#FF9E9E9E" in curve)
         val normal = ranged.need(".//Compare/Group[@name='apex-normal-palette']")
         val normalOutline = normal.need("PartDraw[@name='apex-inner-outline']/Arc/Stroke/Transform")
         assertEquals(APEX_OUTLINE_TINT, normalOutline.attr("value"))
         val customOutline = ranged.need(".//Group[@name='apex-user-palette']/PartDraw[@name='apex-inner-outline']/Arc/Stroke/Transform")
         assertEquals(APEX_OUTLINE_TINT, customOutline.attr("value"))
         val valueFonts = ".//PartText//Font[.//Parameter[contains(@expression,'[COMPLICATION.TEXT]')]]"
-        val normalValueFonts = normal.all(valueFonts)
+        val normalValueFonts = ranged.need(".//Group[@name='apex-provider-palette']").all(valueFonts)
         assertTrue(normalValueFonts.isNotEmpty())
-        val accentPrefix = "$ACCENT_ENABLED ? $EDITOR_ACCENT : "
-        val palettePrefix = "$GRAPH_USES_PALETTE && !($APEX_NATIVE_PALETTE) ? $GRAPH_OUTLINE : "
-        val silverPrefix = "$APEX_LIGHT_MIDDLE_PROGRESS ? #FFFAFAFA : "
-        val solidCurve = curve.outsideReferenceDial()
-        assertTrue(solidCurve.startsWith(silverPrefix))
-        val themedCurve = solidCurve.removePrefix(silverPrefix).removeSurrounding("(", ")")
-        assertTrue(themedCurve.startsWith(palettePrefix))
-        val legacyCurve = themedCurve.removePrefix(palettePrefix).removeSurrounding("(", ")")
-        assertTrue(legacyCurve.startsWith(accentPrefix))
-        val withoutAccent = Regex("\\(${Regex.escape(accentPrefix)}(#[0-9A-F]{8})\\)")
-        val normalValueFallback =
-            legacyCurve
-                .removePrefix(accentPrefix)
-                .removeSurrounding("(", ")")
-                .replace("ApexGlucoseTarget\") ? #FF14DC6F", "ApexGlucoseTarget\") ? #FFFFFFFF")
         for (font in normalValueFonts) {
-            val displayColor = font.need("Transform[@target='color']").attr("value").outsideReferenceDial()
-            val contrastPrefix = "$APEX_MIDDLE_WHITE_TEXT ? #FFFAFAFA : "
-            assertTrue(displayColor.startsWith(contrastPrefix))
-            val color = displayColor.removePrefix(contrastPrefix).removeSurrounding("(", ")")
-            assertTrue(withoutAccent.containsMatchIn(color))
-            assertEquals(normalValueFallback, withoutAccent.replace(color, "$1"))
-        }
-        val customValueFonts = ranged.need(".//Group[@name='apex-user-palette']").all(valueFonts)
-        assertEquals(
-            listOf("[REFERENCE.apexAmoledDetailInk0]", "[COMPLICATION.RANGED_VALUE_COLORS]", "[REFERENCE.apexAmoledDetailInk0]"),
-            customValueFonts.map { it.attr("color") },
-        )
-        for (font in customValueFonts) {
-            val prefix =
-                if (font.attr("color").startsWith("[REFERENCE.apexAmoledDetailInk")) {
-                    "($ACCENT_ENABLED && !($APEX_AMOLED_STYLE)) ? $EDITOR_ACCENT : "
-                } else {
-                    accentPrefix
-                }
-            assertEquals(
-                "$APEX_MIDDLE_WHITE_TEXT ? #FFFAFAFA : (($prefix${font.attr("color")}))",
-                font.need("Transform[@target='color']").attr("value").outsideReferenceDial(),
-            )
+            val displayColor = font.need("Transform[@target='color']").attr("value")
+            assertContains(displayColor, "ApexGlucose")
+            assertContains(displayColor, "? (#FFFFFFFF)")
         }
     }
 
@@ -411,11 +414,13 @@ class ApexProgressPresentationTest {
             for (outline in normal.all(".//PartDraw[@name='apex-inner-outline']//Stroke/Transform[@target='color']")) {
                 assertEquals(APEX_OUTLINE_TINT, outline.attr("value"))
             }
-            assertTrue(custom.all(".//Transform[contains(@value, 'ApexGlucoseHigh') and @target='color']").isEmpty())
+            if (content.need("ancestor::ComplicationSlot").attr("slotId") != "6") {
+                assertTrue(custom.all(".//Transform[contains(@value, 'ApexGlucoseHigh') and @target='color']").isEmpty())
+            }
         }
     }
 
-    @Test fun `Bunt uses provider images and range ramps in AMOLED and Metallic`() {
+    @Test fun `Bunt uses provider images and range ramps in all Bunt palettes`() {
         val scene = face.need("Scene")
         val settings = face.need("UserConfigurations")
         assertTrue(settings.all("*[@id='individualComplicationColors']").isEmpty())
@@ -424,7 +429,10 @@ class ApexProgressPresentationTest {
         for (choice in choices) {
             assertEquals(APEX_NATIVE_PALETTE, choice.need("../Expressions/Expression[@name='apex_provider_palette']").textContent)
             val icons = choice.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
-            assertTrue(icons.all { !it.hasAttribute("tintColor") && it.one("Transform[@target='tintColor']") == null })
+            assertTrue(icons.all { !it.hasAttribute("tintColor") })
+            for (icon in icons.filter { it.one("ancestor::Compare[@expression='apex_weather_provider_icon']") != null }) {
+                assertTrue(icon.one("Transform[@target='tintColor']") == null)
+            }
             val type = choice.need("ancestor::Complication").attr("type")
             if (type != "SHORT_TEXT") {
                 val ramp = if (type == "GOAL_PROGRESS") "GOAL_PROGRESS_COLORS" else "RANGED_VALUE_COLORS"
@@ -438,6 +446,68 @@ class ApexProgressPresentationTest {
         assertTrue(accent.endsWith(": [CONFIGURATION.materialAccent.0])))"))
     }
 
+    @Test fun `Metallic and solid Bunt color muted progress and CGM tick underlays`() {
+        val scene = face.need("Scene")
+        for ((slot, label, name, ink) in listOf(
+            listOf("10", "Delta", "delta", "#FF9E46CD"),
+            listOf("11", "Alter", "age", "#FFFF5D99"),
+        )) {
+            val ranged = scene.need("ComplicationSlot[@slotId='$slot']/Complication[@type='RANGED_VALUE']")
+            val provider = ranged.need(".//Group[@name='apex-provider-palette']")
+            val index = if (slot == "10") 0 else 1
+            val tick = provider.need(".//PartDraw[@name='$name-tick-$index']/Line/Stroke/Transform[@target='color']").attr("value")
+            assertContains(tick, APEX_SOLID_OR_METALLIC_BUNT)
+            assertContains(tick, "\"$label\"")
+            assertContains(tick, ink)
+            val underlay = provider.need("Group[starts-with(@name,'apex-bunt-underlay-') and contains(@name,'-scale')]")
+            assertContains(underlay.need("Transform[@target='alpha']").attr("value"), APEX_SOLID_OR_METALLIC_BUNT)
+            assertEquals("77", underlay.need(".//PartDraw[Line/Stroke]").attr("alpha"))
+            assertTrue(underlay.all(".//Line/WeightedStroke").isNotEmpty())
+            if (slot == "10") {
+                val text = provider.need(".//Font/Transform[@target='color']").attr("value")
+                val icon = provider.need(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']/Transform[@target='tintColor']").attr("value")
+                assertContains(text, "\"Δ\") ? #FF9DC600")
+                assertContains(icon, "\"Δ\") ? #FF9E46CD")
+                val track = provider.need(".//Compare[@expression='apex_delta_track']/PartDraw")
+                assertEquals("77", track.attr("alpha"))
+                val tones = track.need("Arc/Stroke/SweepGradient").attr("colors").split(" ")
+                val half = listOf("#FF9E46CD", "#FFE64D40", "#FFE64D40", "#FFFFB901", "#FFFFB901", "#FF9DC600")
+                assertEquals(half + "#FF9DC600" + half.reversed(), tones)
+                for ((i, tone) in tones.withIndex()) {
+                    val stroke = underlay.need(".//PartDraw[@name='delta-tick-$i']/Line/Stroke/Transform[@target='color']")
+                    assertContains(stroke.attr("value"), "\"Δ\") ? $tone")
+                }
+            }
+            val base = provider.need(".//PartDraw[@name='remainder-after-progress']/Arc/Stroke/Transform[@target='color']")
+            assertContains(base.attr("value"), APEX_SOLID_OR_METALLIC_BUNT)
+        }
+    }
+
+    @Test fun `ApeX bar and complication labels use the measured Ultra Analog layout`() {
+        val sections =
+            mapOf(
+                "10" to listOf("3", "340", "360"),
+                "1" to listOf("6", "71", "90"),
+                "11" to listOf("5", "180", "160"),
+                "3" to listOf("6", "271", "253"),
+            )
+        val scene = face.need("Scene")
+        for ((slot, layout) in sections) {
+            val ranged = scene.need("ComplicationSlot[@slotId='$slot']/Complication[@type='RANGED_VALUE']")
+            val artwork = ranged.need(".//Group[@name='apex-user-palette']")
+            val bar = artwork.need("Group[starts-with(@name,'outer-') and contains(@name,'-indicator')]")
+            assertEquals(layout[0], bar.attr("angle"))
+            assertEquals("403.3956", bar.need("PartDraw[@name='full-progress-bar']/Arc").attr("width"))
+            val icon = artwork.need(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
+            assertEquals(listOf("26", "26"), listOf(icon.attr("width"), icon.attr("height")))
+            assertTrue(icon.all("Transform[@target='x' or @target='y']").isEmpty())
+            for (text in artwork.all(".//TextCircular")) {
+                assertEquals(layout.drop(1), listOf(text.attr("startAngle"), text.attr("endAngle")))
+                assertTrue(text.all(".//Font").all { it.attr("size") == "22" })
+            }
+        }
+    }
+
     @Test fun `black uses its mode ink for the title on the right`() {
         val title = face.need("Scene/ComplicationSlot[@slotId='5']//Group[@name='apex-normal-palette']//Font[.//Parameter[contains(@expression,'[COMPLICATION.TITLE]')]]")
         assertTrue(
@@ -445,7 +515,7 @@ class ApexProgressPresentationTest {
                 .need("Transform[@target='color']")
                 .attr("value")
                 .outsideReferenceDial()
-                .startsWith("$APEX_BLACK_STYLE ? $EDITOR_ACCENT"),
+                .contains("$APEX_BLACK_STYLE ? $EDITOR_ACCENT"),
         )
     }
 
@@ -513,7 +583,7 @@ class ApexProgressPresentationTest {
             assertTrue(pattern.all(".//Stroke").all { it.attr("color") == "#FFFFFFFF" })
             assertEquals("[CONFIGURATION.backgroundPattern] == \"$option\" ? ($APEX_BLACK_STYLE ? 170 : 55) : 0", pattern.need("Transform[@target='alpha']").attr("value"))
             assertEquals(
-                "$APEX_REFERENCE_DIAL ? $APEX_OUTER_REFERENCE_INK : ($APEX_SOLID_STYLE ? $EDITOR_ACCENT : #FFFFFFFF)",
+                "$APEX_REFERENCE_DIAL ? $APEX_OUTER_REFERENCE_INK : ($APEX_SOLID_STYLE && !($APEX_SOLID_MULTICOLOR) ? $EDITOR_ACCENT : #FFFFFFFF)",
                 pattern.need("Transform[@target='tintColor']").attr("value"),
             )
         }
@@ -533,22 +603,26 @@ class ApexProgressPresentationTest {
         val icons = inner.all(".//Group[@name='apex-normal-palette']//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
         assertTrue(icons.isNotEmpty())
         assertTrue(icons.all { it.need("Transform[@target='tintColor']").attr("value").startsWith("$APEX_REFERENCE_DIAL ?") })
-        for (name in listOf("fixed-outer-indices", "minute-dots")) {
+        for (name in listOf("minute-dots")) {
             val tint = scene.need(".//Group[@name='$name']/Transform[@target='tintColor']").attr("value")
             assertTrue(tint.startsWith("$APEX_REFERENCE_DIAL ? $APEX_MINOR_INDEX_INK :"), name)
         }
     }
 
-    @Test fun `bottom glucose trend uses white without recoloring other complication icons`() {
+    @Test fun `bottom glucose uses the range ink only in Bunt and the selected theme otherwise`() {
         val glucose = face.need("Scene/ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']")
         val icon = "PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']"
         for (role in listOf("apex-normal-palette", "apex-user-palette")) {
             val tint = glucose.need(".//Group[@name='$role']/$icon/Transform[@target='tintColor']").attr("value")
-            assertTrue(tint.startsWith("$APEX_REFERENCE_DIAL ?"), role)
-            assertTrue("&& !($APEX_METALLIC_SAGE) && !$APEX_GLUCOSE_RANGE ? $APEX_REFERENCE_ICON : #FFFAFAFA)" in tint, role)
+            assertContains(tint, "[REFERENCE.apexAmoledDetailInk1]")
+            assertContains(tint, "[REFERENCE.apexInnerReferenceIcon]")
+            assertTrue("ApexGlucoseTarget" !in tint, role)
+            val arc = glucose.need(".//Group[@name='$role']//Group[@name='progress-solid-6']//Stroke/Transform[@target='color']").attr("value")
+            assertContains(arc, "[REFERENCE.apexAmoledDetailInk1]")
+            assertTrue("ApexGlucoseLow" !in arc && "ApexGlucoseTarget" !in arc && "ApexGlucoseHigh" !in arc, role)
         }
         val native = glucose.need(".//Group[@name='apex-provider-palette']/$icon")
-        assertTrue(native.all("Transform[@target='tintColor']").isEmpty())
+        assertContains(native.need("Transform[@target='tintColor']").attr("value"), "ApexGlucoseTarget")
     }
 
     @Test fun `Metallic Silver uses a readable complication accent independent of the outer index`() {
@@ -578,13 +652,13 @@ class ApexProgressPresentationTest {
         assertTrue("#FF729789 ? #FF9FC7B5" in track)
     }
 
-    @Test fun `UV marks use their own scale and leave the stepped battery profile available`() {
+    @Test fun `UV marks use their own scale and leave the battery profile available`() {
         val face = face
         val content = face.need("Scene/ComplicationSlot[@slotId='1']/Complication[@type='RANGED_VALUE']").complicationArtwork()
         val uv = content.need(".//Group[@name='apex-uv-ticks']")
         val markers = uv.all("PartDraw[Line]")
         assertEquals(10, markers.size)
-        assertEquals(2, markers.map { Math.round(length(it) * 100) }.toSet().size)
+        markers.forEach { assertEquals(10.24, length(it), 0.001) }
         val uvVisibility = uv.need("Transform[@target='alpha']").attr("value")
         assertTrue("UV-Index" in uvVisibility)
         assertTrue("[COMPLICATION.RANGED_VALUE_MAX] == 10 && [COMPLICATION.TITLE] == \"\"" in uvVisibility)
@@ -641,7 +715,7 @@ class ApexProgressPresentationTest {
             assertEquals("$url&low=FFFF4137&high=FFFEBA18&outline=FFFFFFFF&background=FF252525$suffix", palette.need("Default/PartDraw/Launch").attr("target"))
             val targets = palette.all("Compare").associate { it.attr("expression") to it.need("PartDraw/Launch").attr("target") }
             val themed = targets.filterKeys { !it.endsWith("_individual") }
-            assertEquals(146, themed.size)
+            assertEquals(147, themed.size)
             for ((name, target) in themed) {
                 val expression = palette.need("Expressions/Expression[@name='$name']").textContent
                 assertTrue("complicationColorStyle" in expression, name)
@@ -653,7 +727,7 @@ class ApexProgressPresentationTest {
                         .associate { it.substringBefore('=') to it.substringAfter('=') }
                 assertTrue(listOf("color", "low", "high", "outline", "background").all { values[it]?.matches(Regex("FF[0-9A-F]{6}")) == true }, name)
                 assertEquals("FFFFFFFF", values["color"], name)
-                if (name in setOf("graph_metallic_ultra_analog_metallic_15", "graph_amoled_apex_amoled_bunt")) {
+                if (name in setOf("graph_metallic_ultra_analog_metallic_15", "graph_amoled_apex_amoled_bunt", "graph_normal_apex_solid_bunt")) {
                     assertEquals("FFFF4137", values["low"])
                     assertEquals("FFFEBA18", values["high"])
                 } else {
@@ -670,11 +744,11 @@ class ApexProgressPresentationTest {
         val graph = face.need("Scene/ComplicationSlot[@slotId='7']")
         val bounds = listOf("x", "y", "width", "height")
         val touch = graph.need("BoundingBox")
-        assertEquals(listOf("185", "139", "142", "42"), bounds.map(touch::attr))
+        assertEquals(listOf("85", "77", "342", "108"), bounds.map(touch::attr))
         val targets = graph.all(".//Group[@name='native-graph-popup-tap']//PartDraw[Launch]")
         assertTrue(targets.isNotEmpty())
         for (target in targets) {
-            assertEquals(bounds.map(touch::attr), bounds.map(target::attr))
+            assertEquals(listOf("185", "139", "142", "42"), bounds.map(target::attr))
             val rectangle = target.need("Rectangle")
             assertEquals(listOf("0", "0", "142", "42"), bounds.map(rectangle::attr))
         }

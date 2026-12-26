@@ -31,14 +31,19 @@ class GlucoseComplicationColorTest {
     }
 
     @Test
-    fun `therapy providers do not inherit a glucose color hint`() {
+    fun `therapy providers use their own colors instead of a glucose hint`() {
         val service = Robolectric.buildService(IobRangedValueComplication::class.java).create().get()
         val data = service.getPreviewData(ComplicationType.RANGED_VALUE) as RangedValueComplicationData
-        assertNull(data.colorRamp)
+        assertArrayEquals(intArrayOf(0xFF42B9E1.toInt()), data.colorRamp?.colors)
+        val cob = Robolectric.buildService(CobRangedValueComplication::class.java).create().get()
+        val carbs = cob.getPreviewData(ComplicationType.RANGED_VALUE) as RangedValueComplicationData
+        assertArrayEquals(intArrayOf(0xFFFD861D.toInt()), carbs.colorRamp?.colors)
+        assertArrayEquals(intArrayOf(0xFFFEBA18.toInt()), (cgmDeltaProgress(service, 5.0) as RangedValueComplicationData).colorRamp?.colors)
+        assertArrayEquals(intArrayOf(0xFFFF4137.toInt()), (cgmAgeProgress(service, 120_000L) as RangedValueComplicationData).colorRamp?.colors)
     }
 
     @Test
-    fun `ApeX receives the glucose range but no color ramp from SugarWear`() {
+    fun `ApeX receives the active glucose range and matching native color ramp`() {
         val service = Robolectric.buildService(ApexGlucoseRangeComplication::class.java).create().get()
         val preferences = service.getSharedPreferences("watch_display", Context.MODE_PRIVATE)
         val examples =
@@ -54,7 +59,14 @@ class GlucoseComplicationColorTest {
                 .putFloat("threshold_high", high)
                 .apply()
             val data = service.getPreviewData(ComplicationType.RANGED_VALUE) as RangedValueComplicationData
-            assertNull(data.colorRamp)
+            val color =
+                when (expected) {
+                    "ApexGlucoseLow" -> 0xFFFF4137.toInt()
+                    "ApexGlucoseTarget" -> 0xFF14DC6F.toInt()
+                    else -> 0xFFFEBA18.toInt()
+                }
+            assertArrayEquals(intArrayOf(color), data.colorRamp?.colors)
+            assertFalse(data.colorRamp!!.interpolated)
             assertEquals(expected, data.title?.getTextAt(service.resources, Instant.EPOCH)?.toString())
             assertNotNull(data.text)
         }

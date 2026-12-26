@@ -312,7 +312,7 @@ class CgmAlarmArtworkTest {
                     SugarWearAlarmInstance(
                         type,
                         SugarWearAlarmState.ACTIVE,
-                        triggerGlucoseMgDl = 62.0.takeIf { type.usesGlucoseReading },
+                        triggerGlucoseMgDl = (if (role == CgmAppearanceRole.GLUCOSE_HIGH) 210.0 else 62.0).takeIf { type.usesGlucoseReading },
                         triggerTrend = "FORTY_FIVE_DOWN".takeIf { type.usesGlucoseReading },
                     )
                 CgmAlarmNotifier.show(context, alarm, SugarWearAlarmDefaults.defaultSettings(), onlyAlertOnce = true)
@@ -332,14 +332,29 @@ class CgmAlarmArtworkTest {
                 if (type.usesGlucoseReading) {
                     val title = requireNotNull(card.getString("expandPrimaryInfo"))
                     assertEquals(title.uppercase(), title)
-                    assertEquals("$title 62 ↘", card.getString("cardContents"))
-                    assertEquals("62 ↘", card.getString("expandSecondaryInfo"))
+                    val reading = if (role == CgmAppearanceRole.GLUCOSE_HIGH) "210 ↘" else "62 ↘"
+                    assertEquals("$title $reading", card.getString("cardContents"))
+                    assertEquals(reading, card.getString("expandSecondaryInfo"))
                     if (type == SugarWearAlarmType.HIGH) assertEquals("HOCH", title)
                     if (type == SugarWearAlarmType.LOW || type == SugarWearAlarmType.URGENT_LOW) assertEquals("TIEF", title)
                 }
                 assertNotNull(notification.contentIntent)
                 assertNull(OngoingActivity.recoverOngoingActivity(context))
             }
+            val settings = SugarWearAlarmDefaults.defaultSettings()
+            val rising = SugarWearAlarmInstance(SugarWearAlarmType.RAPID_RISE, SugarWearAlarmState.ACTIVE, triggerGlucoseMgDl = 62.0)
+            CgmAlarmNotifier.show(context, rising, settings, onlyAlertOnce = true)
+            val risingCard =
+                shadowOf(manager)
+                    .getNotification(7105)
+                    .extras
+                    .getBundle("customDisplayBundle")
+                    ?.getBundle("nowBarData")
+            assertEquals(palette.argb(CgmAppearanceRole.GLUCOSE_LOW), risingCard?.getInt("cardColorStart"))
+            CgmAlarmNotifier.showTest(context, SugarWearAlarmType.HIGH, settings)
+            val preview = shadowOf(manager).getNotification(CgmAlarmNotifier.testNotificationId(SugarWearAlarmType.HIGH))
+            val previewCard = preview.extras.getBundle("customDisplayBundle")?.getBundle("nowBarData")
+            assertEquals(palette.argb(CgmAppearanceRole.GLUCOSE_HIGH), previewCard?.getInt("cardColorEnd"))
             val bluetoothAlarm =
                 SugarWearAlarmInstance(
                     SugarWearAlarmType.TECHNICAL_WARNING,

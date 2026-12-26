@@ -356,11 +356,15 @@ internal class WatchfaceGraphPopupView(
         val next =
             Presentation(
                 samples = samples,
-                timeWindow = GraphTimeWindow.live(value.now, historyDuration()),
+                timeWindow = GraphTimeWindow.live(value.now, periods[periodIndex]),
                 settings = readGraphSettings(value.now),
                 activeIdentity = value.snapshot?.activeHistoryIdentity?.let { (sensor, session) -> CgmGraphSensorIdentity(DataSourceId.DEXCOM_G7_WATCH, sensor, session) },
                 message = message,
-                glucoseMgDl = value.snapshot?.lastValidReading?.takeIf { value.now - it.timestampEpochMs in 0 until 15 * 60_000L }?.glucoseMgDl,
+                glucoseMgDl =
+                    value.snapshot
+                        ?.lastValidReading
+                        ?.takeIf { value.now - it.timestampEpochMs in 0 until 15 * 60_000L }
+                        ?.glucoseMgDl,
                 trend = value.snapshot?.lastValidReading?.trend,
             )
         display(next)

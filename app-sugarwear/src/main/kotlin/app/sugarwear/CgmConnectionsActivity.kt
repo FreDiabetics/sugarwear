@@ -75,8 +75,7 @@ class CgmConnectionsActivity : CgmSettingsHostActivity() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                app.sugarlicious.uishared.WearSettingsUi
-                    .pagePadding(this)
+                this.applyCgmMenuPadding()
                 setBackgroundColor(background)
                 addView(cgmSettingsHeader("Verbindungen", palette), fullWidth())
             }
@@ -208,7 +207,8 @@ class CgmConnectionsActivity : CgmSettingsHostActivity() {
     private fun card(palette: CgmAppearancePalette): LinearLayout =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(13.dp, 12.dp, 13.dp, 12.dp)
+            val vertical = if (android.os.Build.VERSION.SDK_INT >= 37) 9.dp else 12.dp
+            setPadding(13.dp, vertical, 13.dp, vertical)
             background =
                 GradientDrawable().apply {
                     setColor(palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE))

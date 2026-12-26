@@ -70,22 +70,20 @@ internal class CgmProfileAppearanceViewModel
         fun refresh() = worker.refresh()
 
         fun tapVersion() {
-            if (state.value.snapshot?.sugarstyleModeEnabled != false || versionTaps == SUGARSTYLE_UNLOCK_TAPS) return
+            if (state.value.snapshot == null) return
             versionTaps++
-            if (versionTaps == SUGARSTYLE_UNLOCK_TAPS) {
-                worker.submit(
-                    action = {
-                        if (!preferences.commitSynchronously { putBoolean(SUGARSTYLE_MODE_ENABLED, true) }) {
-                            throw IOException("Could not save Sugarstyle mode")
-                        }
-                    },
-                    failed = { versionTaps = 0 },
-                )
-            }
+            if (versionTaps < SUGARSTYLE_TOGGLE_TAPS) return
+            versionTaps = 0
+            worker.submit({
+                val enabled = preferences.getBoolean(SUGARSTYLE_MODE_ENABLED, false)
+                if (!preferences.commitSynchronously { putBoolean(SUGARSTYLE_MODE_ENABLED, !enabled) }) {
+                    throw IOException("Could not save Sugarstyle mode")
+                }
+            })
         }
 
         private companion object {
-            const val SUGARSTYLE_UNLOCK_TAPS = 15
+            const val SUGARSTYLE_TOGGLE_TAPS = 15
         }
     }
 
@@ -128,8 +126,7 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                app.sugarlicious.uishared.WearSettingsUi
-                    .pagePadding(this)
+                this.applyCgmMenuPadding()
                 setBackgroundColor(background)
                 addView(cgmSettingsHeader("Profil", palette), fullWidth())
             }
@@ -163,7 +160,8 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
                             }
                     }
             val groupRows = if (CgmSettingsSection.UNITS in sections) listOf(diagramHeightRow(palette)) + rows else rows
-            groupRows.forEach { row -> row.setPaddingRelative(row.paddingStart, 8.dp, row.paddingEnd, 8.dp) }
+            val rowInset = if (android.os.Build.VERSION.SDK_INT >= 37) 6.dp else 8.dp
+            groupRows.forEach { row -> row.setPaddingRelative(row.paddingStart, rowInset, row.paddingEnd, rowInset) }
             root.addView(
                 WearSettingsUi.navigationGroup(
                     this,
@@ -203,10 +201,8 @@ class CgmSettingsActivity : CgmSettingsHostActivity() {
                         ).apply {
                             tag = "about-version"
                             gravity = Gravity.CENTER
-                            if (!snapshot.sugarstyleModeEnabled) {
-                                setOnClickListener { appearance.tapVersion() }
-                                isFocusable = true
-                            }
+                            setOnClickListener { appearance.tapVersion() }
+                            isFocusable = true
                         },
                         cardParams(10),
                     )

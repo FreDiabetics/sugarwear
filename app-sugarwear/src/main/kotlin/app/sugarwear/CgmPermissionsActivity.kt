@@ -70,8 +70,7 @@ class CgmPermissionsActivity : CgmSettingsHostActivity() {
         val background = palette.settingsArgb(CgmAppearanceRole.MENU_BACKGROUND)
         applyCgmSystemChrome(window, background)
         root.removeAllViews()
-        app.sugarlicious.uishared.WearSettingsUi
-            .pagePadding(root)
+        root.applyCgmMenuPadding()
         root.setBackgroundColor(background)
         root.addView(cgmSettingsHeader("Berechtigungen", palette))
         val state = checkNotNull(access.state.value.snapshot).access

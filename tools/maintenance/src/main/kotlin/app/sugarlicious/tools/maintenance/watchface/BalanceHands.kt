@@ -18,40 +18,53 @@ private const val SECOND_INK = "#FFEE983D"
 internal fun configureBalanceHands(face: Element, module: String, drawable: Path) {
     val aaps = module == "aapsv4"
     val setting = if (module == "orbit") "apexHands" else "handStyle"
-    val configs = face.one("UserConfigurations") ?: face.add("UserConfigurations").also {
-        face.insertBefore(it, face.need("Scene"))
-    }
-    val config = configs.one("ListConfiguration[@id='$setting']") ?: configs.add(
-        "ListConfiguration", "id" to setting, "displayName" to "hand_style_label", "defaultValue" to "digital",
-    ).apply {
-        add("ListOption", "id" to "digital", "displayName" to "hand_style_digital")
-    }
+    val configs =
+        face.one("UserConfigurations") ?: face.add("UserConfigurations").also {
+            face.insertBefore(it, face.need("Scene"))
+        }
+    val config =
+        configs.one("ListConfiguration[@id='$setting']") ?: configs
+            .add(
+                "ListConfiguration",
+                "id" to setting,
+                "displayName" to "hand_style_label",
+                "defaultValue" to "digital",
+            ).apply {
+                add("ListOption", "id" to "digital", "displayName" to "hand_style_digital")
+            }
     if (config.one("ListOption[@id='$BALANCE']") == null) {
         config.add(
-            "ListOption", "id" to BALANCE, "displayName" to "hand_style_balance",
-            "screenReaderText" to "hand_style_balance", "icon" to "balance_preview",
+            "ListOption",
+            "id" to BALANCE,
+            "displayName" to "hand_style_balance",
+            "screenReaderText" to "hand_style_balance",
+            "icon" to "balance_preview",
         )
     }
 
     val scene = face.need("Scene")
-    val active = when (module) {
-        "apex" -> scene.need(".//Group[@name='hand-variants']/Condition")
-        "orbit" -> scene.need("Group[@name='hands']/Condition")
-        "aapsv4" -> scene.one("Condition[Expressions/Expression[@name='balance_hands']]")
-            ?: scene.add("Condition").apply { add("Expressions") }
-        else -> error("Unknown watch face $module")
-    }
-    val seconds = when (module) {
-        "apex" -> "[CONFIGURATION.secondStyle] != \"2\""
-        "orbit" -> "[CONFIGURATION.secondSweep] != \"3\""
-        else -> null
-    }
+    val active =
+        when (module) {
+            "apex" -> scene.need(".//Group[@name='hand-variants']/Condition")
+            "orbit" -> scene.need("Group[@name='hands']/Condition")
+            "aapsv4" ->
+                scene.one("Condition[Expressions/Expression[@name='balance_hands']]")
+                    ?: scene.add("Condition").apply { add("Expressions") }
+            else -> error("Unknown watch face $module")
+        }
+    val seconds =
+        when (module) {
+            "apex" -> "[CONFIGURATION.secondStyle] != \"2\""
+            "orbit" -> "[CONFIGURATION.secondSweep] != \"3\""
+            else -> null
+        }
     active.installBalanceBranch(setting, face.attr("width").toInt(), seconds, ambient = false)
     if (!aaps) {
-        scene.need("Group[@name='ambient-native-clock']/Condition")
+        scene
+            .need("Group[@name='ambient-native-clock']/Condition")
             .installBalanceBranch(setting, DIAL, null, ambient = true)
     }
-    if (!drawable.resolve("balance_preview.png").toFile().isFile) writeBalancePreview(drawable)
+    writeBalancePreview(drawable)
 }
 
 private fun Element.installBalanceBranch(setting: String, size: Int, seconds: String?, ambient: Boolean) {
@@ -69,21 +82,29 @@ private fun Element.installBalanceBranch(setting: String, size: Int, seconds: St
     val parts = listOf("HourHand" to "hr", "MinuteHand" to "min", "SecondHand" to "sec")
     for ((tag, part) in parts) {
         if (ambient && tag == "SecondHand") continue
-        val target = if (tag == "SecondHand") {
-            val group = branch.add("Group", "name" to "balance-seconds", *bounds)
-            if (seconds != null) group.add("Transform", "target" to "alpha", "value" to "$seconds ? 255 : 0")
-            group.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
-            group.add("AnalogClock", *bounds)
-        } else {
-            clock
-        }
+        val target =
+            if (tag == "SecondHand") {
+                val group = branch.add("Group", "name" to "balance-seconds", *bounds)
+                if (seconds != null) group.add("Transform", "target" to "alpha", "value" to "$seconds ? 255 : 0")
+                group.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
+                group.add("AnalogClock", *bounds)
+            } else {
+                clock
+            }
         for (shadow in listOf(true, false)) {
             if (ambient && shadow) continue
             val resource = "base_hands_$part" + if (shadow) "_shadow" else ""
-            val hand = target.add(
-                tag, "resource" to resource, "x" to offset, "y" to 0, "width" to width, "height" to size,
-                "pivotX" to "0.5", "pivotY" to "0.5",
-            )
+            val hand =
+                target.add(
+                    tag,
+                    "resource" to resource,
+                    "x" to offset,
+                    "y" to 0,
+                    "width" to width,
+                    "height" to size,
+                    "pivotX" to "0.5",
+                    "pivotY" to "0.5",
+                )
             if (shadow) {
                 hand.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
             } else {
@@ -97,10 +118,13 @@ private fun Element.installBalanceBranch(setting: String, size: Int, seconds: St
 }
 
 private fun writeBalancePreview(drawable: Path) {
-    val preview = BufferedImage(HAND_HEIGHT, HAND_HEIGHT, BufferedImage.TYPE_INT_ARGB)
+    val previewSize = 400
+    val preview = BufferedImage(previewSize, previewSize, BufferedImage.TYPE_INT_ARGB)
     val graphics = preview.createGraphics()
     try {
         graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+        val scale = previewSize.toDouble() / HAND_HEIGHT
+        graphics.scale(scale, scale)
         graphics.color = Color(0x392020)
         graphics.fillOval(0, 0, HAND_HEIGHT, HAND_HEIGHT)
         val center = HAND_HEIGHT / 2.0
