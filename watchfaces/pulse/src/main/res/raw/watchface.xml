@@ -89,7 +89,7 @@
             <BoundingBox x="0" y="0" width="86" height="86" />
             <Complication type="SHORT_TEXT">
                 <PartText x="0" y="29" width="86" height="44">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="27" color="[CONFIGURATION.accent.0]">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -98,33 +98,85 @@
                     </Text>
                 </PartText>
                 <PartImage x="28" y="4" width="30" height="30" tintColor="[CONFIGURATION.accent.0]">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
+                <Condition>
+                    <Expressions>
+                        <Expression name="is_glucose">[COMPLICATION.TITLE] == "Glukose"</Expression>
+                    </Expressions>
+                    <Compare expression="is_glucose">
+                        <Group name="ambient_glucose_1" x="0" y="0" width="480" height="480" alpha="0">
+                            <Variant mode="AMBIENT" target="alpha" value="255" />
+                            <PartText x="0" y="29" width="86" height="44">
+                                <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                                    <Font family="SYNC_TO_DEVICE" weight="BOLD" size="27" color="[CONFIGURATION.accent.0]">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                                        </Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                            <PartImage x="28" y="4" width="30" height="30" tintColor="[CONFIGURATION.accent.0]">
+                                <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                                <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                            </PartImage>
+                        </Group>
+                    </Compare>
+                </Condition>
             </Complication>
             <Complication type="RANGED_VALUE">
                 <PartImage x="21" y="21" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
+                <Condition>
+                    <Expressions>
+                        <Expression name="is_glucose">[COMPLICATION.TITLE] == "Glukose"</Expression>
+                    </Expressions>
+                    <Compare expression="is_glucose">
+                        <Group name="ambient_glucose_2" x="0" y="0" width="480" height="480" alpha="0">
+                            <Variant mode="AMBIENT" target="alpha" value="255" />
+                            <PartImage x="21" y="21" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                                <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                                <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                            </PartImage>
+                        </Group>
+                    </Compare>
+                </Condition>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
                 <PartImage x="21" y="21" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
             </Complication>
             <Complication type="EMPTY">
                 <PartDraw x="0" y="0" width="86" height="86">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Launch target="com.samsung.android.watch.compass/com.samsung.android.watch.samsungcompass.ui.main.MainActivity" />
                     <Rectangle x="0" y="0" width="86" height="86">
                         <Fill color="#01000000" />
                     </Rectangle>
                 </PartDraw>
+                <Condition>
+                    <Expressions>
+                        <Expression name="is_glucose">[COMPLICATION.TITLE] == "Glukose"</Expression>
+                    </Expressions>
+                    <Compare expression="is_glucose">
+                        <Group name="ambient_glucose_3" x="0" y="0" width="480" height="480" alpha="0">
+                            <Variant mode="AMBIENT" target="alpha" value="255" />
+                            <PartDraw x="0" y="0" width="86" height="86">
+                                <Launch target="com.samsung.android.watch.compass/com.samsung.android.watch.samsungcompass.ui.main.MainActivity" />
+                                <Rectangle x="0" y="0" width="86" height="86">
+                                    <Fill color="#01000000" />
+                                </Rectangle>
+                            </PartDraw>
+                        </Group>
+                    </Compare>
+                </Condition>
             </Complication>
         </ComplicationSlot>
         <ComplicationSlot x="151" y="133" width="81" height="69" slotId="102" displayName="slot_2" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
@@ -132,12 +184,12 @@
             <BoundingBox x="0" y="0" width="81" height="69" />
             <Complication type="SHORT_TEXT">
                 <PartImage x="21" y="-3" width="40" height="40" tintColor="[CONFIGURATION.accent.0]">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartText x="0" y="30" width="81" height="32">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT] == &quot;&quot; ? &quot;–&quot; : [COMPLICATION.TEXT]" />
@@ -145,15 +197,37 @@
                         </Font>
                     </Text>
                 </PartText>
+                <Condition>
+                    <Expressions>
+                        <Expression name="is_glucose">[COMPLICATION.TITLE] == "Glukose"</Expression>
+                    </Expressions>
+                    <Compare expression="is_glucose">
+                        <Group name="ambient_glucose_4" x="0" y="0" width="480" height="480" alpha="0">
+                            <Variant mode="AMBIENT" target="alpha" value="255" />
+                            <PartImage x="21" y="-3" width="40" height="40" tintColor="[CONFIGURATION.accent.0]">
+                                <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                                <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                            </PartImage>
+                            <PartText x="0" y="30" width="81" height="32">
+                                <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                                    <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT] == &quot;&quot; ? &quot;–&quot; : [COMPLICATION.TEXT]" />
+                                        </Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </Group>
+                    </Compare>
+                </Condition>
             </Complication>
             <Complication type="RANGED_VALUE">
                 <PartImage x="21" y="-3" width="40" height="40" tintColor="[CONFIGURATION.accent.0]">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartText x="0" y="30" width="81" height="32">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT] == &quot;&quot; ? &quot;–&quot; : [COMPLICATION.TEXT]" />
@@ -161,10 +235,32 @@
                         </Font>
                     </Text>
                 </PartText>
+                <Condition>
+                    <Expressions>
+                        <Expression name="is_glucose">[COMPLICATION.TITLE] == "Glukose"</Expression>
+                    </Expressions>
+                    <Compare expression="is_glucose">
+                        <Group name="ambient_glucose_5" x="0" y="0" width="480" height="480" alpha="0">
+                            <Variant mode="AMBIENT" target="alpha" value="255" />
+                            <PartImage x="21" y="-3" width="40" height="40" tintColor="[CONFIGURATION.accent.0]">
+                                <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                                <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                            </PartImage>
+                            <PartText x="0" y="30" width="81" height="32">
+                                <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                                    <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT] == &quot;&quot; ? &quot;–&quot; : [COMPLICATION.TEXT]" />
+                                        </Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </Group>
+                    </Compare>
+                </Condition>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
                 <PartImage x="18" y="12" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
@@ -175,11 +271,11 @@
             <BoundingBox x="245" y="133" width="81" height="69" />
             <Complication type="LONG_TEXT">
                 <PartImage x="269" y="133" width="34" height="32">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.SMALL_IMAGE]" />
                 </PartImage>
                 <PartText x="245" y="163" width="81" height="32">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
@@ -187,15 +283,36 @@
                         </Font>
                     </Text>
                 </PartText>
+                <Condition>
+                    <Expressions>
+                        <Expression name="is_glucose">[COMPLICATION.TITLE] == "Glukose"</Expression>
+                    </Expressions>
+                    <Compare expression="is_glucose">
+                        <Group name="ambient_glucose_6" x="0" y="0" width="480" height="480" alpha="0">
+                            <Variant mode="AMBIENT" target="alpha" value="255" />
+                            <PartImage x="269" y="133" width="34" height="32">
+                                <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                            </PartImage>
+                            <PartText x="245" y="163" width="81" height="32">
+                                <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                                    <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                                        </Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </Group>
+                    </Compare>
+                </Condition>
             </Complication>
             <Complication type="SHORT_TEXT">
                 <PartImage x="269" y="133" width="34" height="32">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartText x="245" y="163" width="81" height="32">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -203,15 +320,37 @@
                         </Font>
                     </Text>
                 </PartText>
+                <Condition>
+                    <Expressions>
+                        <Expression name="is_glucose">[COMPLICATION.TITLE] == "Glukose"</Expression>
+                    </Expressions>
+                    <Compare expression="is_glucose">
+                        <Group name="ambient_glucose_7" x="0" y="0" width="480" height="480" alpha="0">
+                            <Variant mode="AMBIENT" target="alpha" value="255" />
+                            <PartImage x="269" y="133" width="34" height="32">
+                                <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                                <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                            </PartImage>
+                            <PartText x="245" y="163" width="81" height="32">
+                                <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                                    <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                                        </Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </Group>
+                    </Compare>
+                </Condition>
             </Complication>
             <Complication type="RANGED_VALUE">
                 <PartImage x="269" y="133" width="34" height="32">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartText x="245" y="163" width="81" height="32">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -219,10 +358,32 @@
                         </Font>
                     </Text>
                 </PartText>
+                <Condition>
+                    <Expressions>
+                        <Expression name="is_glucose">[COMPLICATION.TITLE] == "Glukose"</Expression>
+                    </Expressions>
+                    <Compare expression="is_glucose">
+                        <Group name="ambient_glucose_8" x="0" y="0" width="480" height="480" alpha="0">
+                            <Variant mode="AMBIENT" target="alpha" value="255" />
+                            <PartImage x="269" y="133" width="34" height="32">
+                                <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                                <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                            </PartImage>
+                            <PartText x="245" y="163" width="81" height="32">
+                                <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                                    <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                                        </Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </Group>
+                    </Compare>
+                </Condition>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
                 <PartImage x="263" y="145" width="44" height="44">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
@@ -237,19 +398,45 @@
             <BoundingBox x="0" y="0" width="86" height="86" />
             <Complication type="SHORT_TEXT">
                 <PartImage x="20" y="20" width="46" height="46" tintColor="[CONFIGURATION.accent.0]">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="run_mark" />
                 </PartImage>
+                <Condition>
+                    <Expressions>
+                        <Expression name="is_glucose">[COMPLICATION.TITLE] == "Glukose"</Expression>
+                    </Expressions>
+                    <Compare expression="is_glucose">
+                        <Group name="ambient_glucose_9" x="0" y="0" width="480" height="480" alpha="0">
+                            <Variant mode="AMBIENT" target="alpha" value="255" />
+                            <PartImage x="20" y="20" width="46" height="46" tintColor="[CONFIGURATION.accent.0]">
+                                <Image resource="run_mark" />
+                            </PartImage>
+                        </Group>
+                    </Compare>
+                </Condition>
             </Complication>
             <Complication type="RANGED_VALUE">
                 <PartImage x="20" y="20" width="46" height="46" tintColor="[CONFIGURATION.accent.0]">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="run_mark" />
                 </PartImage>
+                <Condition>
+                    <Expressions>
+                        <Expression name="is_glucose">[COMPLICATION.TITLE] == "Glukose"</Expression>
+                    </Expressions>
+                    <Compare expression="is_glucose">
+                        <Group name="ambient_glucose_10" x="0" y="0" width="480" height="480" alpha="0">
+                            <Variant mode="AMBIENT" target="alpha" value="255" />
+                            <PartImage x="20" y="20" width="46" height="46" tintColor="[CONFIGURATION.accent.0]">
+                                <Image resource="run_mark" />
+                            </PartImage>
+                        </Group>
+                    </Compare>
+                </Condition>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
                 <PartImage x="21" y="21" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
@@ -451,7 +638,7 @@
             <BoundingBox x="5" y="239" width="55" height="86" />
             <Complication type="SHORT_TEXT">
                 <PartText x="5" y="274" width="52" height="38" angle="-104">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="20" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -459,10 +646,28 @@
                         </Font>
                     </Text>
                 </PartText>
+                <Condition>
+                    <Expressions>
+                        <Expression name="is_glucose">[COMPLICATION.TITLE] == "Glukose"</Expression>
+                    </Expressions>
+                    <Compare expression="is_glucose">
+                        <Group name="ambient_glucose_11" x="0" y="0" width="480" height="480" alpha="0">
+                            <Variant mode="AMBIENT" target="alpha" value="255" />
+                            <PartText x="5" y="274" width="52" height="38" angle="-104">
+                                <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                                    <Font family="SYNC_TO_DEVICE" weight="BOLD" size="20" color="#FFFFFFFF">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                                        </Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </Group>
+                    </Compare>
+                </Condition>
             </Complication>
             <Complication type="RANGED_VALUE">
                 <PartText x="5" y="274" width="52" height="38" angle="-104">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="20" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="round([COMPLICATION.RANGED_VALUE_VALUE])" />
@@ -471,17 +676,35 @@
                     </Text>
                 </PartText>
                 <PartDraw x="0" y="0" width="1" height="1">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Transform target="x" value="[COMPLICATION.RANGED_VALUE_VALUE]" />
                     <Reference name="pulseUv" source="x" defaultValue="0" />
                     <Rectangle x="0" y="0" width="1" height="1">
                         <Fill color="#01000000" />
                     </Rectangle>
                 </PartDraw>
+                <Condition>
+                    <Expressions>
+                        <Expression name="is_glucose">[COMPLICATION.TITLE] == "Glukose"</Expression>
+                    </Expressions>
+                    <Compare expression="is_glucose">
+                        <Group name="ambient_glucose_12" x="0" y="0" width="480" height="480" alpha="0">
+                            <Variant mode="AMBIENT" target="alpha" value="255" />
+                            <PartText x="5" y="274" width="52" height="38" angle="-104">
+                                <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                                    <Font family="SYNC_TO_DEVICE" weight="BOLD" size="20" color="#FFFFFFFF">
+                                        <Template>%s<Parameter expression="round([COMPLICATION.RANGED_VALUE_VALUE])" />
+                                        </Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </Group>
+                    </Compare>
+                </Condition>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
                 <PartImage x="14" y="224" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
@@ -492,7 +715,7 @@
             <BoundingBox x="390" y="153" width="89" height="200" />
             <Complication type="LONG_TEXT">
                 <PartText x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="75" endAngle="133" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                             <Upper>
@@ -503,10 +726,31 @@
                         </Font>
                     </TextCircular>
                 </PartText>
+                <Condition>
+                    <Expressions>
+                        <Expression name="is_glucose">[COMPLICATION.TITLE] == "Glukose"</Expression>
+                    </Expressions>
+                    <Compare expression="is_glucose">
+                        <Group name="ambient_glucose_13" x="0" y="0" width="480" height="480" alpha="0">
+                            <Variant mode="AMBIENT" target="alpha" value="255" />
+                            <PartText x="0" y="0" width="480" height="480">
+                                <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="75" endAngle="133" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                                    <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
+                                        <Upper>
+                                            <Template>%s %s<Parameter expression="[COMPLICATION.TITLE]" />
+                                                <Parameter expression="[COMPLICATION.TEXT]" />
+                                            </Template>
+                                        </Upper>
+                                    </Font>
+                                </TextCircular>
+                            </PartText>
+                        </Group>
+                    </Compare>
+                </Condition>
             </Complication>
             <Complication type="SHORT_TEXT">
                 <PartText x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="75" endAngle="133" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                             <Upper>
@@ -517,10 +761,31 @@
                         </Font>
                     </TextCircular>
                 </PartText>
+                <Condition>
+                    <Expressions>
+                        <Expression name="is_glucose">[COMPLICATION.TITLE] == "Glukose"</Expression>
+                    </Expressions>
+                    <Compare expression="is_glucose">
+                        <Group name="ambient_glucose_14" x="0" y="0" width="480" height="480" alpha="0">
+                            <Variant mode="AMBIENT" target="alpha" value="255" />
+                            <PartText x="0" y="0" width="480" height="480">
+                                <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="75" endAngle="133" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                                    <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
+                                        <Upper>
+                                            <Template>%s %s<Parameter expression="[COMPLICATION.TITLE]" />
+                                                <Parameter expression="[COMPLICATION.TEXT]" />
+                                            </Template>
+                                        </Upper>
+                                    </Font>
+                                </TextCircular>
+                            </PartText>
+                        </Group>
+                    </Compare>
+                </Condition>
             </Complication>
             <Complication type="RANGED_VALUE">
                 <PartText x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="75" endAngle="133" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                             <Upper>
@@ -531,6 +796,27 @@
                         </Font>
                     </TextCircular>
                 </PartText>
+                <Condition>
+                    <Expressions>
+                        <Expression name="is_glucose">[COMPLICATION.TITLE] == "Glukose"</Expression>
+                    </Expressions>
+                    <Compare expression="is_glucose">
+                        <Group name="ambient_glucose_15" x="0" y="0" width="480" height="480" alpha="0">
+                            <Variant mode="AMBIENT" target="alpha" value="255" />
+                            <PartText x="0" y="0" width="480" height="480">
+                                <TextCircular centerX="240" centerY="240" width="436" height="436" startAngle="75" endAngle="133" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                                    <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
+                                        <Upper>
+                                            <Template>%s %s<Parameter expression="[COMPLICATION.TITLE]" />
+                                                <Parameter expression="[COMPLICATION.TEXT]" />
+                                            </Template>
+                                        </Upper>
+                                    </Font>
+                                </TextCircular>
+                            </PartText>
+                        </Group>
+                    </Compare>
+                </Condition>
             </Complication>
         </ComplicationSlot>
         <ComplicationSlot x="0" y="0" width="480" height="480" slotId="109" displayName="slot_9" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
@@ -538,7 +824,7 @@
             <BoundingBox x="56" y="269" width="64" height="45" />
             <Complication type="SHORT_TEXT">
                 <PartText x="52" y="266" width="66" height="43" angle="72">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="20" color="[CONFIGURATION.accent.0]">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT] == &quot;Signalv&quot; ? &quot;–&quot; : [COMPLICATION.TEXT]" />
@@ -546,10 +832,28 @@
                         </Font>
                     </Text>
                 </PartText>
+                <Condition>
+                    <Expressions>
+                        <Expression name="is_glucose">[COMPLICATION.TITLE] == "Glukose"</Expression>
+                    </Expressions>
+                    <Compare expression="is_glucose">
+                        <Group name="ambient_glucose_16" x="0" y="0" width="480" height="480" alpha="0">
+                            <Variant mode="AMBIENT" target="alpha" value="255" />
+                            <PartText x="52" y="266" width="66" height="43" angle="72">
+                                <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                                    <Font family="SYNC_TO_DEVICE" weight="BOLD" size="20" color="[CONFIGURATION.accent.0]">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT] == &quot;Signalv&quot; ? &quot;–&quot; : [COMPLICATION.TEXT]" />
+                                        </Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </Group>
+                    </Compare>
+                </Condition>
             </Complication>
             <Complication type="RANGED_VALUE">
                 <PartText x="52" y="266" width="66" height="43" angle="72">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="20" color="[CONFIGURATION.accent.0]">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT] == &quot;Signalv&quot; ? &quot;–&quot; : [COMPLICATION.TEXT]" />
@@ -558,17 +862,35 @@
                     </Text>
                 </PartText>
                 <PartDraw x="0" y="0" width="1" height="1">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Transform target="x" value="[COMPLICATION.RANGED_VALUE_VALUE]" />
                     <Reference name="deltaReading" source="x" defaultValue="0" />
                     <Rectangle x="0" y="0" width="1" height="1">
                         <Fill color="#01000000" />
                     </Rectangle>
                 </PartDraw>
+                <Condition>
+                    <Expressions>
+                        <Expression name="is_glucose">[COMPLICATION.TITLE] == "Glukose"</Expression>
+                    </Expressions>
+                    <Compare expression="is_glucose">
+                        <Group name="ambient_glucose_17" x="0" y="0" width="480" height="480" alpha="0">
+                            <Variant mode="AMBIENT" target="alpha" value="255" />
+                            <PartText x="52" y="266" width="66" height="43" angle="72">
+                                <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                                    <Font family="SYNC_TO_DEVICE" weight="BOLD" size="20" color="[CONFIGURATION.accent.0]">
+                                        <Template>%s<Parameter expression="[COMPLICATION.TEXT] == &quot;Signalv&quot; ? &quot;–&quot; : [COMPLICATION.TEXT]" />
+                                        </Template>
+                                    </Font>
+                                </Text>
+                            </PartText>
+                        </Group>
+                    </Compare>
+                </Condition>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
                 <PartImage x="81" y="269" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
-                    <Variant mode="AMBIENT" target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
