@@ -4068,8 +4068,8 @@
             <Complication type="RANGED_VALUE">
                 <Group name="atlas_left_ranged_value" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <PartText x="2" y="306" width="56" height="40" angle="68">
-                        <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                    <PartText x="7" y="326" width="68" height="40" angle="68">
+                        <Text align="START" isAutoSize="TRUE" maxLines="1">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.1]">
                                 <Template>%s<Parameter expression="[COMPLICATION.TEXT] != &quot;&quot; ? [COMPLICATION.TEXT] : numberFormat(&quot;#,##0&quot;, [COMPLICATION.RANGED_VALUE_VALUE])" /></Template>
                             </Font>
@@ -4111,8 +4111,8 @@
             <Complication type="GOAL_PROGRESS">
                 <Group name="atlas_left_goal_progress" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <PartText x="2" y="306" width="56" height="40" angle="68">
-                        <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                    <PartText x="7" y="326" width="68" height="40" angle="68">
+                        <Text align="START" isAutoSize="TRUE" maxLines="1">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.1]">
                                 <Template>%s<Parameter expression="numberFormat(&quot;#,##0&quot;, [COMPLICATION.GOAL_PROGRESS_VALUE])" /></Template>
                             </Font>
@@ -4138,14 +4138,13 @@
                 </Group>
             </Complication>
             <Complication type="SHORT_TEXT">
-                <PartText x="2" y="306" width="56" height="40" angle="68">
+                <PartText x="7" y="326" width="68" height="40" angle="68">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                    <Text align="START" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.1]">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
                             </Template>
-                            <Transform target="color" value="[CONFIGURATION.accent.1] == [CONFIGURATION.accent.1] ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.1]" />
-                        </Font>
+                            </Font>
                     </Text>
                 </PartText>
                 <PartImage x="30" y="107" width="36" height="36" tintColor="[CONFIGURATION.accent.1]">

@@ -2,6 +2,7 @@
 .kotlin/
 .idea/
 **/build/
+**/build-watch-*/
 local.properties
 *.iml
 captures/
