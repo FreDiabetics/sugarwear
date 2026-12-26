@@ -177,6 +177,7 @@ class WatchfaceGraphActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (!isFinishing) return
+        if (requestedTarget.value?.samsungFace != null) return
         // Samsung's watchface renderer can lose the graph bitmap when the overlay closes.
         // Re-publish just the face's graph when the overlay is no longer visible.
         val provider =

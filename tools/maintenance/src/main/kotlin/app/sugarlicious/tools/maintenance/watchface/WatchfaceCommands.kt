@@ -4,6 +4,17 @@ import java.nio.file.Path
 
 /** Returns null only when the command belongs to another maintenance tool group. */
 fun runWatchfaceTool(command: String, args: List<String>): Int? {
+    if (command == "configure-balance-hands") {
+        require(args.isEmpty())
+        for (module in listOf("apex", "orbit", "aapsv4")) {
+            val resources = watchfaceRepositoryRoot().resolve("watchfaces/$module/src/main/res")
+            val xml = resources.resolve("raw/watchface.xml")
+            val face = parseXml(xml, preserveLayout = true)
+            configureBalanceHands(face, module, resources.resolve("drawable-nodpi"))
+            writeXml(face, xml)
+        }
+        return 0
+    }
     if (command == "generate-sugarwear-editor") {
         require(args.isEmpty())
         generateSugarWearEditor(watchfaceRepositoryRoot())

@@ -15,6 +15,7 @@ internal val commands =
     listOf(
         "configure-apex-progress",
         "generate-sugarwear-editor",
+        "configure-balance-hands",
         "configure-indicator-gradient",
         "configure-trend-icon-geometry",
         "curated-palettes",
@@ -49,6 +50,7 @@ private val products = setOf("sugarlicious", "sugarwear")
 private val commandOptions =
     mapOf(
         "generate-sugarwear-editor" to CommandOptions(emptySet()),
+        "configure-balance-hands" to CommandOptions(emptySet()),
         "configure-apex-progress" to CommandOptions(setOf("--resources"), setOf("--resources")),
         "curated-palettes" to CommandOptions(setOf("--resources"), setOf("--resources")),
         "unify-apex-progress-settings" to CommandOptions(setOf("--resources"), setOf("--resources")),

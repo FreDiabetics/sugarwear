@@ -35,6 +35,7 @@ internal data class GraphPopupTarget(
     val inset: Boolean = false,
     val backgroundArgb: Int = Color.BLACK,
     val texture: String? = null,
+    val samsungFace: String? = null,
 ) {
     companion object {
         private val legacyApexRangeInk = WatchfaceGraphRangeInk(Color.WHITE, Color.WHITE, Color.WHITE)
@@ -42,6 +43,21 @@ internal data class GraphPopupTarget(
 
         fun parse(uri: Uri?): GraphPopupTarget? {
             if (uri == null || !uri.isHierarchical || uri.scheme != "app" || uri.host != "sugarwear.watchface-graph" || uri.port != -1 || uri.userInfo != null || uri.fragment != null) return null
+            if (uri.path == "/atlas" || uri.path == "/pulse") {
+                if (uri.queryParameterNames != setOf("color", "background")) return null
+                val color = uri.getQueryParameters("color").singleOrNull()?.takeIf(opaqueArgb::matches)?.toLong(16)?.toInt() ?: return null
+                val background = uri.getQueryParameters("background").singleOrNull()?.takeIf(opaqueArgb::matches)?.toLong(16)?.toInt() ?: return null
+                val board = uri.path == "/atlas"
+                return GraphPopupTarget(
+                    profile = if (board) WatchfaceGraphProfile.APEX else WatchfaceGraphProfile.ORBIT,
+                    argb = color,
+                    outlineArgb = color,
+                    rangeInk = if (board) WatchfaceGraphRangeInk(color, color, color, color)
+                    else WatchfaceGraphRangeInk(0xFFFF4137.toInt(), color, 0xFFFEBA18.toInt()),
+                    backgroundArgb = background,
+                    samsungFace = if (board) "Atlas" else "Pulse",
+                )
+            }
             val profile =
                 when (uri.path) {
                     "/orbit" -> WatchfaceGraphProfile.ORBIT
@@ -125,6 +141,17 @@ private const val APEX_INSET_SCALE = 0.91f
 
 /** Projects the WFF graph panel into the translucent popup window's coordinates. */
 internal fun graphPopupComplicationBounds(target: GraphPopupTarget, width: Float, height: Float): Rect {
+    val samsungBounds = when (target.samsungFace) {
+        "Atlas" -> Rect(65f, 106f, 295f, 218f)
+        "Pulse" -> Rect(90f, 21f, 270f, 87f)
+        else -> null
+    }
+    if (samsungBounds != null) {
+        return Rect(
+            samsungBounds.left * width / 360f, samsungBounds.top * height / 360f,
+            samsungBounds.right * width / 360f, samsungBounds.bottom * height / 360f,
+        )
+    }
     val scale = if (target.inset) APEX_INSET_SCALE else 1f
     val inset = WATCHFACE_SIDE * (1f - scale) / 2f
     val apex = target.profile == WatchfaceGraphProfile.APEX
@@ -182,7 +209,8 @@ internal class WatchfaceGraphPopupView(
         }
 
     init {
-        contentDescription = "Glukoseverlauf · ${if (target.profile == WatchfaceGraphProfile.ORBIT) "Orbit" else "ApeX"}"
+        val name = target.samsungFace ?: if (target.profile == WatchfaceGraphProfile.ORBIT) "Orbit" else "ApeX"
+        contentDescription = "Glukoseverlauf · $name"
     }
 
     override fun onAttachedToWindow() {
@@ -286,6 +314,7 @@ internal class WatchfaceGraphPopupView(
             pointColorThresholds = graph.settings.pointColorThresholds,
             activeIdentity = graph.activeIdentity,
             rangeInk = target.rangeInk,
+            targetBandColor = if (target.samsungFace == "Atlas") (target.argb and 0xffffff) or 0x30000000 else null,
         )
         graph.message?.let { message ->
             messagePaint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12f, resources.displayMetrics)

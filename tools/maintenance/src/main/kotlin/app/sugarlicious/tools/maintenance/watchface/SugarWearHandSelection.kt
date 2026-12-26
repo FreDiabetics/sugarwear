@@ -66,7 +66,7 @@ internal const val HAND_FILL_CONDITION = "Condition[Expressions/Expression[@name
 
 /** Keep each hand's pivot and apply the Samsung shadow offset in dial coordinates. */
 private fun Element.addNativeHandShadows(drawables: Path) {
-    val directClocks = all(".//Group[not(@name='native-hand-shadow' or @name='native-second-hand-shadow')]/AnalogClock[HourHand and MinuteHand or SecondHand]")
+    val directClocks = all(".//Group[not(@name='native-hand-shadow' or @name='native-second-hand-shadow' or @name='balance-seconds')]/AnalogClock[HourHand and MinuteHand or SecondHand]")
     val clocks = directClocks.map { it to it } + all(".//Group/$HAND_FILL_CONDITION").map { it.need("Default/AnalogClock") to it }
     val generated = mutableSetOf<String>()
     for ((primary, visibleLayer) in clocks) {

@@ -29,6 +29,22 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WatchfaceGraphPopupViewTest {
     @Test
+    fun `Samsung graph popups preserve the palette and use their native slot bounds`() {
+        fun target(name: String) = requireNotNull(
+            GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/$name?color=FFF48823&background=FF40483C")),
+        )
+        val atlas = target("atlas")
+        val pulse = target("pulse")
+        assertEquals(0xFF40483C.toInt(), atlas.backgroundArgb)
+        assertEquals(0xFFF48823.toInt(), atlas.rangeInk?.guideColor)
+        assertEquals(0xFFF48823.toInt(), pulse.rangeInk?.target)
+        assertEquals(Rect(65f, 106f, 295f, 218f), graphPopupComplicationBounds(atlas, 360f, 360f))
+        assertEquals(Rect(90f, 21f, 270f, 87f), graphPopupComplicationBounds(pulse, 360f, 360f))
+        assertEquals(null, GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/atlas?color=00000000&background=FF40483C")))
+        assertEquals(null, GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/pulse?color=FFFFFFFF&color=FFFFFFFF&background=FF40483C")))
+    }
+
+    @Test
     fun `ApeX popup uses the watchface accent for both out-of-range bands and the outline`() {
         val green = 0xFF00AA66.toInt()
         val accent = "app://sugarwear.watchface-graph/apex?color=FFFFFFFF&low=FF00AA66&high=FF00AA66&outline=FF00AA66"

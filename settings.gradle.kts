@@ -23,5 +23,6 @@ include(
     ":watchfaces:vigil",
     ":watchfaces:apex",
     ":watchfaces:orbit",
+    ":watchfaces:aapsv4",
     ":tools:maintenance",
 )

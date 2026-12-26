@@ -28,6 +28,9 @@ internal fun generateSugarWearEditor(root: Path) {
             clearApexReferenceModePaint(face.need("Scene"))
         }
         configureSugarWearHandSelection(face, module, source.parent.parent.resolve("drawable-nodpi"))
+        if (module != "vigil") {
+            configureBalanceHands(face, module, source.parent.parent.resolve("drawable-nodpi"))
+        }
         if (module == "apex") {
             completeApexOuterIndices(face)
             completeApexMinuteDots(face)

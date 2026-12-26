@@ -83,6 +83,7 @@ object WatchfaceCgmGraphRenderer {
         rangeInk: WatchfaceGraphRangeInk? = null,
         drawSamples: Boolean = true,
         alwaysShowThresholdGuides: Boolean = false,
+        targetBandColor: Int? = null,
     ) {
         // Native faces composite the monochrome base with a separate, tintable in-range image.
         require(inRangeCanvas == null || (layer == WatchfaceGraphLayer.ALL && semicircle && !showTimeAxis))
@@ -275,6 +276,11 @@ object WatchfaceCgmGraphRenderer {
             // Leave room beyond the outer edge of the newest sample's ring.
             val guideInset = if (semicircle) inset - 5.4f * unit else 0f
             val guideEnd = width - guideInset
+            if (targetBandColor != null && layer == WatchfaceGraphLayer.ALL) {
+                val upper = y(thresholds.highMgDl).coerceIn(top, bottom)
+                val lower = y(thresholds.lowMgDl).coerceIn(top, bottom)
+                canvas.drawRect(guideInset, upper, guideEnd, lower, Paint().apply { this.color = targetBandColor })
+            }
             val guide =
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     strokeWidth = 1.4f * unit
