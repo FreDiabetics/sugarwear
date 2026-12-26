@@ -123,6 +123,9 @@
     <string name="graph_style_line">Linie</string>
     <string name="graph_style_dots">Punkte</string>
     <string name="graph_style">Glukoseverlauf</string>
+    <string name="left_progress_style">Balken links</string>
+    <string name="left_progress_indicator">Voller Balken mit Anzeiger</string>
+    <string name="left_progress_gap">Segmentbalken</string>
     <string name="seconds">Sekunden</string>
     <string name="seconds_on">Ein</string>
     <string name="seconds_off">Aus</string>

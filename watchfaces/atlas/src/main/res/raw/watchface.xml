@@ -119,6 +119,10 @@
             <ListOption id="line" displayName="graph_style_line" />
             <ListOption id="dots" displayName="graph_style_dots" />
         </ListConfiguration>
+        <ListConfiguration id="left_progress_style" displayName="left_progress_style" defaultValue="indicator">
+            <ListOption id="indicator" displayName="left_progress_indicator" />
+            <ListOption id="gap" displayName="left_progress_gap" />
+        </ListConfiguration>
         <ListConfiguration id="seconds" displayName="seconds" defaultValue="on">
             <ListOption id="on" displayName="seconds_on" />
             <ListOption id="off" displayName="seconds_off" />
@@ -4075,18 +4079,55 @@
                             </Font>
                         </Text>
                     </PartText>
-                    <PartDraw x="0" y="0" width="480" height="480" alpha="102">
-                        <Arc centerX="240" centerY="240" width="452" height="452" startAngle="256" endAngle="293">
-                            <Stroke cap="ROUND" thickness="22" color="[CONFIGURATION.accent.1]" />
-                        </Arc>
-                    </PartDraw>
-                    <PartDraw x="0" y="0" width="480" height="480">
-                        <Arc centerX="240" centerY="240" width="452" height="452" startAngle="256" endAngle="293">
-                            <Transform target="endAngle" value="256 + 37 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)" />
-                            <Stroke cap="ROUND" thickness="22" color="[CONFIGURATION.accent.1]" />
-                        </Arc>
-                        <Transform target="alpha" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1) &gt; 0 ? 255 : 0" />
-                    </PartDraw>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="indicator">[CONFIGURATION.left_progress_style] == "indicator"</Expression>
+                        </Expressions>
+                        <Compare expression="indicator">
+                            <Group name="atlas_left_ranged_value_indicator" x="0" y="0" width="480" height="480">
+                                <PartDraw x="0" y="0" width="480" height="480">
+                                    <Arc centerX="240" centerY="240" width="452" height="452" startAngle="255.64" endAngle="293.36">
+                                        <Stroke cap="ROUND" thickness="19.12" color="[CONFIGURATION.accent.1]" />
+                                    </Arc>
+                                </PartDraw>
+                                <PartDraw x="0" y="0" width="480" height="480" renderMode="MASK">
+                                    <Arc centerX="240" centerY="240" width="452" height="452" startAngle="255.64" endAngle="293.36">
+                                        <Transform target="endAngle" value="clamp((255.64 + 37.72 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) - 7, 255.64, 293.36)" />
+                                        <Stroke cap="ROUND" thickness="19.12" color="#FFFFFFFF">
+                                            <Transform target="color" value="(255.64 + 37.72 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) - 7 &gt; 255.64 ? #FFFFFFFF : #00000000" />
+                                        </Stroke>
+                                    </Arc>
+                                    <Arc centerX="240" centerY="240" width="452" height="452" startAngle="255.64" endAngle="293.36">
+                                        <Transform target="startAngle" value="clamp((255.64 + 37.72 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) + 7, 255.64, 293.36)" />
+                                        <Stroke cap="ROUND" thickness="19.12" color="#FFFFFFFF">
+                                            <Transform target="color" value="(255.64 + 37.72 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) + 7 &lt; 293.36 ? #FFFFFFFF : #00000000" />
+                                        </Stroke>
+                                    </Arc>
+                                    <Ellipse x="240" y="240" width="19.12" height="19.12">
+                                        <Transform target="x" value="230.44 + 226 * sin((255.64 + 37.72 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) * 0.017453292519943295)" />
+                                        <Transform target="y" value="230.44 - 226 * cos((255.64 + 37.72 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) * 0.017453292519943295)" />
+                                        <Fill color="#FFFFFFFF" />
+                                    </Ellipse>
+                                </PartDraw>
+                            </Group>
+                        </Compare>
+                        <Default>
+                            <PartDraw x="0" y="0" width="480" height="480" alpha="77">
+                                <Transform target="alpha" value="(255.64 + 37.72 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) &lt; 286.36 ? 77 : 0" />
+                                <Arc centerX="240" centerY="240" width="452" height="452" startAngle="255.64" endAngle="293.36">
+                                    <Transform target="startAngle" value="clamp((255.64 + 37.72 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) + (clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1) == 0 ? 0 : 7), 255.64, 293.36)" />
+                                    <Stroke cap="ROUND" thickness="19.12" color="[CONFIGURATION.accent.1]" />
+                                </Arc>
+                            </PartDraw>
+                            <PartDraw x="0" y="0" width="480" height="480">
+                                <Transform target="alpha" value="clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1) &gt; 0 ? 255 : 0" />
+                                <Arc centerX="240" centerY="240" width="452" height="452" startAngle="255.64" endAngle="293.36">
+                                    <Transform target="endAngle" value="(255.64 + 37.72 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1))" />
+                                    <Stroke cap="ROUND" thickness="19.12" color="[CONFIGURATION.accent.1]" />
+                                </Arc>
+                            </PartDraw>
+                        </Default>
+                    </Condition>
                     <Condition>
                         <Expressions>
                             <Expression name="is_precipitation">[COMPLICATION.RANGED_VALUE_MIN] == 0 &amp;&amp; [COMPLICATION.RANGED_VALUE_MAX] == 100 &amp;&amp; [COMPLICATION.TITLE] == ""</Expression>
@@ -4118,18 +4159,55 @@
                             </Font>
                         </Text>
                     </PartText>
-                    <PartDraw x="0" y="0" width="480" height="480" alpha="102">
-                        <Arc centerX="240" centerY="240" width="452" height="452" startAngle="256" endAngle="293">
-                            <Stroke cap="ROUND" thickness="22" color="[CONFIGURATION.accent.1]" />
-                        </Arc>
-                    </PartDraw>
-                    <PartDraw x="0" y="0" width="480" height="480">
-                        <Arc centerX="240" centerY="240" width="452" height="452" startAngle="256" endAngle="293">
-                            <Transform target="endAngle" value="256 + 37 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1)" />
-                            <Stroke cap="ROUND" thickness="22" color="[CONFIGURATION.accent.1]" />
-                        </Arc>
-                        <Transform target="alpha" value="clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1) &gt; 0 ? 255 : 0" />
-                    </PartDraw>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="indicator">[CONFIGURATION.left_progress_style] == "indicator"</Expression>
+                        </Expressions>
+                        <Compare expression="indicator">
+                            <Group name="atlas_left_goal_progress_indicator" x="0" y="0" width="480" height="480">
+                                <PartDraw x="0" y="0" width="480" height="480">
+                                    <Arc centerX="240" centerY="240" width="452" height="452" startAngle="255.64" endAngle="293.36">
+                                        <Stroke cap="ROUND" thickness="19.12" color="[CONFIGURATION.accent.1]" />
+                                    </Arc>
+                                </PartDraw>
+                                <PartDraw x="0" y="0" width="480" height="480" renderMode="MASK">
+                                    <Arc centerX="240" centerY="240" width="452" height="452" startAngle="255.64" endAngle="293.36">
+                                        <Transform target="endAngle" value="clamp((255.64 + 37.72 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1)) - 7, 255.64, 293.36)" />
+                                        <Stroke cap="ROUND" thickness="19.12" color="#FFFFFFFF">
+                                            <Transform target="color" value="(255.64 + 37.72 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1)) - 7 &gt; 255.64 ? #FFFFFFFF : #00000000" />
+                                        </Stroke>
+                                    </Arc>
+                                    <Arc centerX="240" centerY="240" width="452" height="452" startAngle="255.64" endAngle="293.36">
+                                        <Transform target="startAngle" value="clamp((255.64 + 37.72 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1)) + 7, 255.64, 293.36)" />
+                                        <Stroke cap="ROUND" thickness="19.12" color="#FFFFFFFF">
+                                            <Transform target="color" value="(255.64 + 37.72 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1)) + 7 &lt; 293.36 ? #FFFFFFFF : #00000000" />
+                                        </Stroke>
+                                    </Arc>
+                                    <Ellipse x="240" y="240" width="19.12" height="19.12">
+                                        <Transform target="x" value="230.44 + 226 * sin((255.64 + 37.72 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1)) * 0.017453292519943295)" />
+                                        <Transform target="y" value="230.44 - 226 * cos((255.64 + 37.72 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1)) * 0.017453292519943295)" />
+                                        <Fill color="#FFFFFFFF" />
+                                    </Ellipse>
+                                </PartDraw>
+                            </Group>
+                        </Compare>
+                        <Default>
+                            <PartDraw x="0" y="0" width="480" height="480" alpha="77">
+                                <Transform target="alpha" value="(255.64 + 37.72 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1)) &lt; 286.36 ? 77 : 0" />
+                                <Arc centerX="240" centerY="240" width="452" height="452" startAngle="255.64" endAngle="293.36">
+                                    <Transform target="startAngle" value="clamp((255.64 + 37.72 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1)) + (clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1) == 0 ? 0 : 7), 255.64, 293.36)" />
+                                    <Stroke cap="ROUND" thickness="19.12" color="[CONFIGURATION.accent.1]" />
+                                </Arc>
+                            </PartDraw>
+                            <PartDraw x="0" y="0" width="480" height="480">
+                                <Transform target="alpha" value="clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1) &gt; 0 ? 255 : 0" />
+                                <Arc centerX="240" centerY="240" width="452" height="452" startAngle="255.64" endAngle="293.36">
+                                    <Transform target="endAngle" value="(255.64 + 37.72 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1))" />
+                                    <Stroke cap="ROUND" thickness="19.12" color="[CONFIGURATION.accent.1]" />
+                                </Arc>
+                            </PartDraw>
+                        </Default>
+                    </Condition>
                 <PartImage x="30" y="107" width="36" height="36" tintColor="[CONFIGURATION.accent.1]">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
