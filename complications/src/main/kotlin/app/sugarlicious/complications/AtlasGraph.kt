@@ -11,11 +11,23 @@ import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.GlucoseSample
 import app.sugarlicious.model.GraphTimeWindow
 import app.sugarlicious.model.RelativeGraphTimeAxis
+import app.sugarlicious.model.TherapyDisplayFormatter
+import app.sugarlicious.model.Trend
 import app.sugarlicious.uishared.WearCgmGraphScale
 
 // Each 306 × 112 row is a transparent mask. The WFF slot clips the selected
 // row and tints it with the editor accent, including the time scale.
 enum class AtlasGraphStyle { BARS, LINE, DOTS }
+
+fun atlasGlucoseLabel(value: String, trend: Trend?): String {
+    val arrows = when (trend) {
+        null, Trend.UNKNOWN -> return value
+        Trend.DOUBLE_UP -> "↑↑"
+        Trend.DOUBLE_DOWN -> "↓↓"
+        else -> TherapyDisplayFormatter.trendArrow(trend)
+    }
+    return "$value $arrows"
+}
 
 private const val PLOT_TOP = 3f
 private const val LEFT = 2f

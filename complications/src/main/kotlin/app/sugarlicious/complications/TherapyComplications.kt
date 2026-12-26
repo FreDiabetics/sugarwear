@@ -442,7 +442,16 @@ abstract class TherapyComplicationService(
             return when {
                 dialGraph ->
                     LongTextComplicationData
-                        .Builder(PlainComplicationText.Builder(glucoseText).build(), description)
+                        .Builder(
+                            PlainComplicationText.Builder(
+                                if (graphProfile == WatchfaceGraphProfile.ATLAS && fresh && boundary == null) {
+                                    atlasGlucoseLabel(glucoseText, glucose?.trend)
+                                } else {
+                                    glucoseText
+                                },
+                            ).build(),
+                            description,
+                        )
                         .setTitle(PlainComplicationText.Builder("Glukose").build())
                         .setMonochromaticImage(MonochromaticImage.Builder(icon).setAmbientImage(icon).build())
                         .apply {
@@ -728,6 +737,10 @@ abstract class TherapyComplicationService(
                 ).setTapAction(tap)
         (
             presentation?.title
+                ?: "Glukose".takeIf {
+                    packageName == DirectToWatchActions.SUGARWEAR_PACKAGE &&
+                        (kind == ProviderKind.GLUCOSE || kind == ProviderKind.GLUCOSE_TREND)
+                }
                 ?: pair.second.takeIf { presentation == null && (kind == ProviderKind.IOB_COB_BASAL || kind == ProviderKind.RESERVOIR) }
         )?.let {
             shortBuilder.setTitle(PlainComplicationText.Builder(if (kind == ProviderKind.IOB_COB_BASAL) it else it.take(16)).build())
@@ -757,6 +770,7 @@ abstract class TherapyComplicationService(
             when {
                 apexBands -> 3
                 graphProfile == WatchfaceGraphProfile.ATLAS -> AtlasGraphStyle.entries.size
+                graphProfile == WatchfaceGraphProfile.AXIS -> 2
                 packedOrbit -> 1 + ORBIT_GRAPH_STYLES
                 else -> 1
             }
@@ -886,6 +900,9 @@ abstract class TherapyComplicationService(
                 return
             }
             if (graphProfile.isCompactGraph) {
+                val axis = graphProfile == WatchfaceGraphProfile.AXIS
+                val ink = guideSource?.compactGraphInk()
+                    ?: WatchfaceGraphRangeInk.compact(NativeProgressColors.LOW, NativeProgressColors.HIGH)
                 WatchfaceCgmGraphRenderer.render(
                     canvas,
                     width,
@@ -896,9 +913,28 @@ abstract class TherapyComplicationService(
                     activeIdentity = identity,
                     dynamicScale = true,
                     alwaysShowThresholdGuides = true,
-                    rangeInk = guideSource?.compactGraphInk()
-                        ?: WatchfaceGraphRangeInk.compact(NativeProgressColors.LOW, NativeProgressColors.HIGH),
+                    targetLines = !axis,
+                    rangeInk = ink,
                 )
+                if (axis) {
+                    // The second row is the editor-tinted guide mask, independent of the sample colors.
+                    val saved = canvas.save()
+                    canvas.translate(0f, height.toFloat())
+                    WatchfaceCgmGraphRenderer.render(
+                        canvas,
+                        width,
+                        height,
+                        samples,
+                        timeWindow,
+                        guides,
+                        activeIdentity = identity,
+                        dynamicScale = true,
+                        alwaysShowThresholdGuides = true,
+                        rangeInk = ink.copy(guideColor = Color.WHITE),
+                        drawSamples = false,
+                    )
+                    canvas.restoreToCount(saved)
+                }
                 return
             }
             val layers =

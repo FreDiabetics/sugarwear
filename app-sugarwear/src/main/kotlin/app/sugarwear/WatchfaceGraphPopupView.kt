@@ -18,6 +18,7 @@ import app.sugarlicious.complications.DirectToWatchPreferences
 import app.sugarlicious.complications.WatchfaceGraphProfile
 import app.sugarlicious.complications.complicationCgmThresholds
 import app.sugarlicious.complications.drawAtlasGraph
+import app.sugarlicious.complications.atlasGlucoseLabel
 import app.sugarlicious.model.CgmGraphSensorIdentity
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.DataSourceId
@@ -221,6 +222,7 @@ internal class WatchfaceGraphPopupView(
         val activeIdentity: CgmGraphSensorIdentity?,
         val message: String?,
         val glucoseMgDl: Double?,
+        val trend: app.sugarlicious.model.Trend?,
     )
 
     private data class GraphSettings(
@@ -323,6 +325,7 @@ internal class WatchfaceGraphPopupView(
                 activeIdentity = value.snapshot?.activeHistoryIdentity?.let { (sensor, session) -> CgmGraphSensorIdentity(DataSourceId.DEXCOM_G7_WATCH, sensor, session) },
                 message = message,
                 glucoseMgDl = value.snapshot?.lastValidReading?.takeIf { value.now - it.timestampEpochMs in 0 until 15 * 60_000L }?.glucoseMgDl,
+                trend = value.snapshot?.lastValidReading?.trend,
             )
         display(next)
     }
@@ -388,7 +391,7 @@ internal class WatchfaceGraphPopupView(
         header.textAlign = Paint.Align.RIGHT
         header.color = if (Color.luminance(target.backgroundArgb) > .42f) Color.BLACK else Color.WHITE
         val value = graph.glucoseMgDl?.let { cgmGlucoseNumber(it, graph.settings.displayUnit) } ?: "—"
-        canvas.drawText(value, plotWidth, 0f, header)
+        canvas.drawText(atlasGlucoseLabel(value, graph.trend.takeIf { graph.glucoseMgDl != null }), plotWidth, 0f, header)
         canvas.translate(0f, height * .06f)
         canvas.scale(scale, scale)
         drawAtlasGraph(
@@ -429,7 +432,12 @@ internal class WatchfaceGraphPopupView(
             showTimeAxis = !compact,
             pointColorThresholds = graph.settings.pointColorThresholds,
             activeIdentity = graph.activeIdentity,
-            rangeInk = graph.settings.rangeInk,
+            rangeInk =
+                if (target.profile == WatchfaceGraphProfile.AXIS) {
+                    graph.settings.rangeInk?.copy(guideColor = target.argb)
+                } else {
+                    graph.settings.rangeInk
+                },
         )
         canvas.restoreToCount(saved)
     }

@@ -297,10 +297,20 @@
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="app.sugarwear/app.sugarlicious.complications.NativeAxisGraphComplication" primaryProviderType="LONG_TEXT" />
             <BoundingBox x="0" y="0" width="212" height="74" />
             <Complication type="LONG_TEXT">
-                <PartImage x="0" y="0" width="212" height="74">
-                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
-                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
-                </PartImage>
+                <Group name="axis_plot" x="0" y="0" width="212" height="74">
+                    <PartImage x="0" y="0" width="212" height="148">
+                        <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    </PartImage>
+                    <PartImage x="0" y="-74" width="212" height="148" tintColor="#FFF26946">
+                        <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                        <Transform target="tintColor" value="([CONFIGURATION.color] == &quot;color_1&quot; ? #FFEE983D : ([CONFIGURATION.color] == &quot;color_2&quot; ? #FFB7CC4D : ([CONFIGURATION.color] == &quot;color_3&quot; ? #FFF1797B : ([CONFIGURATION.color] == &quot;color_4&quot; ? #FFFF7D3C : ([CONFIGURATION.color] == &quot;color_5&quot; ? #FFE997DE : ([CONFIGURATION.color] == &quot;color_6&quot; ? #FFD7D53C : ([CONFIGURATION.color] == &quot;color_7&quot; ? #FF7FC791 : ([CONFIGURATION.color] == &quot;color_8&quot; ? #FFE0AD40 : ([CONFIGURATION.color] == &quot;color_10&quot; ? #FFB53535 : ([CONFIGURATION.color] == &quot;color_11&quot; ? #FFBF5101 : ([CONFIGURATION.color] == &quot;color_12&quot; ? #FFA16600 : ([CONFIGURATION.color] == &quot;color_13&quot; ? #FF4B5E35 : ([CONFIGURATION.color] == &quot;color_14&quot; ? #FF276A46 : ([CONFIGURATION.color] == &quot;color_15&quot; ? #FF3D5E7D : ([CONFIGURATION.color] == &quot;color_16&quot; ? #FF634386 : ([CONFIGURATION.color] == &quot;color_17&quot; ? #FF9C4072 : ([CONFIGURATION.color] == &quot;color_18&quot; ? #FF404348 : #FFF26946)))))))))))))))))" />
+                    </PartImage>
+                    <PartDraw x="0" y="0" width="212" height="74" renderMode="MASK">
+                        <Rectangle x="0" y="0" width="212" height="74">
+                            <Fill color="#FFFFFFFF" />
+                        </Rectangle>
+                    </PartDraw>
+                </Group>
                 <Condition>
                     <Expressions>
                         <Expression name="popup_0">[CONFIGURATION.color] == "color_1"</Expression>
@@ -500,6 +510,7 @@
                 <Expression name="color_color_15">[CONFIGURATION.color] == "color_15"</Expression>
                 <Expression name="color_color_16">[CONFIGURATION.color] == "color_16"</Expression>
                 <Expression name="color_color_17">[CONFIGURATION.color] == "color_17"</Expression>
+                <Expression name="color_color_18">[CONFIGURATION.color] == "color_18"</Expression>
             </Expressions>
             <Compare expression="color_color_1">
                 <AnalogClock x="0" y="0" width="480" height="480">
@@ -705,12 +716,18 @@
                     </SecondHand>
                 </AnalogClock>
             </Compare>
-            <Default>
-                <PartImage x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Image resource="background_color_18" />
-                </PartImage>
-            </Default>
+            <Compare expression="color_color_18">
+                <AnalogClock x="0" y="0" width="480" height="480">
+                    <HourHand x="212" y="0" width="56" height="480" resource="dial_hr" pivotX="0.5" pivotY="0.5" tintColor="#FF777B80">
+                </HourHand>
+                    <MinuteHand x="212" y="0" width="56" height="480" resource="dial_min" pivotX="0.5" pivotY="0.5" tintColor="#FF777B80">
+                </MinuteHand>
+                    <SecondHand x="212" y="0" width="56" height="480" resource="dial_sec" pivotX="0.5" pivotY="0.5" tintColor="#FF404348">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                        <Sweep frequency="SYNC_TO_DEVICE" />
+                    </SecondHand>
+                </AnalogClock>
+            </Compare>
         </Condition>
     </Scene>
 </WatchFace>

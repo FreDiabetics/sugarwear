@@ -635,9 +635,11 @@
             <BoundingBox x="0" y="0" width="102" height="102" />
             <Complication type="SHORT_TEXT">
                 <PartImage x="36" y="15" width="30" height="30" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="heart_icon" />
                 </PartImage>
                 <PartText x="0" y="45" width="102" height="48">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="33" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -649,9 +651,11 @@
             </Complication>
             <Complication type="RANGED_VALUE">
                 <PartImage x="36" y="15" width="30" height="30" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="heart_icon" />
                 </PartImage>
                 <PartText x="0" y="45" width="102" height="48">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="33" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -663,12 +667,14 @@
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
                 <PartImage x="29" y="29" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
             </Complication>
         </ComplicationSlot>
         <PartImage x="218" y="332" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
             <Image resource="compass_mark" />
         </PartImage>
         <ComplicationSlot x="189" y="303" width="102" height="102" slotId="102" displayName="slot_2" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
@@ -676,15 +682,18 @@
             <BoundingBox x="0" y="0" width="102" height="102" />
             <Complication type="SHORT_TEXT">
                 <PartDraw x="0" y="0" width="102" height="102">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Ellipse x="1" y="1" width="100" height="100">
                         <Fill color="#FF292F26" />
                     </Ellipse>
                 </PartDraw>
                 <PartImage x="29" y="8" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartText x="0" y="45" width="102" height="48">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="29" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -694,10 +703,12 @@
                     </Text>
                 </PartText>
                 <PartImage x="29" y="29" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="compass_mark" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartDraw x="0" y="0" width="102" height="102">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Ellipse x="1" y="1" width="100" height="100">
                         <Fill color="#FF292F26" />
                     </Ellipse>
@@ -705,15 +716,18 @@
             </Complication>
             <Complication type="RANGED_VALUE">
                 <PartDraw x="0" y="0" width="102" height="102">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Ellipse x="1" y="1" width="100" height="100">
                         <Fill color="#FF292F26" />
                     </Ellipse>
                 </PartDraw>
                 <PartImage x="29" y="8" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartText x="0" y="45" width="102" height="48">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="29" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -723,10 +737,12 @@
                     </Text>
                 </PartText>
                 <PartImage x="29" y="29" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="compass_mark" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartDraw x="0" y="0" width="102" height="102">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Ellipse x="1" y="1" width="100" height="100">
                         <Fill color="#FF292F26" />
                     </Ellipse>
@@ -734,19 +750,23 @@
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
                 <PartDraw x="0" y="0" width="102" height="102">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Ellipse x="1" y="1" width="100" height="100">
                         <Fill color="#FF292F26" />
                     </Ellipse>
                 </PartDraw>
                 <PartImage x="29" y="29" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartImage x="29" y="29" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="compass_mark" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartDraw x="0" y="0" width="102" height="102">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Ellipse x="1" y="1" width="100" height="100">
                         <Fill color="#FF292F26" />
                     </Ellipse>
@@ -760,10 +780,12 @@
             <BoundingBox x="0" y="0" width="102" height="102" />
             <Complication type="SHORT_TEXT">
                 <PartImage x="34" y="13" width="34" height="34" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartText x="0" y="45" width="102" height="48">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="33" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -775,10 +797,12 @@
             </Complication>
             <Complication type="RANGED_VALUE">
                 <PartImage x="34" y="13" width="34" height="34" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartText x="0" y="45" width="102" height="48">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="33" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -790,6 +814,7 @@
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
                 <PartImage x="29" y="13" width="44" height="44">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
@@ -800,6 +825,7 @@
             <BoundingBox x="0" y="0" width="310" height="149" />
             <Complication type="LONG_TEXT">
                 <PartText x="2" y="1" width="306" height="39">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="[CONFIGURATION.accent.0]">
                             <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
@@ -809,6 +835,7 @@
                     <Transform target="alpha" value="[COMPLICATION.TITLE] == &quot;OrbitGraphAccent&quot; || [COMPLICATION.TITLE] == &quot;OrbitGraphLayers&quot; || [COMPLICATION.TITLE] == &quot;Glukose&quot; ? 0 : 255" />
                 </PartText>
                 <PartText x="2" y="41" width="306" height="103">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="3">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -818,6 +845,7 @@
                     <Transform target="alpha" value="[COMPLICATION.TITLE] == &quot;OrbitGraphAccent&quot; || [COMPLICATION.TITLE] == &quot;OrbitGraphLayers&quot; || [COMPLICATION.TITLE] == &quot;Glukose&quot; ? 0 : 255" />
                 </PartText>
                 <PartDraw x="0" y="0" width="1" height="1">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Transform target="alpha" value="[COMPLICATION.TITLE] == &quot;OrbitGraphAccent&quot; || [COMPLICATION.TITLE] == &quot;OrbitGraphLayers&quot; || [COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
                     <Reference name="atlasGraphLONGTEXT" source="alpha" defaultValue="255" />
                     <Rectangle x="0" y="0" width="1" height="1">
@@ -827,10 +855,12 @@
             </Complication>
             <Complication type="SHORT_TEXT">
                 <PartImage x="139" y="4" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartText x="0" y="33" width="310" height="114">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="28" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -840,6 +870,7 @@
                     </Text>
                 </PartText>
                 <PartDraw x="0" y="0" width="1" height="1">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Transform target="alpha" value="0" />
                     <Reference name="atlasGraphSHORTTEXT" source="alpha" defaultValue="255" />
                     <Rectangle x="0" y="0" width="1" height="1">
@@ -849,10 +880,12 @@
             </Complication>
             <Complication type="RANGED_VALUE">
                 <PartImage x="139" y="4" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartText x="0" y="33" width="310" height="114">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="28" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -862,6 +895,7 @@
                     </Text>
                 </PartText>
                 <PartDraw x="0" y="0" width="1" height="1">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Transform target="alpha" value="0" />
                     <Reference name="atlasGraphRANGEDVALUE" source="alpha" defaultValue="255" />
                     <Rectangle x="0" y="0" width="1" height="1">
@@ -871,10 +905,12 @@
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
                 <PartImage x="133" y="51" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartDraw x="0" y="0" width="1" height="1">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Transform target="alpha" value="0" />
                     <Reference name="atlasGraphMONOCHROMATICIMAGE" source="alpha" defaultValue="255" />
                     <Rectangle x="0" y="0" width="1" height="1">
@@ -884,9 +920,11 @@
             </Complication>
             <Complication type="SMALL_IMAGE">
                 <PartImage x="2" y="0" width="306" height="149">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.SMALL_IMAGE]" />
                 </PartImage>
                 <PartDraw x="0" y="0" width="1" height="1">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Transform target="alpha" value="0" />
                     <Reference name="atlasGraphSMALLIMAGE" source="alpha" defaultValue="255" />
                     <Rectangle x="0" y="0" width="1" height="1">
@@ -896,9 +934,11 @@
             </Complication>
             <Complication type="PHOTO_IMAGE">
                 <PartImage x="2" y="0" width="306" height="149">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.PHOTO_IMAGE]" />
                 </PartImage>
                 <PartDraw x="0" y="0" width="1" height="1">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Transform target="alpha" value="0" />
                     <Reference name="atlasGraphPHOTOIMAGE" source="alpha" defaultValue="255" />
                     <Rectangle x="0" y="0" width="1" height="1">
@@ -912,6 +952,7 @@
             <BoundingBox x="10" y="143" width="63" height="226" />
             <Complication type="SHORT_TEXT">
                 <PartText x="7" y="305" width="78" height="40" angle="68">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="21" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -923,6 +964,7 @@
             </Complication>
             <Complication type="RANGED_VALUE">
                 <PartText x="7" y="305" width="78" height="40" angle="68">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="21" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -932,6 +974,7 @@
                     </Text>
                 </PartText>
                 <PartDraw x="0" y="0" width="1" height="1">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Transform target="x" value="[COMPLICATION.RANGED_VALUE_VALUE]" />
                     <Reference name="atlasRain" source="x" defaultValue="0" />
                     <Rectangle x="0" y="0" width="1" height="1">
@@ -941,53 +984,61 @@
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
                 <PartImage x="16" y="213" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
             </Complication>
         </ComplicationSlot>
-        <ComplicationSlot x="132" y="412" width="216" height="68" slotId="106" displayName="slot_6" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
+        <ComplicationSlot x="0" y="0" width="480" height="480" slotId="106" displayName="slot_6" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="SUNRISE_SUNSET" defaultSystemProviderType="SHORT_TEXT" />
-            <BoundingBox x="0" y="0" width="216" height="68" />
+            <BoundingBox x="132" y="412" width="216" height="68" />
             <Complication type="SHORT_TEXT">
-                <PartText x="84" y="11" width="90" height="40" angle="-7">
-                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                <PartText x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <TextCircular centerX="240" centerY="240" width="426" height="426" startAngle="188" endAngle="161" direction="COUNTER_CLOCKWISE" align="CENTER" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
                             </Template>
                             <Transform target="color" value="([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFD6275B : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FF805600 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FF146445 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FF0359BD : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FF6553AB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FF813F67 : ([CONFIGURATION.bg_color] == &quot;color_21&quot; ? #FF454545 : #FFFFFFFF)))))))" />
                         </Font>
-                    </Text>
+                    </TextCircular>
                 </PartText>
-                <PartImage x="48" y="16" width="34" height="34" tintColor="#FFFFFFFF">
+                <PartImage x="181" y="426" width="34" height="34" angle="10" tintColor="#FFFFFFFF">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
-                <PartImage x="48" y="16" width="34" height="34" tintColor="#FFFFFFFF">
+                <PartImage x="181" y="426" width="34" height="34" angle="10" tintColor="#FFFFFFFF">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="sunrise_mark" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 255 : 0" />
                 </PartImage>
             </Complication>
             <Complication type="RANGED_VALUE">
-                <PartText x="84" y="11" width="90" height="40" angle="-7">
-                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                <PartText x="0" y="0" width="480" height="480">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <TextCircular centerX="240" centerY="240" width="426" height="426" startAngle="188" endAngle="161" direction="COUNTER_CLOCKWISE" align="CENTER" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="[CONFIGURATION.accent.0]">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
                             </Template>
                         </Font>
-                    </Text>
+                    </TextCircular>
                 </PartText>
-                <PartImage x="48" y="16" width="34" height="34" tintColor="#FFFFFFFF">
+                <PartImage x="181" y="426" width="34" height="34" angle="10" tintColor="#FFFFFFFF">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
-                <PartImage x="48" y="16" width="34" height="34" tintColor="#FFFFFFFF">
+                <PartImage x="181" y="426" width="34" height="34" angle="10" tintColor="#FFFFFFFF">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="sunrise_mark" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 255 : 0" />
                 </PartImage>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
-                <PartImage x="86" y="9" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                <PartImage x="218" y="421" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
@@ -998,6 +1049,7 @@
             <BoundingBox x="413" y="143" width="57" height="185" />
             <Complication type="SHORT_TEXT">
                 <PartText x="424" y="294" width="53" height="39" angle="-74">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="22" color="[CONFIGURATION.accent.0]">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -1008,6 +1060,7 @@
             </Complication>
             <Complication type="RANGED_VALUE">
                 <PartText x="424" y="294" width="53" height="39" angle="-74">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="22" color="[CONFIGURATION.accent.0]">
                             <Template>%s<Parameter expression="round([COMPLICATION.RANGED_VALUE_VALUE])" />
@@ -1016,6 +1069,7 @@
                     </Text>
                 </PartText>
                 <PartDraw x="0" y="0" width="1" height="1">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Transform target="x" value="[COMPLICATION.RANGED_VALUE_VALUE]" />
                     <Reference name="atlasUv" source="x" defaultValue="0" />
                     <Rectangle x="0" y="0" width="1" height="1">
@@ -1025,6 +1079,7 @@
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
                 <PartImage x="419" y="213" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
@@ -1053,7 +1108,6 @@
                         </Text>
                     </PartText>
                     <Group name="atlas_plot" x="2" y="34" width="306" height="112">
-                        <Variant mode="AMBIENT" target="alpha" value="0" />
                         <Condition>
                             <Expressions>
                                 <Expression name="bars">[CONFIGURATION.graph_style] == "bars"</Expression>
@@ -19069,7 +19123,8 @@
                 </Group>
             </Complication>
         </ComplicationSlot>
-        <PartText x="177" y="15" width="56" height="56">
+        <PartText x="181" y="15" width="56" height="56">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
             <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                 <Font family="SYNC_TO_DEVICE" weight="BOLD" size="32" color="#FFFFFFFF">
                     <Template>%s<Parameter expression="icuText(&quot;d&quot;)" />
@@ -19078,7 +19133,8 @@
                 </Font>
             </Text>
         </PartText>
-        <PartText x="229" y="15" width="78" height="56">
+        <PartText x="224" y="15" width="78" height="56">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
             <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                 <Font family="SYNC_TO_DEVICE" weight="BOLD" size="32" color="[CONFIGURATION.accent.0]">
                     <Upper>
