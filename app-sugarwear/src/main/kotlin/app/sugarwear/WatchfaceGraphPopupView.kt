@@ -15,6 +15,7 @@ import android.view.ViewConfiguration
 import kotlin.math.abs
 import androidx.compose.ui.geometry.Rect
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.withTranslation
 import app.sugarlicious.complications.AtlasGraphStyle
 import app.sugarlicious.complications.COMPLICATION_CGM_THRESHOLD_PREFERENCES
 import app.sugarlicious.complications.DirectToWatchPreferences
@@ -257,6 +258,8 @@ internal class WatchfaceGraphPopupView(
         contentDescription = "Glukoseverlauf · $label"
     }
 
+    override fun performClick(): Boolean = super.performClick()
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> startY = event.y
@@ -424,62 +427,60 @@ internal class WatchfaceGraphPopupView(
                 textSize = 23f * scale
                 color = target.atlasTitleArgb
             }
-        val saved = canvas.save()
-        canvas.translate(margin, height * .21f)
-        canvas.drawText("Glukose", 0f, 0f, header)
-        header.textAlign = Paint.Align.RIGHT
-        header.color = target.atlasValueArgb
-        val value = graph.glucoseMgDl?.let { cgmGlucoseNumber(it, graph.settings.displayUnit) } ?: "—"
-        drawAtlasGlucoseLabel(context, canvas, value, graph.trend.takeIf { graph.glucoseMgDl != null }, plotWidth, 0f, header)
-        canvas.translate(0f, height * .06f)
-        canvas.scale(scale, scale)
-        drawAtlasGraph(
-            canvas,
-            graph.samples,
-            graph.timeWindow,
-            graph.settings.guideThresholds,
-            graph.activeIdentity,
-            selectedStyle = target.atlasStyle,
-            ink = target.argb,
-            chartHeight = height * .61f / scale,
-        )
-        canvas.restoreToCount(saved)
+        canvas.withTranslation(margin, height * .21f) {
+            drawText("Glukose", 0f, 0f, header)
+            header.textAlign = Paint.Align.RIGHT
+            header.color = target.atlasValueArgb
+            val value = graph.glucoseMgDl?.let { cgmGlucoseNumber(it, graph.settings.displayUnit) } ?: "—"
+            drawAtlasGlucoseLabel(context, this, value, graph.trend.takeIf { graph.glucoseMgDl != null }, plotWidth, 0f, header)
+            translate(0f, height * .06f)
+            scale(scale, scale)
+            drawAtlasGraph(
+                this,
+                graph.samples,
+                graph.timeWindow,
+                graph.settings.guideThresholds,
+                graph.activeIdentity,
+                selectedStyle = target.atlasStyle,
+                ink = target.argb,
+                chartHeight = height * .61f / scale,
+            )
+        }
     }
 
     private fun drawDotGraph(canvas: Canvas, graph: Presentation) {
         val compact = target.profile.isCompactGraph
         val margin = if (compact) width * .065f else 0f
-        val saved = canvas.save()
-        canvas.translate(margin, margin)
-        WatchfaceCgmGraphRenderer.render(
-            canvas,
-            (width - 2f * margin).toInt(),
-            (height - 2f * margin).toInt(),
-            graph.samples,
-            graph.timeWindow,
-            graph.settings.guideThresholds,
-            color = target.argb,
-            inRangeColor = target.inRangeArgb,
-            semicircle = false,
-            showThresholdLabels = !compact,
-            alwaysShowThresholdGuides = true,
-            maximumMgDl = graph.settings.maximumMgDl,
-            displayUnit = graph.settings.displayUnit,
-            showMaximum = !compact,
-            compactLowRange = !compact,
-            dynamicScale = compact,
-            showTimeAxis = !compact || periodIndex != 0,
-            usePopupWindow = true,
-            pointColorThresholds = graph.settings.pointColorThresholds,
-            activeIdentity = graph.activeIdentity,
-            rangeInk =
-                if (target.profile == WatchfaceGraphProfile.AXIS) {
-                    graph.settings.rangeInk?.copy(guideColor = target.argb)
-                } else {
-                    graph.settings.rangeInk
-                },
-        )
-        canvas.restoreToCount(saved)
+        canvas.withTranslation(margin, margin) {
+            WatchfaceCgmGraphRenderer.render(
+                this,
+                (width - 2f * margin).toInt(),
+                (height - 2f * margin).toInt(),
+                graph.samples,
+                graph.timeWindow,
+                graph.settings.guideThresholds,
+                color = target.argb,
+                inRangeColor = target.inRangeArgb,
+                semicircle = false,
+                showThresholdLabels = !compact,
+                alwaysShowThresholdGuides = true,
+                maximumMgDl = graph.settings.maximumMgDl,
+                displayUnit = graph.settings.displayUnit,
+                showMaximum = !compact,
+                compactLowRange = !compact,
+                dynamicScale = compact,
+                showTimeAxis = !compact || periodIndex != 0,
+                usePopupWindow = true,
+                pointColorThresholds = graph.settings.pointColorThresholds,
+                activeIdentity = graph.activeIdentity,
+                rangeInk =
+                    if (target.profile == WatchfaceGraphProfile.AXIS) {
+                        graph.settings.rangeInk?.copy(guideColor = target.argb)
+                    } else {
+                        graph.settings.rangeInk
+                    },
+            )
+        }
     }
 
     private companion object {

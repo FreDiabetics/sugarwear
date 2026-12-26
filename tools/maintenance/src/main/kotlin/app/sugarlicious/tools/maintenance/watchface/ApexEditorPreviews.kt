@@ -176,7 +176,7 @@ private fun apexPreviewOptions(configs: Element, defaultHands: String): List<Ape
                     "outerIndexRing" -> id == "off"
                     APEX_HOUR_STYLE -> id == defaultHands
                     "secondStyle", APEX_COLOR_STYLE -> id == config.attr("defaultValue")
-                    else -> false
+                    else -> setting.startsWith("outer_progress_") && id == config.attr("defaultValue")
                 }
             val resource =
                 when {

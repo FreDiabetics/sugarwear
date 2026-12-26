@@ -21,15 +21,22 @@ private const val ORBIT_PREVIEW_CENTER = ORBIT_PREVIEW_SIDE / 2
 internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
     val configs = face.need("UserConfigurations")
     val options = configs.all("ListConfiguration")
-    val defaults = options.associate { it.attr("id") to it.attr("defaultValue") }
+    val defaults = options.associate { it.attr("id") to it.attr("defaultValue").removeSuffix("_tick") }
+    val defaultDial = "orbit_option_orbitdisplaymode_${defaults.getValue("orbitDisplayMode")}"
     val previews = mutableMapOf("orbit_catalog_preview" to defaults)
     for (setting in options) {
         val key = setting.attr("id")
         for (option in setting.all("ListOption")) {
-            val value = option.attr("id")
-            val resource = "orbit_option_${key.lowercase()}_$value"
+            // A still preview shows the same hand for sweep and tick motion.
+            val value = option.attr("id").removeSuffix("_tick")
+            val resource =
+                if (value == defaults.getValue(key)) {
+                    defaultDial
+                } else {
+                    "orbit_option_${key.lowercase()}_$value"
+                }
             option.set("icon" to resource)
-            previews[resource] = defaults + (key to value)
+            previews.putIfAbsent(resource, defaults + (key to value))
         }
     }
     val metallicDial = ImageIO.read(drawable.resolve("$ORBIT_STOCK_GRAY.png").toFile())
@@ -41,7 +48,7 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
         val accent = if (metallic) defaultPreviewInk(configs, "normalAccent") else defaultPreviewInk(configs, "primary", 2)
         val ink = if (metallic) Color.WHITE else defaultPreviewInk(configs, "primary")
         val bar = if (metallic) accent else defaultPreviewInk(configs, "secondary", 2)
-        val seconds = values.getValue("secondSweep").substringBefore('_')
+        val seconds = values.getValue("secondSweep")
         val secondsInk =
             when (seconds) {
                 "0" -> Color.WHITE

@@ -118,10 +118,11 @@ class StandaloneBuildTest {
 
     @Test fun ciBuildsAndValidatesOwnedWatchFaces() {
         val workflow = root.resolve(".github/workflows/build.yml").readText()
-        listOf("vigil", "apex", "orbit").forEach { face ->
+        val faces = listOf("vigil", "apex", "orbit", "aapsv4", "axis", "pulse", "atlas")
+        faces.forEach { face ->
             assertContains(workflow, ":watchfaces:$face:assembleRelease")
         }
-        assertContains(workflow, "-WatchfaceFiles @('vigil', 'apex', 'orbit'")
+        assertContains(workflow, "-WatchfaceFiles @(${faces.joinToString { "'$it'" }} |")
         assertContains(workflow, "watchfaces/\$_/src/main/res/raw/watchface.xml")
         listOf("app-mobile", "app-wear", "verify-codefree-watchfaces.ps1", "submodules: recursive").forEach { assertFalse(it in workflow) }
         // The original Python checks are now executed by their canonical Kotlin module.

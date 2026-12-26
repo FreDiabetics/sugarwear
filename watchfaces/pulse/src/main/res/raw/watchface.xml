@@ -36,7 +36,7 @@
             <ListOption displayName="orbit_hand_set_1_half" icon="orbit_hand_preview_15_half" id="15" />
             <ListOption displayName="apexHands_1" icon="orbit_hand_preview_16" id="1" />
             <ListOption displayName="apexHands_2" icon="orbit_hand_preview_17" id="2" />
-            <ListOption displayName="apexHands_3" icon="orbit_hand_preview_18" id="3" />
+            <ListOption displayName="apexHands_3" icon="clocktype_clock_analog" id="3" />
             <ListOption displayName="hand_style_ultra_progress" icon="ultra_progress_preview" id="ultra_progress" />
             <ListOption displayName="hand_style_ultra_analog" icon="ultra_analog_preview" id="ultra_analog" />
             <ListOption displayName="hand_style_balance" icon="balance_preview" id="balance" />
