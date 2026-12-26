@@ -898,9 +898,39 @@
         </ComplicationSlot>
         <Condition>
             <Expressions>
-                <Expression name="clocktype_clock_digital">[CONFIGURATION.clocktype] == "clock_digital"</Expression>
+                <Expression name="clocktype_clock_analog">[CONFIGURATION.clocktype] == "clock_analog"</Expression>
             </Expressions>
-            <Compare expression="clocktype_clock_digital">
+            <Compare expression="clocktype_clock_analog">
+                <AnalogClock x="0" y="0" width="480" height="480">
+                    <HourHand x="212" y="0" width="56" height="480" resource="dial_hr" pivotX="0.5" pivotY="0.5">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                    </HourHand>
+                    <MinuteHand x="212" y="0" width="56" height="480" resource="dial_min" pivotX="0.5" pivotY="0.5">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                    </MinuteHand>
+                    <SecondHand x="212" y="0" width="56" height="480" resource="hand_shadow" pivotX="0.5" pivotY="0.5">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                        <Sweep frequency="SYNC_TO_DEVICE" />
+                    </SecondHand>
+                    <SecondHand x="212" y="0" width="56" height="480" resource="dial_sec" pivotX="0.5" pivotY="0.5" tintColor="[CONFIGURATION.accent.0]">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
+                        <Sweep frequency="SYNC_TO_DEVICE" />
+                    </SecondHand>
+                </AnalogClock>
+                <PartImage x="212" y="212" width="56" height="56">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="pivot" />
+                </PartImage>
+                <Group name="ambient_time" x="0" y="0" width="480" height="480" alpha="0">
+                    <Variant mode="AMBIENT" target="alpha" value="255" />
+                    <DigitalClock x="108" y="198" width="264" height="84">
+                        <TimeText x="0" y="0" width="264" height="84" align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE">
+                            <BitmapFont family="radial" size="56" color="#FFFFFFFF" />
+                        </TimeText>
+                    </DigitalClock>
+                </Group>
+            </Compare>
+            <Default>
                 <DigitalClock x="108" y="198" width="264" height="84">
                     <TimeText x="0" y="0" width="264" height="84" align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE">
                         <BitmapFont family="radial" size="56" color="#FFFFFFFF" />
@@ -917,31 +947,6 @@
                         <Stroke cap="ROUND" thickness="2" color="[CONFIGURATION.accent.0]" />
                     </Arc>
                 </PartDraw>
-            </Compare>
-            <Default>
-                <AnalogClock x="0" y="0" width="480" height="480">
-                    <HourHand x="212" y="0" width="56" height="480" resource="dial_hr" pivotX="0.5" pivotY="0.5" />
-                    <MinuteHand x="212" y="0" width="56" height="480" resource="dial_min" pivotX="0.5" pivotY="0.5" />
-                    <SecondHand x="212" y="0" width="56" height="480" resource="hand_shadow" pivotX="0.5" pivotY="0.5">
-                        <Variant mode="AMBIENT" target="alpha" value="0" />
-                        <Sweep frequency="SYNC_TO_DEVICE" />
-                    </SecondHand>
-                    <SecondHand x="212" y="0" width="56" height="480" resource="dial_sec" pivotX="0.5" pivotY="0.5" tintColor="[CONFIGURATION.accent.0]">
-                        <Variant mode="AMBIENT" target="alpha" value="0" />
-                        <Sweep frequency="SYNC_TO_DEVICE" />
-                    </SecondHand>
-                </AnalogClock>
-                <PartImage x="212" y="212" width="56" height="56" alpha="0">
-                    <Image resource="aod_shadow" />
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                </PartImage>
-                <PartImage x="212" y="212" width="56" height="56" tintColor="[CONFIGURATION.accent.0]" alpha="0">
-                    <Image resource="aod_pivot" />
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                </PartImage>
-                <PartImage x="212" y="212" width="56" height="56">
-                    <Image resource="pivot" />
-                </PartImage>
             </Default>
         </Condition>
         <PartDraw x="0" y="0" width="480" height="480">
