@@ -43,6 +43,8 @@ internal data class GraphPopupTarget(
     val texture: String? = null,
     val dialName: String? = null,
     val atlasStyle: AtlasGraphStyle = AtlasGraphStyle.BARS,
+    val atlasTitleArgb: Int = argb,
+    val atlasValueArgb: Int = Color.WHITE,
 ) {
     companion object {
         private val legacyApexRangeInk = WatchfaceGraphRangeInk(Color.WHITE, Color.WHITE, Color.WHITE)
@@ -50,8 +52,9 @@ internal data class GraphPopupTarget(
 
         private fun parseDial(uri: Uri): GraphPopupTarget? {
             val parameters = setOf("color", "background")
-            val hasStyle = uri.path == "/atlas" && "style" in uri.queryParameterNames
-            if (uri.queryParameterNames != (if (hasStyle) parameters + "style" else parameters)) return null
+            val allowed = if (uri.path == "/atlas") parameters + setOf("style", "title", "value") else parameters
+            if (!allowed.containsAll(uri.queryParameterNames)) return null
+            val hasStyle = "style" in uri.queryParameterNames
             val style =
                 if (hasStyle) {
                     val name = uri.getQueryParameters("style").singleOrNull() ?: return null
@@ -59,20 +62,13 @@ internal data class GraphPopupTarget(
                 } else {
                     AtlasGraphStyle.BARS
                 }
-            val color =
-                uri
-                    .getQueryParameters("color")
-                    .singleOrNull()
-                    ?.takeIf(opaqueArgb::matches)
-                    ?.toLong(16)
-                    ?.toInt() ?: return null
-            val background =
-                uri
-                    .getQueryParameters("background")
-                    .singleOrNull()
-                    ?.takeIf(opaqueArgb::matches)
-                    ?.toLong(16)
-                    ?.toInt() ?: return null
+            fun readColor(name: String): Int? =
+                uri.getQueryParameters(name).singleOrNull()?.takeIf(opaqueArgb::matches)?.toLong(16)?.toInt()
+
+            val color = readColor("color") ?: return null
+            val background = readColor("background") ?: return null
+            val title = if ("title" in uri.queryParameterNames) readColor("title") ?: return null else color
+            val value = if ("value" in uri.queryParameterNames) readColor("value") ?: return null else Color.WHITE
             val profile =
                 when (uri.path) {
                     "/axis" -> WatchfaceGraphProfile.AXIS
@@ -91,6 +87,8 @@ internal data class GraphPopupTarget(
                         WatchfaceGraphRangeInk.compact(0xFFFF5C69.toInt(), 0xFFFFD040.toInt())
                     },
                 atlasStyle = style,
+                atlasTitleArgb = title,
+                atlasValueArgb = value,
                 backgroundArgb = background,
                 dialName = profile.name.lowercase().replaceFirstChar { it.uppercase() },
             )
@@ -424,13 +422,13 @@ internal class WatchfaceGraphPopupView(
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 SystemTypography.apply(this, emphasized = true)
                 textSize = 23f * scale
-                color = target.argb
+                color = target.atlasTitleArgb
             }
         val saved = canvas.save()
         canvas.translate(margin, height * .21f)
         canvas.drawText("Glukose", 0f, 0f, header)
         header.textAlign = Paint.Align.RIGHT
-        header.color = if (Color.luminance(target.backgroundArgb) > .42f) Color.BLACK else Color.WHITE
+        header.color = target.atlasValueArgb
         val value = graph.glucoseMgDl?.let { cgmGlucoseNumber(it, graph.settings.displayUnit) } ?: "—"
         drawAtlasGlucoseLabel(context, canvas, value, graph.trend.takeIf { graph.glucoseMgDl != null }, plotWidth, 0f, header)
         canvas.translate(0f, height * .06f)

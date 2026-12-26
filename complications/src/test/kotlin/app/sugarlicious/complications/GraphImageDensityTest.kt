@@ -1,12 +1,15 @@
 package app.sugarlicious.complications
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.LongTextComplicationData
 import androidx.wear.watchface.complications.data.PhotoImageComplicationData
 import androidx.wear.watchface.complications.data.SmallImageComplicationData
+import app.sugarlicious.model.CgmThresholds
+import app.sugarlicious.model.GraphTimeWindow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -158,6 +161,36 @@ class GraphImageDensityTest {
         val rows = (0..2).map { Bitmap.createBitmap(bitmap, 0, it * 112, 306, 112) }
         assertTrue(rows.zipWithNext().all { (first, second) -> !first.sameAs(second) })
         assertTrue(rows.all { Color.alpha(it.getPixel(150, 84)) > 0 })
+    }
+
+    @Test
+    fun `Atlas bars keep the target band without drawing alarm lines on the face or popup`() {
+        fun plot(style: AtlasGraphStyle?, height: Int): Bitmap {
+            val bitmap = Bitmap.createBitmap(306, if (style == null) height * 3 else height, Bitmap.Config.ARGB_8888)
+            drawAtlasGraph(
+                canvas = Canvas(bitmap),
+                history = emptyList(),
+                window = GraphTimeWindow.live(10_000_000L, 90 * 60_000L),
+                thresholds = CgmThresholds(lowMgDl = 80.0, highMgDl = 150.0),
+                activeIdentity = null,
+                selectedStyle = style,
+                chartHeight = height.toFloat(),
+            )
+            return bitmap
+        }
+
+        fun band(bitmap: Bitmap, top: Int, height: Int) =
+            (top until top + height - 31).map { Color.alpha(bitmap.getPixel(150, it)) }
+
+        val face = plot(null, 112)
+        val bars = band(face, 0, 112)
+        val popup = band(plot(AtlasGraphStyle.BARS, 160), 0, 160)
+        for (row in listOf(bars, popup)) {
+            assertTrue(row.any { it == 42 })
+            assertTrue(row.all { it <= 42 })
+        }
+        assertTrue(band(face, 112, 112).any { it > 42 })
+        assertTrue(band(face, 224, 112).any { it > 42 })
     }
 
     @Test

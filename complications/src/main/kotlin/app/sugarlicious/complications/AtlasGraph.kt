@@ -88,11 +88,13 @@ fun drawAtlasGraph(
         paint.style = Paint.Style.FILL
         paint.alpha = 42
         canvas.drawRect(0f, y(180.0), 306f, y(70.0), paint)
-        paint.alpha = 110
-        paint.strokeWidth = 1f
         paint.strokeCap = Paint.Cap.BUTT
-        for (limit in listOf(thresholds.highMgDl, thresholds.lowMgDl)) {
-            canvas.drawLine(0f, y(limit), 306f, y(limit), paint)
+        if (style != AtlasGraphStyle.BARS) {
+            paint.alpha = 110
+            paint.strokeWidth = 1f
+            for (limit in listOf(thresholds.highMgDl, thresholds.lowMgDl)) {
+                canvas.drawLine(0f, y(limit), 306f, y(limit), paint)
+            }
         }
         paint.alpha = 255
         paint.strokeWidth = 1.5f

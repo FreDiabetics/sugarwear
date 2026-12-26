@@ -48,6 +48,11 @@ class WatchfaceGraphPopupViewTest {
         }
         assertEquals(null, GraphPopupTarget.parse(Uri.parse("$uri&style=unknown")))
         assertEquals(null, GraphPopupTarget.parse(Uri.parse("$uri&style=dots&style=line")))
+        val themed = requireNotNull(GraphPopupTarget.parse(Uri.parse("$uri&title=FFFFFFFF&value=FF10704B")))
+        assertEquals(android.graphics.Color.WHITE, themed.atlasTitleArgb)
+        assertEquals(0xFF10704B.toInt(), themed.atlasValueArgb)
+        assertEquals(null, GraphPopupTarget.parse(Uri.parse("$uri&value=FF10704B&value=FFFFFFFF")))
+        assertEquals(null, GraphPopupTarget.parse(Uri.parse("$uri&title=00FFFFFF")))
         assertEquals(Rect(65.25f, 132f, 294.75f, 216f), graphPopupComplicationBounds(atlas, 360f, 360f))
         assertEquals(Rect(115.5f, 210f, 244.5f, 252f), graphPopupComplicationBounds(pulse, 360f, 360f))
         assertEquals(null, GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/atlas?color=00000000&background=FF40483C")))
