@@ -36,7 +36,7 @@ private const val DRAWER_CARD_COLOR = 0xFF2C2C2C.toInt()
 @SuppressLint("ViewConstructor") // Created in code with the required alarm content.
 internal class CgmAlarmDrawer(
     context: Context,
-    private val alarm: View,
+    private val alarm: ViewGroup,
     animateOpening: Boolean,
 ) : FrameLayout(context) {
     private val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -44,8 +44,8 @@ internal class CgmAlarmDrawer(
     var isClosing = false
         private set
     private val bottomInset = WearSettingsUi.dp(context, 10)
-    private val banner = alarm.findViewWithTag<View>("glucose-alarm-title")
-    private val card = alarm.findViewWithTag<View>("alarm-content-card")
+    private var banner = alarm.findViewWithTag<View>("glucose-alarm-title")
+    private var card = alarm.findViewWithTag<View>("alarm-content-card")
     private val acknowledge = alarm.findViewWithTag<View>("alarm-acknowledge")
     private val panel =
         ScrollView(context).apply {
@@ -58,6 +58,18 @@ internal class CgmAlarmDrawer(
         }
 
     val scrollPosition: Int get() = panel.scrollY
+
+    /** A reading can change between DOWN and UP. Keep the same touch target for this episode. */
+    fun updateDetails(details: ViewGroup) {
+        alarm.removeView(banner)
+        alarm.removeView(card)
+        banner = details.findViewWithTag("glucose-alarm-title")
+        card = details.findViewWithTag("alarm-content-card")
+        details.removeView(banner)
+        details.removeView(card)
+        alarm.addView(banner, 0)
+        alarm.addView(card, 1)
+    }
 
     fun close(onClosed: () -> Unit) {
         if (isClosing) return
@@ -227,10 +239,14 @@ private fun alarmDrawerBanner(
         addView(
             TextView(context).apply {
                 text = title
+                setSingleLine()
+                ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
+                marqueeRepeatLimit = -1
+                isSelected = true
                 textSize = 16f
                 setTextColor(ink)
                 setTypeface(typeface, Typeface.BOLD)
-                gravity = Gravity.CENTER
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 includeFontPadding = false
                 isAccessibilityHeading = true
             },

@@ -1054,24 +1054,28 @@ class CgmWatchActivity : ComponentActivity() {
         val sameEpisode = episode == previousEpisode
         openAlarms = ordered
         seenAlarmEpisodes.addAll(notices.keys)
-        if (alarmDrawer?.parent === screenHost && alarmDrawer?.isClosing == false && previousAlarm == alarm && openAlarmPalette == palette) {
-            alarmDrawer?.bringToFront()
+        val existing = alarmDrawer?.takeIf { sameEpisode && it.parent === screenHost && !it.isClosing }
+        existing?.bringToFront()
+        if (existing != null && previousAlarm == alarm && openAlarmPalette == palette) return
+
+        openAlarmPalette = palette
+        val content =
+            buildCgmAlarmDrawerContent(this, alarm, palette, directSettings.glucoseUnit(), appearanceStore.tileGlucoseScalePercent()) {
+                confirmOverviewAlarm(alarm)
+            }
+        if (existing != null) {
+            existing.updateDetails(content)
             return
         }
         graphSettingsDialog?.dismiss()
-        val scrollPosition = alarmDrawer?.scrollPosition?.takeIf { sameEpisode && requested == null } ?: 0
         alarmDrawer?.let(screenHost::removeView)
-        openAlarmPalette = palette
         val drawer =
             CgmAlarmDrawer(
                 this,
-                buildCgmAlarmDrawerContent(this, alarm, palette, directSettings.glucoseUnit(), appearanceStore.tileGlucoseScalePercent()) {
-                    confirmOverviewAlarm(alarm)
-                },
-                animateOpening = !sameEpisode || requested != null,
+                content,
+                animateOpening = !sameEpisode && requested == null,
             )
         alarmDrawer = drawer
-        drawer.restoreScroll(scrollPosition)
         scrollView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         screenHost.addView(drawer, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }

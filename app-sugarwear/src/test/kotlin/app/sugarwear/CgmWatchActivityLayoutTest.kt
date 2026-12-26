@@ -150,6 +150,27 @@ class CgmWatchActivityLayoutTest {
     }
 
     @Test
+    @Config(qualifiers = "w226dp-h226dp-round-night-340dpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun `sensor expiry marquee starts at the leading edge and keeps the full title`() {
+        val context =
+            androidx.test.core.app.ApplicationProvider
+                .getApplicationContext<android.content.Context>()
+        val alarm = SugarWearAlarmInstance(SugarWearAlarmType.SENSOR_END_24H, SugarWearAlarmState.ACTIVE)
+        val content = buildCgmAlarmDrawerContent(context, alarm, CgmAppearancePalette(emptyMap()), GlucoseUnit.MG_DL, 100) {}
+        val drawer = CgmAlarmDrawer(context, content, animateOpening = false)
+        measureAndLayout(drawer)
+        val banner = drawer.findViewWithTag<ViewGroup>("glucose-alarm-title")
+        val title = banner.getChildAt(1) as TextView
+        assertEquals(alarm.type.titleGerman, title.text.toString())
+        assertEquals(android.text.TextUtils.TruncateAt.MARQUEE, title.ellipsize)
+        assertEquals(android.view.Gravity.START, title.gravity and android.view.Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK)
+        assertEquals(0f, title.layout.getLineLeft(0), 0.1f)
+        val lineWidth = title.layout.getLineWidth(0)
+        assertTrue("The $lineWidth px title must scroll in a ${title.width} px banner", lineWidth > title.width)
+    }
+
+    @Test
     @Config(qualifiers = "w192dp-h192dp-round-night-xhdpi", shadows = [PausedOverviewCredentialShadow::class])
     fun `Now Bar opens the alarm in a black bottom drawer with aligned controls`() {
         val context =
@@ -210,7 +231,38 @@ class CgmWatchActivityLayoutTest {
         assertEquals(drawer.height * .85f, panel.height.toFloat(), 1f)
         assertEquals(Color.BLACK, (panel.background as GradientDrawable).color?.defaultColor)
         assertTrue(panel.top > 0)
-        ok.performClick()
+        awaitCondition(activity) { panel.translationY == 0f }
+        val bounds = android.graphics.Rect(0, 0, ok.width, ok.height)
+        (root as ViewGroup).offsetDescendantRectToMyCoords(ok, bounds)
+        val downTime = android.os.SystemClock.uptimeMillis()
+
+        fun touch(action: Int) {
+            val event = MotionEvent.obtain(downTime, android.os.SystemClock.uptimeMillis(), action, bounds.exactCenterX(), bounds.exactCenterY(), 0)
+            event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+            try {
+                assertTrue(activity.dispatchTouchEvent(event))
+            } finally {
+                event.recycle()
+            }
+        }
+
+        touch(MotionEvent.ACTION_DOWN)
+        val mainLooper = Shadows.shadowOf(Looper.getMainLooper())
+        val tapTimeout = android.view.ViewConfiguration.getTapTimeout()
+        mainLooper.idleFor(java.time.Duration.ofMillis(tapTimeout.toLong()))
+        assertTrue(ok.isPressed)
+        val updated = reading.copy(id = "layout-alarm-update", glucoseMgDl = 64.0, timestampEpochMs = now + 1, receivedAtEpochMs = now + 1)
+        store.save(store.read().copy(lastReading = updated))
+        CgmAlarmCoordinator.onReading(context, updated, now + 1)
+        val model = androidx.lifecycle.ViewModelProvider(activity)[CollectorViewModel::class.java]
+        awaitCondition(activity) {
+            val snapshot = model.state.value.snapshot
+            val pending = snapshot?.pendingAlarms ?: emptyList()
+            pending.singleOrNull()?.triggerGlucoseMgDl == 64.0
+        }
+        mainLooper.idleFor(java.time.Duration.ofMillis(32))
+        assertSame(ok, root.findViewWithTag<View>("alarm-acknowledge"))
+        touch(MotionEvent.ACTION_UP)
         awaitCondition(activity) { root.findViewWithTag<View>("overview-alarm-drawer") == null }
         assertFalse(CgmAlarmCoordinator.isVisible(context, SugarWearAlarmType.LOW))
     }
