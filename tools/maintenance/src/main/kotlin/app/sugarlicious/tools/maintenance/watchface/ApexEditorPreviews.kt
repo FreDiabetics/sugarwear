@@ -139,7 +139,7 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
             }
             val foreground = if (mode == "normal") solidIndex else modeAccent ?: mainInk
             val secondary = modeAccent ?: detailRing
-            canvas.drawMiddleSamples(middleBackings, if (mode == "normal") solidBacking else Color.BLACK, foreground, secondary, modeAccent ?: detail)
+            canvas.drawMiddleSamples(middleBackings, if (mode == "normal") solidBacking else Color.BLACK, foreground, secondary, modeAccent ?: detail, setting == "glucoseProgress" && id == "indicator")
             for (progress in configs.all("ListConfiguration[starts-with(@id,'outer_progress_')]")) {
                 val key = progress.attr("id")
                 val option = if (key == setting) id else progress.attr("defaultValue")
@@ -272,6 +272,7 @@ private fun Graphics2D.drawMiddleSamples(
     accent: Color,
     ringInk: Color,
     titleInk: Color,
+    indicator: Boolean,
 ) {
     for ((index, backing) in backings.withIndex()) {
         val x = backing.attr("x").toDouble()
@@ -294,18 +295,25 @@ private fun Graphics2D.drawMiddleSamples(
                 drawCenteredSample(if (index == 0) "28" else sampleDelta, centerX, centerY + 36, 39)
             }
             2 -> {
-                val ring = 125.1556
+                val ring = 120.0
                 val left = centerX - ring / 2
                 val top = centerY - ring / 2
-                stroke = roundedStroke(11.3778f)
+                stroke = roundedStroke(13f)
                 color = Color(ringInk.red, ringInk.green, ringInk.blue, 77)
-                draw(Arc2D.Double(left, top, ring, ring, -130.0, -280.0, Arc2D.OPEN))
+                if (!indicator) draw(Arc2D.Double(left, top, ring, ring, -249.0, -161.0, Arc2D.OPEN))
                 color = ringInk
-                draw(Arc2D.Double(left, top, ring, ring, -130.0, -100.0, Arc2D.OPEN))
+                if (indicator) {
+                    draw(Arc2D.Double(left, top, ring, ring, -130.0, -86.0, Arc2D.OPEN))
+                    draw(Arc2D.Double(left, top, ring, ring, -244.0, -166.0, Arc2D.OPEN))
+                    val angle = Math.toRadians(320.0)
+                    fill(java.awt.geom.Ellipse2D.Double(centerX + 60 * kotlin.math.sin(angle) - 6.5, centerY - 60 * kotlin.math.cos(angle) - 6.5, 13.0, 13.0))
+                } else {
+                    draw(Arc2D.Double(left, top, ring, ring, -130.0, -100.0, Arc2D.OPEN))
+                }
                 color = titleInk
-                drawCenteredSample(sampleGlucose, centerX, centerY + 4, 39)
+                drawCenteredSample(sampleGlucose, centerX, centerY + 14, 43)
                 color = ringInk
-                drawPreviewTrend(centerX, centerY + 32, 19.0)
+                drawPreviewTrend(centerX, centerY + 50, 19.0)
             }
         }
     }

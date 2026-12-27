@@ -1,4 +1,5 @@
 <resources>
+    <string name="glucose_progress">Glukose · Fortschrittsanzeige</string>
     <string name="outer_progress_style_gap">Füllung mit Abstand</string>
     <string name="outer_progress_style_indicator">Voller Balken mit Anzeiger</string>
     <string name="outer_progress_style_ticks">Teilstriche</string>
