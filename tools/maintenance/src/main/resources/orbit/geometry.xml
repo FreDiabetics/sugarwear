@@ -2349,35 +2349,35 @@
             <Expression name="glucose">[CONFIGURATION.glucoseColor] == "TRUE" &amp;&amp; [COMPLICATION.RANGED_VALUE_MIN] == 40 &amp;&amp; [COMPLICATION.RANGED_VALUE_MAX] == 260 &amp;&amp; (textLength([COMPLICATION.RANGED_VALUE_COLORS]) == 7 || textLength([COMPLICATION.RANGED_VALUE_COLORS]) == 9)</Expression>
           </Expressions>
           <Compare expression="glucose">
-            <PartText x="101" y="320" width="91" height="50">
+            <PartText x="102" y="326" width="92" height="50">
               <Text align="CENTER" isAutoSize="TRUE">
                 <Font family="inter_tight" size="40.96" weight="SEMI_BOLD" color="[COMPLICATION.RANGED_VALUE_COLORS]">
                   <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
                   </Template>
                 </Font>
               </Text>
-              <Transform target="y" value="[COMPLICATION.TITLE] == &quot;&quot; ? 340 : 320" />
-              <Transform target="x" value="[COMPLICATION.TITLE] == &quot;&quot; ? 96 : 101" />
-              <Transform target="width" value="[COMPLICATION.TITLE] == &quot;&quot; ? 102 : 91" />
+              <Transform target="y" value="[COMPLICATION.TITLE] == &quot;&quot; ? 343 : 326" />
+              <Transform target="x" value="[COMPLICATION.TITLE] == &quot;&quot; ? 97 : 102" />
+              <Transform target="width" value="[COMPLICATION.TITLE] == &quot;&quot; ? 102 : 92" />
             </PartText>
           </Compare>
           <Default>
-            <PartText x="101" y="320" width="91" height="50">
+            <PartText x="102" y="326" width="92" height="50">
               <Text align="CENTER" isAutoSize="TRUE">
                 <Font family="inter_tight" size="40.96" weight="SEMI_BOLD" color="[CONFIGURATION.tertiary.0]">
                   <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
                   </Template>
                 </Font>
               </Text>
-              <Transform target="y" value="[COMPLICATION.TITLE] == &quot;&quot; ? 340 : 320" />
-              <Transform target="x" value="[COMPLICATION.TITLE] == &quot;&quot; ? 96 : 101" />
-              <Transform target="width" value="[COMPLICATION.TITLE] == &quot;&quot; ? 102 : 91" />
+              <Transform target="y" value="[COMPLICATION.TITLE] == &quot;&quot; ? 343 : 326" />
+              <Transform target="x" value="[COMPLICATION.TITLE] == &quot;&quot; ? 97 : 102" />
+              <Transform target="width" value="[COMPLICATION.TITLE] == &quot;&quot; ? 102 : 92" />
             </PartText>
           </Default>
         </Condition>
-        <PartText x="101" y="357" width="91" height="50">
+        <PartText x="102" y="369" width="92" height="32">
           <Text align="CENTER" isAutoSize="TRUE">
-            <Font family="inter_tight" size="29.58222222222222" weight="SEMI_BOLD" color="[CONFIGURATION.secondary.1]">
+            <Font family="inter_tight" size="22" weight="SEMI_BOLD" color="[CONFIGURATION.secondary.1]">
               <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
               </Template>
             </Font>
