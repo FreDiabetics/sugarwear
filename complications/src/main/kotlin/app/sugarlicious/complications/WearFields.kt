@@ -160,7 +160,7 @@ private fun readingFields(context: Context, variant: WearVariant, state: Therapy
     val mmol = unit == GlucoseUnit.MMOL_L
     val unitText = if (mmol) "mmol/L" else "mg/dL"
     val lost = freshness == Freshness.SIGNAL_LOSS
-    val star = if (freshness == Freshness.DELAYED || freshness == Freshness.STALE) "*" else ""
+    val deltaMarker = if (freshness == Freshness.DELAYED || freshness == Freshness.STALE) "*" else ""
     val minutes = reading?.let { (now - it.measuredAtEpochMs) / MINUTE }
     val age = when {
         minutes == null -> MISSING
@@ -169,7 +169,7 @@ private fun readingFields(context: Context, variant: WearVariant, state: Therapy
         else -> "vor $minutes Minuten"
     }
     val deltaValue = reading?.deltaMgDl?.takeIf { it.isFinite() }
-    val delta = deltaValue?.let { TherapyDisplayFormatter.signedDelta(it, unit) + star } ?: MISSING
+    val delta = deltaValue?.let { TherapyDisplayFormatter.signedDelta(it, unit) + deltaMarker } ?: MISSING
     val deltaText = styled(delta, if (lost) NativeProgressColors.UNAVAILABLE else null, lost && deltaValue != null)
     val boundary = cgmBoundaryDisplay(reading?.valueMgDl)
     val trend = reading?.trend?.takeUnless { it == Trend.UNKNOWN || boundary != null }
@@ -229,7 +229,7 @@ private fun readingFields(context: Context, variant: WearVariant, state: Therapy
         !variant.colored || raw == null -> null
         else -> (context.applicationContext as? ApexGlucoseRangeSource)?.glucoseInk(range) ?: NativeProgressColors.glucose(range)
     }
-    val number = boundary?.label ?: reading?.let { TherapyDisplayFormatter.glucose(it) + star } ?: MISSING
+    val number = boundary?.label ?: reading?.let(TherapyDisplayFormatter::glucose) ?: MISSING
     val withTrend = field in setOf(GLUCOSE_TREND, GLUCOSE_TREND_UNIT, GLUCOSE_TREND_DELTA, GLUCOSE_TREND_AGE, GLUCOSE_TREND_DELTA_AGE, APEX)
     val details = long && !(field == GLUCOSE_TREND && !variant.icon) ||
         field == GLUCOSE_TREND && variant.icon && variant.type == ComplicationType.RANGED_VALUE

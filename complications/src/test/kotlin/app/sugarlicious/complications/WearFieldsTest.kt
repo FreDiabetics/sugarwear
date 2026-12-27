@@ -68,6 +68,20 @@ class WearFieldsTest {
         assertEquals("+4 \u00b7 vor 2 Minuten", combo.title.value().toString())
     }
 
+    @Test fun delayedGlucoseHasNoStarInEitherUnit() {
+        for (age in listOf(360_001L, 720_001L)) {
+            val delayed = state.copy(glucose = reading.copy(measuredAtEpochMs = now - age))
+            val short = data(GlucoseTrendDeltaAgeComplication::class.java, delayed) as ShortTextComplicationData
+            assertEquals("126", short.text.value().toString())
+            assertTrue(short.title.value().toString().startsWith("+4*"))
+            val mmol = delayed.copy(glucose = delayed.glucose!!.copy(displayUnit = GlucoseUnit.MMOL_L))
+            val ring = data(GlucoseTrendUnitComplication::class.java, mmol) as RangedValueComplicationData
+            assertEquals("7.0", ring.text.value().toString())
+            val long = data(GlucoseTrendDeltaAgeLongTextComplication::class.java, delayed) as LongTextComplicationData
+            assertEquals("126 mg/dL", long.text.value().toString())
+        }
+    }
+
     @Test fun lostValuesAreRetainedAndAgeAdvances() {
         val lost = state.copy(glucose = reading.copy(measuredAtEpochMs = now - 1_200_000L))
         val result = data(GlucoseTrendDeltaAgeComplication::class.java, lost) as ShortTextComplicationData
