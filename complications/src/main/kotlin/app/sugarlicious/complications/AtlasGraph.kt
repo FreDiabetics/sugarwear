@@ -55,6 +55,9 @@ fun drawAtlasGlucoseLabel(
 
 private const val PLOT_TOP = 3f
 private const val LEFT = 2f
+private const val BAR_WIDTH = 3.3f
+private const val LINE_WIDTH = 3.6f
+private const val DOT_SCALE = 1.2f
 private const val MAX_CONNECTED_GAP_MS = 10 * 60_000L
 
 fun drawAtlasGraph(
@@ -92,7 +95,7 @@ fun drawAtlasGraph(
         }
     val profile = WatchfaceGraphProfile.ATLAS
     val current = samples.lastOrNull { !CgmGraphHistoryPresentation.isRetired(it, activeIdentity) }
-    val dotUnit = if (popupUnit == null) 2.8f / WatchfaceGraphDots.HISTORY_RADIUS else profile.width / 200f
+    val dotUnit = (if (popupUnit == null) 2.8f / WatchfaceGraphDots.HISTORY_RADIUS else profile.width / 200f) * DOT_SCALE
     val ringRadius = WatchfaceGraphDots.CURRENT_RADIUS * dotUnit
     val ringStroke = WatchfaceGraphDots.CURRENT_STROKE * dotUnit
     for (style in selectedStyle?.let(::listOf) ?: AtlasGraphStyle.entries) {
@@ -133,7 +136,7 @@ fun drawAtlasGraph(
         canvas.drawText("jetzt", plotRight, chartHeight - 5f, paint)
         paint.textAlign = Paint.Align.LEFT
         paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeWidth = 3f
+        paint.strokeWidth = if (style == AtlasGraphStyle.LINE) LINE_WIDTH else BAR_WIDTH
         val ring = current?.takeIf { style == AtlasGraphStyle.DOTS }
         val historyLayer = canvas.save()
         if (ring != null) {
@@ -160,7 +163,7 @@ fun drawAtlasGraph(
                     ) {
                         canvas.drawLine(sampleX(last), y(last.valueMgDl), x, y, paint)
                     }
-                    canvas.drawCircle(x, y, 1.5f, paint)
+                    canvas.drawCircle(x, y, LINE_WIDTH / 2f, paint)
                 }
                 AtlasGraphStyle.DOTS -> canvas.drawCircle(x, y, WatchfaceGraphDots.HISTORY_RADIUS * dotUnit, paint)
             }

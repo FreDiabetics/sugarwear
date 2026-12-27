@@ -200,9 +200,9 @@ class GraphImageDensityTest {
             drawAtlasGraph(Canvas(bitmap), samples, window, thresholds, CgmGraphSensorIdentity(source, "active"), selectedStyle = style)
             val y = (if (style == null) 224 else 0) + (84 - 81 * ratio).toInt()
             assertEquals(42, Color.alpha(bitmap.getPixel(153, y)))
-            assertTrue((156..157).any { x -> Color.alpha(bitmap.getPixel(x, y)) > 150 })
+            assertTrue((157..158).any { x -> Color.alpha(bitmap.getPixel(x, y)) > 150 })
             assertEquals(255, Color.alpha(bitmap.getPixel(103, y)))
-            assertTrue(Color.alpha(bitmap.getPixel(301, y)) in 100..200)
+            assertTrue(Color.alpha(bitmap.getPixel(300, y)) in 100..200)
         }
     }
 
