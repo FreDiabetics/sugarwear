@@ -74,13 +74,13 @@ internal fun configureApexProviderPalette(scene: Element) {
                 if (active) stroke.setApexPaint("color", "true", semanticInk)
                 if (!outline && (!active || uvTick || deltaTick)) {
                     // Inactive tracks and ticks retain their configured opacity and share the provider hue.
-                    stroke.setApexPaint("color", APEX_SOLID_OR_METALLIC_BUNT, buntInk)
+                    stroke.setApexPaint("color", APEX_NATIVE_PALETTE, buntInk)
                 }
             }
             if (slotId == "10" && type == "RANGED_VALUE" && name == "progress-track") {
                 draw.useDeltaTrackGradient()
             }
-            if (ramp != null && !outline) draw.useProviderRamp(ramp, if (active) null else APEX_SOLID_OR_METALLIC_BUNT)
+            if (ramp != null && !outline) draw.useProviderRamp(ramp, if (active) null else APEX_NATIVE_PALETTE)
         }
         val native = choice.add("Compare", "expression" to PROVIDER_PALETTE)
         native.appendChild(artwork)
@@ -116,7 +116,7 @@ private fun Element.setBuntTrackAlpha(showInBunt: Boolean) {
         one("Transform[@target='alpha']") ?: add("Transform", "target" to "alpha").also {
             insertBefore(it, firstChild)
         }
-    val condition = if (showInBunt) APEX_SOLID_OR_METALLIC_BUNT else "!($APEX_SOLID_OR_METALLIC_BUNT)"
+    val condition = if (showInBunt) APEX_NATIVE_PALETTE else "!($APEX_NATIVE_PALETTE)"
     transform.set("value" to "$condition ? 255 : 0")
 }
 
@@ -126,7 +126,7 @@ private fun Element.addProviderUnderlays(underlays: List<Element>) {
         val copy = underlay.copy().set("name" to "$BUNT_UNDERLAY_PREFIX${underlay.attr("name")}")
         val alpha = copy.need("Transform[@target='alpha']")
         val enabled = alpha.attr("value")
-        alpha.set("value" to "$APEX_SOLID_OR_METALLIC_BUNT ? ($enabled) : 0")
+        alpha.set("value" to "$APEX_NATIVE_PALETTE ? ($enabled) : 0")
         insertBefore(copy, anchor)
     }
 }

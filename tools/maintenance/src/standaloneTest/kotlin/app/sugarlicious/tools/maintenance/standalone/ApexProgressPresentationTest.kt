@@ -17,7 +17,6 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_THICKNESS
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_TINT
 import app.sugarlicious.tools.maintenance.watchface.APEX_REFERENCE_DIAL
 import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_MULTICOLOR
-import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_OR_METALLIC_BUNT
 import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_STYLE
 import app.sugarlicious.tools.maintenance.watchface.EDITOR_ACCENT
 import app.sugarlicious.tools.maintenance.watchface.all
@@ -460,11 +459,11 @@ class ApexProgressPresentationTest {
             val provider = ranged.need(".//Group[@name='apex-provider-palette']")
             val index = if (slot == "10") 0 else 1
             val tick = provider.need(".//PartDraw[@name='$name-tick-$index']/Line/Stroke/Transform[@target='color']").attr("value")
-            assertContains(tick, APEX_SOLID_OR_METALLIC_BUNT)
+            assertContains(tick, APEX_NATIVE_PALETTE)
             assertContains(tick, "\"$label\"")
             assertContains(tick, ink)
             val underlay = provider.need("Group[starts-with(@name,'apex-bunt-underlay-') and contains(@name,'-scale')]")
-            assertContains(underlay.need("Transform[@target='alpha']").attr("value"), APEX_SOLID_OR_METALLIC_BUNT)
+            assertContains(underlay.need("Transform[@target='alpha']").attr("value"), APEX_NATIVE_PALETTE)
             assertEquals("77", underlay.need(".//PartDraw[Line/Stroke]").attr("alpha"))
             assertTrue(underlay.all(".//Line/WeightedStroke").isNotEmpty())
             if (slot == "10") {
@@ -483,7 +482,7 @@ class ApexProgressPresentationTest {
                 }
             }
             val base = provider.need(".//PartDraw[@name='remainder-after-progress']/Arc/Stroke/Transform[@target='color']")
-            assertContains(base.attr("value"), APEX_SOLID_OR_METALLIC_BUNT)
+            assertContains(base.attr("value"), APEX_NATIVE_PALETTE)
         }
     }
 
