@@ -150,6 +150,7 @@ class CgmWatchActivity : ComponentActivity() {
         }
     private var pairingErrorCode: String? = null
     private var renderedPairingProgress: CgmPairingProgress? = null
+    private var renderedPairingFailure = false
     private var renderedPairingRadio: Pair<Boolean?, Boolean?>? = null
     private var renderedPairingStep: CgmPairingScreenStep? = null
     private var overviewResumed = false
@@ -352,6 +353,7 @@ class CgmWatchActivity : ComponentActivity() {
                 else -> null
             }
         renderedPairingProgress = progress
+        renderedPairingFailure = pairingFailed || hasCgmPairingFailure(state, pairingStartedAtEpochMs)
         renderedPairingRadio = overviewState.snapshot?.bluetoothPermission to overviewState.snapshot?.bluetoothEnabled
         if (step == CgmPairingScreenStep.CONNECTED) {
             content.addView(
@@ -393,6 +395,10 @@ class CgmWatchActivity : ComponentActivity() {
                     28,
                 ),
             )
+            (pairingCodeDraft.takeIf { it.length == 4 } ?: overviewState.snapshot?.pairingCode)?.let { code ->
+                content.addView(connectionCodeLabel(code, Color.WHITE))
+            }
+            addConnectionActions(content, state, renderedPairingFailure)
             if (pairingFailed) {
                 content.addView(
                     ImageView(this).apply {
@@ -426,28 +432,6 @@ class CgmWatchActivity : ComponentActivity() {
                     },
                 )
             }
-            (pairingCodeDraft.takeIf { it.length == 4 } ?: overviewState.snapshot?.pairingCode)?.let { code ->
-                content.addView(connectionCodeLabel(code, Color.WHITE))
-            }
-            if (pairingFailed) {
-                content.addView(
-                    pairingPill("Erneut versuchen") {
-                        pairingModel.retry()
-                        refreshScreen()
-                    }.apply { isEnabled = !pairingModel.state.value.unlinkInFlight && !pairingStartInFlight },
-                )
-            }
-            content.addView(
-                pairingPill("Zurück") {
-                    if (pairingAccessPending) {
-                        pairingModel.cancelPendingAccess()
-                    } else {
-                        pairingModel.correctCode()
-                    }
-                    companionBondAccess.cancel()
-                    refreshScreen()
-                }.apply { isEnabled = !pairingModel.state.value.unlinkInFlight },
-            )
         } else if (step == CgmPairingScreenStep.ENTER_CODE) {
             content.addView(
                 ImageView(this).apply {
@@ -670,11 +654,10 @@ class CgmWatchActivity : ComponentActivity() {
                     )
             }
 
-        val transition = snapshot.transition
         val persisted = snapshot.persisted
         val isPaused = display.mode == CgmOverviewMode.PAUSED
         val noActiveSensor = display.mode == CgmOverviewMode.NO_SENSOR
-        val isResumeInFlight = display.mode == CgmOverviewMode.CONNECTING
+        val isResumeInFlight = display.mode == CgmOverviewMode.CONNECTING || display.pairingFailure
         val isBluetoothOff = display.mode == CgmOverviewMode.BLUETOOTH_OFF
         val isSensorError = display.mode == CgmOverviewMode.SENSOR_ERROR
         val isSignalLoss = display.mode == CgmOverviewMode.SIGNAL_LOSS
@@ -723,7 +706,7 @@ class CgmWatchActivity : ComponentActivity() {
                 iconTint = palette.argb(CgmAppearanceRole.GLUCOSE_LOW)
                 titleText =
                     if (isResumeInFlight) {
-                        "Sensor verbinden"
+                        if (display.pairingFailure) "Verbindung fehlgeschlagen" else "Sensor verbinden"
                     } else {
                         display.phase ?: warningText ?: "Keine aktuellen Daten"
                     }
@@ -782,16 +765,14 @@ class CgmWatchActivity : ComponentActivity() {
                         },
                     )
                 }
-            overviewState.snapshot?.pairingCode?.let { code ->
-                inlineProgress.addView(connectionCodeLabel(code, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
-            }
             tile.addView(
                 inlineProgress,
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
             )
-            if (transition?.action != CgmUiSensorAction.RESUME || !cgmResumeMatchesSession(persisted, transition)) {
-                tile.addView(pill("Zurück") { sensorStatusModel.pause() })
+            overviewState.snapshot?.pairingCode?.let { code ->
+                tile.addView(connectionCodeLabel(code, palette.argb(CgmAppearanceRole.MENU_TEXT_SECONDARY)))
             }
+            addConnectionActions(tile, persisted, display.pairingFailure)
         } else if (display.mode == CgmOverviewMode.PERMISSION_REQUIRED) {
             tile.addView(bluetoothPermissionsButton())
         } else if (isPaused) {
@@ -1001,7 +982,7 @@ class CgmWatchActivity : ComponentActivity() {
                     display.mode != CgmOverviewMode.LIVE || overviewState.failed -> sensorStatusTile(snapshot, display, now, warning, palette)
                     else -> null
                 }
-            val statusKey = replacement?.let { "${display.mode}:${display.phase}:$unlinkFailed:$stopRequested" }
+            val statusKey = replacement?.let { "${display.mode}:${display.phase}:${display.pairingFailure}:$unlinkFailed:$stopRequested" }
             revealOverviewStatus = statusKey != null && statusKey != shownOverviewStatus && pairingStep == null
             shownOverviewStatus = statusKey
             renderOverviewGlucose(snapshot, display, now, palette, replacement)
@@ -1121,7 +1102,8 @@ class CgmWatchActivity : ComponentActivity() {
                     overviewPairing = true,
                 )
             val radio = snapshot.bluetoothPermission to snapshot.bluetoothEnabled
-            val progressUnchanged = renderedPairingProgress == progress && renderedPairingRadio == radio
+            val failed = pairingBondAccessFailure != null || hasCgmPairingFailure(snapshot.persisted, pairingStartedAtEpochMs)
+            val progressUnchanged = renderedPairingProgress == progress && renderedPairingRadio == radio && renderedPairingFailure == failed
             val unchanged = renderedPairingStep == step && pairingErrorCode == pairingFailureMessage && (step == CgmPairingScreenStep.ENTER_CODE || progressUnchanged)
             if (!unchanged) {
                 if (glucoseHost.childCount > 1) glucoseHost.removeViewAt(1)
@@ -1461,6 +1443,34 @@ class CgmWatchActivity : ComponentActivity() {
                 }
             setOnClickListener { action() }
         }
+
+    private fun addConnectionActions(container: LinearLayout, state: CgmPersistedState, failed: Boolean) {
+        val busy = pairingModel.state.value.unlinkInFlight || pairingStartInFlight || pairingAccessPending || pairingBondAccessInFlight
+        if (failed) {
+            container.addView(
+                pairingPill("Neustarten") {
+                    when {
+                        pairingBondAccessFailure != null || state.sensor == null -> pairingModel.retry()
+                        state.collectorEnabled -> CgmCollectorService.restart(this)
+                        else -> sensorStatusModel.resumeCollector()
+                    }
+                    refreshScreen()
+                }.apply { isEnabled = !busy },
+            )
+        }
+        container.addView(
+            pairingPill("Abbrechen") {
+                companionBondAccess.cancel()
+                pendingPairingPermissionToken = null
+                if (state.sensor == null && !pairingStartInFlight) {
+                    pairingModel.close()
+                } else {
+                    pairingModel.unlink(closePairing = true, removeBond = false)
+                }
+                refreshScreen()
+            }.apply { isEnabled = !pairingModel.state.value.unlinkInFlight },
+        )
+    }
 
     private fun pairingPill(textValue: String, action: () -> Unit) =
         CgmTileActionButton(this).apply {

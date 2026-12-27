@@ -15,7 +15,11 @@ internal data class CgmOverviewPresentation(
     val phase: String? = null,
     val animate: Boolean = false,
     val connectionConfirmed: Boolean = false,
+    val pairingFailure: Boolean = false,
 )
+
+internal fun hasCgmPairingFailure(state: CgmPersistedState, startedAt: Long): Boolean =
+    state.lastError?.let { it.occurredAtEpochMs >= startedAt && (!it.recoverable || it.code == "G7-AUTH-204" || state.activeAttemptId == null) } == true
 
 internal fun cgmReadingBelongsToSession(state: CgmPersistedState, reading: CgmReading?): Boolean =
     reading != null && state.sensor?.let { it.sensorId == reading.sensorId && (it.sessionId == null || it.sessionId == reading.sessionId) } == true
@@ -104,9 +108,17 @@ internal fun cgmOverviewPresentation(
     val hasResumed = if (resume != null) cgmHasResumedLiveValue(state, resume, now) else pairingStartedAt?.let { cgmHasResumedLiveValue(state, it, now) } == true
     if (pairingStartedAt != null && !hasResumed) {
         val progress = cgmPairingProgress(state, pairingStartedAt)
-        if (isTerminalCgmPairingFailure(state, pairingStartedAt, now)) return CgmOverviewPresentation(CgmOverviewMode.ERROR, phase = progress.message)
+        if (isTerminalCgmPairingFailure(state, pairingStartedAt, now)) {
+            return CgmOverviewPresentation(CgmOverviewMode.ERROR, phase = progress.message, pairingFailure = true)
+        }
         val connected = (resume?.connectedAt ?: state.lastSuccessfulConnectionEpochMs ?: 0L) >= pairingStartedAt
-        return CgmOverviewPresentation(CgmOverviewMode.CONNECTING, phase = if (connected) "Verbunden – warte auf Glukosewert" else progress.message, animate = !connected && progress.animate, connectionConfirmed = connected)
+        return CgmOverviewPresentation(
+            CgmOverviewMode.CONNECTING,
+            phase = if (connected) "Verbunden – warte auf Glukosewert" else progress.message,
+            animate = !connected && progress.animate,
+            connectionConfirmed = connected,
+            pairingFailure = hasCgmPairingFailure(state, pairingStartedAt),
+        )
     }
     if (!state.collectorEnabled) return CgmOverviewPresentation(CgmOverviewMode.SIGNAL_LOSS)
     if (status == CgmStatusPillState.SIGNAL_LOSS) return CgmOverviewPresentation(CgmOverviewMode.SIGNAL_LOSS)

@@ -562,6 +562,8 @@ class CgmWatchActivityLayoutTest {
         assertEquals(before.sensor, store.read().sensor)
         assertEquals(before.lastReading, store.read().lastReading)
         assertEquals(CgmUiSensorAction.RESUME, CgmCollectorUiTransitionStore.read(context)?.action)
+        assertNull(findText(root, "Neustarten"))
+        assertTrue(findText(root, "Abbrechen") is CgmTileActionButton)
         assertNull(findText(root, "Sensorcode korrigieren"))
         assertNull(findText(root, "Zurück"))
     }
@@ -1382,12 +1384,14 @@ class CgmWatchActivityLayoutTest {
                 val gap = (10 * activity.resources.displayMetrics.density).toInt()
                 assertEquals(gap, status.paddingBottom)
                 assertEquals(gap, description.paddingTop)
-                assertTrue(description.bottom <= code.top)
+                assertTrue(code.bottom <= actions.single().top)
+                assertTrue(actions.single().bottom <= description.top)
                 assertEquals("0123", code.text.toString())
                 assertEquals(android.graphics.Color.WHITE, code.currentTextColor)
-                assertTrue(findText(card, "Zurück") is CgmTileActionButton)
+                assertNull(findText(card, "Neustarten"))
+                assertTrue(findText(card, "Abbrechen") is CgmTileActionButton)
                 assertNull(findText(card, "Sensorcode korrigieren"))
-                assertNull(findText(card, "Abbrechen"))
+                assertNull(findText(card, "Zurück"))
             }
             if (step == CgmPairingScreenStep.CONNECTED) {
                 val check = (0 until card.childCount).map { card.getChildAt(it) }.filterIsInstance<ImageView>().single()
@@ -1414,8 +1418,12 @@ class CgmWatchActivityLayoutTest {
         val errorContent = errorTile.getChildAt(0) as ViewGroup
         val errorIcon = (0 until errorContent.childCount).map { errorContent.getChildAt(it) }.filterIsInstance<ImageView>().single()
         assertEquals((30 * activity.resources.displayMetrics.density).toInt(), errorIcon.layoutParams.width)
-        val retry = findText(errorTile, "Erneut versuchen") as CgmTileActionButton
-        val cancel = findText(errorTile, "Zurück") as CgmTileActionButton
+        val retry = findText(errorTile, "Neustarten") as CgmTileActionButton
+        val cancel = findText(errorTile, "Abbrechen") as CgmTileActionButton
+        val failureCode = errorTile.findViewWithTag<TextView>("connection-sensor-code")
+        assertTrue(failureCode.bottom <= retry.top)
+        assertTrue(retry.bottom <= cancel.top)
+        assertTrue(cancel.bottom <= errorTile.height)
         assertEquals(cancel.width, retry.width)
         assertEquals(cancel.height, retry.height)
         assertEquals(cancel.textSize, retry.textSize, 0.01f)

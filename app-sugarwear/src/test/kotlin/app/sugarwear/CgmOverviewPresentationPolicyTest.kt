@@ -25,6 +25,16 @@ class CgmOverviewPresentationPolicyTest {
         assertFalse(result.animate)
     }
 
+    @Test fun `restart is offered only for a failed attempt in the current pairing`() {
+        val connecting = state.copy(lastReading = null, lastSuccessfulConnectionEpochMs = null)
+        val error = CgmCollectorError("G7-GATT-133", true, start + 1, "retry")
+        assertFalse(display(connecting).pairingFailure)
+        assertFalse(display(connecting.copy(lastError = error.copy(occurredAtEpochMs = start - 1))).pairingFailure)
+        assertTrue(display(connecting.copy(lastError = error)).pairingFailure)
+        assertFalse(display(connecting.copy(lastError = error, activeAttemptId = 1L)).pairingFailure)
+        assertTrue(display(connecting.copy(lastError = error.copy(recoverable = false))).pairingFailure)
+    }
+
     @Test fun `only fresh live measurements of current session end resume`() {
         assertEquals(CgmOverviewMode.LIVE, display().mode)
         listOf(
