@@ -58,7 +58,7 @@ class ApexProgressPresentationTest {
             val tintedIcon = weatherAccent.need("Compare/PartImage")
             val regularIcon = weather.need("Default/PartImage")
             assertEquals(ACCENT_ENABLED, weatherAccent.need("Expressions/Expression").textContent)
-            assertEquals(EDITOR_ACCENT, tintedIcon.attr("tintColor"))
+            assertEquals(if (palette.need("ancestor::ComplicationSlot").attr("slotId") in setOf("4", "5", "6")) "[REFERENCE.apexAmoledDetailAccent]" else EDITOR_ACCENT, tintedIcon.attr("tintColor"))
             for (icon in listOf(weatherIcon, tintedIcon, regularIcon)) {
                 assertEquals("[COMPLICATION.MONOCHROMATIC_IMAGE]", icon.need("Image").attr("resource"))
             }
@@ -66,7 +66,7 @@ class ApexProgressPresentationTest {
                 regularIcon.all("Variant[@mode='AMBIENT']").map { it.attr("value") },
                 weatherIcon.all("Variant[@mode='AMBIENT']").map { it.attr("value") },
             )
-            assertTrue(weatherIcon.attr("tintColor").isEmpty())
+            assertTrue(weatherIcon.attr("tintColor").isEmpty() || weatherIcon.attr("tintColor") == "[REFERENCE.apexAmoledDetailAccent]")
             val middle = palette.need("ancestor::ComplicationSlot").attr("slotId") in setOf("4", "5", "6")
             val expected = if (middle) "[REFERENCE.apexAmoledDetailAccent]" else "#FFFFFFFF"
             assertEquals(expected, weatherIcon.need("Transform[@target='tintColor']").attr("value").outsideReferenceDial())
@@ -364,6 +364,7 @@ class ApexProgressPresentationTest {
                     val target = if (element.tagName == "Font") "color" else "tintColor"
                     val tint = element.one("Transform[@target='$target']")?.attr("value")
                     assertEquals(palette != "apex-provider-palette", tint == detail)
+                    if (palette != "apex-provider-palette") assertEquals(detail, element.attr(target))
                 }
                 if (slot == "4") {
                     assertTrue(titles.all { it.attr("size") == "32" && it.attr("weight") == "BOLD" })

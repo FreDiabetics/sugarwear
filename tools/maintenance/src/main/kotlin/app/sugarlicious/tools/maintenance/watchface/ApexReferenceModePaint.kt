@@ -47,6 +47,7 @@ internal fun configureApexReferenceModePaint(scene: Element) {
         for (element in titles + icons) {
             val attribute = if (element.tagName == "Font") "color" else "tintColor"
             val ink = "[REFERENCE.apexAmoledDetailAccent]"
+            element.set(attribute to ink)
             element.need("Transform[@target='$attribute']").set("value" to ink)
         }
     }
