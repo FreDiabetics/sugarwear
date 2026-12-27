@@ -2,6 +2,8 @@ package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
 
+internal const val GLUCOSE_INDICATOR_GAP = 16.3851
+
 internal fun configureApexGlucoseProgress(face: Element) {
     val settings = face.need("UserConfigurations")
     val id = "glucoseProgress"
@@ -67,11 +69,11 @@ internal fun configureApexGlucoseProgress(face: Element) {
         condition.add("Expressions").add("Expression", "name" to "glucose_indicator").textContent = "$indicator && $valid"
         val branch = condition.add("Compare", "expression" to "glucose_indicator")
         val mask = branch.add("PartDraw", "name" to "glucose-indicator", "renderMode" to "MASK", "x" to "0", "y" to "0", "width" to "150", "height" to "149")
-        for ((start, end) in listOf("220" to "clamp($angle - 14, 220, 500)", "clamp($angle + 14, 220, 500)" to "500")) {
+        for ((start, end) in listOf("220" to "clamp($angle - $GLUCOSE_INDICATOR_GAP, 220, 500)", "clamp($angle + $GLUCOSE_INDICATOR_GAP, 220, 500)" to "500")) {
             val arc = mask.add("Arc", "centerX" to "75", "centerY" to "76.2622", "width" to "120", "height" to "120", "startAngle" to "220", "endAngle" to "500")
             arc.add("Transform", "target" to "startAngle", "value" to start)
             arc.add("Transform", "target" to "endAngle", "value" to end)
-            val visible = if (start == "220") "$angle - 14 > 220" else "$angle + 14 < 500"
+            val visible = if (start == "220") "$angle - $GLUCOSE_INDICATOR_GAP > 220" else "$angle + $GLUCOSE_INDICATOR_GAP < 500"
             arc.add("Stroke", "cap" to "ROUND", "thickness" to "13", "color" to "#FFFFFFFF")
                 .add("Transform", "target" to "color", "value" to "$visible ? #FFFFFFFF : #00000000")
         }

@@ -303,8 +303,8 @@ private fun Graphics2D.drawMiddleSamples(
                 if (!indicator) draw(Arc2D.Double(left, top, ring, ring, -249.0, -161.0, Arc2D.OPEN))
                 color = ringInk
                 if (indicator) {
-                    draw(Arc2D.Double(left, top, ring, ring, -130.0, -86.0, Arc2D.OPEN))
-                    draw(Arc2D.Double(left, top, ring, ring, -244.0, -166.0, Arc2D.OPEN))
+                    draw(Arc2D.Double(left, top, ring, ring, -130.0, -100.0 + GLUCOSE_INDICATOR_GAP, Arc2D.OPEN))
+                    draw(Arc2D.Double(left, top, ring, ring, -230.0 - GLUCOSE_INDICATOR_GAP, -180.0 + GLUCOSE_INDICATOR_GAP, Arc2D.OPEN))
                     val angle = Math.toRadians(320.0)
                     fill(java.awt.geom.Ellipse2D.Double(centerX + 60 * kotlin.math.sin(angle) - 6.5, centerY - 60 * kotlin.math.cos(angle) - 6.5, 13.0, 13.0))
                 } else {
