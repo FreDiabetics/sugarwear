@@ -111,6 +111,7 @@ enum class WatchfaceGraphProfile(
     ATLAS(306, 112),
     AXIS(212, 74),
     PULSE(172, 56),
+    SIMPLEULTRA(432, 120),
     ;
 
     val isCompactGraph: Boolean get() = this == AXIS || this == PULSE
@@ -389,7 +390,7 @@ abstract class TherapyComplicationService(
             kind == ProviderKind.GRAPH_LARGE
         ) {
             val nativeGraph = kind == ProviderKind.GRAPH && type == ComplicationType.LONG_TEXT
-            val apexBands = nativeGraph && graphProfile == WatchfaceGraphProfile.APEX
+            val apexBands = nativeGraph && (graphProfile == WatchfaceGraphProfile.APEX || graphProfile == WatchfaceGraphProfile.SIMPLEULTRA)
             // Keep all dots in the primary image. Some WFF transitions restore this image
             // without the small-image layer that provides the in-range tint.
             val packedOrbit = nativeGraph && packOrbitGraphInPrimaryImage
@@ -1524,6 +1525,13 @@ class OrbitGlucoseGraphComplication :
 /** Internal WFF graph envelopes; hidden from the user's complication picker. */
 class NativeApexGraphComplication : TherapyComplicationService(ProviderKind.GRAPH, ComplicationType.LONG_TEXT)
 
+class NativeSimpleUltraGraphComplication :
+    TherapyComplicationService(
+        ProviderKind.GRAPH,
+        ComplicationType.LONG_TEXT,
+        graphProfile = WatchfaceGraphProfile.SIMPLEULTRA,
+    )
+
 class NativeAtlasGraphComplication : TherapyComplicationService(ProviderKind.GRAPH, ComplicationType.LONG_TEXT, graphProfile = WatchfaceGraphProfile.ATLAS) {
     private val landing by lazy { AtlasLandingHaptics(applicationContext) }
 
@@ -1665,6 +1673,7 @@ object AllProviders {
             GlucoseGraphComplication::class.java,
             OrbitGlucoseGraphComplication::class.java,
             NativeApexGraphComplication::class.java,
+            NativeSimpleUltraGraphComplication::class.java,
             NativeOrbitGraphComplication::class.java,
             NativeAtlasGraphComplication::class.java,
             NativeAxisGraphComplication::class.java,

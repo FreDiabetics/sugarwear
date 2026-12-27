@@ -10,6 +10,7 @@ import android.os.Looper
 import androidx.compose.ui.geometry.Rect
 import androidx.test.core.app.ApplicationProvider
 import app.sugarlicious.complications.COMPLICATION_CGM_THRESHOLD_PREFERENCES
+import app.sugarlicious.complications.WatchfaceGraphProfile
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.DataSourceId
 import app.sugarlicious.sensor.protocol.CgmPersistedState
@@ -95,6 +96,26 @@ class WatchfaceGraphPopupViewTest {
         assertEquals(green, ink.high)
         assertEquals(Color.WHITE, ink.target)
         assertEquals(green, target.outlineArgb)
+    }
+
+    @Test
+    fun `Einfach Ultra popup uses the dial palette and returns to the graph slot`() {
+        val link = "app://sugarwear.watchface-graph/simpleultra?color=FFFAFAFA&low=FFFF4137&high=FFFEBA18&outline=FFFF5F0D&background=FF1C1C1C"
+        val target = requireNotNull(GraphPopupTarget.parse(Uri.parse(link)))
+        assertEquals(WatchfaceGraphProfile.SIMPLEULTRA, target.profile)
+        assertEquals(0xFFFAFAFA.toInt(), target.argb)
+        assertEquals(0xFFFF5F0D.toInt(), target.outlineArgb)
+        assertEquals(0xFF1C1C1C.toInt(), target.backgroundArgb)
+        val ink = requireNotNull(target.rangeInk)
+        assertEquals(0xFFFF4137.toInt(), ink.low)
+        assertEquals(target.argb, ink.target)
+        assertEquals(0xFFFEBA18.toInt(), ink.high)
+        assertEquals(Rect(72f, 65f, 288f, 125f), graphPopupComplicationBounds(target, 360f, 360f))
+        assertEquals(Rect(96f, 65f, 384f, 125f), graphPopupComplicationBounds(target, 480f, 360f))
+        assertEquals(null, GraphPopupTarget.parse(Uri.parse("$link&color=FFFFFFFF")))
+        assertEquals(null, GraphPopupTarget.parse(Uri.parse("$link&texture=01")))
+        assertEquals(null, GraphPopupTarget.parse(Uri.parse(link.replace("FFFAFAFA", "00FAFAFA"))))
+        assertEquals(null, GraphPopupTarget.parse(Uri.parse(link.replace("&high=FFFEBA18", ""))))
     }
 
     @Test

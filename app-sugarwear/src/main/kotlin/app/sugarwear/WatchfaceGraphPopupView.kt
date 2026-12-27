@@ -33,6 +33,9 @@ import app.sugarlicious.uishared.WatchfaceCgmGraphRenderer
 import app.sugarlicious.uishared.WatchfaceGraphRangeInk
 import kotlin.math.abs
 
+private val WatchfaceGraphProfile.usesComplicationThresholds: Boolean
+    get() = this == WatchfaceGraphProfile.APEX || this == WatchfaceGraphProfile.SIMPLEULTRA
+
 internal data class GraphPopupTarget(
     val profile: WatchfaceGraphProfile,
     val argb: Int,
@@ -108,6 +111,7 @@ internal data class GraphPopupTarget(
                 when (uri.path) {
                     "/orbit" -> WatchfaceGraphProfile.ORBIT
                     "/apex" -> WatchfaceGraphProfile.APEX
+                    "/simpleultra" -> WatchfaceGraphProfile.SIMPLEULTRA
                     else -> return null
                 }
             if (profile == WatchfaceGraphProfile.ORBIT && uri.getQueryParameters("style") == listOf("normal")) {
@@ -125,7 +129,12 @@ internal data class GraphPopupTarget(
                 return GraphPopupTarget(profile, Color.WHITE, outlineArgb = Color.WHITE, rangeInk = normalInk)
             }
             val baseKeys = setOf("color", "inRange", "outline")
-            val keys = if (profile == WatchfaceGraphProfile.APEX) baseKeys + setOf("low", "high", "background") else baseKeys
+            val keys =
+                when (profile) {
+                    WatchfaceGraphProfile.SIMPLEULTRA -> setOf("color", "outline", "low", "high", "background")
+                    WatchfaceGraphProfile.APEX -> baseKeys + setOf("low", "high", "background")
+                    else -> baseKeys
+                }
             val parameters = mutableMapOf<String, Int>()
             var inset = false
             var texture: String? = null
@@ -148,15 +157,25 @@ internal data class GraphPopupTarget(
             val low = parameters["low"]
             val high = parameters["high"]
             if ((low == null) != (high == null)) return null
-            val ink = if (low != null && high != null) WatchfaceGraphRangeInk(low, Color.WHITE, high) else legacyApexRangeInk
+            val simpleUltra = profile == WatchfaceGraphProfile.SIMPLEULTRA
+            val targetColor = if (simpleUltra) color else Color.WHITE
+            val ink =
+                if (low != null && high != null) {
+                    WatchfaceGraphRangeInk(low, targetColor, high)
+                } else if (simpleUltra) {
+                    WatchfaceGraphRangeInk(color, color, color)
+                } else {
+                    legacyApexRangeInk
+                }
             return GraphPopupTarget(
                 profile,
-                Color.WHITE,
+                targetColor,
                 outlineArgb = parameters["outline"] ?: Color.LTGRAY,
                 rangeInk = ink,
                 inset = inset,
                 backgroundArgb = parameters["background"] ?: Color.BLACK,
                 texture = texture,
+                dialName = if (simpleUltra) "Einfach Ultra" else null,
             )
         }
     }
@@ -188,10 +207,11 @@ private const val APEX_INSET_SCALE = 0.91f
 /** Projects the WFF graph panel into the translucent popup window's coordinates. */
 internal fun graphPopupComplicationBounds(target: GraphPopupTarget, width: Float, height: Float): Rect {
     val dialBounds =
-        when (target.dialName) {
-            "Atlas" -> Rect(65.25f, 132f, 294.75f, 216f)
-            "Pulse" -> Rect(115.5f, 210f, 244.5f, 252f)
-            "Axis" -> Rect(100.5f, 96.75f, 259.5f, 152.25f)
+        when (target.profile) {
+            WatchfaceGraphProfile.ATLAS -> Rect(65.25f, 132f, 294.75f, 216f)
+            WatchfaceGraphProfile.PULSE -> Rect(115.5f, 210f, 244.5f, 252f)
+            WatchfaceGraphProfile.AXIS -> Rect(100.5f, 96.75f, 259.5f, 152.25f)
+            WatchfaceGraphProfile.SIMPLEULTRA -> Rect(72f, 65f, 288f, 125f)
             else -> null
         }
     if (dialBounds != null) {
@@ -243,7 +263,7 @@ internal class WatchfaceGraphPopupView(
 
     private val pointColorStore = CgmGraphColorStore(context)
     private val graphPreferences by lazy {
-        val thresholds = if (target.profile == WatchfaceGraphProfile.APEX) COMPLICATION_CGM_THRESHOLD_PREFERENCES else CgmGraphColorStore.PREFERENCES
+        val thresholds = if (target.profile.usesComplicationThresholds) COMPLICATION_CGM_THRESHOLD_PREFERENCES else CgmGraphColorStore.PREFERENCES
         listOf(DirectToWatchPreferences.NAME, thresholds, SugarWearAlarmMigration.NEW_PREFERENCES, CgmAppearanceStore.PREFERENCES)
             .map { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
     }
@@ -332,12 +352,11 @@ internal class WatchfaceGraphPopupView(
     }
 
     private fun readGraphSettings(now: Long): GraphSettings {
-        val apex = target.profile == WatchfaceGraphProfile.APEX
         val guides = cgmGraphAlarmGuides(CgmAlarmSettingsStore.readActive(context, now))
         val thresholds =
             when {
                 target.profile.isDialGraph -> guides
-                apex -> context.complicationCgmThresholds()
+                target.profile.usesComplicationThresholds -> context.complicationCgmThresholds()
                 else -> pointColorStore.readThresholds()
             }
         return GraphSettings(

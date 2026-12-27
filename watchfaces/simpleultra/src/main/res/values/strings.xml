@@ -66,8 +66,6 @@
     <string name="night_mode_auto">Automatisch</string>
     <string name="night_mode_on">Ein</string>
     <string name="night_mode_off">Aus</string>
-    <string name="moon_week">Mondphasen der Woche</string>
-    <string name="compass_dial">Kompassskala</string>
     <string name="preset_0">Voreinstellung 1</string>
     <string name="preset_1">Voreinstellung 2</string>
     <string name="preset_2">Voreinstellung 3</string>
@@ -77,7 +75,7 @@
     <string name="preset_6">Voreinstellung 7</string>
     <string name="preset_7">Voreinstellung 8</string>
     <string name="preset_8">Voreinstellung 9</string>
-    <string name="slot_arc">Oberer Bogen</string>
+    <string name="slot_arc">Glukoseverlauf</string>
     <string name="slot_bottom">Unten</string>
     <string name="slot_left">Links</string>
     <string name="slot_right">Rechts</string>

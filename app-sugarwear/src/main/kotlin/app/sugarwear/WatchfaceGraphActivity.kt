@@ -48,6 +48,7 @@ import app.sugarlicious.complications.NativeAxisGraphComplication
 import app.sugarlicious.complications.NativeOrbitGraphComplication
 import app.sugarlicious.complications.NativeOrbitLayeredGraphComplication
 import app.sugarlicious.complications.NativePulseGraphComplication
+import app.sugarlicious.complications.NativeSimpleUltraGraphComplication
 import app.sugarlicious.complications.WatchfaceGraphProfile
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
@@ -203,6 +204,7 @@ class WatchfaceGraphActivity : ComponentActivity() {
                 WatchfaceGraphProfile.AXIS -> NativeAxisGraphComplication::class.java
                 WatchfaceGraphProfile.PULSE -> NativePulseGraphComplication::class.java
                 WatchfaceGraphProfile.APEX -> NativeApexGraphComplication::class.java
+                WatchfaceGraphProfile.SIMPLEULTRA -> NativeSimpleUltraGraphComplication::class.java
                 WatchfaceGraphProfile.ORBIT -> NativeOrbitGraphComplication::class.java
                 else -> return
             }

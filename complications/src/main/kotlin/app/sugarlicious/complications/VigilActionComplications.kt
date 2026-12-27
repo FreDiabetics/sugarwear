@@ -34,6 +34,7 @@ internal object DirectToWatchActions {
         val target =
             when (profile) {
                 WatchfaceGraphProfile.APEX -> "apex?color=FFFFFFFF&low=FFFF5C69&high=FFFFD040&outline=FFFFFFFF&background=FF252525"
+                WatchfaceGraphProfile.SIMPLEULTRA -> "simpleultra?color=FFFAFAFA&low=FFFF4137&high=FFFEBA18&outline=FFFF5F0D&background=FF1C1C1C"
                 WatchfaceGraphProfile.ORBIT -> "orbit?style=normal"
                 WatchfaceGraphProfile.ATLAS -> "atlas?color=FFF48923&background=FF3D483B"
                 WatchfaceGraphProfile.AXIS -> "axis?color=FFF26946&background=FF202020"
@@ -43,7 +44,7 @@ internal object DirectToWatchActions {
             Intent(Intent.ACTION_VIEW, Uri.parse("app://sugarwear.watchface-graph/$target"))
                 .setClassName(SUGARWEAR_PACKAGE, "app.sugarwear.WatchfaceGraphActivity")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val requestCode = if (profile.isDialGraph) 704 + profile.ordinal else 703
+        val requestCode = if (profile.isDialGraph || profile == WatchfaceGraphProfile.SIMPLEULTRA) 704 + profile.ordinal else 703
         return PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 

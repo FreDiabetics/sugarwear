@@ -23,6 +23,7 @@ object SugarWearComplicationUpdates {
             CgmDeltaRangedComplication::class.java,
             CgmValueAgeRangedComplication::class.java,
             NativeApexGraphComplication::class.java,
+            NativeSimpleUltraGraphComplication::class.java,
             NativeOrbitGraphComplication::class.java,
             NativeAtlasGraphComplication::class.java,
             NativeAxisGraphComplication::class.java,

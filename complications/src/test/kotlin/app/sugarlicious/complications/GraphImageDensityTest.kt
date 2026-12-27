@@ -263,6 +263,18 @@ class GraphImageDensityTest {
         assertTrue(whitePixels(bitmap) > 0)
     }
 
+    @Test
+    fun `Einfach Ultra sends three visible graph bands at twice the dial resolution`() {
+        val service = Robolectric.buildService(NativeSimpleUltraGraphComplication::class.java).create().get()
+        val data = service.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData
+        val image = requireNotNull(data.monochromaticImage)
+        val bitmap = (image.image.loadDrawable(service) as BitmapDrawable).bitmap
+        assertEquals(432, bitmap.width)
+        assertEquals(3 * 120, bitmap.height)
+        assertTrue(whitePixels(bitmap) > 0)
+        assertTrue(ComplicationUpdatePlanner.allManagedProviders.contains(NativeSimpleUltraGraphComplication::class.java))
+    }
+
     private fun preview(qualifiers: String): Bitmap {
         RuntimeEnvironment.setQualifiers(qualifiers)
         val service = Robolectric.buildService(GlucoseGraphComplication::class.java).create().get()

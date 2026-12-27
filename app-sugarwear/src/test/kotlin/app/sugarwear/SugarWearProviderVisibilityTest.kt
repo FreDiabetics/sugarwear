@@ -27,7 +27,7 @@ class SugarWearProviderVisibilityTest {
                 .services
                 .orEmpty()
                 .filter { it.permission == "com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER" }
-        val nativeFaces = setOf("NativeApexGraphComplication", "NativeAtlasGraphComplication", "NativeAxisGraphComplication", "NativePulseGraphComplication", "NativeOrbitGraphComplication", "NativeOrbitLayeredGraphComplication", "OrbitDailyTirComplication")
+        val nativeFaces = setOf("NativeApexGraphComplication", "NativeSimpleUltraGraphComplication", "NativeAtlasGraphComplication", "NativeAxisGraphComplication", "NativePulseGraphComplication", "NativeOrbitGraphComplication", "NativeOrbitLayeredGraphComplication", "OrbitDailyTirComplication")
         val internal =
             services.filter {
                 val name = it.name.substringAfterLast('.')
@@ -35,7 +35,7 @@ class SugarWearProviderVisibilityTest {
             }
         assertEquals(nativeFaces, internal.map { it.name.substringAfterLast('.') }.filter { it in nativeFaces }.toSet())
         val ordinary = services - internal.toSet()
-        assertEquals(19, internal.size)
+        assertEquals(20, internal.size)
         assertEquals(16, ordinary.size)
         assertTrue(ordinary.any { it.name.endsWith(".TirPairTextComplication") })
         assertTrue(ordinary.any { it.name.endsWith(".TirTextComplication") })
