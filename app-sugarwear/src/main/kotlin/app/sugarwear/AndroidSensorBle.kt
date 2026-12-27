@@ -643,7 +643,7 @@ internal class CgmHardwareCollector(
         sharedKey = usableCgmSharedKey(sharedKey, initialBondState)
         var bondReconnectAttempts = 0
         var recoveryHintAttempted = false
-        var absentBondRecoveryAttempted = false
+        var authenticationRecoveryAttempted = false
         var gatt133Retries = 0
         var noCallbackRetries = 0
         var attempts = 0
@@ -804,6 +804,14 @@ internal class CgmHardwareCollector(
                     CgmGattGenerationRegistry.acquire(attemptId),
                 )
             attempts++
+            val usedSessionKey = sharedKey?.size == 16
+            // A previously paired sensor may accept authentication but disconnect before
+            // delivering data. Only commit the replacement after a fresh reading.
+            val deferKeyUntilLive =
+                !usedSessionKey && bondStateBeforeAttempt == BluetoothDevice.BOND_BONDED &&
+                    !initialSensor.deviceAddress.isNullOrBlank() &&
+                    initialSensor.deviceAddress.equals(sensor.deviceAddress, ignoreCase = true)
+            connection.traceAuthentication("start cached=$usedSessionKey bond=$bondStateBeforeAttempt")
             try {
                 val outcome =
                     withTimeout(SESSION_TIMEOUT_MS) {
@@ -819,7 +827,7 @@ internal class CgmHardwareCollector(
                                     throw CgmBleException("G7-AUTH-MISMATCH", "Sensoradresse gehört zu einer anderen Sitzung", false)
                                 }
                                 sharedKey = it
-                                if (!rotatingAddress) sensor.deviceAddress?.let { address -> onSharedKey(address, it) }
+                                if (!rotatingAddress && !deferKeyUntilLive) sensor.deviceAddress?.let { address -> onSharedKey(address, it) }
                             },
                             lastStoredSensorClock = lastStoredSensorClock,
                             onLiveReading = { live ->
@@ -829,6 +837,9 @@ internal class CgmHardwareCollector(
                                         throw CgmBleException("G7-AUTH-MISMATCH", "Neue Adresse ohne bestätigte G7-Sitzung", false)
                                     }
                                     onSharedKey(requireNotNull(sensor.deviceAddress), requireNotNull(sharedKey))
+                                }
+                                if (deferKeyUntilLive && isFreshCgmCycleReading(live.toCgm(), System.currentTimeMillis())) {
+                                    sharedKey?.let { onSharedKey(requireNotNull(sensor.deviceAddress), it) }
                                 }
                                 liveReceived = true
                                 onLiveReading(live)
@@ -875,15 +886,34 @@ internal class CgmHardwareCollector(
                 if (rotatingAddress) throw unconfirmedCgmAddressFailure(error)
                 val observedBondState = currentBondState(sensor.deviceAddress)
                 if (
+                    shouldRestartCgmAuthentication(
+                        recordedAddress = initialSensor.deviceAddress,
+                        candidateAddress = sensor.deviceAddress,
+                        bondState = observedBondState,
+                        usedSessionKey = usedSessionKey,
+                        errorCode = error.errorCode,
+                        recoveryAlreadyAttempted = authenticationRecoveryAttempted,
+                    )
+                ) {
+                    authenticationRecoveryAttempted = true
+                    onSessionKeyReset()
+                    sharedKey = null
+                    discoveryRequired = false
+                    android.util.Log.i("G7Pairing", "Restarting authentication without the saved session key")
+                    onState(CgmProtocolState.RECOVERING)
+                    delay(BOND_RECONNECT_DELAY_MS)
+                    continue
+                }
+                if (
                     shouldRetryAbsentCgmBond(
                         initialAddress = initialSensor.deviceAddress,
                         candidateAddress = sensor.deviceAddress,
                         bondState = observedBondState,
                         errorCode = error.errorCode,
-                        recoveryAlreadyAttempted = absentBondRecoveryAttempted,
+                        recoveryAlreadyAttempted = authenticationRecoveryAttempted,
                     )
                 ) {
-                    absentBondRecoveryAttempted = true
+                    authenticationRecoveryAttempted = true
                     // A fresh setup (including reinstall) has no recorded address. Retry only
                     // the peer that just rejected authentication; do not persist its identity
                     // or remove any platform bond as part of this recovery.
@@ -1075,6 +1105,12 @@ internal class CgmGattConnection(
     private val directResultRecorded = AtomicBoolean(false)
     private val closeStarted = AtomicBoolean(false)
 
+    fun traceAuthentication(event: String) {
+        if (android.util.Log.isLoggable("G7Pairing", android.util.Log.DEBUG)) {
+            android.util.Log.d("G7Pairing", "attempt=${ownership.attemptId} generation=${ownership.generation} $event")
+        }
+    }
+
     private val callback =
         object : BluetoothGattCallback() {
             override fun onConnectionStateChange(
@@ -1238,6 +1274,8 @@ internal class CgmGattConnection(
                 }
 
                 CgmGattProfile.authenticationUuid -> {
+                    val opcode = payload.firstOrNull()?.toInt()?.and(0xff)
+                    traceAuthentication("auth opcode=$opcode size=${payload.size}")
                     if (authentication.shouldBond(payload)) {
                         val key =
                             authentication.sharedKey()
@@ -1253,6 +1291,7 @@ internal class CgmGattConnection(
                     }
                     if (runAuthentication("G7-AUTH-204") { authentication.onAuthenticationData(payload) }) {
                         val next = authentication.next()
+                        traceAuthentication("auth nextPackets=${next?.size}")
                         if (next != null && next.size == 1 && next[0]?.contentEquals(GLUCOSE_REQUEST) == true) {
                             authentication.sharedKey()?.let(onSharedKey)
                             enable(current, controlCharacteristic, indication = true)
@@ -1438,7 +1477,7 @@ internal class CgmGattConnection(
         onState: (CgmProtocolState) -> Unit,
     ) {
         disconnectSignal.throwIfDisconnected()
-        if (packets == null) throw CgmBleException("G7-AUTH-NEXT-STEP", "Authentifizierung lieferte keinen nächsten Schritt", true)
+        if (packets == null) throw CgmBleException(CGM_AUTH_NEXT_STEP_MISSING, "Authentifizierung lieferte keinen nächsten Schritt", true)
         if (packets.size ==
             3
         ) {

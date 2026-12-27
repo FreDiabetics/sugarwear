@@ -8,6 +8,7 @@ import java.util.UUID
 internal enum class CgmReconnectStrategy { BOUNDED_SCAN, KNOWN_ADDRESS_DIRECT }
 
 internal const val CGM_AUTH_REJECTED = "G7-AUTH-211"
+internal const val CGM_AUTH_NEXT_STEP_MISSING = "G7-AUTH-NEXT-STEP"
 internal const val CGM_GATT_RETRY_DELAY_MS = 400L
 internal const val CGM_MAX_GATT_ATTEMPTS = 4
 
@@ -151,6 +152,22 @@ internal fun cgmDiscoveryScanTimeoutMs(
         fallbackUsed -> CGM_FALLBACK_SCAN_TIMEOUT_MS
         else -> cgmScanTimeoutMs(sensor)
     }
+
+/** A watch can retain its Android bond after another watch takes over the receiver slot. */
+internal fun shouldRestartCgmAuthentication(
+    recordedAddress: String?,
+    candidateAddress: String?,
+    bondState: Int?,
+    usedSessionKey: Boolean,
+    errorCode: String,
+    recoveryAlreadyAttempted: Boolean,
+): Boolean =
+    !recoveryAlreadyAttempted &&
+        usedSessionKey &&
+        !recordedAddress.isNullOrBlank() &&
+        recordedAddress.equals(candidateAddress, ignoreCase = true) &&
+        bondState == BluetoothDevice.BOND_BONDED &&
+        (errorCode == CGM_AUTH_NEXT_STEP_MISSING || errorCode == CGM_AUTH_REJECTED)
 
 /** Retry the current peer without deleting an OS bond; fresh setups have no recorded address yet. */
 internal fun shouldRetryAbsentCgmBond(

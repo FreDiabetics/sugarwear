@@ -29,6 +29,23 @@ class CgmBlePolicyTest {
         assertFalse(canAdoptCgmAddress(1_000_000L, null, true))
     }
 
+    @Test fun `returning to a bonded watch retries the recorded sensor once without its old key`() {
+        val address = "AA:BB:CC:DD:EE:FF"
+        val bonded = BluetoothDevice.BOND_BONDED
+        val missing = CGM_AUTH_NEXT_STEP_MISSING
+        assertTrue(shouldRestartCgmAuthentication(address, address.lowercase(), bonded, true, missing, false))
+        assertTrue(shouldRestartCgmAuthentication(address, address, bonded, true, CGM_AUTH_REJECTED, false))
+        assertFalse(shouldRestartCgmAuthentication(address, address, bonded, true, missing, true))
+        assertFalse(shouldRestartCgmAuthentication(address, address, bonded, false, missing, false))
+        assertFalse(shouldRestartCgmAuthentication(null, address, bonded, true, missing, false))
+        assertFalse(shouldRestartCgmAuthentication(address, "AA:BB:CC:DD:EE:00", bonded, true, missing, false))
+        assertFalse(shouldRestartCgmAuthentication(address, address, null, true, missing, false))
+        assertFalse(shouldRestartCgmAuthentication(address, address, BluetoothDevice.BOND_BONDING, true, missing, false))
+        assertFalse(shouldRestartCgmAuthentication(address, address, BluetoothDevice.BOND_NONE, true, missing, false))
+        assertFalse(shouldRestartCgmAuthentication(address, address, bonded, true, "G7-AUTH-MISMATCH", false))
+        assertFalse(shouldRestartCgmAuthentication(address, address, bonded, true, "G7-GATT-133", false))
+    }
+
     @Test fun `unconfirmed address cannot suspend the established sensor after an auth rejection`() {
         val rejected = CgmBleException("G7-AUTH-211", "other peer", false)
         val candidate = unconfirmedCgmAddressFailure(rejected)
