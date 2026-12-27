@@ -29,6 +29,6 @@ include(
     ":watchfaces:atlas",
     ":watchfaces:aktiv",
     ":watchfaces:tinte",
-    ":watchfaces:ultraanalog",
+    ":watchfaces:simpleultra",
     ":tools:maintenance",
 )

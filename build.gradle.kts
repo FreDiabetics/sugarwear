@@ -30,10 +30,10 @@ extra["productWatchApks"] = listOf(
     "watchfaces/atlas/build/outputs/apk/debug/atlas-debug.apk",
     "watchfaces/aktiv/build/outputs/apk/debug/aktiv-debug.apk",
     "watchfaces/tinte/build/outputs/apk/debug/tinte-debug.apk",
-    "watchfaces/ultraanalog/build/outputs/apk/debug/ultraanalog-debug.apk",
+    "watchfaces/simpleultra/build/outputs/apk/debug/simpleultra-debug.apk",
 )
 apply(from = "gradle/product-installer.gradle")
 tasks.named("installSugarWearDebug") {
-    description = "Builds and installs SugarWear, Vigil, ApeX, Orbit, Axis, Pulse, Atlas, Aktiv, Tinte and Ultra Analog on exactly one connected Wear OS watch."
-    dependsOn(":app-sugarwear:assembleDebug", ":watchfaces:vigil:assembleDebug", ":watchfaces:apex:assembleDebug", ":watchfaces:orbit:assembleDebug", ":watchfaces:axis:assembleDebug", ":watchfaces:pulse:assembleDebug", ":watchfaces:atlas:assembleDebug", ":watchfaces:aktiv:assembleDebug", ":watchfaces:tinte:assembleDebug", ":watchfaces:ultraanalog:assembleDebug")
+    description = "Builds and installs SugarWear, Vigil, ApeX, Orbit, Axis, Pulse, Atlas, Aktiv, Tinte and Einfach Ultra on exactly one connected Wear OS watch."
+    dependsOn(":app-sugarwear:assembleDebug", ":watchfaces:vigil:assembleDebug", ":watchfaces:apex:assembleDebug", ":watchfaces:orbit:assembleDebug", ":watchfaces:axis:assembleDebug", ":watchfaces:pulse:assembleDebug", ":watchfaces:atlas:assembleDebug", ":watchfaces:aktiv:assembleDebug", ":watchfaces:tinte:assembleDebug", ":watchfaces:simpleultra:assembleDebug")
 }
