@@ -60,6 +60,8 @@ data class WatchfaceGraphRangeInk(
 
 /** Transparent, monochrome complication artwork. The receiving watchface owns color and framing. */
 object WatchfaceCgmGraphRenderer {
+    private const val APEX_TARGET_LOW = 79.0
+    private const val APEX_TARGET_HIGH = 180.0
     const val HISTORY_MS = 90 * 60_000L
 
     fun render(
@@ -90,6 +92,7 @@ object WatchfaceCgmGraphRenderer {
         drawSamples: Boolean = true,
         alwaysShowThresholdGuides: Boolean = false,
         usePopupWindow: Boolean = false,
+        apexTargetCanvas: Canvas? = null,
     ) {
         // Native faces composite the monochrome base with a separate, tintable in-range image.
         require(inRangeCanvas == null || (layer == WatchfaceGraphLayer.ALL && semicircle && !showTimeAxis))
@@ -109,9 +112,13 @@ object WatchfaceCgmGraphRenderer {
         if (samples.isEmpty() && !drawMaximum && !drawGuides) return
 
         // The base and tinted layers share bounds from every visible sample before color filtering.
+        val axisThresholds = if (apexTargetCanvas == null) thresholds else thresholds.copy(
+            lowMgDl = minOf(thresholds.lowMgDl, APEX_TARGET_LOW),
+            highMgDl = maxOf(thresholds.highMgDl, APEX_TARGET_HIGH),
+        )
         val yScale =
             when {
-                dynamicScale -> WearCgmGraphScale.complicationAxis(samples, thresholds)
+                dynamicScale -> WearCgmGraphScale.complicationAxis(samples, axisThresholds)
                 compactLowRange -> WearCgmGraphScale.popupAxis(maximumMgDl)
                 else -> WearCgmGraphScale.fixedAxis(maximumMgDl)
             }
@@ -189,6 +196,11 @@ object WatchfaceCgmGraphRenderer {
         if (bottom <= top) return
 
         fun y(value: Double) = bottom - yScale.ratio(value).toFloat() * (bottom - top)
+
+        if (apexTargetCanvas != null && layer == WatchfaceGraphLayer.BELOW_RANGE) {
+            val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0x33808080 }
+            apexTargetCanvas.drawRect(0f, y(APEX_TARGET_HIGH), width.toFloat(), y(APEX_TARGET_LOW), shade)
+        }
 
         fun labelBaseline(value: Double, ink: Rect) = labels.baseline(value, y(value), ink)
 
