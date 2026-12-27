@@ -119,7 +119,17 @@ internal fun wearData(
             setTapAction(tap)
         }.build()
         ComplicationType.RANGED_VALUE -> {
-            if (fields.value == null && !ownFace) return NoDataComplicationData()
+            if (fields.value == null && !ownFace) {
+                if (variant.field !in setOf(AGE, DELTA, APEX)) return NoDataComplicationData()
+                val placeholder = RangedValueComplicationData.Builder(
+                    RangedValueComplicationData.PLACEHOLDER, fields.min, fields.max, description,
+                ).apply {
+                    text?.let(::setText)
+                    title?.let(::setTitle)
+                    icon?.let(::setMonochromaticImage)
+                }.build()
+                return NoDataComplicationData(placeholder)
+            }
             val value = fields.value?.coerceIn(fields.min, fields.max) ?: fields.min
             RangedValueComplicationData.Builder(value, fields.min, fields.max, description).apply {
                 text?.let(::setText)

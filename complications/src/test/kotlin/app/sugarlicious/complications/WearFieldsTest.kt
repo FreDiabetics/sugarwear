@@ -30,6 +30,16 @@ class WearFieldsTest {
         }
     }
 
+    @Test fun missingAgeAndDeltaKeepIconsWithoutPublishingAReading() {
+        for (provider in listOf(CgmValueAgeRangedComplication::class.java, CgmDeltaRangedComplication::class.java)) {
+            val result = data(provider, null, false) as NoDataComplicationData
+            val placeholder = result.placeholder as RangedValueComplicationData
+            assertEquals(RangedValueComplicationData.PLACEHOLDER, placeholder.value, 0f)
+            assertEquals("-", placeholder.text.value().toString())
+            assertNotNull(placeholder.monochromaticImage)
+        }
+    }
+
     @Test fun glucoseTrendOnlyHasNoTitleOrUnit() {
         val result = data(GlucoseTrendOnlyComplication::class.java) as ShortTextComplicationData
         assertEquals("126", result.text.value().toString())
