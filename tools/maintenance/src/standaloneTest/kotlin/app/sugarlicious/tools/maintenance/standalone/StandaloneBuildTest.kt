@@ -102,6 +102,20 @@ class StandaloneBuildTest {
             val expressions = dial.all("Scene//Expression[@name='indicator']").map { it.textContent }
             assertEquals(expected, expressions.count { setting in it })
         }
+        val tracks = dial.all("Scene//PartDraw[Arc/Stroke[@color='#FF3C3C3C']]")
+        assertEquals(4, tracks.size)
+        for (track in tracks) {
+            val position = when (track.need("Arc").attr("startAngle")) {
+                "189" -> "bottom"
+                "287" -> "top"
+                "58" -> "right"
+                else -> error("Unexpected inner progress track")
+            }
+            assertEquals(
+                "[CONFIGURATION.inner_${position}_style] == \"indicator\" ? 0 : 255",
+                track.need("Transform[@target='alpha']").attr("value"),
+            )
+        }
         for (slot in listOf(101, 104, 107, 110, 117, 119)) {
             val ranged = dial.need("Scene/ComplicationSlot[@slotId='$slot']/Complication[@type='RANGED_VALUE']")
             assertTrue(ranged.all(".//Template/Parameter").any { "[COMPLICATION.TEXT]" in it.attr("expression") })

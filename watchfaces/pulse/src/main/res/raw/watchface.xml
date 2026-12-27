@@ -1498,6 +1498,7 @@
                         <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; || [COMPLICATION.TITLE] == &quot;Schritte&quot; ? 255 : 0" />
                     </PartImage>
                     <PartDraw x="0" y="0" width="480" height="480">
+                        <Transform target="alpha" value="[CONFIGURATION.inner_bottom_style] == &quot;indicator&quot; ? 0 : 255" />
                         <Arc centerX="240" centerY="240" width="328" height="328" startAngle="189" endAngle="243">
                             <Stroke cap="ROUND" thickness="16" color="#FF3C3C3C" />
                         </Arc>
@@ -1565,6 +1566,7 @@
                         <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; || [COMPLICATION.TITLE] == &quot;Schritte&quot; ? 255 : 0" />
                     </PartImage>
                     <PartDraw x="0" y="0" width="480" height="480">
+                        <Transform target="alpha" value="[CONFIGURATION.inner_bottom_style] == &quot;indicator&quot; ? 0 : 255" />
                         <Arc centerX="240" centerY="240" width="328" height="328" startAngle="189" endAngle="243">
                             <Stroke cap="ROUND" thickness="16" color="#FF3C3C3C" />
                         </Arc>
@@ -1748,6 +1750,7 @@
             </Complication>
         </ComplicationSlot>
         <PartDraw x="0" y="0" width="480" height="480">
+            <Transform target="alpha" value="[CONFIGURATION.inner_top_style] == &quot;indicator&quot; ? 0 : 255" />
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Arc centerX="240" centerY="240" width="328" height="328" startAngle="287" endAngle="343">
                 <Stroke cap="ROUND" thickness="16" color="#FF3C3C3C" />
@@ -1755,7 +1758,7 @@
         </PartDraw>
         <ComplicationSlot x="0" y="0" width="480" height="480" slotId="110" displayName="slot_9" isCustomizable="TRUE" supportedTypes="RANGED_VALUE GOAL_PROGRESS SHORT_TEXT MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="com.samsung.android.watch.weather/com.samsung.android.watch.weather.complication.PrecipitationComplicationService" primaryProviderType="RANGED_VALUE" />
-            <BoundingArc centerX="240" centerY="240" width="370" height="370" thickness="42" startAngle="280" endAngle="358" direction="CLOCKWISE" isRoundEdge="TRUE" />
+            <BoundingArc centerX="240" centerY="240" width="354" height="354" thickness="46" startAngle="281" endAngle="358" direction="CLOCKWISE" isRoundEdge="TRUE" />
             <Complication type="RANGED_VALUE">
                 <Condition>
                     <Expressions>
@@ -1884,7 +1887,7 @@
                                     </PartDraw>
                                 </Default>
                             </Condition>
-                            <PartImage x="66" y="209" width="26" height="26" tintColor="[CONFIGURATION.accent.0]">
+                            <PartImage x="66" y="205" width="26" height="26" tintColor="[CONFIGURATION.accent.0]">
                                 <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                             </PartImage>
                         </Group>
@@ -1943,7 +1946,7 @@
                             </PartDraw>
                         </Default>
                     </Condition>
-                    <PartImage x="66" y="209" width="26" height="26" tintColor="[CONFIGURATION.accent.0]">
+                    <PartImage x="66" y="205" width="26" height="26" tintColor="[CONFIGURATION.accent.0]">
                         <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     </PartImage>
                 </Group>
@@ -1958,7 +1961,7 @@
                             </Font>
                         </Text>
                     </PartText>
-                    <PartImage x="66" y="209" width="26" height="26" tintColor="[CONFIGURATION.accent.0]">
+                    <PartImage x="66" y="205" width="26" height="26" tintColor="[CONFIGURATION.accent.0]">
                         <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     </PartImage>
                 </Group>
@@ -1966,7 +1969,7 @@
             <Complication type="MONOCHROMATIC_IMAGE">
                 <Group name="inner_monochromatic_image" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <PartImage x="66" y="209" width="26" height="26" tintColor="[CONFIGURATION.accent.0]">
+                    <PartImage x="66" y="205" width="26" height="26" tintColor="[CONFIGURATION.accent.0]">
                         <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     </PartImage>
                 </Group>
@@ -1999,6 +2002,7 @@
             <Image resource="steps_mark" />
         </PartImage>
         <PartDraw x="0" y="0" width="480" height="480">
+            <Transform target="alpha" value="[CONFIGURATION.inner_right_style] == &quot;indicator&quot; ? 0 : 255" />
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Arc centerX="240" centerY="240" width="328" height="328" startAngle="58" endAngle="112">
                 <Stroke cap="ROUND" thickness="16" color="#FF3C3C3C" />
