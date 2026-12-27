@@ -42,6 +42,17 @@ class ApexProgressPresentationTest {
     private val resources = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces/apex/src/main/res")
     private val face get() = parseXml(resources.resolve("raw/watchface.xml")).also(::restoreApexComplicationPaint)
 
+    @Test fun `glucose indicator masks only the ring in every palette`() {
+        val slot = face.all("Scene/ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']").single()
+        val rings = slot.all(".//Group[@name='glucose-ring']")
+        assertEquals(3, rings.size)
+        for (ring in rings) {
+            assertEquals(1, ring.all("Group[@name='progress-fill-6']").size)
+            assertEquals(1, ring.all(".//PartDraw[@renderMode='MASK']").size)
+            assertTrue(ring.all(".//PartText | .//PartImage").isEmpty())
+        }
+    }
+
     @Test fun `normal weather icons use the provider pixels in every short text slot`() {
         val face = face
         val palettes = face.all("Scene/ComplicationSlot/Complication[@type='SHORT_TEXT']//Group[@name='apex-normal-palette']")

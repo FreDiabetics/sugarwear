@@ -25,7 +25,7 @@ internal fun configureApexGlucoseProgress(face: Element) {
     val valid = "[COMPLICATION.RANGED_VALUE_MAX] > [COMPLICATION.RANGED_VALUE_MIN]"
     val fraction = "clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ($valid ? [COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] : 1), 0, 1)"
     val angle = "(220 + 280 * $fraction)"
-    for (palette in content.all(".//Group[Group[@name='progress-fill-6']]")) {
+    for (palette in content.all(".//Group[Group[@name='progress-gap-6']]")) {
         palette.all(".//PartText").forEach { value ->
             value.set("y" to "49", "x" to "15", "width" to "120")
             value.one("Transform[@target='y']")?.remove()
@@ -44,7 +44,7 @@ internal fun configureApexGlucoseProgress(face: Element) {
         for (arc in gap.all(".//Arc")) {
             arc.need("Transform[@target='endAngle']").set("value" to "clamp($angle + 19 * ($fraction > 0), 220, 500)")
         }
-        val fill = palette.need("Group[@name='progress-fill-6']")
+        val fill = palette.need(".//Group[@name='progress-fill-6']")
         for (arc in fill.all(".//Arc")) {
             val offset = if (arc.attr("startAngle") == "220") "" else " - ${220 - arc.attr("startAngle").toInt()}"
             arc.need("Transform[@target='endAngle']").set("value" to "($indicator && $valid ? 500 : $angle)$offset")
@@ -53,9 +53,15 @@ internal fun configureApexGlucoseProgress(face: Element) {
             arc.set("width" to "120", "height" to "120")
             arc.one("Stroke")?.set("thickness" to "13")
         }
-        palette.one("Condition[Expressions/Expression[@name='glucose_indicator']]")?.remove()
-        val condition = palette.add("Condition")
-        palette.insertBefore(condition, fill.nextSibling)
+        // The indicator mask clips its parent group. Keep the text and arrow outside it.
+        val ring = palette.one("Group[@name='glucose-ring']") ?: palette.add(
+            "Group", "name" to "glucose-ring", "x" to "0", "y" to "0", "width" to "150", "height" to "149",
+        ).also {
+            palette.insertBefore(it, fill)
+            it.appendChild(fill)
+        }
+        ring.one("Condition[Expressions/Expression[@name='glucose_indicator']]")?.remove()
+        val condition = ring.add("Condition")
         condition.add("Expressions").add("Expression", "name" to "glucose_indicator").textContent = "$indicator && $valid"
         val branch = condition.add("Compare", "expression" to "glucose_indicator")
         val mask = branch.add("PartDraw", "name" to "glucose-indicator", "renderMode" to "MASK", "x" to "0", "y" to "0", "width" to "150", "height" to "149")
