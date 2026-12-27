@@ -2,7 +2,7 @@ package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
 
-internal const val APEX_UV_INDEX = "clamp(floor(9 * [COMPLICATION.RANGED_VALUE_VALUE] / [COMPLICATION.RANGED_VALUE_MAX] + 0.5), 0, 9)"
+internal const val APEX_UV_INDEX = "([COMPLICATION.RANGED_VALUE_MAX] > 0 ? clamp(floor(9 * [COMPLICATION.RANGED_VALUE_VALUE] / [COMPLICATION.RANGED_VALUE_MAX] + 0.5), 0, 9) : 0)"
 private const val UV_TEXT = "[COMPLICATION.TEXT]"
 private const val UV_TEXT_LENGTH = "textLength($UV_TEXT)"
 private const val UV_TEXT_END = "subText($UV_TEXT, clamp($UV_TEXT_LENGTH - 1, 0, $UV_TEXT_LENGTH), $UV_TEXT_LENGTH)"

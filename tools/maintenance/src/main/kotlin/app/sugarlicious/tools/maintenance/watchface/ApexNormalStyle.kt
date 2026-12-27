@@ -164,6 +164,14 @@ private fun configureApexEditorAccent(face: Element) {
     scene.all(".//Expression[@name='$APEX_PALETTE_EXPRESSION']").forEach { it.textContent = APEX_BUILT_IN_PALETTE }
     val accentNodes = face.all("Scene//PartText//Font[@color] | Scene//PartImage[@tintColor and not(ancestor::ComplicationSlot[@slotId='7'])]")
     accentNodes.forEach { it.applyEditorAccent(if (it.tagName == "Font") "color" else "tintColor") }
+    // RANGED_VALUE_COLORS is a ramp. Pixel binds the base font color even when
+    // a transform supplies the visible ink, and parses the ramp as a single color.
+    val ramp = "[COMPLICATION.RANGED_VALUE_COLORS]"
+    for (font in scene.all(".//Font[@color='$ramp']")) {
+        font.set("color" to WHITE)
+        val paint = font.need("Transform[@target='color']")
+        paint.set("value" to paint.attr("value").replace(ramp, WHITE))
+    }
     val referenceIcons =
         scene.all("ComplicationSlot[@slotId='4' or @slotId='5' or @slotId='6']//PartImage[@tintColor] | .//PartImage[@tintColor='$EDITOR_ACCENT']")
     referenceIcons.forEach(Element::applyReferenceIconTint)

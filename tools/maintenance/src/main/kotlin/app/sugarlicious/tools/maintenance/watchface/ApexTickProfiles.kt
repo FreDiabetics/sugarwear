@@ -80,6 +80,8 @@ internal fun configureMovingProgressTicks(face: Element) {
 }
 
 private fun configureMovingOuterTicks(face: Element) {
+    // Rebuild these after the paint references so repeated generation preserves layer order.
+    face.all("Scene/ComplicationSlot/Complication/PartDraw[starts-with(@name,'apexTickIndex_')]").forEach(Element::remove)
     val groups =
         face.all(
             "Scene/ComplicationSlot//Group[@name='outer-upper_right-ticks' or " +
@@ -87,7 +89,8 @@ private fun configureMovingOuterTicks(face: Element) {
         )
     for (group in groups) {
         val uv = group.attr("name") == "apex-uv-ticks"
-        val goal = group.need("ancestor::Complication").attr("type") == "GOAL_PROGRESS"
+        val complication = group.need("ancestor::Complication")
+        val goal = complication.attr("type") == "GOAL_PROGRESS"
         val fraction =
             if (goal) {
                 "([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE] > 0 ? [COMPLICATION.GOAL_PROGRESS_VALUE] / [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE] : 0)"
@@ -95,7 +98,10 @@ private fun configureMovingOuterTicks(face: Element) {
                 RANGE_FRACTION
             }
         // The ten ordinary marks light up at the midpoints of the ten equal segments.
-        val active = if (uv) APEX_UV_INDEX else "clamp(floor(10 * $fraction + 0.5), 0, 10)"
+        val indexExpression = if (uv) APEX_UV_INDEX else "clamp(floor(10 * $fraction + 0.5), 0, 10)"
+        val slot = group.need("ancestor::ComplicationSlot").attr("slotId")
+        val name = "apexTickIndex_${slot}_${complication.attr("type")}_${if (uv) "uv" else "progress"}"
+        val active = complication.shareTickIndex(name, indexExpression)
         for (marker in group.all(".//PartDraw[Line]")) {
             val index =
                 marker
@@ -104,11 +110,24 @@ private fun configureMovingOuterTicks(face: Element) {
                     .substringAfterLast('-')
                     .toInt()
             val position = if (uv) 9 - index else index + 1
+            if (uv) marker.need("Transform[@target='alpha']").set("value" to "$active == $position ? 255 : 152")
             val nearby = "abs($active - $position) <= 1"
             val adjacent = if (uv) nearby else "$active > 0 && $nearby"
             marker.need("Line").setMovingLength("$active == $position", adjacent)
         }
     }
+}
+
+// All marks in a complication use the same integer index. Publish it once, before the artwork.
+private fun Element.shareTickIndex(name: String, expression: String): String {
+    val carrier = one("PartDraw[@name='$name']") ?: add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to 1, "height" to 1, "alpha" to 0).also {
+        insertBefore(it, firstChild)
+        it.add("Transform", "target" to "alpha")
+        it.add("Reference", "name" to name, "source" to "alpha", "defaultValue" to 0)
+        it.add("Rectangle", "x" to 0, "y" to 0, "width" to 1, "height" to 1).add("Fill", "color" to "#00000000")
+    }
+    carrier.need("Transform[@target='alpha']").set("value" to expression)
+    return "[REFERENCE.$name]"
 }
 
 private fun configureMovingDeltaTicks(face: Element) {

@@ -316,6 +316,13 @@ class ApexProgressPresentationTest {
             assertTrue(groups.isNotEmpty())
             for (group in groups) {
                 val uv = name == "apex-uv-ticks"
+                val complication = group.need("ancestor::Complication")
+                val kind = if (uv) "uv" else "progress"
+                val carrier = complication.need("PartDraw[starts-with(@name,'apexTickIndex_') and contains(@name,'_$kind')]")
+                val reference = "[REFERENCE.${carrier.need("Reference").attr("name")}]"
+                val calculation = carrier.need("Transform[@target='alpha']").attr("value")
+                assertContains(calculation, "clamp(floor(")
+                if (uv) assertContains(calculation, "[COMPLICATION.RANGED_VALUE_MAX] > 0 ?")
                 for (marker in group.all(".//PartDraw[Line]")) {
                     assertEquals(10.24, length(marker), 0.001)
                     val index =
@@ -327,6 +334,8 @@ class ApexProgressPresentationTest {
                     val position = if (uv) 9 - index else index + 1
                     for (axis in listOf("X", "Y")) {
                         val expression = marker.need("Line/Transform[@target='start$axis']").attr("value")
+                        assertContains(expression, "$reference == $position")
+                        assertContains(expression, "abs($reference - $position)")
                         assertContains(expression, "== $position)")
                         assertContains(expression, "- $position) <= 1")
                         if (!uv) assertContains(expression, "> 0 && abs(")
