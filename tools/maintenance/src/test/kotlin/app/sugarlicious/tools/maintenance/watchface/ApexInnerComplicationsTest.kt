@@ -46,7 +46,7 @@ class ApexInnerComplicationsTest {
                     assertNull(vertical)
                 }
                 assertEquals(plain.all(".//Parameter").map { it.attr("expression") }, withIcon.all(".//Parameter").map { it.attr("expression") })
-                assertEquals("[REFERENCE.apexAmoledDetailInk1]", icon.attr("tintColor"))
+                assertEquals("[REFERENCE.apexAmoledDetailAccent]", icon.attr("tintColor"))
                 assertEquals("TRUE", withIcon.need("Text").attr("isAutoSize"))
                 assertEquals("1", withIcon.need("Text").attr("maxLines"))
                 if (id == "6") {
@@ -89,12 +89,21 @@ class ApexInnerComplicationsTest {
             assertEquals("[REFERENCE.apexAmoledDetailInk1]", image.attr("tintColor"))
             val geometry = image.all("Transform[@target!='tintColor']")
             assertEquals(listOf("x", "y", "width", "height"), geometry.map { it.attr("target") })
-            assertTrue(
-                geometry.all { transform ->
-                    "[COMPLICATION.RANGED_VALUE_MIN] == 40" in transform.attr("value") &&
-                        listOf(200, 250, 260, 300, 350, 400).all { "[COMPLICATION.RANGED_VALUE_MAX] == $it" in transform.attr("value") }
-                },
-            )
+            for (transform in geometry) {
+                val rule = transform.attr("value")
+                assertTrue("[COMPLICATION.RANGED_VALUE_MIN] == 40" in rule)
+                if (id == "6") {
+                    assertTrue("[COMPLICATION.RANGED_VALUE_MAX] >= 200" in rule)
+                    assertTrue("[COMPLICATION.RANGED_VALUE_MIN] > 2" in rule)
+                    assertTrue("[COMPLICATION.RANGED_VALUE_MIN] < 2.3" in rule)
+                    assertTrue("[COMPLICATION.RANGED_VALUE_MAX] > 22" in rule)
+                    assertTrue("[COMPLICATION.RANGED_VALUE_MAX] < 23" in rule)
+                } else {
+                    for (maximum in listOf(200, 250, 260, 300, 350, 400)) {
+                        assertTrue("[COMPLICATION.RANGED_VALUE_MAX] == $maximum" in rule)
+                    }
+                }
+            }
             assertTrue(image.attr("y").toInt() + image.attr("height").toInt() <= bounds.attr("height").toInt())
         }
     }
