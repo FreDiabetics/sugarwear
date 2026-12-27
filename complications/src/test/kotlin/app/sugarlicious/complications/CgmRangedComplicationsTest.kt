@@ -56,7 +56,7 @@ class CgmRangedComplicationsTest {
 
     @Test fun `delta is signed and saturates without shifting zero`() {
         for ((delta, expected) in listOf(-12.0 to -10f, -5.0 to -5f, 0.0 to 0f, 5.0 to 5f, 12.0 to 10f)) {
-            val data = cgmDeltaProgress(context, delta) as RangedValueComplicationData
+            val data = cgmDeltaProgress(context, delta)
             assertEquals(-10f, data.min)
             assertEquals(10f, data.max)
             assertEquals(expected, data.value)
@@ -70,17 +70,17 @@ class CgmRangedComplicationsTest {
         val now = 2_000_000L
         val reading = GlucoseState(120.0, GlucoseUnit.MG_DL, measuredAtEpochMs = now, deltaMgDl = -1.0)
         val state = TherapyDisplayState(receivedAtEpochMs = now, glucose = reading)
-        val current = cgmDeltaForState(context, state, now) as RangedValueComplicationData
+        val current = cgmDeltaForState(context, state, now)
         assertEquals(-1f, current.value)
         assertEquals("-1", current.text?.getTextAt(context.resources, java.time.Instant.ofEpochMilli(now)).toString())
         for (age in listOf(360_001L, 720_001L, 959_999L)) {
             val later = now + age
-            val last = cgmDeltaForState(context, state, later) as RangedValueComplicationData
+            val last = cgmDeltaForState(context, state, later)
             assertEquals(-1f, last.value)
             assertEquals("-1*", last.text?.getTextAt(context.resources, java.time.Instant.ofEpochMilli(later)).toString())
         }
         val signalLossAt = now + 960_000L
-        val lost = cgmDeltaForState(context, state, signalLossAt) as RangedValueComplicationData
+        val lost = cgmDeltaForState(context, state, signalLossAt)
         val at = java.time.Instant.ofEpochMilli(signalLossAt)
         assertEquals(0f, lost.value)
         assertEquals("Signalv", lost.text?.getTextAt(context.resources, at).toString())
@@ -91,7 +91,7 @@ class CgmRangedComplicationsTest {
             timeline.timelineEntries.map { (it.complicationData as RangedValueComplicationData).text?.getTextAt(context.resources, at).toString() },
         )
         val next = state.copy(glucose = reading.copy(measuredAtEpochMs = now + 300_000L, deltaMgDl = 1.0))
-        assertEquals(1f, (cgmDeltaForState(context, next, now + 300_000L) as RangedValueComplicationData).value)
+        assertEquals(1f, cgmDeltaForState(context, next, now + 300_000L).value)
         assertUnavailableDelta(cgmDeltaForState(context, state, now - 1L))
         assertUnavailableDelta(cgmDeltaForState(context, null, now))
         assertUnavailableDelta(cgmDeltaForState(context, state.copy(glucose = reading.copy(deltaMgDl = null)), now))

@@ -23,14 +23,16 @@ class WatchfaceCgmGraphRendererTest {
     fun `compact plots honor the alarm limits and always use the last ninety minutes`() {
         val now = 1_800_000_000_000L
         val minute = 60_000L
-        val samples = listOf(
-            GlucoseSample(105.0, now - 91 * minute),
-            GlucoseSample(85.0, now - 90 * minute),
-            GlucoseSample(110.0, now - 45 * minute),
-            GlucoseSample(155.0, now - 5 * minute),
-        )
+        val samples =
+            listOf(
+                GlucoseSample(105.0, now - 91 * minute),
+                GlucoseSample(85.0, now - 90 * minute),
+                GlucoseSample(110.0, now - 45 * minute),
+                GlucoseSample(155.0, now - 5 * minute),
+            )
         val thresholds = CgmThresholds(lowMgDl = 85.0, highMgDl = 155.0)
         val ink = WatchfaceGraphRangeInk.compact(Color.RED, Color.YELLOW)
+
         fun render(hours: Int, readings: List<GlucoseSample>): Bitmap {
             val bitmap = Bitmap.createBitmap(212, 74, Bitmap.Config.ARGB_8888)
             WatchfaceCgmGraphRenderer.render(

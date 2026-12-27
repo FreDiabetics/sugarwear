@@ -5,13 +5,13 @@ import android.content.Context
 import android.graphics.drawable.Icon
 import androidx.wear.watchface.complications.data.ColorRamp
 import androidx.wear.watchface.complications.data.ComplicationData
+import androidx.wear.watchface.complications.data.ComplicationText
 import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.CountUpTimeReference
 import androidx.wear.watchface.complications.data.MonochromaticImage
 import androidx.wear.watchface.complications.data.NoDataComplicationData
 import androidx.wear.watchface.complications.data.PlainComplicationText
 import androidx.wear.watchface.complications.data.RangedValueComplicationData
-import androidx.wear.watchface.complications.data.ComplicationText
 import androidx.wear.watchface.complications.data.TimeDifferenceComplicationText
 import androidx.wear.watchface.complications.data.TimeDifferenceStyle
 import androidx.wear.watchface.complications.datasource.ComplicationDataTimeline
@@ -60,18 +60,26 @@ internal fun pulseDeltaAge(
     preview: Boolean = false,
 ): Pair<ComplicationText, ComplicationText> {
     val value = cgmDeltaForState(context, state, nowMs)
-    val measuredAt = state?.glucose?.takeIf { it.quality == CgmQuality.VALID }?.measuredAtEpochMs
-        ?.takeIf { it in 1..nowMs }
-    val age = if (preview) {
-        PlainComplicationText.Builder("${WatchfacePreview.AGE_MINUTES} Min.").build()
-    } else {
-        measuredAt?.let {
-            TimeDifferenceComplicationText.Builder(
-                TimeDifferenceStyle.SHORT_SINGLE_UNIT,
-                CountUpTimeReference(Instant.ofEpochMilli(it)),
-            ).setMinimumTimeUnit(TimeUnit.MINUTES).setDisplayAsNow(false).build()
-        } ?: PlainComplicationText.Builder("–").build()
-    }
+    val measuredAt =
+        state
+            ?.glucose
+            ?.takeIf { it.quality == CgmQuality.VALID }
+            ?.measuredAtEpochMs
+            ?.takeIf { it in 1..nowMs }
+    val age =
+        if (preview) {
+            PlainComplicationText.Builder("${WatchfacePreview.AGE_MINUTES} Min.").build()
+        } else {
+            measuredAt?.let {
+                TimeDifferenceComplicationText
+                    .Builder(
+                        TimeDifferenceStyle.SHORT_SINGLE_UNIT,
+                        CountUpTimeReference(Instant.ofEpochMilli(it)),
+                    ).setMinimumTimeUnit(TimeUnit.MINUTES)
+                    .setDisplayAsNow(false)
+                    .build()
+            } ?: PlainComplicationText.Builder("–").build()
+        }
     return requireNotNull(value.text) to age
 }
 

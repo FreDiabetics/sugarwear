@@ -33,16 +33,19 @@ fun drawAtlasGlucoseLabel(
 ) {
     val arrowHeight = (paint.textSize * .74f).roundToInt()
     val arrow = trend?.let { TrendComplicationIcon.render(context, it, arrowHeight) }
-    val valueRight = if (arrow == null) {
-        right
-    } else {
-        val left = right - arrow.width
-        val top = baseline - (arrow.height + paint.textSize * .72f) / 2f
-        canvas.drawBitmap(arrow, left, top, Paint(Paint.FILTER_BITMAP_FLAG).apply {
-            colorFilter = android.graphics.PorterDuffColorFilter(paint.color, android.graphics.PorterDuff.Mode.SRC_IN)
-        })
-        left - paint.textSize * .2f
-    }
+    val valueRight =
+        if (arrow == null) {
+            right
+        } else {
+            val left = right - arrow.width
+            val top = baseline - (arrow.height + paint.textSize * .72f) / 2f
+            val arrowPaint =
+                Paint(Paint.FILTER_BITMAP_FLAG).apply {
+                    colorFilter = android.graphics.PorterDuffColorFilter(paint.color, android.graphics.PorterDuff.Mode.SRC_IN)
+                }
+            canvas.drawBitmap(arrow, left, top, arrowPaint)
+            left - paint.textSize * .2f
+        }
     canvas.drawText(value, valueRight, baseline, paint)
 }
 
@@ -65,14 +68,17 @@ fun drawAtlasGraph(
     val samples =
         history
             .filter {
-                it.quality == CgmQuality.VALID && it.valueMgDl in 20.0..1_000.0 &&
+                it.quality == CgmQuality.VALID &&
+                    it.valueMgDl in 20.0..1_000.0 &&
                     it.measuredAtEpochMs in window.startEpochMs..window.liveEdgeEpochMs
             }.sortedBy(GlucoseSample::measuredAtEpochMs)
             .distinctBy { listOf(it.sensorId, it.sessionId, it.source, it.measuredAtEpochMs) }
-    val scale = WearCgmGraphScale.complicationAxis(
-        samples,
-        thresholds.copy(lowMgDl = minOf(70.0, thresholds.lowMgDl), highMgDl = maxOf(180.0, thresholds.highMgDl)),
-    )
+    val scale =
+        WearCgmGraphScale.complicationAxis(
+            samples,
+            thresholds.copy(lowMgDl = minOf(70.0, thresholds.lowMgDl), highMgDl = maxOf(180.0, thresholds.highMgDl)),
+        )
+
     fun y(value: Double) = plotBottom - (plotBottom - PLOT_TOP) * scale.ratio(value).toFloat()
     val paint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -119,8 +125,12 @@ fun drawAtlasGraph(
                 AtlasGraphStyle.BARS -> canvas.drawLine(x, y, x, plotBottom - 1f, paint)
                 AtlasGraphStyle.LINE -> {
                     val last = previous
-                    if (last != null && sample.measuredAtEpochMs - last.measuredAtEpochMs <= MAX_CONNECTED_GAP_MS &&
-                        last.source == sample.source && last.sensorId == sample.sensorId && last.sessionId == sample.sessionId
+                    if (
+                        last != null &&
+                        sample.measuredAtEpochMs - last.measuredAtEpochMs <= MAX_CONNECTED_GAP_MS &&
+                        last.source == sample.source &&
+                        last.sensorId == sample.sensorId &&
+                        last.sessionId == sample.sessionId
                     ) {
                         canvas.drawLine(window.plotX(last.measuredAtEpochMs, LEFT, RIGHT - LEFT), y(last.valueMgDl), x, y, paint)
                     }

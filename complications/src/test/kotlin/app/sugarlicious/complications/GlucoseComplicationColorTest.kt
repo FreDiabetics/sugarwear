@@ -38,7 +38,7 @@ class GlucoseComplicationColorTest {
         val cob = Robolectric.buildService(CobRangedValueComplication::class.java).create().get()
         val carbs = cob.getPreviewData(ComplicationType.RANGED_VALUE) as RangedValueComplicationData
         assertArrayEquals(intArrayOf(0xFFFD861D.toInt()), carbs.colorRamp?.colors)
-        assertArrayEquals(intArrayOf(0xFFFEBA18.toInt()), (cgmDeltaProgress(service, 5.0) as RangedValueComplicationData).colorRamp?.colors)
+        assertArrayEquals(intArrayOf(0xFFFEBA18.toInt()), cgmDeltaProgress(service, 5.0).colorRamp?.colors)
         assertArrayEquals(intArrayOf(0xFFFF4137.toInt()), (cgmAgeProgress(service, 120_000L) as RangedValueComplicationData).colorRamp?.colors)
     }
 

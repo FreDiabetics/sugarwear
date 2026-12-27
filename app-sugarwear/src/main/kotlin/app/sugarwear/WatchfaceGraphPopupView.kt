@@ -9,10 +9,9 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.Drawable
 import android.net.Uri
-import android.view.View
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
-import kotlin.math.abs
 import androidx.compose.ui.geometry.Rect
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.withTranslation
@@ -20,8 +19,8 @@ import app.sugarlicious.complications.AtlasGraphStyle
 import app.sugarlicious.complications.COMPLICATION_CGM_THRESHOLD_PREFERENCES
 import app.sugarlicious.complications.DirectToWatchPreferences
 import app.sugarlicious.complications.WatchfaceGraphProfile
-import app.sugarlicious.complications.drawAtlasGlucoseLabel
 import app.sugarlicious.complications.complicationCgmThresholds
+import app.sugarlicious.complications.drawAtlasGlucoseLabel
 import app.sugarlicious.complications.drawAtlasGraph
 import app.sugarlicious.model.CgmGraphSensorIdentity
 import app.sugarlicious.model.CgmThresholds
@@ -32,6 +31,7 @@ import app.sugarlicious.model.GraphTimeWindow
 import app.sugarlicious.uishared.SystemTypography
 import app.sugarlicious.uishared.WatchfaceCgmGraphRenderer
 import app.sugarlicious.uishared.WatchfaceGraphRangeInk
+import kotlin.math.abs
 
 internal data class GraphPopupTarget(
     val profile: WatchfaceGraphProfile,
@@ -63,8 +63,14 @@ internal data class GraphPopupTarget(
                 } else {
                     AtlasGraphStyle.BARS
                 }
+
             fun readColor(name: String): Int? =
-                uri.getQueryParameters(name).singleOrNull()?.takeIf(opaqueArgb::matches)?.toLong(16)?.toInt()
+                uri
+                    .getQueryParameters(name)
+                    .singleOrNull()
+                    ?.takeIf(opaqueArgb::matches)
+                    ?.toLong(16)
+                    ?.toInt()
 
             val color = readColor("color") ?: return null
             val background = readColor("background") ?: return null
@@ -243,8 +249,9 @@ internal class WatchfaceGraphPopupView(
     }
     private val graphPreferencesListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshGraphSettings() }
     private var presentation: Presentation? = null
-    private val periods = listOf(WatchfaceCgmGraphRenderer.HISTORY_MS) +
-        CgmDirectToWatchSettingsStore.HOUR_OPTIONS.map { it * 3_600_000L }
+    private val periods =
+        listOf(WatchfaceCgmGraphRenderer.HISTORY_MS) +
+            CgmDirectToWatchSettingsStore.HOUR_OPTIONS.map { it * 3_600_000L }
     private var periodIndex = 0
     private var startY = 0f
     private val swipeDistance = ViewConfiguration.get(context).scaledTouchSlop * 2f
@@ -285,6 +292,7 @@ internal class WatchfaceGraphPopupView(
         }
         return super.onGenericMotionEvent(event)
     }
+
     private val border =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = target.outlineArgb ?: target.argb

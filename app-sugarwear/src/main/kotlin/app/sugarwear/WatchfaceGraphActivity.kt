@@ -43,11 +43,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import app.sugarlicious.complications.ActiveProviderUpdates
 import app.sugarlicious.complications.NativeApexGraphComplication
-import app.sugarlicious.complications.NativeOrbitGraphComplication
 import app.sugarlicious.complications.NativeAtlasGraphComplication
 import app.sugarlicious.complications.NativeAxisGraphComplication
-import app.sugarlicious.complications.NativePulseGraphComplication
+import app.sugarlicious.complications.NativeOrbitGraphComplication
 import app.sugarlicious.complications.NativeOrbitLayeredGraphComplication
+import app.sugarlicious.complications.NativePulseGraphComplication
 import app.sugarlicious.complications.WatchfaceGraphProfile
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay

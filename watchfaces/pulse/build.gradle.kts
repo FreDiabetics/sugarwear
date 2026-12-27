@@ -20,7 +20,6 @@ android {
     }
     buildFeatures { buildConfig = false }
     packaging { resources.excludes += setOf("kotlin/**", "META-INF/*.version", "META-INF/*.kotlin_module") }
-
 }
 configurations.configureEach {
     if (name.endsWith("RuntimeClasspath") ||
