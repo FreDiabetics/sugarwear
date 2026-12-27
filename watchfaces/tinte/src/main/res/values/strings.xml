@@ -1,11 +1,11 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="ticks">Indizes</string>
-    <string name="hours_i">Stunden I</string>
-    <string name="hours_ii">Stunden II</string>
-    <string name="cardinal_i">Hauptzahlen I</string>
-    <string name="cardinal_ii">Hauptzahlen II</string>
-    <string name="cardinal_iii">Hauptzahlen III</string>
+    <string name="hours_i">Stunden I</string>
+    <string name="hours_ii">Stunden II</string>
+    <string name="cardinal_i">Kardinalzahlen I</string>
+    <string name="cardinal_ii">Kardinalzahlen II</string>
+    <string name="cardinal_iii">Kardinalzahlen III</string>
     <string name="filled">Stundenzeiger ausfüllen</string>
     <string name="seconds">Sekunden</string>
     <string name="color">Farbe</string>
@@ -48,4 +48,9 @@
     <string name="rwf_color_a35">Lavender</string>
     <string name="rwf_color_a21">Flamingo</string>
     <string name="rwf_color_a22">Bubble Gum</string>
+    <string name="flavor_cloud">Cloud</string>
+    <string name="flavor_peach">Peach</string>
+    <string name="flavor_aqua">Aqua</string>
+    <string name="flavor_watermelon">Watermelon</string>
+    <string name="flavor_pear">Pear</string>
 </resources>
