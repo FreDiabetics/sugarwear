@@ -30,6 +30,13 @@ class WearFieldsTest {
         }
     }
 
+    @Test fun glucoseTrendOnlyHasNoTitleOrUnit() {
+        val result = data(GlucoseTrendOnlyComplication::class.java) as ShortTextComplicationData
+        assertEquals("126", result.text.value().toString())
+        assertNull(result.title)
+        assertNotNull(result.monochromaticImage)
+    }
+
     @Test fun glucoseFieldsAndUnits() {
         val short = data(GlucoseComplication::class.java) as ShortTextComplicationData
         assertEquals("126", short.text.value().toString())

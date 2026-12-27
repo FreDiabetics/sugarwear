@@ -227,6 +227,7 @@ private fun readingFields(context: Context, variant: WearVariant, state: Therapy
         else -> number
     }
     val title = when {
+        !variant.showTitle -> null
         field == APEX -> when (range) {
             CgmRangeClass.VERY_LOW, CgmRangeClass.LOW -> "ApexGlucoseLow"
             CgmRangeClass.VERY_HIGH, CgmRangeClass.HIGH -> "ApexGlucoseHigh"

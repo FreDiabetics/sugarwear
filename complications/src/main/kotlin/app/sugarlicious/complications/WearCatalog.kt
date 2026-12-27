@@ -50,6 +50,7 @@ internal data class WearVariant(
     val type: ComplicationType,
     val icon: Boolean = true,
     val colored: Boolean = true,
+    val showTitle: Boolean = true,
 )
 
 internal object WearCatalog {
@@ -63,6 +64,7 @@ internal object WearCatalog {
         GlucoseNoIconRangedValueComplication::class.java to WearVariant(WearField.GLUCOSE, ComplicationType.RANGED_VALUE, icon = false),
         GlucoseNoIconRangedValuePlainComplication::class.java to WearVariant(WearField.GLUCOSE, ComplicationType.RANGED_VALUE, icon = false, colored = false),
         GlucoseTrendComplication::class.java to WearVariant(WearField.GLUCOSE_TREND, ComplicationType.SHORT_TEXT),
+        GlucoseTrendOnlyComplication::class.java to WearVariant(WearField.GLUCOSE_TREND, ComplicationType.SHORT_TEXT, showTitle = false),
         GlucoseTrendLongTextComplication::class.java to WearVariant(WearField.GLUCOSE_TREND, ComplicationType.LONG_TEXT),
         GlucoseTrendRangedValueComplication::class.java to WearVariant(WearField.GLUCOSE_TREND, ComplicationType.RANGED_VALUE),
         GlucoseTrendRangedValuePlainComplication::class.java to WearVariant(WearField.GLUCOSE_TREND, ComplicationType.RANGED_VALUE, colored = false),
@@ -152,6 +154,7 @@ abstract class WearComplicationService : TrackedTimelineComplicationService() {
     override suspend fun onComplicationRequest(request: ComplicationRequest) = wearTimeline(this, variant, request)
 }
 
+class GlucoseTrendOnlyComplication : WearComplicationService()
 class GlucoseRangedValuePlainComplication : WearComplicationService()
 class GlucoseNoIconComplication : WearComplicationService()
 class GlucoseNoIconLongTextComplication : WearComplicationService()
