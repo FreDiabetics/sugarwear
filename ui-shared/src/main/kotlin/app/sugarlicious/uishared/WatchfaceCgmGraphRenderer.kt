@@ -120,14 +120,11 @@ object WatchfaceCgmGraphRenderer {
         // ordinary edge-to-edge rectangular plot would silently hide the oldest/newest dots.
         // Never bend equal glucose levels to follow the curved mask.
         val popupLabels = showThresholdLabels && !semicircle
-        val label =
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                textSize = 12f * unit
-                textAlign = Paint.Align.RIGHT
-                SystemTypography.apply(this, emphasized = true)
-            }
+        val labels = WatchfaceGraphLabels(width.toFloat(), height.toFloat(), displayUnit, thresholds)
+        val label = labels.paint
 
-        fun labelText(value: Double) = TherapyDisplayFormatter.glucose(value, displayUnit)
+        fun labelText(value: Double) = labels.text(value)
+
         val scaleMinimum = yScale.bounds.minimum
         val scaleMaximum = yScale.bounds.maximum
         val maximumLabel = labelText(scaleMaximum)
@@ -166,14 +163,14 @@ object WatchfaceCgmGraphRenderer {
                 val safeTop = (top - 4.4f * unit).coerceAtLeast(0f)
                 maxOf(width * .16f, radius - sqrt((radius * radius - (radius - safeTop) * (radius - safeTop)).coerceAtLeast(0f)) + 4.4f * unit)
             } else {
-                4.5f * unit
+                WatchfaceGraphDots.EDGE_INSET * unit
             }
         val left = inset
         val bottom =
             when {
                 popupLabels && yScale.anchors.isNotEmpty() -> graphHeight - 1.6f * labelHeight
                 popupLabels -> {
-                    val ordinaryBottom = height - labelHeight
+                    val ordinaryBottom = graphHeight - labelHeight
                     val lowRatio = yScale.ratio(thresholds.lowMgDl).toFloat()
                     val lowY = ordinaryBottom - lowRatio * (ordinaryBottom - top)
                     if (drawMaximum && lowY + labelHeight > height - 1.5f * labelHeight) height - 2.5f * labelHeight else ordinaryBottom
@@ -193,12 +190,7 @@ object WatchfaceCgmGraphRenderer {
 
         fun y(value: Double) = bottom - yScale.ratio(value).toFloat() * (bottom - top)
 
-        fun labelBaseline(value: Double, ink: Rect): Float =
-            if (value == thresholds.lowMgDl) {
-                minOf(y(value) + 2f * unit - ink.top, height - ink.bottom - unit)
-            } else {
-                y(value) - 2f * unit
-            }
+        fun labelBaseline(value: Double, ink: Rect) = labels.baseline(value, y(value), ink)
 
         val visibleThresholds =
             listOf(thresholds.highMgDl, thresholds.lowMgDl)
@@ -221,28 +213,13 @@ object WatchfaceCgmGraphRenderer {
             }
         val popupColumnLeft =
             if (popupLabels) {
-                val cornerRadius = width * .13f
-                val ink = Rect()
-
-                fun cornerInsetAt(baseline: Float): Float {
-                    val edgeDistance = minOf(baseline + ink.top, height - baseline - ink.bottom)
-                    val offset = (cornerRadius - edgeDistance).coerceIn(0f, cornerRadius)
-                    return cornerRadius - sqrt((cornerRadius * cornerRadius - offset * offset).coerceAtLeast(0f))
-                }
-
-                val limitInset =
-                    visibleThresholds.maxOfOrNull { value ->
-                        val text = labelText(value)
-                        label.getTextBounds(text, 0, text.length, ink)
-                        cornerInsetAt(labelBaseline(value, ink))
-                    } ?: 0f
-                val limitWidth = visibleThresholds.maxOfOrNull { value -> label.measureText(labelText(value)) } ?: 0f
-                val widest = if (drawMaximum) maxOf(limitWidth, endpointPaint.measureText(maximumLabel), endpointPaint.measureText(minimumLabel)) else limitWidth
-                endpointPaint.getTextBounds(maximumLabel, 0, maximumLabel.length, ink)
-                val upperInset = cornerInsetAt(maximumBaseline)
-                endpointPaint.getTextBounds(minimumLabel, 0, minimumLabel.length, ink)
-                val cornerInset = if (drawMaximum) maxOf(limitInset, upperInset, cornerInsetAt(minimumBaseline)) else limitInset
-                width - cornerInset - widest - 2f * unit
+                val endpoints =
+                    if (drawMaximum) {
+                        listOf(maximumLabel to maximumBaseline, minimumLabel to minimumBaseline)
+                    } else {
+                        emptyList()
+                    }
+                labels.columnLeft(visibleThresholds, ::y, endpointPaint, endpoints)
             } else {
                 width.toFloat()
             }
@@ -259,7 +236,7 @@ object WatchfaceCgmGraphRenderer {
 
         fun scaleInk(high: Boolean): Int =
             if (rangeInk != null) {
-                if (high) Color.WHITE else Color.LTGRAY
+                labels.ink(high)
             } else {
                 toneColor(if (high) 184 else 120)
             }
@@ -298,9 +275,9 @@ object WatchfaceCgmGraphRenderer {
                     .isRetired(it, activeIdentity)
             }
 
-        val historicalRadius = 3.1f * unit
-        val currentRadius = 4.4f * unit
-        val currentStroke = 1.25f * unit
+        val historicalRadius = WatchfaceGraphDots.HISTORY_RADIUS * unit
+        val currentRadius = WatchfaceGraphDots.CURRENT_RADIUS * unit
+        val currentStroke = WatchfaceGraphDots.CURRENT_STROKE * unit
         // ApeX composites three color bands and Orbit can tint guides separately.
         // Reserve every point in each guide layer, including the hollow current ring.
         val pointMask =
@@ -446,5 +423,81 @@ object WatchfaceCgmGraphRenderer {
         if (inRangeCanvas != null && WatchfaceGraphLayer.IN_RANGE.accepts(current.valueMgDl, pointColorThresholds)) {
             drawCurrent(inRangeCanvas, Color.WHITE)
         }
+    }
+}
+
+object WatchfaceGraphDots {
+    const val HISTORY_RADIUS = 3.1f
+    const val CURRENT_RADIUS = 4.4f
+    const val CURRENT_STROKE = 1.25f
+    const val EDGE_INSET = 4.5f
+}
+
+/** The popup uses a single right-hand column, outside the plot, even for long mmol/L labels. */
+class WatchfaceGraphLabels(
+    private val width: Float,
+    private val height: Float,
+    private val displayUnit: GlucoseUnit,
+    private val thresholds: CgmThresholds,
+) {
+    private val unit = minOf(width / 200f, height / 70f)
+    internal val paint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 12f * unit
+            textAlign = Paint.Align.RIGHT
+            SystemTypography.apply(this, emphasized = true)
+        }
+
+    internal fun text(value: Double) = TherapyDisplayFormatter.glucose(value, displayUnit)
+
+    internal fun ink(high: Boolean) = if (high) Color.WHITE else Color.LTGRAY
+
+    internal fun baseline(value: Double, y: Float, bounds: Rect): Float =
+        if (value == thresholds.lowMgDl) {
+            minOf(y + 2f * unit - bounds.top, height - bounds.bottom - unit)
+        } else {
+            y - 2f * unit
+        }
+
+    internal fun columnLeft(
+        values: List<Double>,
+        y: (Double) -> Float,
+        endpointPaint: Paint = paint,
+        endpoints: List<Pair<String, Float>> = emptyList(),
+    ): Float {
+        val cornerRadius = width * .13f
+        var widest = 0f
+        var cornerInset = 0f
+
+        fun reserve(text: String, baseline: Float, bounds: Rect, font: Paint) {
+            val edgeDistance = minOf(baseline + bounds.top, height - baseline - bounds.bottom)
+            val offset = (cornerRadius - edgeDistance).coerceIn(0f, cornerRadius)
+            val inset = cornerRadius - sqrt((cornerRadius * cornerRadius - offset * offset).coerceAtLeast(0f))
+            widest = maxOf(widest, font.measureText(text))
+            cornerInset = maxOf(cornerInset, inset)
+        }
+
+        for (value in values) {
+            val text = text(value)
+            val bounds = paint.graphLabelInk(text)
+            reserve(text, baseline(value, y(value), bounds), bounds, paint)
+        }
+        for ((text, baseline) in endpoints) {
+            reserve(text, baseline, endpointPaint.graphLabelInk(text), endpointPaint)
+        }
+        return width - cornerInset - widest - 2f * unit
+    }
+
+    /** Draw only the two alarm labels and return the right edge available to the plot. */
+    fun drawLimits(canvas: Canvas, y: (Double) -> Float): Float {
+        val values = listOf(thresholds.highMgDl, thresholds.lowMgDl)
+        val column = columnLeft(values, y)
+        paint.textAlign = Paint.Align.LEFT
+        for (value in values) {
+            val text = text(value)
+            paint.color = ink(value == thresholds.highMgDl)
+            canvas.drawText(text, column, baseline(value, y(value), paint.graphLabelInk(text)), paint)
+        }
+        return column - WatchfaceGraphDots.EDGE_INSET * unit
     }
 }

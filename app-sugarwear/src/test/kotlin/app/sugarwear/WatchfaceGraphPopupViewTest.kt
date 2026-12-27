@@ -29,6 +29,29 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WatchfaceGraphPopupViewTest {
     @Test
+    fun `dial graph popups reserve a right column for both alarm limits`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val now = 50_000_000L
+        val readings = listOf(reading(120.0, now - 30 * 60_000L), reading(124.0, now))
+        val state = CgmOverviewState(CgmOverviewSnapshot(CgmPersistedState(), false, readings, null), now)
+        for (name in listOf("axis", "pulse", "atlas")) {
+            val uri = Uri.parse("app://sugarwear.watchface-graph/$name?color=FFF48923&background=FF000000")
+            val target = requireNotNull(GraphPopupTarget.parse(uri))
+            val view =
+                WatchfaceGraphPopupView(context, target).apply {
+                    layout(0, 0, 365, 320)
+                    update(state)
+                }
+            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bitmap))
+            val column = (320..362).flatMap { x -> (20..300).map { y -> bitmap.getPixel(x, y) } }
+            assertTrue("$name high limit", Color.WHITE in column)
+            assertTrue("$name low limit", Color.LTGRAY in column)
+            bitmap.recycle()
+        }
+    }
+
+    @Test
     fun `SugarWear graph popups preserve the palette and use their native slot bounds`() {
         fun target(name: String) =
             requireNotNull(

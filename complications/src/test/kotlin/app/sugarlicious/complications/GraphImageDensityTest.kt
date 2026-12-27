@@ -8,8 +8,12 @@ import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.LongTextComplicationData
 import androidx.wear.watchface.complications.data.PhotoImageComplicationData
 import androidx.wear.watchface.complications.data.SmallImageComplicationData
+import app.sugarlicious.model.CgmGraphSensorIdentity
 import app.sugarlicious.model.CgmThresholds
+import app.sugarlicious.model.DataSourceId
+import app.sugarlicious.model.GlucoseSample
 import app.sugarlicious.model.GraphTimeWindow
+import app.sugarlicious.uishared.WearCgmGraphScale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -161,6 +165,30 @@ class GraphImageDensityTest {
         val rows = (0..2).map { Bitmap.createBitmap(bitmap, 0, it * 112, 306, 112) }
         assertTrue(rows.zipWithNext().all { (first, second) -> !first.sameAs(second) })
         assertTrue(rows.all { Color.alpha(it.getPixel(150, 84)) > 0 })
+    }
+
+    @Test
+    fun `Atlas dots outline only the newest active sample at its actual measurement time`() {
+        val now = 10_000_000L
+        val window = GraphTimeWindow.live(now, 90 * 60_000L)
+        val source = DataSourceId.DEXCOM_G7_WATCH
+        val samples =
+            listOf(
+                GlucoseSample(120.0, now - 60 * 60_000L, source, sensorId = "active"),
+                GlucoseSample(120.0, now - 45 * 60_000L, source, sensorId = "active"),
+                GlucoseSample(120.0, now, source, sensorId = "retired"),
+            )
+        val thresholds = CgmThresholds(lowMgDl = 70.0, highMgDl = 180.0)
+        val ratio = WearCgmGraphScale.complicationAxis(samples, thresholds).ratio(120.0)
+        for (style in listOf(null, AtlasGraphStyle.DOTS)) {
+            val bitmap = Bitmap.createBitmap(306, if (style == null) 336 else 112, Bitmap.Config.ARGB_8888)
+            drawAtlasGraph(Canvas(bitmap), samples, window, thresholds, CgmGraphSensorIdentity(source, "active"), selectedStyle = style)
+            val y = (if (style == null) 224 else 0) + (84 - 81 * ratio).toInt()
+            assertEquals(42, Color.alpha(bitmap.getPixel(153, y)))
+            assertTrue((156..157).any { x -> Color.alpha(bitmap.getPixel(x, y)) > 150 })
+            assertEquals(255, Color.alpha(bitmap.getPixel(103, y)))
+            assertTrue(Color.alpha(bitmap.getPixel(301, y)) in 100..200)
+        }
     }
 
     @Test

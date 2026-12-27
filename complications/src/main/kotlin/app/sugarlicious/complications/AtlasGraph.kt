@@ -4,14 +4,18 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import app.sugarlicious.model.CgmGraphHistoryPresentation
 import app.sugarlicious.model.CgmGraphSensorIdentity
 import app.sugarlicious.model.CgmQuality
 import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.GlucoseSample
+import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.GraphTimeWindow
 import app.sugarlicious.model.Trend
+import app.sugarlicious.uishared.WatchfaceGraphDots
+import app.sugarlicious.uishared.WatchfaceGraphLabels
 import app.sugarlicious.uishared.WearCgmGraphScale
 import kotlin.math.roundToInt
 
@@ -51,7 +55,6 @@ fun drawAtlasGlucoseLabel(
 
 private const val PLOT_TOP = 3f
 private const val LEFT = 2f
-private const val RIGHT = 304f
 private const val MAX_CONNECTED_GAP_MS = 10 * 60_000L
 
 fun drawAtlasGraph(
@@ -63,6 +66,7 @@ fun drawAtlasGraph(
     selectedStyle: AtlasGraphStyle? = null,
     ink: Int = Color.WHITE,
     chartHeight: Float = WatchfaceGraphProfile.ATLAS.height.toFloat(),
+    popupUnit: GlucoseUnit? = null,
 ) {
     val plotBottom = chartHeight - 28f
     val samples =
@@ -87,37 +91,59 @@ fun drawAtlasGraph(
             textSize = 19f
         }
     val profile = WatchfaceGraphProfile.ATLAS
+    val current = samples.lastOrNull { !CgmGraphHistoryPresentation.isRetired(it, activeIdentity) }
+    val dotUnit = if (popupUnit == null) 2.8f / WatchfaceGraphDots.HISTORY_RADIUS else profile.width / 200f
+    val ringRadius = WatchfaceGraphDots.CURRENT_RADIUS * dotUnit
+    val ringStroke = WatchfaceGraphDots.CURRENT_STROKE * dotUnit
     for (style in selectedStyle?.let(::listOf) ?: AtlasGraphStyle.entries) {
         val saved = canvas.save()
         if (selectedStyle == null) canvas.translate(0f, (style.ordinal * profile.height).toFloat())
         canvas.clipRect(0f, 0f, profile.width.toFloat(), chartHeight)
+        val plotRight =
+            if (popupUnit != null) {
+                WatchfaceGraphLabels(profile.width.toFloat(), chartHeight, popupUnit, thresholds).drawLimits(canvas, ::y)
+            } else {
+                profile.width.toFloat()
+            }
+        val edge = if (style == AtlasGraphStyle.DOTS) ringRadius + ringStroke / 2f else LEFT
+        val right = plotRight - edge
+
+        fun sampleX(sample: GlucoseSample) = window.plotX(sample.measuredAtEpochMs, edge, right - edge)
+
         paint.style = Paint.Style.FILL
         paint.alpha = 42
-        canvas.drawRect(0f, y(180.0), 306f, y(70.0), paint)
+        canvas.drawRect(0f, y(180.0), plotRight, y(70.0), paint)
         paint.strokeCap = Paint.Cap.BUTT
         if (style != AtlasGraphStyle.BARS) {
             paint.alpha = 110
             paint.strokeWidth = 1f
             for (limit in listOf(thresholds.highMgDl, thresholds.lowMgDl)) {
-                canvas.drawLine(0f, y(limit), 306f, y(limit), paint)
+                canvas.drawLine(0f, y(limit), plotRight, y(limit), paint)
             }
         }
         paint.alpha = 255
         paint.strokeWidth = 1.5f
-        canvas.drawLine(0f, plotBottom, 306f, plotBottom, paint)
-        for (x in listOf(LEFT, RIGHT)) {
+        canvas.drawLine(0f, plotBottom, plotRight, plotBottom, paint)
+        for (x in listOf(edge, right)) {
             canvas.drawLine(x, plotBottom, x, plotBottom + 5f, paint)
         }
         val period = if (window.durationMs == 90 * 60_000L) "1,5h" else "${window.durationMs / 3_600_000L}h"
         canvas.drawText(period, 0f, chartHeight - 5f, paint)
         paint.textAlign = Paint.Align.RIGHT
-        canvas.drawText("jetzt", 306f, chartHeight - 5f, paint)
+        canvas.drawText("jetzt", plotRight, chartHeight - 5f, paint)
         paint.textAlign = Paint.Align.LEFT
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeWidth = 3f
+        val ring = current?.takeIf { style == AtlasGraphStyle.DOTS }
+        val historyLayer = canvas.save()
+        if (ring != null) {
+            val hole = Path().apply { addCircle(sampleX(ring), y(ring.valueMgDl), ringRadius, Path.Direction.CW) }
+            canvas.clipOutPath(hole)
+        }
         var previous: GlucoseSample? = null
         for (sample in samples) {
-            val x = window.plotX(sample.measuredAtEpochMs, LEFT, RIGHT - LEFT)
+            if (sample == ring) continue
+            val x = sampleX(sample)
             val y = y(sample.valueMgDl)
             val retired = CgmGraphHistoryPresentation.isRetired(sample, activeIdentity)
             paint.alpha = if (retired) CgmGraphHistoryPresentation.RETIRED_ALPHA else 255
@@ -132,13 +158,20 @@ fun drawAtlasGraph(
                         last.sensorId == sample.sensorId &&
                         last.sessionId == sample.sessionId
                     ) {
-                        canvas.drawLine(window.plotX(last.measuredAtEpochMs, LEFT, RIGHT - LEFT), y(last.valueMgDl), x, y, paint)
+                        canvas.drawLine(sampleX(last), y(last.valueMgDl), x, y, paint)
                     }
                     canvas.drawCircle(x, y, 1.5f, paint)
                 }
-                AtlasGraphStyle.DOTS -> canvas.drawCircle(x, y, 2.8f, paint)
+                AtlasGraphStyle.DOTS -> canvas.drawCircle(x, y, WatchfaceGraphDots.HISTORY_RADIUS * dotUnit, paint)
             }
             previous = sample
+        }
+        canvas.restoreToCount(historyLayer)
+        if (ring != null) {
+            paint.alpha = 255
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = ringStroke
+            canvas.drawCircle(sampleX(ring), y(ring.valueMgDl), ringRadius, paint)
         }
         canvas.restoreToCount(saved)
     }

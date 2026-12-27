@@ -428,11 +428,11 @@ internal class WatchfaceGraphPopupView(
     private fun drawAtlasPopup(canvas: Canvas, graph: Presentation) {
         val margin = width * .06f
         val plotWidth = width - 2f * margin
-        val scale = plotWidth / WatchfaceGraphProfile.ATLAS.width
+        val scale = width.toFloat() / WatchfaceGraphProfile.ATLAS.width
         val header =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 SystemTypography.apply(this, emphasized = true)
-                textSize = 23f * scale
+                textSize = 23f * plotWidth / WatchfaceGraphProfile.ATLAS.width
                 color = target.atlasTitleArgb
             }
         canvas.withTranslation(margin, height * .21f) {
@@ -441,7 +441,7 @@ internal class WatchfaceGraphPopupView(
             header.color = target.atlasValueArgb
             val value = graph.glucoseMgDl?.let { cgmGlucoseNumber(it, graph.settings.displayUnit) } ?: "—"
             drawAtlasGlucoseLabel(context, this, value, graph.trend.takeIf { graph.glucoseMgDl != null }, plotWidth, 0f, header)
-            translate(0f, height * .06f)
+            translate(-margin, height * .06f)
             scale(scale, scale)
             drawAtlasGraph(
                 this,
@@ -452,43 +452,41 @@ internal class WatchfaceGraphPopupView(
                 selectedStyle = target.atlasStyle,
                 ink = target.argb,
                 chartHeight = height * .61f / scale,
+                popupUnit = graph.settings.displayUnit,
             )
         }
     }
 
     private fun drawDotGraph(canvas: Canvas, graph: Presentation) {
         val compact = target.profile.isCompactGraph
-        val margin = if (compact) width * .065f else 0f
-        canvas.withTranslation(margin, margin) {
-            WatchfaceCgmGraphRenderer.render(
-                this,
-                (width - 2f * margin).toInt(),
-                (height - 2f * margin).toInt(),
-                graph.samples,
-                graph.timeWindow,
-                graph.settings.guideThresholds,
-                color = target.argb,
-                inRangeColor = target.inRangeArgb,
-                semicircle = false,
-                showThresholdLabels = !compact,
-                alwaysShowThresholdGuides = true,
-                maximumMgDl = graph.settings.maximumMgDl,
-                displayUnit = graph.settings.displayUnit,
-                showMaximum = !compact,
-                compactLowRange = !compact,
-                dynamicScale = compact,
-                showTimeAxis = !compact || periodIndex != 0,
-                usePopupWindow = true,
-                pointColorThresholds = graph.settings.pointColorThresholds,
-                activeIdentity = graph.activeIdentity,
-                rangeInk =
-                    if (target.profile == WatchfaceGraphProfile.AXIS) {
-                        graph.settings.rangeInk?.copy(guideColor = target.argb)
-                    } else {
-                        graph.settings.rangeInk
-                    },
-            )
-        }
+        WatchfaceCgmGraphRenderer.render(
+            canvas,
+            width,
+            height,
+            graph.samples,
+            graph.timeWindow,
+            graph.settings.guideThresholds,
+            color = target.argb,
+            inRangeColor = target.inRangeArgb,
+            semicircle = false,
+            showThresholdLabels = true,
+            alwaysShowThresholdGuides = true,
+            maximumMgDl = graph.settings.maximumMgDl,
+            displayUnit = graph.settings.displayUnit,
+            showMaximum = !compact,
+            compactLowRange = !compact,
+            dynamicScale = compact,
+            showTimeAxis = !compact || periodIndex != 0,
+            usePopupWindow = true,
+            pointColorThresholds = graph.settings.pointColorThresholds,
+            activeIdentity = graph.activeIdentity,
+            rangeInk =
+                if (target.profile == WatchfaceGraphProfile.AXIS) {
+                    graph.settings.rangeInk?.copy(guideColor = target.argb)
+                } else {
+                    graph.settings.rangeInk
+                },
+        )
     }
 
     private companion object {
