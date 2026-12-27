@@ -230,12 +230,12 @@
         </ComplicationSlot>
         <ComplicationSlot x="0" y="0" width="480" height="480" slotId="117" displayName="slot_6" isCustomizable="TRUE" supportedTypes="RANGED_VALUE GOAL_PROGRESS SHORT_TEXT MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="RANGED_VALUE" />
-            <BoundingArc centerX="240" centerY="240" width="472" height="472" thickness="39" startAngle="274" endAngle="358" direction="CLOCKWISE" isRoundEdge="TRUE" />
+            <BoundingArc centerX="240" centerY="240" width="472" height="472" thickness="39" startAngle="272" endAngle="358" direction="CLOCKWISE" isRoundEdge="TRUE" />
             <Complication type="RANGED_VALUE">
                 <Group name="outer_ranged_value" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
                     <PartText x="0" y="0" width="480" height="480">
-                        <TextCircular centerX="240" centerY="240" width="428" height="428" startAngle="267" endAngle="291" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                        <TextCircular centerX="240" centerY="240" width="428" height="428" startAngle="268" endAngle="284" direction="CLOCKWISE" align="END" ellipsis="TRUE">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                                 <Template>%s<Parameter expression="[COMPLICATION.TEXT] != &quot;&quot; ? [COMPLICATION.TEXT] : numberFormat(&quot;#,##0&quot;, [COMPLICATION.RANGED_VALUE_VALUE])" /></Template>
                             </Font>
@@ -411,7 +411,7 @@
                 <Group name="outer_goal_progress" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
                     <PartText x="0" y="0" width="480" height="480">
-                        <TextCircular centerX="240" centerY="240" width="428" height="428" startAngle="267" endAngle="291" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                        <TextCircular centerX="240" centerY="240" width="428" height="428" startAngle="268" endAngle="284" direction="CLOCKWISE" align="END" ellipsis="TRUE">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                                 <Template>%s<Parameter expression="[COMPLICATION.TEXT] != &quot;&quot; ? [COMPLICATION.TEXT] : numberFormat(&quot;#,##0&quot;, [COMPLICATION.GOAL_PROGRESS_VALUE])" /></Template>
                             </Font>
@@ -587,7 +587,7 @@
                 <Group name="outer_short_text" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
                     <PartText x="0" y="0" width="480" height="480">
-                        <TextCircular centerX="240" centerY="240" width="428" height="428" startAngle="267" endAngle="291" direction="CLOCKWISE" align="CENTER" ellipsis="TRUE">
+                        <TextCircular centerX="240" centerY="240" width="428" height="428" startAngle="268" endAngle="284" direction="CLOCKWISE" align="END" ellipsis="TRUE">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                                 <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
                             </Font>
@@ -611,16 +611,16 @@
         </ComplicationSlot>
         <ComplicationSlot x="0" y="0" width="480" height="480" slotId="107" displayName="slot_7" isCustomizable="TRUE" supportedTypes="RANGED_VALUE GOAL_PROGRESS SHORT_TEXT MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="com.samsung.android.watch.weather/com.samsung.android.watch.weather.complication.UvIndexComplicationService" primaryProviderType="RANGED_VALUE" />
-            <BoundingArc centerX="240" centerY="240" width="472" height="472" thickness="39" startAngle="186" endAngle="262" direction="CLOCKWISE" isRoundEdge="TRUE" />
+            <BoundingArc centerX="240" centerY="240" width="472" height="472" thickness="39" startAngle="166" endAngle="262" direction="CLOCKWISE" isRoundEdge="TRUE" />
             <Complication type="SHORT_TEXT">
-                <PartText x="191" y="435" width="48" height="38" angle="6.5">
+                <PartText x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                    <TextCircular centerX="240" centerY="240" width="428" height="428" startAngle="187.35" endAngle="166" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
                             </Template>
                         </Font>
-                    </Text>
+                    </TextCircular>
                 </PartText>
                 <PartImage x="10" y="249" width="28" height="27" tintColor="#FFE5E5E5">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
@@ -633,13 +633,13 @@
                     <Compare expression="is_glucose">
                         <Group name="ambient_glucose_11" x="0" y="0" width="480" height="480" alpha="0">
                             <Variant mode="AMBIENT" target="alpha" value="255" />
-                            <PartText x="191" y="435" width="48" height="38" angle="6.5">
-                                <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                            <PartText x="0" y="0" width="480" height="480">
+                                <TextCircular centerX="240" centerY="240" width="428" height="428" startAngle="187.35" endAngle="166" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
                                     <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                                         <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
                                         </Template>
                                     </Font>
-                                </Text>
+                                </TextCircular>
                             </PartText>
                         </Group>
                     </Compare>
@@ -648,12 +648,12 @@
             <Complication type="RANGED_VALUE">
                 <Group name="lower_ranged_value" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <PartText x="191" y="435" width="48" height="38" angle="6.5">
-                        <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                    <PartText x="0" y="0" width="480" height="480">
+                        <TextCircular centerX="240" centerY="240" width="428" height="428" startAngle="187.35" endAngle="166" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                                 <Template>%s<Parameter expression="[COMPLICATION.TEXT] != &quot;&quot; ? [COMPLICATION.TEXT] : numberFormat(&quot;#,##0&quot;, [COMPLICATION.RANGED_VALUE_VALUE])" /></Template>
                             </Font>
-                        </Text>
+                        </TextCircular>
                     </PartText>
                     <PartImage x="10" y="249" width="28" height="27" tintColor="#FFE5E5E5">
                         <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
@@ -831,13 +831,13 @@
                     <Compare expression="is_glucose">
                         <Group name="ambient_glucose_12" x="0" y="0" width="480" height="480" alpha="0">
                             <Variant mode="AMBIENT" target="alpha" value="255" />
-                            <PartText x="191" y="435" width="48" height="38" angle="6.5">
-                                <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                            <PartText x="0" y="0" width="480" height="480">
+                                <TextCircular centerX="240" centerY="240" width="428" height="428" startAngle="187.35" endAngle="166" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
                                     <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                                         <Template>%s<Parameter expression="round([COMPLICATION.RANGED_VALUE_VALUE])" />
                                         </Template>
                                     </Font>
-                                </Text>
+                                </TextCircular>
                             </PartText>
                         </Group>
                     </Compare>
@@ -846,12 +846,12 @@
             <Complication type="GOAL_PROGRESS">
                 <Group name="lower_goal_progress" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <PartText x="191" y="435" width="48" height="38" angle="6.5">
-                        <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                    <PartText x="0" y="0" width="480" height="480">
+                        <TextCircular centerX="240" centerY="240" width="428" height="428" startAngle="187.35" endAngle="166" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                                 <Template>%s<Parameter expression="[COMPLICATION.TEXT] != &quot;&quot; ? [COMPLICATION.TEXT] : numberFormat(&quot;#,##0&quot;, [COMPLICATION.GOAL_PROGRESS_VALUE])" /></Template>
                             </Font>
-                        </Text>
+                        </TextCircular>
                     </PartText>
                     <PartImage x="10" y="249" width="28" height="27" tintColor="#FFE5E5E5">
                         <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
@@ -1025,13 +1025,13 @@
                     <Compare expression="is_glucose">
                         <Group name="ambient_glucose_goal" x="0" y="0" width="480" height="480" alpha="0">
                             <Variant mode="AMBIENT" target="alpha" value="255" />
-                            <PartText x="191" y="435" width="48" height="38" angle="6.5">
-                                <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                            <PartText x="0" y="0" width="480" height="480">
+                                <TextCircular centerX="240" centerY="240" width="428" height="428" startAngle="187.35" endAngle="166" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
                                     <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="#FFFFFFFF">
                                         <Template>%s<Parameter expression="round([COMPLICATION.GOAL_PROGRESS_VALUE])" />
                                         </Template>
                                     </Font>
-                                </Text>
+                                </TextCircular>
                             </PartText>
                         </Group>
                     </Compare>
@@ -1413,16 +1413,16 @@
         </ComplicationSlot>
         <ComplicationSlot x="0" y="0" width="480" height="480" slotId="119" displayName="slot_activity" isCustomizable="TRUE" supportedTypes="RANGED_VALUE GOAL_PROGRESS EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="RANGED_VALUE" primaryProvider="com.samsung.android.wear.shealth/com.samsung.android.wear.shealth.complications.steps.StepsComplicationProviderService" primaryProviderType="RANGED_VALUE" />
-            <BoundingArc centerX="240" centerY="240" width="370" height="370" thickness="42" startAngle="181" endAngle="255" direction="CLOCKWISE" isRoundEdge="TRUE" />
+            <BoundingArc centerX="240" centerY="240" width="370" height="370" thickness="42" startAngle="181" endAngle="267" direction="CLOCKWISE" isRoundEdge="TRUE" />
             <Complication type="GOAL_PROGRESS">
                 <Group name="activity_goal_progress" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <PartText x="44" y="248" width="66" height="43" angle="68">
-                        <Text align="END" isAutoSize="TRUE" maxLines="1">
+                    <PartText x="0" y="0" width="480" height="480">
+                        <TextCircular centerX="240" centerY="240" width="328" height="328" startAngle="272" endAngle="248" direction="COUNTER_CLOCKWISE" align="END" ellipsis="TRUE">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="[CONFIGURATION.accent.0]">
                                 <Template>%s<Parameter expression="[COMPLICATION.TEXT] != &quot;&quot; ? [COMPLICATION.TEXT] : round(100 * [COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 1.0, 1000000000.0))" /></Template>
                             </Font>
-                        </Text>
+                        </TextCircular>
                     </PartText>
                     <PartImage x="231" y="387" width="36" height="36" angle="-3" tintColor="[CONFIGURATION.accent.0]">
                         <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
@@ -1484,12 +1484,12 @@
             <Complication type="RANGED_VALUE">
                 <Group name="activity_ranged_value" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <PartText x="44" y="248" width="66" height="43" angle="68">
-                        <Text align="END" isAutoSize="TRUE" maxLines="1">
+                    <PartText x="0" y="0" width="480" height="480">
+                        <TextCircular centerX="240" centerY="240" width="328" height="328" startAngle="272" endAngle="248" direction="COUNTER_CLOCKWISE" align="END" ellipsis="TRUE">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="18" color="[CONFIGURATION.accent.0]">
                                 <Template>%s<Parameter expression="[COMPLICATION.TEXT] != &quot;&quot; ? [COMPLICATION.TEXT] : round(100 * ([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0))" /></Template>
                             </Font>
-                        </Text>
+                        </TextCircular>
                     </PartText>
                     <PartImage x="231" y="387" width="36" height="36" angle="-3" tintColor="[CONFIGURATION.accent.0]">
                         <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
@@ -1690,7 +1690,7 @@
         </PartDraw>
         <ComplicationSlot x="0" y="0" width="480" height="480" slotId="110" displayName="slot_9" isCustomizable="TRUE" supportedTypes="RANGED_VALUE GOAL_PROGRESS SHORT_TEXT MONOCHROMATIC_IMAGE EMPTY">
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="com.samsung.android.watch.weather/com.samsung.android.watch.weather.complication.PrecipitationComplicationService" primaryProviderType="RANGED_VALUE" />
-            <BoundingArc centerX="240" centerY="240" width="370" height="370" thickness="42" startAngle="273" endAngle="358" direction="CLOCKWISE" isRoundEdge="TRUE" />
+            <BoundingArc centerX="240" centerY="240" width="370" height="370" thickness="42" startAngle="280" endAngle="358" direction="CLOCKWISE" isRoundEdge="TRUE" />
             <Complication type="RANGED_VALUE">
                 <Condition>
                     <Expressions>
@@ -1819,7 +1819,7 @@
                                     </PartDraw>
                                 </Default>
                             </Condition>
-                            <PartImage x="66" y="209" width="26" height="26" angle="100" tintColor="[CONFIGURATION.accent.0]">
+                            <PartImage x="66" y="209" width="26" height="26" tintColor="[CONFIGURATION.accent.0]">
                                 <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                             </PartImage>
                         </Group>
@@ -1878,7 +1878,7 @@
                             </PartDraw>
                         </Default>
                     </Condition>
-                    <PartImage x="66" y="209" width="26" height="26" angle="100" tintColor="[CONFIGURATION.accent.0]">
+                    <PartImage x="66" y="209" width="26" height="26" tintColor="[CONFIGURATION.accent.0]">
                         <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     </PartImage>
                 </Group>
@@ -1893,7 +1893,7 @@
                             </Font>
                         </Text>
                     </PartText>
-                    <PartImage x="66" y="209" width="26" height="26" angle="100" tintColor="[CONFIGURATION.accent.0]">
+                    <PartImage x="66" y="209" width="26" height="26" tintColor="[CONFIGURATION.accent.0]">
                         <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     </PartImage>
                 </Group>
@@ -1901,7 +1901,7 @@
             <Complication type="MONOCHROMATIC_IMAGE">
                 <Group name="inner_monochromatic_image" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <PartImage x="66" y="209" width="26" height="26" angle="100" tintColor="[CONFIGURATION.accent.0]">
+                    <PartImage x="66" y="209" width="26" height="26" tintColor="[CONFIGURATION.accent.0]">
                         <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     </PartImage>
                 </Group>

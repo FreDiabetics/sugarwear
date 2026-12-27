@@ -110,13 +110,50 @@ class StandaloneBuildTest {
         assertEquals(6, indicators.size)
         assertTrue(indicators.all { it.all("Arc").size == 2 && it.all("Ellipse").size == 1 })
         for ((slot, alignment) in listOf(119 to "END", 110 to "START")) {
-            val values = dial.all("Scene/ComplicationSlot[@slotId='$slot']//PartText/Text")
+            val values = dial.all("Scene/ComplicationSlot[@slotId='$slot']//PartText/*[@align]")
             assertTrue(values.isNotEmpty() && values.all { it.attr("align") == alignment })
         }
         assertEquals("END", dial.need("Scene/PartText[.//Parameter[contains(@expression,'[STEP_COUNT]')]]/Text").attr("align"))
         val date = dial.need("Scene/PartText/TextCircular/Font/Upper/Template")
         assertEquals(listOf("EEEE", "d", "MMM"), date.all("Parameter").map { it.attr("expression").split('"')[1] })
         assertTrue(date.textContent.startsWith("%s %s. %s"))
+    }
+
+    @Test fun pulseOuterValuesGrowAwayFromTheNearestTick() {
+        val dial = parseXml(root.resolve("watchfaces/pulse/src/main/res/raw/watchface.xml"))
+        for ((slot, alignment) in listOf(117 to "END", 107 to "START")) {
+            val outer = dial.need("Scene/ComplicationSlot[@slotId='$slot']")
+            val ticks = outer.all("Complication[@type='RANGED_VALUE']//PartDraw[Line]").map { it.attr("angle").toDouble() }
+            val values = outer.all(".//PartText/TextCircular")
+            assertEquals(if (slot == 117) 3 else 6, values.size)
+            for (text in values) {
+                assertEquals(alignment, text.attr("align"))
+                val anchor = text.attr(if (alignment == "END") "endAngle" else "startAngle").toDouble()
+                assertEquals(3.75, ticks.min() - anchor)
+                val bounds = outer.need("BoundingArc")
+                val radius = bounds.attr("width").toDouble() / 2
+                val cap = Math.toDegrees(kotlin.math.asin(bounds.attr("thickness").toDouble() / (2 * radius)))
+                assertTrue(bounds.attr("startAngle").toDouble() - cap <= text.attr("startAngle").toDouble())
+            }
+        }
+    }
+
+    @Test fun pulseKeepsFullLowerValueAndUprightUpperProviderIcons() {
+        val dial = parseXml(root.resolve("watchfaces/pulse/src/main/res/raw/watchface.xml"))
+        val activity = dial.need("Scene/ComplicationSlot[@slotId='119']")
+        val lower = activity.all(".//PartText/TextCircular")
+        val end = activity.need("BoundingArc").attr("endAngle").toInt()
+        assertTrue(end >= 267)
+        assertEquals(2, lower.size)
+        for (text in lower) {
+            assertEquals("END", text.attr("align"))
+            assertEquals("COUNTER_CLOCKWISE", text.attr("direction"))
+            assertEquals("248", text.attr("endAngle"))
+            assertTrue(text.attr("startAngle").toInt() - text.attr("endAngle").toInt() >= 24)
+        }
+        val icons = dial.all("Scene/ComplicationSlot[@slotId='110']//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
+        assertEquals(4, icons.size)
+        assertTrue(icons.all { !it.hasAttribute("angle") && !it.hasAttribute("scaleX") && !it.hasAttribute("scaleY") })
     }
 
     @Test fun atlasDisplaysComplicationTitlesAndKeepsUnitsOnTheRightArc() {
