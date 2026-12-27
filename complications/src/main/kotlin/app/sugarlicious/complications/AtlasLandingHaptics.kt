@@ -19,7 +19,7 @@ internal class AtlasLandingHaptics(
     private val vibrator = context.getSystemService(Vibrator::class.java)
     private val power = context.getSystemService(PowerManager::class.java)
     private val touchAttributes = VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH)
-    private val effect by lazy { samsungTick() ?: VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK) }
+    private val effect = VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
 
     fun start() {
         stop()
@@ -49,24 +49,4 @@ internal class AtlasLandingHaptics(
     fun stop() {
         handler.removeCallbacksAndMessages(null)
     }
-
-    // Samsung's landing effect is the touch pattern with vibration index 50145.
-    // Other Wear OS devices expose only the standard Android tick.
-    private fun samsungTick(): VibrationEffect? =
-        try {
-            val magnitude = Class.forName("android.os.VibrationEffect\$SemMagnitudeType")
-            val touch = magnitude.getField("TYPE_TOUCH").get(null)
-            val factory =
-                VibrationEffect::class.java.getMethod(
-                    "semCreateWaveform",
-                    Int::class.javaPrimitiveType,
-                    Int::class.javaPrimitiveType,
-                    magnitude,
-                )
-            factory.invoke(null, 50145, -1, touch) as? VibrationEffect
-        } catch (_: ReflectiveOperationException) {
-            null
-        } catch (_: SecurityException) {
-            null
-        }
 }
