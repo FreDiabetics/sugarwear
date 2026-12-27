@@ -899,11 +899,11 @@ internal class CgmHardwareCollector(
                     delay(BOND_RECONNECT_DELAY_MS)
                     continue
                 }
-                if (error.errorCode == "G7-AUTH-211") {
+                if (error.errorCode == CGM_AUTH_REJECTED) {
                     throw CgmBleException(
                         error.errorCode,
-                        cgmAuthenticationRejectionMessage(currentBondState(sensor.deviceAddress)),
-                        false,
+                        cgmAuthenticationRejectionMessage(observedBondState),
+                        observedBondState == BluetoothDevice.BOND_NONE,
                         error,
                     )
                 }
@@ -1392,7 +1392,7 @@ internal class CgmGattConnection(
         // An existing asynchronous pairing must be observed, not restarted. Samsung's
         // stack can return false for a second createBond() while it is already BONDING.
         if (initialBondState != BluetoothDevice.BOND_BONDING && !device.createBond()) {
-            throw CgmBleException("G7-AUTH-206", "Bluetooth-Verbindung konnte nicht gestartet werden", false)
+            throw CgmBleException("G7-AUTH-206", "Kopplung fehlgeschlagen. Bluetooth prüfen.", false)
         }
 
         // createBond() is asynchronous. On real Wear OS hardware it can return true a few
@@ -1418,7 +1418,7 @@ internal class CgmGattConnection(
             // The system consent UI is time limited. Missing that UI once must not leave initial
             // setup permanently dead; the normal scheduler may offer it again in a later sensor
             // window without deleting bonds, keys, or application data.
-            throw CgmBleException("G7-AUTH-209", "Bluetooth-Verbindung wurde nicht bestätigt", true)
+            throw CgmBleException("G7-AUTH-209", "Kopplung offen. Anfrage bestätigen.", true)
         }
     }
 
@@ -1443,8 +1443,8 @@ internal class CgmGattConnection(
             3
         ) {
             throw CgmBleException(
-                "G7-AUTH-211",
-                "Sensor hat die Authentifizierung abgelehnt",
+                CGM_AUTH_REJECTED,
+                "Kopplung abgelehnt",
                 false,
             )
         }

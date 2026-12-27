@@ -347,8 +347,8 @@ class CgmWatchActivity : ComponentActivity() {
         val progress = cgmPairingProgress(state, pairingStartedAtEpochMs, pairingStartInFlight, pairingAccessPending || pairingBondAccessInFlight, pairingBondAccessFailure, overviewPairing = true)
         val accessMessage =
             when {
-                state.collectorEnabled && overviewState.snapshot?.bluetoothPermission == false -> "Bluetooth-Berechtigung fehlt. Bitte Geräte in der Nähe für SugarWear erlauben."
-                state.collectorEnabled && overviewState.snapshot?.bluetoothEnabled == false -> "Bluetooth deaktiviert! Bitte Bluetooth in den Systemeinstellungen aktivieren."
+                state.collectorEnabled && overviewState.snapshot?.bluetoothPermission == false -> "Zugriff fehlt. „Geräte in der Nähe“ erlauben."
+                state.collectorEnabled && overviewState.snapshot?.bluetoothEnabled == false -> "Bluetooth aus. Bitte einschalten."
                 else -> null
             }
         renderedPairingProgress = progress
@@ -406,7 +406,7 @@ class CgmWatchActivity : ComponentActivity() {
                 )
                 content.addView(
                     label(
-                        pairingBondAccessFailure ?: state.lastError?.safeMessage ?: "Verbindung zum Sensor konnte nicht hergestellt werden",
+                        pairingBondAccessFailure ?: state.lastError?.safeMessage ?: "Verbindung fehlgeschlagen. Erneut versuchen.",
                         12f,
                         palette.argb(CgmAppearanceRole.GLUCOSE_ERROR),
                         true,
@@ -415,7 +415,7 @@ class CgmWatchActivity : ComponentActivity() {
                         setPadding(4.dp, 4.dp, 4.dp, 0)
                     },
                 )
-            } else if (accessMessage == null) {
+            } else if (accessMessage == null && !state.waitingForPairingAuthRetry()) {
                 content.addView(
                     label(
                         "Der Sensor wird anhand des Kopplungscodes gesucht.",

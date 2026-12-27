@@ -243,6 +243,7 @@ class CgmSessionManager(
                 pairingAttemptId = null,
                 pairingStartedAtEpochMs = null,
                 pairingDeadlineEpochMs = null,
+                pairingAuthRetryUsed = false,
             ),
         )
 

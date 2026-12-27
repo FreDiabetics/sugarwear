@@ -414,7 +414,7 @@ internal object CgmRuntimeReconciler {
                     scanStartedAtEpochMs = null,
                     scanTimeoutAtEpochMs = state.pairingDeadlineEpochMs,
                     lastError =
-                        CgmCollectorError(
+                        state.lastError?.takeIf { state.waitingForPairingAuthRetry() } ?: CgmCollectorError(
                             code = "G7-RUNTIME-276",
                             recoverable = true,
                             occurredAtEpochMs = nowEpochMs,

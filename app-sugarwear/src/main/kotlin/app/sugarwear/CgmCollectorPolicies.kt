@@ -58,6 +58,15 @@ internal fun cgmStartupSensorWindow(
     nowEpochMs: Long,
     restoringAfterBoot: Boolean = false,
 ): CollectorCycleTiming? {
+    if (state.waitingForPairingAuthRetry() && state.canAutoCollect()) {
+        val sensor = state.sensor ?: return null
+        return pending?.takeIf {
+            it.receiverReceivedAt == null &&
+                it.requestedReconnectEpoch == state.nextReconnectEpochMs &&
+                it.requestedReconnectEpoch?.let { trigger -> trigger > nowEpochMs } == true &&
+                it.matchesCgmSession(sensor.sensorId, sensor.sessionId ?: sensor.sensorId)
+        }
+    }
     val reading = trustedCgmCadenceReading(state, nowEpochMs) ?: return null
     // The alarm queue was cleared by reboot. Start a bounded recovery cycle if the next
     // window based on actual sensor contact is already due, even if a fallback slot exists.
@@ -160,10 +169,10 @@ internal fun ensureCgmPairingAttempt(state: CgmPersistedState, nowEpochMs: Long)
         return app.sugarlicious.sensor.protocol.CgmSessionManager(state).stop().copy(
             lastError =
                 app.sugarlicious.sensor.protocol.CgmCollectorError(
-                    "G7-PAIRING-TIMEOUT",
+                    CGM_PAIRING_TIMEOUT_ERROR_CODE,
                     false,
                     nowEpochMs,
-                    "Kein Sensor verbunden · Verbindung beendet. Bitte erneut starten.",
+                    "Zeit abgelaufen. Erneut versuchen.",
                 ),
         )
     }
@@ -182,6 +191,7 @@ internal fun ensureCgmPairingAttempt(state: CgmPersistedState, nowEpochMs: Long)
 internal fun startCgmPairingAttempt(state: CgmPersistedState, nowEpochMs: Long): CgmPersistedState {
     if (!state.collectorEnabled || state.sensor == null || hasEstablishedCgmSensorSession(state)) return state
     return state.copy(
+        pairingAuthRetryUsed = false,
         pairingAttemptId =
             java.util.UUID
                 .randomUUID()

@@ -2,6 +2,9 @@ package app.sugarwear
 
 import app.sugarlicious.sensor.protocol.CgmPersistedState
 import app.sugarlicious.sensor.protocol.CgmProtocolState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 internal data class CgmPairingProgress(
     val message: String,
@@ -22,6 +25,14 @@ internal fun cgmPairingProgress(
     if (error?.recoverable == false) return CgmPairingProgress(error.safeMessage, false)
     if (!state.collectorEnabled) return CgmPairingProgress("Sensorsuche pausiert", false)
     if (awaitingSystemAccess) return CgmPairingProgress(if (overviewPairing) "Kopplungsanfrage" else "Android-Bluetooth-Freigabe wird benötigt", true)
+    if (error != null && state.waitingForPairingAuthRetry()) {
+        val retryAt = state.nextReconnectEpochMs ?: return CgmPairingProgress(error.safeMessage, false)
+        val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(retryAt))
+        return CgmPairingProgress("Kopplung abgelehnt. Neuer Versuch $time", false)
+    }
+    if (error?.code == "G7-AUTH-209" && state.activeAttemptId == null) {
+        return CgmPairingProgress(error.safeMessage, false)
+    }
     val recoverableRadioRetry =
         error?.recoverable == true &&
             (error.code.startsWith("G7-GATT-") || error.code.startsWith("G7-BLE-")) &&

@@ -2,6 +2,7 @@ package app.sugarwear
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.sugarlicious.sensor.protocol.CgmCollectorError
 import app.sugarlicious.sensor.protocol.CgmCollectorHealth
 import app.sugarlicious.sensor.protocol.CgmFailureClass
 import app.sugarlicious.sensor.protocol.CgmGapRecoveryState
@@ -30,6 +31,27 @@ class CgmCollectorRecoveryIntegrationTest {
             .clear()
             .commit()
         CgmSensorStateStore(context).save(CgmPersistedState(sensor = CgmSensor("sensor", "session"), collectorEnabled = true))
+    }
+
+    @Test fun `pairing rejection replaces the safety alarm and restores the same retry after restart`() {
+        val store = CgmSensorStateStore(context)
+        val now = System.currentTimeMillis()
+        val pairing = startCgmPairingAttempt(store.read(), now - 60_000L)
+        store.save(pairing)
+        CgmReconnectAlarmScheduler.scheduleRequested(context, now + 15_000L)
+        val rejection = CgmCollectorError(CGM_AUTH_REJECTED, true, now, "Kopplung abgelehnt. Sensorcode prüfen.")
+        val waiting = cgmCollectorFailureState(pairing, rejection, now - 10_000L)
+        store.save(waiting)
+
+        val scheduled = requireNotNull(CgmReconnectAlarmScheduler.scheduleForState(context, waiting))
+        assertEquals(now + 290_000L, scheduled.expectedReadingEpoch)
+        assertEquals(waiting.nextReconnectEpochMs, scheduled.requestedReconnectEpoch)
+        val restored = store.read()
+        val pending = CgmCollectorDiagnosticStore(context).pendingScheduledCycle()
+        assertEquals(scheduled, cgmStartupSensorWindow(restored, pending, now + 1_000L))
+        val recovered = requireNotNull(CgmReconnectAlarmScheduler.scheduleRecovery(context, restored, now + 1_000L))
+        assertEquals(scheduled.requestedReconnectEpoch, recovered.requestedReconnectEpoch)
+        assertEquals(scheduled.expectedReadingEpoch, recovered.expectedReadingEpoch)
     }
 
     @Test fun `restoring half a second before scan lead never skips the known next sensor window`() {

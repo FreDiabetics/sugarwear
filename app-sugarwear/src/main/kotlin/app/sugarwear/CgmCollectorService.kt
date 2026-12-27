@@ -572,7 +572,7 @@ class CgmCollectorService : Service() {
                     "G7-SETUP-001",
                     false,
                     System.currentTimeMillis(),
-                    "Sensor muss zuerst eingerichtet und der Collector gestartet werden",
+                    "Kein Sensor. Sensor verbinden.",
                 ),
                 attemptId,
                 startedAt,
@@ -583,7 +583,7 @@ class CgmCollectorService : Service() {
         if (storedCredentials == null) {
             fail(
                 persisted,
-                CgmCollectorError("G7-SETUP-002", false, System.currentTimeMillis(), "Sensorcode fehlt oder ist nicht mehr lesbar"),
+                CgmCollectorError("G7-SETUP-002", false, System.currentTimeMillis(), "Sensorcode fehlt. Erneut eingeben."),
                 attemptId,
                 startedAt,
             )
@@ -669,7 +669,7 @@ class CgmCollectorService : Service() {
                     ?.let(::cgmInitialPairingDeadline)
                     ?.minus(System.currentTimeMillis())
             if (pairingRemainingMs != null && pairingRemainingMs <= 0L) {
-                throw CgmBleException("G7-PAIRING-TIMEOUT", "Verbindung zum Sensor fehlgeschlagen", false)
+                throw CgmBleException(CGM_PAIRING_TIMEOUT_ERROR_CODE, "Zeit abgelaufen. Erneut versuchen.", false)
             }
             val reconnectStrategy = effectiveCgmReconnectStrategy(CgmReconnectStrategyStore.read(this), persisted.health)
             val boundedScanTimeout =
@@ -1198,6 +1198,7 @@ class CgmCollectorService : Service() {
             val next =
                 candidateState.copy(
                     pairingAttemptId = if (established) null else currentState.pairingAttemptId,
+                    pairingAuthRetryUsed = !established && currentState.pairingAuthRetryUsed,
                     pairingStartedAtEpochMs = if (established) null else currentState.pairingStartedAtEpochMs,
                     pairingDeadlineEpochMs = if (established) null else currentState.pairingDeadlineEpochMs,
                 )
@@ -1372,11 +1373,14 @@ class CgmCollectorService : Service() {
                 CollectorDiagnosticResult.INFO,
                 "BLE-/GATT-Ressourcen geschlossen",
             )
+            val authProcessingError = error.errorCode == "G7-AUTH-202" || error.errorCode == "G7-AUTH-204"
+            val message = if (authProcessingError) "Kopplung fehlgeschlagen. Erneut versuchen." else error.message
             fail(
                 store.read(),
-                CgmCollectorError(error.errorCode, error.recoverable, System.currentTimeMillis(), error.message),
+                CgmCollectorError(error.errorCode, error.recoverable, System.currentTimeMillis(), message),
                 attemptId,
                 startedAt,
+                if (authProcessingError) mapOf("authenticationDetail" to error.message) else emptyMap(),
             )
         } catch (_: TimeoutCancellationException) {
             attemptStore.record(
@@ -1391,7 +1395,7 @@ class CgmCollectorService : Service() {
                     "G7-BLE-111",
                     true,
                     System.currentTimeMillis(),
-                    "Sensor aktuell nicht erreichbar – nächster automatischer Versuch folgt",
+                    "Sensor offline. Bitte warten.",
                 ),
                 attemptId,
                 startedAt,
@@ -1426,7 +1430,7 @@ class CgmCollectorService : Service() {
 
     private fun fail(
         state: CgmPersistedState,
-        error: CgmCollectorError,
+        failure: CgmCollectorError,
         attemptId: Long,
         startedAtEpochMs: Long,
         failureMetadata: Map<String, Any?> = emptyMap(),
@@ -1435,7 +1439,7 @@ class CgmCollectorService : Service() {
         val cycle = attemptStore.snapshot().firstOrNull { it.attemptId == attemptId }?.cycle
         val bounded = ensureCgmPairingAttempt(state, System.currentTimeMillis())
         if (!bounded.collectorEnabled) {
-            attemptStore.setClassification(attemptId, classifyCgmCycleFailure(error.code, cycle))
+            attemptStore.setClassification(attemptId, classifyCgmCycleFailure(failure.code, cycle))
             attemptStore.record(
                 attemptId,
                 CollectorDiagnosticStage.ERROR,
@@ -1448,13 +1452,11 @@ class CgmCollectorService : Service() {
             enforceCgmCollectorEligibility(this, System.currentTimeMillis(), credentials.read() != null)
             return@synchronized
         }
-        val stagedSafety =
-            stagedSafetyCycle(
-                cycle,
-                attemptStore.pendingScheduledCycle(),
-            )
-        val managed = CgmSessionManager(state).failure(error)
-        val softWindowFailure = error.recoverable && error.code in SOFT_WINDOW_ERRORS
+        val managed = cgmCollectorFailureState(bounded, failure, cycle?.advertisementFoundAt)
+        val error = requireNotNull(managed.lastError)
+        val pairingRetry = error.code == CGM_AUTH_REJECTED && error.recoverable
+        val stagedSafety = if (pairingRetry) null else stagedSafetyCycle(cycle, attemptStore.pendingScheduledCycle())
+        val softWindowFailure = pairingRetry || (error.recoverable && error.code in SOFT_WINDOW_ERRORS)
         val sensorAdvertisementSeen = (cycle?.scanNamedCgmResults ?: 0) > 0 || (cycle?.scanExactAddressResults ?: 0) > 0
         val foreignAdvertisementsSeen = (cycle?.scanTotalResults ?: 0) > 0 && !sensorAdvertisementSeen
         val failureClass = cgmFailureClass(error.code, sensorAdvertisementSeen, foreignAdvertisementsSeen, cycle?.directConnectResult)

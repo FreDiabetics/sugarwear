@@ -142,10 +142,11 @@ internal object CgmReconnectAlarmScheduler {
         nowEpochMs: Long = System.currentTimeMillis(),
     ): CollectorCycleTiming? {
         if (!state.canAutoCollect()) return null
-        val plan = CgmReconnectScheduler.afterExpectedWindowMiss(nowEpochMs, state.liveCadenceAnchor(nowEpochMs))
+        val retryAt = state.nextReconnectEpochMs?.takeIf { state.waitingForPairingAuthRetry() && it > nowEpochMs }
+        val requestedAt = retryAt ?: CgmReconnectScheduler.afterExpectedWindowMiss(nowEpochMs, state.liveCadenceAnchor(nowEpochMs)).nextReconnectEpochMs
         return scheduleRequested(
             context,
-            plan.nextReconnectEpochMs,
+            requestedAt,
             directReconnect = directReconnectAvailable(context, state),
             reserveFallbackLead = shouldReserveCgmFallbackLead(state.health),
         )

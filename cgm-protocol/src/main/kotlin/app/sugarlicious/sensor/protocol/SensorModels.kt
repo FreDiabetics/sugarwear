@@ -547,6 +547,7 @@ data class CgmPersistedState(
     val pairingAttemptId: String? = null,
     val pairingStartedAtEpochMs: Long? = null,
     val pairingDeadlineEpochMs: Long? = null,
+    val pairingAuthRetryUsed: Boolean = false,
     val otherSensorCount: Int = 0,
     val lastScanAtEpochMs: Long? = null,
     val lastAttemptCompletedAtEpochMs: Long? = null,

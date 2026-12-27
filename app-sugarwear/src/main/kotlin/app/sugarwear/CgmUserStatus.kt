@@ -130,6 +130,17 @@ internal fun deriveCgmUserStatus(
         )
     }
 
+    if (state.waitingForPairingAuthRetry()) {
+        return CgmUserStatus(
+            CgmUserStatusLevel.WORKING,
+            "Kopplung abgelehnt",
+            "Warte auf Sensor",
+            CGM_AUTH_REJECTED,
+            "Neuer Versuch im nächsten Sensorfenster.",
+            "Bitte warten.",
+        )
+    }
+
     val ageMs = state.lastReading?.timestampEpochMs?.let { (nowEpochMs - it).coerceAtLeast(0L) }
     val hardSessionProblem =
         state.sessionState in
@@ -292,6 +303,7 @@ private fun actionForError(code: String?): String? =
         code == "G7-BLE-103" -> "Bluetooth auf der Uhr einschalten und die Uhr in Sensornähe lassen."
         code.startsWith("G7-PERM-") -> "Bluetooth- und Benachrichtigungsberechtigungen in der Collector-App freigeben."
         code.startsWith("G7-SETUP-") -> "Sensorcode und Sensoreinrichtung in der Collector-App prüfen."
+        code == CGM_AUTH_REJECTED || code == "G7-AUTH-202" || code == "G7-AUTH-204" -> "Erneut versuchen."
         code.startsWith(
             "G7-AUTH-",
         ) -> "Uhr in Sensornähe lassen und automatische Wiederverbindung abwarten. Bond, Shared Key und Sensorcode nicht löschen."

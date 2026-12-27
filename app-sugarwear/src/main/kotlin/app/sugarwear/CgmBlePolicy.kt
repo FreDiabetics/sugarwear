@@ -7,6 +7,7 @@ import java.util.UUID
 
 internal enum class CgmReconnectStrategy { BOUNDED_SCAN, KNOWN_ADDRESS_DIRECT }
 
+internal const val CGM_AUTH_REJECTED = "G7-AUTH-211"
 internal const val CGM_GATT_RETRY_DELAY_MS = 400L
 internal const val CGM_MAX_GATT_ATTEMPTS = 4
 
@@ -163,25 +164,19 @@ internal fun shouldRetryAbsentCgmBond(
         !candidateAddress.isNullOrBlank() &&
         (initialAddress.isNullOrBlank() || initialAddress.equals(candidateAddress, ignoreCase = true)) &&
         bondState == BluetoothDevice.BOND_NONE &&
-        errorCode == "G7-AUTH-211"
+        errorCode == CGM_AUTH_REJECTED
 
 internal fun cgmBondRepairFailureMessage(bondState: Int?): String =
     when (bondState) {
-        BluetoothDevice.BOND_BONDED ->
-            "Bluetooth-Kopplung konnte nicht erneuert werden. Falls der Sensor in den Bluetooth-Einstellungen angezeigt wird, dort entkoppeln und erneut verbinden."
-        BluetoothDevice.BOND_NONE ->
-            "Keine Bluetooth-Kopplung vorhanden. Sensor erneut verbinden."
-        BluetoothDevice.BOND_BONDING ->
-            "Bluetooth-Kopplung läuft noch. Bitte erneut verbinden, sobald sie beendet ist."
-        else ->
-            "Bluetooth-Kopplungsstatus nicht ermittelbar. Bluetooth prüfen und erneut verbinden."
+        BluetoothDevice.BOND_BONDED -> "Kopplung gestört. Sensor entkoppeln."
+        BluetoothDevice.BOND_NONE -> "Keine Kopplung. Erneut versuchen."
+        BluetoothDevice.BOND_BONDING -> "Kopplung läuft. Bitte warten."
+        else -> "Kopplung unklar. Bluetooth prüfen."
     }
 
 internal fun cgmAuthenticationRejectionMessage(bondState: Int?): String =
-    when (bondState) {
-        BluetoothDevice.BOND_NONE ->
-            "Sensor lehnt die Authentifizierung ab. Keine Bluetooth-Kopplung vorhanden. Bluetooth neu starten und erneut versuchen."
-        BluetoothDevice.BOND_BONDED -> cgmBondRepairFailureMessage(bondState)
-        BluetoothDevice.BOND_BONDING -> cgmBondRepairFailureMessage(bondState)
-        else -> "Sensor lehnt die Authentifizierung ab. Bluetooth-Kopplungsstatus nicht ermittelbar."
+    if (bondState == BluetoothDevice.BOND_NONE) {
+        "Kopplung abgelehnt. Sensorcode prüfen."
+    } else {
+        cgmBondRepairFailureMessage(bondState)
     }
