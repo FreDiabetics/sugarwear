@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="layout">Layout</string>
+    <string name="colors">Farben</string>
+    <string name="plus">Plus</string>
+    <string name="plus_right">Plus · Uhr rechts</string>
+    <string name="minimal">Minimal</string>
+    <string name="minimal_right">Minimal · Uhr rechts</string>
+    <string name="slot_0">Oben links</string>
+    <string name="slot_1">Oben rechts</string>
+    <string name="slot_2">Unten links</string>
+    <string name="slot_3">Unten rechts</string>
+    <string name="slot_4">Bogen oben links</string>
+    <string name="slot_5">Bogen oben rechts</string>
+    <string name="slot_6">Bogen unten links</string>
+    <string name="slot_7">Bogen unten rechts</string>
+    <string name="slot_8">Mitte</string>
+</resources>

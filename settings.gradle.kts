@@ -27,5 +27,8 @@ include(
     ":watchfaces:axis",
     ":watchfaces:pulse",
     ":watchfaces:atlas",
+    ":watchfaces:aktiv",
+    ":watchfaces:tinte",
+    ":watchfaces:ultraanalog",
     ":tools:maintenance",
 )

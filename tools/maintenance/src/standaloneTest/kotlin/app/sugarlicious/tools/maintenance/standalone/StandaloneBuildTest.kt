@@ -38,6 +38,9 @@ class StandaloneBuildTest {
                 ":watchfaces:axis",
                 ":watchfaces:pulse",
                 ":watchfaces:atlas",
+                ":watchfaces:aktiv",
+                ":watchfaces:tinte",
+                ":watchfaces:ultraanalog",
                 ":tools:maintenance",
             ),
             modules,
@@ -94,7 +97,7 @@ class StandaloneBuildTest {
         val build = root.resolve("build.gradle.kts").readText()
         val installTasks = assertNotNull(Regex("dependsOn\\(([^\\n]+)\\)").find(build)).groupValues[1]
         assertEquals(
-            setOf(":app-sugarwear:assembleDebug", ":watchfaces:vigil:assembleDebug", ":watchfaces:apex:assembleDebug", ":watchfaces:orbit:assembleDebug", ":watchfaces:axis:assembleDebug", ":watchfaces:pulse:assembleDebug", ":watchfaces:atlas:assembleDebug"),
+            setOf(":app-sugarwear:assembleDebug", ":watchfaces:vigil:assembleDebug", ":watchfaces:apex:assembleDebug", ":watchfaces:orbit:assembleDebug", ":watchfaces:axis:assembleDebug", ":watchfaces:pulse:assembleDebug", ":watchfaces:atlas:assembleDebug", ":watchfaces:aktiv:assembleDebug", ":watchfaces:tinte:assembleDebug", ":watchfaces:ultraanalog:assembleDebug"),
             Regex("\"([^\"]+)\"").findAll(installTasks).map { it.groupValues[1] }.toSet(),
         )
         assertContains(build, "extra[\"productPhoneApks\"] = emptyList<String>()")
@@ -107,6 +110,9 @@ class StandaloneBuildTest {
                 "watchfaces/axis/build/outputs/apk/debug/axis-debug.apk",
                 "watchfaces/pulse/build/outputs/apk/debug/pulse-debug.apk",
                 "watchfaces/atlas/build/outputs/apk/debug/atlas-debug.apk",
+                "watchfaces/aktiv/build/outputs/apk/debug/aktiv-debug.apk",
+                "watchfaces/tinte/build/outputs/apk/debug/tinte-debug.apk",
+                "watchfaces/ultraanalog/build/outputs/apk/debug/ultraanalog-debug.apk",
             ),
             Regex("\"([^\"\\n]+/build/outputs/apk/debug/[^\"\\n]+\\.apk)\"").findAll(build).map { it.groupValues[1] }.toSet(),
         )
@@ -118,7 +124,7 @@ class StandaloneBuildTest {
 
     @Test fun ciBuildsAndValidatesOwnedWatchFaces() {
         val workflow = root.resolve(".github/workflows/build.yml").readText()
-        val faces = listOf("vigil", "apex", "orbit", "aapsv4", "axis", "pulse", "atlas")
+        val faces = listOf("vigil", "apex", "orbit", "aapsv4", "axis", "pulse", "atlas", "aktiv", "tinte", "ultraanalog")
         faces.forEach { face ->
             assertContains(workflow, ":watchfaces:$face:assembleRelease")
         }

@@ -1,0 +1,656 @@
+<?xml version='1.0' encoding='utf-8'?>
+<WatchFace width="480" height="480" clipShape="CIRCLE">
+    <Metadata key="CLOCK_TYPE" value="ANALOG" />
+    <Metadata key="PREVIEW_TIME" value="10:09:36" />
+    <UserConfigurations>
+        <ColorConfiguration id="palette" displayName="color" defaultValue="rwf_color_a03">
+            <ColorOption id="rwf_color_a02" displayName="rwf_color_a02" colors="#FF949494" />
+            <ColorOption id="rwf_color_a03" displayName="rwf_color_a03" colors="#FFE4E4E4" />
+            <ColorOption id="rwf_color_a04" displayName="rwf_color_a04" colors="#FFFCF7EB" />
+            <ColorOption id="rwf_color_a05" displayName="rwf_color_a05" colors="#FFFF7B78" />
+            <ColorOption id="rwf_color_a23" displayName="rwf_color_a23" colors="#FFF99586" />
+            <ColorOption id="rwf_color_a06" displayName="rwf_color_a06" colors="#FFFFA49F" />
+            <ColorOption id="rwf_color_a36" displayName="rwf_color_a36" colors="#FFFFC1BD" />
+            <ColorOption id="rwf_color_a24" displayName="rwf_color_a24" colors="#FFFDB78F" />
+            <ColorOption id="rwf_color_a07" displayName="rwf_color_a07" colors="#FFFFD4B6" />
+            <ColorOption id="rwf_color_a25" displayName="rwf_color_a25" colors="#FFD8AB77" />
+            <ColorOption id="rwf_color_a26" displayName="rwf_color_a26" colors="#FFC4B575" />
+            <ColorOption id="rwf_color_a27" displayName="rwf_color_a27" colors="#FFF8C67C" />
+            <ColorOption id="rwf_color_a28" displayName="rwf_color_a28" colors="#FFFFD88A" />
+            <ColorOption id="rwf_color_a08" displayName="rwf_color_a08" colors="#FFFFE9B9" />
+            <ColorOption id="rwf_color_a29" displayName="rwf_color_a29" colors="#FFFFFA86" />
+            <ColorOption id="rwf_color_a09" displayName="rwf_color_a09" colors="#FFFCFFB6" />
+            <ColorOption id="rwf_color_a37" displayName="rwf_color_a37" colors="#FFEBFFC3" />
+            <ColorOption id="rwf_color_a10" displayName="rwf_color_a10" colors="#FFE6FF7B" />
+            <ColorOption id="rwf_color_a11" displayName="rwf_color_a11" colors="#FFC7FF81" />
+            <ColorOption id="rwf_color_a16" displayName="rwf_color_a16" colors="#FF9FF7AD" />
+            <ColorOption id="rwf_color_a31" displayName="rwf_color_a31" colors="#FF5DD996" />
+            <ColorOption id="rwf_color_a15" displayName="rwf_color_a15" colors="#FF759A8C" />
+            <ColorOption id="rwf_color_a12" displayName="rwf_color_a12" colors="#FFABFFDF" />
+            <ColorOption id="rwf_color_a13" displayName="rwf_color_a13" colors="#FFBEECDB" />
+            <ColorOption id="rwf_color_a14" displayName="rwf_color_a14" colors="#FFCCE4DF" />
+            <ColorOption id="rwf_color_a32" displayName="rwf_color_a32" colors="#FFB0E4EC" />
+            <ColorOption id="rwf_color_a33" displayName="rwf_color_a33" colors="#FF8EF1FF" />
+            <ColorOption id="rwf_color_a17" displayName="rwf_color_a17" colors="#FFC7E9FF" />
+            <ColorOption id="rwf_color_a18" displayName="rwf_color_a18" colors="#FFA2C2F7" />
+            <ColorOption id="rwf_color_a19" displayName="rwf_color_a19" colors="#FF81ACF4" />
+            <ColorOption id="rwf_color_a20" displayName="rwf_color_a20" colors="#FFAEB4FF" />
+            <ColorOption id="rwf_color_a34" displayName="rwf_color_a34" colors="#FFD6C3FF" />
+            <ColorOption id="rwf_color_a35" displayName="rwf_color_a35" colors="#FFE4B0FD" />
+            <ColorOption id="rwf_color_a21" displayName="rwf_color_a21" colors="#FFFABBFF" />
+            <ColorOption id="rwf_color_a22" displayName="rwf_color_a22" colors="#FFFFCAED" />
+        </ColorConfiguration>
+        <ListConfiguration id="indices" displayName="ticks" defaultValue="cardinal_i">
+            <ListOption id="cardinal_i" displayName="cardinal_i" />
+            <ListOption id="cardinal_ii" displayName="cardinal_ii" />
+            <ListOption id="cardinal_iii" displayName="cardinal_iii" />
+            <ListOption id="hours_i" displayName="hours_i" />
+            <ListOption id="hours_ii" displayName="hours_ii" />
+        </ListConfiguration>
+        <BooleanConfiguration id="filled" displayName="filled" defaultValue="FALSE" />
+        <BooleanConfiguration id="seconds" displayName="seconds" defaultValue="TRUE" />
+    </UserConfigurations>
+    <Scene backgroundColor="#FF000000">
+        <PartImage x="0" y="0" width="480" height="480" name="ink" scaleX="1.0" scaleY="1.0">
+            <Image resource="ink" />
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Transform target="tintColor" value="[CONFIGURATION.palette.0] == #FFE4E4E4 ? #FFFFFFFF : [CONFIGURATION.palette.0]" />
+            <Transform target="angle" value="3.4 * sin([SECOND_MILLISECOND] * 0.104719755)" />
+            <Gyro x="clamp([ACCELEROMETER_ANGLE_X], -45, 45) * 0.22" y="clamp([ACCELEROMETER_ANGLE_Y], -45, 45) * 0.22" angle="clamp([ACCELEROMETER_ANGLE_X], -45, 45) * 0.3" />
+        </PartImage>
+        <PartImage x="0" y="0" width="480" height="480">
+            <Image resource="tick_cardinal_i" />
+            <Transform target="alpha" value="[CONFIGURATION.indices] == &quot;cardinal_i&quot; ? 255 : 0" />
+            <Transform target="tintColor" value="[CONFIGURATION.palette.0] == #FFE4E4E4 ? #FFFFFFFF : [CONFIGURATION.palette.0]" />
+        </PartImage>
+        <PartImage x="0" y="0" width="480" height="480">
+            <Image resource="tick_cardinal_ii" />
+            <Transform target="alpha" value="[CONFIGURATION.indices] == &quot;cardinal_ii&quot; ? 255 : 0" />
+            <Transform target="tintColor" value="[CONFIGURATION.palette.0] == #FFE4E4E4 ? #FFFFFFFF : [CONFIGURATION.palette.0]" />
+        </PartImage>
+        <PartImage x="0" y="0" width="480" height="480">
+            <Image resource="tick_cardinal_iii" />
+            <Transform target="alpha" value="[CONFIGURATION.indices] == &quot;cardinal_iii&quot; ? 255 : 0" />
+            <Transform target="tintColor" value="[CONFIGURATION.palette.0] == #FFE4E4E4 ? #FFFFFFFF : [CONFIGURATION.palette.0]" />
+        </PartImage>
+        <PartImage x="0" y="0" width="480" height="480">
+            <Image resource="tick_hours_i" />
+            <Transform target="alpha" value="[CONFIGURATION.indices] == &quot;hours_i&quot; ? 255 : 0" />
+            <Transform target="tintColor" value="[CONFIGURATION.palette.0] == #FFE4E4E4 ? #FFFFFFFF : [CONFIGURATION.palette.0]" />
+        </PartImage>
+        <PartImage x="0" y="0" width="480" height="480">
+            <Image resource="tick_hours_ii" />
+            <Transform target="alpha" value="[CONFIGURATION.indices] == &quot;hours_ii&quot; ? 255 : 0" />
+            <Transform target="tintColor" value="[CONFIGURATION.palette.0] == #FFE4E4E4 ? #FFFFFFFF : [CONFIGURATION.palette.0]" />
+        </PartImage>
+        <ComplicationSlot x="186" y="300" width="108" height="108" slotId="0" displayName="bottom" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE GOAL_PROGRESS WEIGHTED_ELEMENTS MONOCHROMATIC_IMAGE SMALL_IMAGE EMPTY">
+            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <BoundingOval x="0" y="0" width="108" height="108" />
+            <Complication type="SHORT_TEXT">
+                <PartDraw x="0" y="0" width="108" height="108">
+                    <Ellipse x="5" y="5" width="98" height="98">
+                        <Stroke color="#FF272727" thickness="4" />
+                    </Ellipse>
+                </PartDraw>
+                <PartText x="0" y="37" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="27" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="40" y="10" width="28" height="28" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="62" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="17" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <PartDraw x="0" y="0" width="108" height="108">
+                    <Ellipse x="5" y="5" width="98" height="98">
+                        <Stroke color="#FF272727" thickness="4" />
+                    </Ellipse>
+                    <Arc centerX="54" centerY="54" width="98" height="98" startAngle="0" endAngle="360">
+                        <Transform target="endAngle" value="360 * clamp(([COMPLICATION.RANGED_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / max(0.001, [COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1)" />
+                        <Stroke thickness="4" color="[CONFIGURATION.palette.0]" cap="ROUND" />
+                    </Arc>
+                </PartDraw>
+                <PartText x="0" y="37" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="27" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="40" y="10" width="28" height="28" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="62" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="17" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="GOAL_PROGRESS">
+                <PartDraw x="0" y="0" width="108" height="108">
+                    <Ellipse x="5" y="5" width="98" height="98">
+                        <Stroke color="#FF272727" thickness="4" />
+                    </Ellipse>
+                    <Arc centerX="54" centerY="54" width="98" height="98" startAngle="0" endAngle="360">
+                        <Transform target="endAngle" value="360 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / max(0.001, [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE]), 0, 1)" />
+                        <Stroke thickness="4" color="[CONFIGURATION.palette.0]" cap="ROUND" />
+                    </Arc>
+                </PartDraw>
+                <PartText x="0" y="37" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="27" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="40" y="10" width="28" height="28" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="62" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="17" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="WEIGHTED_ELEMENTS">
+                <PartDraw x="0" y="0" width="108" height="108">
+                    <Ellipse x="5" y="5" width="98" height="98">
+                        <Stroke color="#FF272727" thickness="4" />
+                    </Ellipse>
+                    <Arc centerX="54" centerY="54" width="98" height="98" startAngle="0" endAngle="360">
+                        <WeightedStroke thickness="4" weights="[COMPLICATION.WEIGHTED_ELEMENTS_WEIGHTS]" colors="[COMPLICATION.WEIGHTED_ELEMENTS_COLORS]" />
+                    </Arc>
+                </PartDraw>
+                <PartText x="0" y="37" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="27" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="40" y="10" width="28" height="28" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="62" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="17" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="MONOCHROMATIC_IMAGE">
+                <PartImage x="20" y="20" width="68" height="68" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="SMALL_IMAGE">
+                <PartImage x="20" y="20" width="68" height="68">
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+        <ComplicationSlot x="186" y="72" width="108" height="108" slotId="1" displayName="top" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE GOAL_PROGRESS WEIGHTED_ELEMENTS MONOCHROMATIC_IMAGE SMALL_IMAGE EMPTY">
+            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <BoundingOval x="0" y="0" width="108" height="108" />
+            <Complication type="SHORT_TEXT">
+                <PartDraw x="0" y="0" width="108" height="108">
+                    <Ellipse x="5" y="5" width="98" height="98">
+                        <Stroke color="#FF272727" thickness="4" />
+                    </Ellipse>
+                </PartDraw>
+                <PartText x="0" y="37" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="27" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="40" y="10" width="28" height="28" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="62" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="17" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <PartDraw x="0" y="0" width="108" height="108">
+                    <Ellipse x="5" y="5" width="98" height="98">
+                        <Stroke color="#FF272727" thickness="4" />
+                    </Ellipse>
+                    <Arc centerX="54" centerY="54" width="98" height="98" startAngle="0" endAngle="360">
+                        <Transform target="endAngle" value="360 * clamp(([COMPLICATION.RANGED_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / max(0.001, [COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1)" />
+                        <Stroke thickness="4" color="[CONFIGURATION.palette.0]" cap="ROUND" />
+                    </Arc>
+                </PartDraw>
+                <PartText x="0" y="37" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="27" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="40" y="10" width="28" height="28" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="62" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="17" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="GOAL_PROGRESS">
+                <PartDraw x="0" y="0" width="108" height="108">
+                    <Ellipse x="5" y="5" width="98" height="98">
+                        <Stroke color="#FF272727" thickness="4" />
+                    </Ellipse>
+                    <Arc centerX="54" centerY="54" width="98" height="98" startAngle="0" endAngle="360">
+                        <Transform target="endAngle" value="360 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / max(0.001, [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE]), 0, 1)" />
+                        <Stroke thickness="4" color="[CONFIGURATION.palette.0]" cap="ROUND" />
+                    </Arc>
+                </PartDraw>
+                <PartText x="0" y="37" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="27" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="40" y="10" width="28" height="28" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="62" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="17" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="WEIGHTED_ELEMENTS">
+                <PartDraw x="0" y="0" width="108" height="108">
+                    <Ellipse x="5" y="5" width="98" height="98">
+                        <Stroke color="#FF272727" thickness="4" />
+                    </Ellipse>
+                    <Arc centerX="54" centerY="54" width="98" height="98" startAngle="0" endAngle="360">
+                        <WeightedStroke thickness="4" weights="[COMPLICATION.WEIGHTED_ELEMENTS_WEIGHTS]" colors="[COMPLICATION.WEIGHTED_ELEMENTS_COLORS]" />
+                    </Arc>
+                </PartDraw>
+                <PartText x="0" y="37" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="27" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="40" y="10" width="28" height="28" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="62" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="17" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="MONOCHROMATIC_IMAGE">
+                <PartImage x="20" y="20" width="68" height="68" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="SMALL_IMAGE">
+                <PartImage x="20" y="20" width="68" height="68">
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+        <ComplicationSlot x="72" y="186" width="108" height="108" slotId="2" displayName="left" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE GOAL_PROGRESS WEIGHTED_ELEMENTS MONOCHROMATIC_IMAGE SMALL_IMAGE EMPTY">
+            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <BoundingOval x="0" y="0" width="108" height="108" />
+            <Complication type="SHORT_TEXT">
+                <PartDraw x="0" y="0" width="108" height="108">
+                    <Ellipse x="5" y="5" width="98" height="98">
+                        <Stroke color="#FF272727" thickness="4" />
+                    </Ellipse>
+                </PartDraw>
+                <PartText x="0" y="37" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="27" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="40" y="10" width="28" height="28" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="62" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="17" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <PartDraw x="0" y="0" width="108" height="108">
+                    <Ellipse x="5" y="5" width="98" height="98">
+                        <Stroke color="#FF272727" thickness="4" />
+                    </Ellipse>
+                    <Arc centerX="54" centerY="54" width="98" height="98" startAngle="0" endAngle="360">
+                        <Transform target="endAngle" value="360 * clamp(([COMPLICATION.RANGED_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / max(0.001, [COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1)" />
+                        <Stroke thickness="4" color="[CONFIGURATION.palette.0]" cap="ROUND" />
+                    </Arc>
+                </PartDraw>
+                <PartText x="0" y="37" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="27" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="40" y="10" width="28" height="28" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="62" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="17" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="GOAL_PROGRESS">
+                <PartDraw x="0" y="0" width="108" height="108">
+                    <Ellipse x="5" y="5" width="98" height="98">
+                        <Stroke color="#FF272727" thickness="4" />
+                    </Ellipse>
+                    <Arc centerX="54" centerY="54" width="98" height="98" startAngle="0" endAngle="360">
+                        <Transform target="endAngle" value="360 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / max(0.001, [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE]), 0, 1)" />
+                        <Stroke thickness="4" color="[CONFIGURATION.palette.0]" cap="ROUND" />
+                    </Arc>
+                </PartDraw>
+                <PartText x="0" y="37" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="27" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="40" y="10" width="28" height="28" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="62" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="17" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="WEIGHTED_ELEMENTS">
+                <PartDraw x="0" y="0" width="108" height="108">
+                    <Ellipse x="5" y="5" width="98" height="98">
+                        <Stroke color="#FF272727" thickness="4" />
+                    </Ellipse>
+                    <Arc centerX="54" centerY="54" width="98" height="98" startAngle="0" endAngle="360">
+                        <WeightedStroke thickness="4" weights="[COMPLICATION.WEIGHTED_ELEMENTS_WEIGHTS]" colors="[COMPLICATION.WEIGHTED_ELEMENTS_COLORS]" />
+                    </Arc>
+                </PartDraw>
+                <PartText x="0" y="37" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="27" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="40" y="10" width="28" height="28" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="62" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="17" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="MONOCHROMATIC_IMAGE">
+                <PartImage x="20" y="20" width="68" height="68" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="SMALL_IMAGE">
+                <PartImage x="20" y="20" width="68" height="68">
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+        <ComplicationSlot x="300" y="186" width="108" height="108" slotId="3" displayName="right" isCustomizable="TRUE" supportedTypes="SHORT_TEXT RANGED_VALUE GOAL_PROGRESS WEIGHTED_ELEMENTS MONOCHROMATIC_IMAGE SMALL_IMAGE EMPTY">
+            <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <BoundingOval x="0" y="0" width="108" height="108" />
+            <Complication type="SHORT_TEXT">
+                <PartDraw x="0" y="0" width="108" height="108">
+                    <Ellipse x="5" y="5" width="98" height="98">
+                        <Stroke color="#FF272727" thickness="4" />
+                    </Ellipse>
+                </PartDraw>
+                <PartText x="0" y="37" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="27" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="40" y="10" width="28" height="28" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="62" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="17" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="RANGED_VALUE">
+                <PartDraw x="0" y="0" width="108" height="108">
+                    <Ellipse x="5" y="5" width="98" height="98">
+                        <Stroke color="#FF272727" thickness="4" />
+                    </Ellipse>
+                    <Arc centerX="54" centerY="54" width="98" height="98" startAngle="0" endAngle="360">
+                        <Transform target="endAngle" value="360 * clamp(([COMPLICATION.RANGED_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / max(0.001, [COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0, 1)" />
+                        <Stroke thickness="4" color="[CONFIGURATION.palette.0]" cap="ROUND" />
+                    </Arc>
+                </PartDraw>
+                <PartText x="0" y="37" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="27" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="40" y="10" width="28" height="28" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="62" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="17" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="GOAL_PROGRESS">
+                <PartDraw x="0" y="0" width="108" height="108">
+                    <Ellipse x="5" y="5" width="98" height="98">
+                        <Stroke color="#FF272727" thickness="4" />
+                    </Ellipse>
+                    <Arc centerX="54" centerY="54" width="98" height="98" startAngle="0" endAngle="360">
+                        <Transform target="endAngle" value="360 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / max(0.001, [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE]), 0, 1)" />
+                        <Stroke thickness="4" color="[CONFIGURATION.palette.0]" cap="ROUND" />
+                    </Arc>
+                </PartDraw>
+                <PartText x="0" y="37" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="27" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="40" y="10" width="28" height="28" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="62" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="17" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="WEIGHTED_ELEMENTS">
+                <PartDraw x="0" y="0" width="108" height="108">
+                    <Ellipse x="5" y="5" width="98" height="98">
+                        <Stroke color="#FF272727" thickness="4" />
+                    </Ellipse>
+                    <Arc centerX="54" centerY="54" width="98" height="98" startAngle="0" endAngle="360">
+                        <WeightedStroke thickness="4" weights="[COMPLICATION.WEIGHTED_ELEMENTS_WEIGHTS]" colors="[COMPLICATION.WEIGHTED_ELEMENTS_COLORS]" />
+                    </Arc>
+                </PartDraw>
+                <PartText x="0" y="37" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="27" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="40" y="10" width="28" height="28" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                </PartImage>
+                <PartText x="0" y="62" width="108" height="38">
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" size="17" color="[CONFIGURATION.palette.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
+                            </Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="MONOCHROMATIC_IMAGE">
+                <PartImage x="20" y="20" width="68" height="68" tintColor="[CONFIGURATION.palette.0]">
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="SMALL_IMAGE">
+                <PartImage x="20" y="20" width="68" height="68">
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="EMPTY" />
+        </ComplicationSlot>
+        <Group x="0" y="0" width="480" height="480" name="hour">
+            <Transform target="tintColor" value="[CONFIGURATION.palette.0] == #FFE4E4E4 ? #FFFFFFFF : [CONFIGURATION.palette.0]" />
+            <Transform target="alpha" value="[CONFIGURATION.filled] == &quot;FALSE&quot; ? 255 : 0" />
+            <AnalogClock x="0" y="0" width="480" height="480">
+                <HourHand x="0" y="0" width="480" height="480" resource="hour" pivotX="0.5" pivotY="0.5">
+                    </HourHand>
+            </AnalogClock>
+        </Group>
+        <Group x="0" y="0" width="480" height="480" name="hour_solid">
+            <Transform target="tintColor" value="[CONFIGURATION.palette.0] == #FFE4E4E4 ? #FFFFFFFF : [CONFIGURATION.palette.0]" />
+            <Transform target="alpha" value="[CONFIGURATION.filled] == &quot;TRUE&quot; ? 255 : 0" />
+            <AnalogClock x="0" y="0" width="480" height="480">
+                <HourHand x="0" y="0" width="480" height="480" resource="hour_solid" pivotX="0.5" pivotY="0.5">
+                    </HourHand>
+            </AnalogClock>
+        </Group>
+        <Group x="0" y="0" width="480" height="480" name="minutes">
+            <Transform target="tintColor" value="[CONFIGURATION.palette.0] == #FFE4E4E4 ? #FFFFFFFF : [CONFIGURATION.palette.0]" />
+            <AnalogClock x="0" y="0" width="480" height="480">
+                <MinuteHand x="0" y="0" width="480" height="480" resource="minute" pivotX="0.5" pivotY="0.5">
+                </MinuteHand>
+            </AnalogClock>
+        </Group>
+        <Group x="0" y="0" width="480" height="480" name="seconds">
+            <Transform target="tintColor" value="[CONFIGURATION.palette.0] == #FFE4E4E4 ? #FFFFFFFF : [CONFIGURATION.palette.0]" />
+            <Transform target="alpha" value="[CONFIGURATION.seconds] == &quot;TRUE&quot; ? 255 : 0" />
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <AnalogClock x="0" y="0" width="480" height="480">
+                <SecondHand x="0" y="0" width="480" height="480" resource="second" pivotX="0.5" pivotY="0.5">
+                    <Sweep frequency="SYNC_TO_DEVICE" />
+                </SecondHand>
+            </AnalogClock>
+        </Group>
+    </Scene>
+</WatchFace>
