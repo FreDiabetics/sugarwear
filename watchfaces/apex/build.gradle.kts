@@ -10,8 +10,8 @@ val generateApexWff5Resources =
     tasks.register<Sync>("generateApexWff5Resources") {
         val modeSettings =
             mapOf(
-                "apex_complication_color_custom" to "materialAccent materialSubTheme indexInk progressGradient backgroundPattern",
-                "apex_complication_color_black" to "blackAccent progressGradient backgroundPattern",
+                "apex_complication_color_custom" to "materialAccent materialSubTheme indexInk backgroundPattern",
+                "apex_complication_color_black" to "blackAccent backgroundPattern",
                 "apex_complication_color_normal" to "solidAccent backgroundPattern",
                 "apex_complication_color_metallic" to "metallicAccent",
             )

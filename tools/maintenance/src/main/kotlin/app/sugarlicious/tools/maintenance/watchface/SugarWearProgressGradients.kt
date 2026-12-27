@@ -9,7 +9,7 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 private const val GRADIENT_ENABLED = "[CONFIGURATION.progressGradient] == \"TRUE\""
-private const val APEX_GRADIENT_ENABLED = "($APEX_BLACK_STYLE || $APEX_AMOLED_STYLE) && $GRADIENT_ENABLED"
+private const val APEX_GRADIENT_ENABLED = "($APEX_BLACK_STYLE || $APEX_AMOLED_STYLE) && ($GRADIENT_ENABLED || [CONFIGURATION.progressGradient] == \"indicatorGradient\")"
 private const val ORBIT_METALLIC_MODE = "[CONFIGURATION.orbitDisplayMode] == \"normal\""
 private const val OVERLAY_SUFFIX = "-local-gradient"
 private const val METALLIC_SUFFIX = "-metallic-gradient"

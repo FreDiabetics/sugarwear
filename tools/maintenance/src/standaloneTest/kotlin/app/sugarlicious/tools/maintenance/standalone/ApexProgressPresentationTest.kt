@@ -374,6 +374,8 @@ class ApexProgressPresentationTest {
     }
 
     @Test fun `bottom ranged value shows only its value and trend in both palettes`() {
+        val setting = face.need("UserConfigurations/ListConfiguration[@id='progressGradient']")
+        assertEquals(listOf("FALSE", "indicator", "TRUE", "indicatorGradient"), setting.all("ListOption").map { it.attr("id") })
         val slot = face.need("Scene/ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']")
         val palettes = slot.all(".//Group[@name='apex-normal-palette' or @name='apex-user-palette']")
         assertEquals(2, palettes.size)

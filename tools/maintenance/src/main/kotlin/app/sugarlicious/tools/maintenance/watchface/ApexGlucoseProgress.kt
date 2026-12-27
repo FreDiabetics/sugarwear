@@ -6,32 +6,22 @@ internal const val GLUCOSE_INDICATOR_GAP = 16.3851
 
 internal fun configureApexGlucoseProgress(face: Element) {
     val settings = face.need("UserConfigurations")
-    val id = "glucoseProgress"
-    if (settings.one("ListConfiguration[@id='$id']") == null) {
-        val config = settings.add(
-            "ListConfiguration",
-            "id" to id,
-            "displayName" to "glucose_progress",
-            "screenReaderText" to "glucose_progress",
-            "defaultValue" to "gap",
-            "icon" to "editor_progress_icon",
-            "highlight" to "editor_progress_highlight",
-        )
-        settings.insertBefore(config, settings.one("Flavors"))
-        for (style in listOf("gap", "indicator")) {
-            config.add(
-                "ListOption",
-                "id" to style,
-                "displayName" to "outer_progress_style_$style",
-                "screenReaderText" to "outer_progress_style_$style",
-                "icon" to "apex_option_glucoseprogress_$style",
-            )
+    val gradient = settings.need("*[@id='progressGradient']")
+    if (gradient.tagName == "BooleanConfiguration") {
+        val config = settings.add("ListConfiguration", "id" to "progressGradient", "displayName" to "glucose_progress", "defaultValue" to gradient.attr("defaultValue"))
+        settings.replaceChild(config, gradient)
+        for ((id, label) in listOf(
+            "FALSE" to "outer_progress_style_gap",
+            "indicator" to "outer_progress_style_indicator",
+            "TRUE" to "glucose_gap_gradient",
+            "indicatorGradient" to "glucose_indicator_gradient",
+        )) {
+            config.add("ListOption", "id" to id, "displayName" to label)
         }
     }
-
     val content = face.need("Scene/ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']")
     // Account for both rounded caps on the smaller radius to preserve the visible outer-ring gap.
-    val indicator = "[CONFIGURATION.glucoseProgress] == \"indicator\""
+    val indicator = "([CONFIGURATION.progressGradient] == \"indicator\" || [CONFIGURATION.progressGradient] == \"indicatorGradient\")"
     val valid = "[COMPLICATION.RANGED_VALUE_MAX] > [COMPLICATION.RANGED_VALUE_MIN]"
     val fraction = "clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ($valid ? [COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] : 1), 0, 1)"
     val angle = "(220 + 280 * $fraction)"
@@ -56,7 +46,7 @@ internal fun configureApexGlucoseProgress(face: Element) {
         }
         val fill = palette.need("Group[@name='progress-fill-6']")
         for (arc in fill.all(".//Arc")) {
-            val offset = if (arc.attr("startAngle") == "8") " - 212" else ""
+            val offset = if (arc.attr("startAngle") == "220") "" else " - ${220 - arc.attr("startAngle").toInt()}"
             arc.need("Transform[@target='endAngle']").set("value" to "($indicator && $valid ? 500 : $angle)$offset")
         }
         for (arc in palette.all(".//Arc[@startAngle!='0']")) {

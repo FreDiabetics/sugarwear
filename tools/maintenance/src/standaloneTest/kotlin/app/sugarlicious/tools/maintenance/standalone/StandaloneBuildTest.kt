@@ -570,7 +570,7 @@ class StandaloneBuildTest {
             val gauges = if (apex) listOf("upper_left", "upper_right", "lower_left", "lower_right") else listOf("upper_left", "upper_right", "lower_right")
             assertEquals(gauges.map { "outer_progress_$it" }, order.drop(first.size).take(gauges.size))
             assertEquals("progressGradient", order[first.size + gauges.size])
-            assertEquals("FALSE", configs.need("BooleanConfiguration[@id='progressGradient']").attr("defaultValue"))
+            assertEquals("FALSE", configs.need("${if (apex) "ListConfiguration" else "BooleanConfiguration"}[@id='progressGradient']").attr("defaultValue"))
             assertTrue(order.none { it in setOf("arcContent", "weatherLaunch", "progressBars", "glucoseColor", "batteryIndicator", "secondsMotion") })
             val provider = if (apex) "NativeApexGraphComplication" else "NativeOrbitLayeredGraphComplication"
             val graph = face.need("Scene/ComplicationSlot[DefaultProviderPolicy[contains(@primaryProvider,'.$provider')]]")

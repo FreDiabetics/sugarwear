@@ -139,7 +139,7 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
             }
             val foreground = if (mode == "normal") solidIndex else modeAccent ?: mainInk
             val secondary = modeAccent ?: detailRing
-            canvas.drawMiddleSamples(middleBackings, if (mode == "normal") solidBacking else Color.BLACK, foreground, secondary, modeAccent ?: detail, setting == "glucoseProgress" && id == "indicator")
+            canvas.drawMiddleSamples(middleBackings, if (mode == "normal") solidBacking else Color.BLACK, foreground, secondary, modeAccent ?: detail, setting == "progressGradient" && id.startsWith("indicator"))
             for (progress in configs.all("ListConfiguration[starts-with(@id,'outer_progress_')]")) {
                 val key = progress.attr("id")
                 val option = if (key == setting) id else progress.attr("defaultValue")
@@ -168,7 +168,7 @@ private fun apexPreviewOptions(configs: Element, defaultHands: String): List<Ape
         val setting = config.attr("id")
         val shared = "apex_option_default_dial"
         for (option in config.all("ListOption")) {
-            val individual = "apex_option_${setting.lowercase()}_${option.attr("id")}"
+            val individual = "apex_option_${setting.lowercase()}_${option.attr("id")}".lowercase()
             val id = option.attr("id")
             val isDefaultDial =
                 when (setting) {

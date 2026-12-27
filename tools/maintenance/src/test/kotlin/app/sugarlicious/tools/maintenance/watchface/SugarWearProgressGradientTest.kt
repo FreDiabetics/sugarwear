@@ -14,7 +14,7 @@ class SugarWearProgressGradientTest {
     @Test
     fun apexProgressGradientIsGatedByTheTwoSupportedColorModes() {
         val apex = parseXml(root.resolve("watchfaces/apex/src/main/res/raw/watchface.xml"))
-        val gated = apex.all("Scene//Transform[contains(@value, '[CONFIGURATION.progressGradient]')]")
+        val gated = apex.all("Scene//Transform[contains(@value, '[CONFIGURATION.progressGradient]') and contains(@value, 'TRUE')]")
         assertTrue(gated.isNotEmpty())
         assertTrue(gated.all { "$APEX_BLACK_STYLE || $APEX_AMOLED_STYLE" in it.attr("value") })
     }
@@ -147,7 +147,7 @@ class SugarWearProgressGradientTest {
     fun independentToggleAndLocalArcBounds() {
         for (face in listOf("apex", "orbit")) {
             val xml = parseXml(root.resolve("watchfaces/$face/src/main/res/raw/watchface.xml"))
-            val setting = xml.need("UserConfigurations/BooleanConfiguration[@id='progressGradient']")
+            val setting = xml.need("UserConfigurations/${if (face == "apex") "ListConfiguration" else "BooleanConfiguration"}[@id='progressGradient']")
             assertEquals("FALSE", setting.attr("defaultValue"))
             val groups = xml.all("Scene//Group[not(ancestor::Group[@name='apex-provider-palette'])]").filter { it.attr("name").startsWith("outer-") }
             val overlays = groups.flatMap { it.all("PartDraw") }.filter { it.attr("name").endsWith("-local-gradient") }

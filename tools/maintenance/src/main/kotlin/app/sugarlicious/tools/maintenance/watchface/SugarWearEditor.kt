@@ -66,7 +66,6 @@ internal fun generateSugarWearEditor(root: Path) {
             if (module == "apex") {
                 configureApexReferenceModePaint(face.need("Scene"))
                 configureIndicatorGradient(face, "apex")
-                configureApexGlucoseProgress(face)
             } else {
                 configureOuterProgressIndicators(face)
             }
@@ -290,7 +289,6 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
                 "outer_progress_upper_right" to EditorArea("upper_right", listOf(slots[1])),
                 "outer_progress_lower_left" to EditorArea("lower_left", listOf(slots[2])),
                 "outer_progress_lower_right" to EditorArea("lower_right", listOf(slots[3])),
-                "glucoseProgress" to EditorArea("glucose_progress", listOf(slots[6])),
                 "progressGradient" to EditorArea("progress", slots),
                 "indexStyle" to EditorArea("indices", listOf(indices)),
                 "backgroundPattern" to EditorArea("background", listOf(background)),
