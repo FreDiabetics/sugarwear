@@ -156,6 +156,28 @@ class StandaloneBuildTest {
         assertTrue(icons.all { !it.hasAttribute("angle") && !it.hasAttribute("scaleX") && !it.hasAttribute("scaleY") })
     }
 
+    @Test fun pulseUsesAccentMasksForLowerIconsAndWhiteForOuterLowerLeft() {
+        val dial = parseXml(root.resolve("watchfaces/pulse/src/main/res/raw/watchface.xml"))
+        val icons = dial.all("Scene/ComplicationSlot[@slotId='104']//PartImage")
+        assertEquals(9, icons.size)
+        assertTrue(icons.all { it.attr("renderMode") == "MASK" && it.need("parent::Group").attr("tintColor") == "[CONFIGURATION.accent.0]" })
+        val outer = dial.all("Scene/ComplicationSlot[@slotId='107']//PartImage")
+        assertEquals(5, outer.size)
+        assertTrue(outer.all { it.attr("tintColor") == "#FFFFFFFF" })
+    }
+
+    @Test fun atlasOnlyOffersGraphStylesForTheFixedGraph() {
+        val dial = parseXml(root.resolve("watchfaces/atlas/src/main/res/raw/watchface.xml"))
+        val slots = dial.all("Scene/ComplicationSlot[@x='85' and @y='144']")
+        assertEquals(1, slots.size)
+        val graph = slots.single()
+        assertEquals("FALSE", graph.attr("isCustomizable"))
+        assertTrue(graph.need("DefaultProviderPolicy").attr("primaryProvider").endsWith(".NativeAtlasGraphComplication"))
+        val styles = dial.all("UserConfigurations/ListConfiguration[@id='graph_style']/ListOption")
+        assertEquals(listOf("bars", "line", "dots"), styles.map { it.attr("id") })
+        assertTrue(graph.all(".//Transform[contains(@value,'[REFERENCE.atlasGraph')]").isEmpty())
+    }
+
     @Test fun atlasDisplaysComplicationTitlesAndKeepsUnitsOnTheRightArc() {
         val dial = parseXml(root.resolve("watchfaces/atlas/src/main/res/raw/watchface.xml"))
         for (slot in listOf(101, 103)) {
