@@ -162,14 +162,13 @@ private fun readingFields(context: Context, variant: WearVariant, state: Therapy
     val trend = reading?.trend?.takeUnless { it == Trend.UNKNOWN || boundary != null }
     val arrow = when {
         boundary != null -> "!!"
-        trend == null -> ""
+        trend == null -> MISSING
         else -> TherapyDisplayFormatter.trendArrow(trend)
     }
     val trendIcon = when {
         !variant.icon || field !in setOf(TREND, GLUCOSE_TREND, GLUCOSE_TREND_UNIT, GLUCOSE_TREND_DELTA, GLUCOSE_TREND_AGE, GLUCOSE_TREND_DELTA_AGE, APEX) -> null
         boundary != null -> context.symbol(R.drawable.ic_glucose_extreme_trend)
-        trend != null -> TrendComplicationIcon.monochromaticImage(context, trend)
-        else -> null
+        else -> trend?.let { TrendComplicationIcon.monochromaticImage(context, it) } ?: context.symbol(R.drawable.ic_trend_missing)
     }
     when (field) {
         TREND -> {
@@ -223,7 +222,7 @@ private fun readingFields(context: Context, variant: WearVariant, state: Therapy
         field == GLUCOSE_TREND && variant.icon && variant.type == ComplicationType.RANGED_VALUE
     val full = when {
         boundary != null || raw == null -> number
-        withTrend && !variant.icon && arrow.isNotEmpty() -> "$number $arrow"
+        withTrend && !variant.icon -> "$number $arrow"
         details -> "$number $unitText"
         else -> number
     }

@@ -100,4 +100,16 @@ class WearFieldsTest {
         assertEquals(date.text.value().toString(), reversed.title.value().toString())
         assertEquals(date.title.value().toString(), reversed.text.value().toString())
     }
+
+    @Test fun missingTrendKeepsTheGlucoseAndSuppliesADash() {
+        val unknown = state.copy(glucose = reading.copy(trend = Trend.UNKNOWN))
+        val icon = data(GlucoseTrendComplication::class.java, unknown) as ShortTextComplicationData
+        assertEquals("126", icon.text.value().toString())
+        assertEquals(R.drawable.ic_trend_missing, icon.monochromaticImage?.image?.resId)
+        val plain = data(GlucoseTrendNoIconComplication::class.java, unknown) as ShortTextComplicationData
+        assertEquals("126 -", plain.text.value().toString())
+        assertNull(plain.monochromaticImage)
+        val trend = data(TrendOnlyComplication::class.java, null) as ShortTextComplicationData
+        assertEquals("-", trend.text.value().toString())
+    }
 }

@@ -823,13 +823,18 @@ abstract class TherapyComplicationService(
     }
 
     // Wear OS can lose SMALL_IMAGE when the face resumes. Keep the plot in the cached primary image.
-    private fun renderPulsePanel(trend: Trend?, delta: String, graph: Bitmap): Bitmap {
+    internal fun renderPulsePanel(trend: Trend?, delta: String, graph: Bitmap): Bitmap {
         val bitmap = createGraphBitmap(175, 72 + graph.height)
         val canvas = Canvas(bitmap)
         canvas.drawBitmap(graph, 0f, 72f, null)
         val glyph = trend?.let { TrendComplicationIcon.render(this, it, 19) }
         if (glyph != null) {
             canvas.drawBitmap(glyph, 40f - glyph.width / 2f, 56f - glyph.height / 2f, null)
+        } else {
+            getDrawable(R.drawable.ic_trend_missing)?.apply {
+                setBounds(30, 46, 50, 66)
+                draw(canvas)
+            }
         }
         val text = if (delta == "Signalv") "–" else delta
         val paint =

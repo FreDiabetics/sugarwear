@@ -124,6 +124,15 @@ class GraphImageDensityTest {
     }
 
     @Test
+    fun `Pulse draws the missing trend dash in the arrow position`() {
+        val service = Robolectric.buildService(NativePulseGraphComplication::class.java).create().get()
+        val graph = Bitmap.createBitmap(172, 56, Bitmap.Config.ARGB_8888)
+        val panel = service.renderPulsePanel(null, "-", graph)
+        assertEquals(Color.WHITE, panel.getPixel(40, 56))
+        assertEquals(Color.TRANSPARENT, panel.getPixel(40, 50))
+    }
+
+    @Test
     fun `compact charts deliver a single unclipped image in their dial aspect ratio`() {
         val profiles =
             mapOf(
