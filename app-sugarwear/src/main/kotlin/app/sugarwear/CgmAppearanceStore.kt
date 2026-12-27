@@ -498,6 +498,7 @@ class CgmAppearanceStore(
     ): String = "tile_graph.color.${mode.storageKey}.${role.key}"
 
     private fun notifyTileChanged() {
+        app.sugarlicious.complications.SugarWearComplicationUpdates.refreshAppearance(appContext)
         CgmCollectorTileService.requestUpdate(appContext)
     }
 

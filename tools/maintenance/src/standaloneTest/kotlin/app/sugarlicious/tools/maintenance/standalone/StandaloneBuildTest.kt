@@ -309,7 +309,7 @@ class StandaloneBuildTest {
                 assertEquals("0", track.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
                 assertNull(ticks.one("PartDraw[@name='progress-track']"))
                 assertTrue(ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]/Line").isNotEmpty())
-                val stepExpression = if (id == "10") "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] + 0.5), -10, 10)" else "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] * 2), 0, 10)"
+                val stepExpression = if (id == "10") "clamp(floor(([COMPLICATION.TITLE] == \"mmol/L\" ? [COMPLICATION.RANGED_VALUE_VALUE] * 18 : [COMPLICATION.RANGED_VALUE_VALUE]) + 0.5), -10, 10)" else "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] * 2), 0, 10)"
                 assertContains(marker.attr("value"), stepExpression)
                 val filledArc = ranged.need(".//Group[@name='outer-$position-cgm-gap']/PartDraw[@name='filled-progress']/Arc")
                 assertContains(filledArc.need("Transform[@target='endAngle']").attr("value"), stepExpression)

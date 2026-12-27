@@ -36,7 +36,7 @@ class SugarWearProviderVisibilityTest {
         assertEquals(nativeFaces, internal.map { it.name.substringAfterLast('.') }.filter { it in nativeFaces }.toSet())
         val ordinary = services - internal.toSet()
         assertEquals(21, internal.size)
-        assertEquals(15, ordinary.size)
+        assertEquals(86, ordinary.size)
         assertTrue(ordinary.any { it.name.endsWith(".TirPairTextComplication") })
         assertTrue(ordinary.any { it.name.endsWith(".TirTextComplication") })
         assertTrue(ordinary.any { it.name.endsWith(".TitrTextComplication") })

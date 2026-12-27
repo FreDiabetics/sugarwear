@@ -370,7 +370,7 @@ class OrbitPresentationTest {
         for (slotId in listOf("4", "5")) {
             val complication = face.need("Scene/ComplicationSlot[@slotId='$slotId']/Complication[@type='SHORT_TEXT']")
             val content = complication.need("Condition/Compare/Group[@name='centered-curved-complication-content']")
-            val withIcon = content.need("Condition[Expressions/Expression[@name='delta_signal_loss']]/Default/PartText/TextCircular")
+            val withIcon = content.need("PartText/TextCircular")
             val font = withIcon.need("Font")
             val image = content.need("PartImage[@name='curved-complication-icon']")
             assertEquals("0.5", content.attr("pivotX"))
@@ -418,7 +418,7 @@ class OrbitPresentationTest {
         assertContains(gap.need("PartDraw[@name='filled-progress-local-gradient']/Transform[@target='alpha']").attr("value"), customGradient)
         val steps = gap.need("ancestor::Complication")
         assertEquals("#FF000000", scene.need("PartDraw[@name='metallic-outer-progress-frames']/Arc[@startAngle='19']/Stroke").attr("color"))
-        val caption = steps.need("Condition[Expressions/Expression[@name='delta_signal_loss']]/Default/PartText//Font")
+        val caption = steps.need("PartText//Font")
         assertEquals("[REFERENCE.orbitOuterTextInk]", caption.attr("color"))
         assertEquals("$metallicMode ? #FFFFFFFF : [REFERENCE.orbitSecondary0]", scene.need("PartDraw[@name='orbitOuterTextInk']/Transform[@target='tintColor']").attr("value"))
         assertEquals(
@@ -450,15 +450,15 @@ class OrbitPresentationTest {
         }
         for (font in scene.all(".//Font[not(ancestor::Group[@name='date-capsule'])]")) {
             if (font.attr("color") != "[REFERENCE.orbitOuterTextInk]") {
-                assertTrue(font.need("Transform[@target='color']").attr("value").startsWith("$metallicMode ? #FFFFFFFF :"))
+                assertContains(font.need("Transform[@target='color']").attr("value"), "$metallicMode ? #FFFFFFFF :")
             }
         }
         for ((slotId, textCount) in mapOf("3" to 7, "4" to 4, "5" to 4)) {
             val slot = scene.need("ComplicationSlot[@slotId='$slotId']")
-            val texts = slot.all("Complication//PartText[not(ancestor::Compare[@expression='delta_signal_loss'])]//Font")
+            val texts = slot.all("Complication//PartText//Font")
             assertEquals(textCount, texts.size)
             for (text in texts) {
-                assertTrue(text.need("Transform[@target='color']").attr("value").startsWith("$metallicMode ? #FFFFFFFF :"))
+                assertContains(text.need("Transform[@target='color']").attr("value"), "$metallicMode ? #FFFFFFFF :")
             }
         }
         for (track in listOf("round-track", "round-goal-track")) {
@@ -507,7 +507,11 @@ class OrbitPresentationTest {
                 val styles = art.all("Condition/Compare/Group[starts-with(@name,'outer-')]")
                 assertTrue(styles.size >= 3)
                 for (style in styles) {
-                    assertTrue(style.all("Transform[@target='alpha']").isEmpty())
+                    if ("-cgm-" in style.attr("name")) {
+                        assertContains(style.need("Transform[@target='alpha']").attr("value"), "[COMPLICATION.TEXT] == \"-\"")
+                    } else {
+                        assertTrue(style.all("Transform[@target='alpha']").isEmpty())
+                    }
                     val kind = style.attr("name").substringAfterLast('-')
                     val gate = style.need("ancestor::Condition[1]/Expressions/Expression").textContent
                     assertContains(gate, "[CONFIGURATION.outer_progress_$position] == \"$kind\"")

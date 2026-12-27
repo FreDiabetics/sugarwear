@@ -5,6 +5,8 @@ import kotlin.math.*
 
 internal fun configureIndicatorGradient(root: Element, family: String) {
     if (root.one("UserConfigurations/ListConfiguration[@id='outer_progress_upper_left']") != null) {
+        val standalone = root.one("Scene//DefaultProviderPolicy[starts-with(@primaryProvider,'app.sugarwear/')]") != null
+        if (standalone) restoreWearProviderBindings(root, family)
         if (root.one("UserConfigurations/ListConfiguration[@id='$APEX_COLOR_STYLE']") != null) {
             restoreApexComplicationPaint(root)
             rebuildApexCustomProgress(root) { configureSugarWearProgressGradients(root) }
@@ -15,6 +17,7 @@ internal fun configureIndicatorGradient(root: Element, family: String) {
             configureSugarWearProgressGradients(root)
         }
         configureOuterProgressIndicators(root)
+        if (standalone) configureWearProviderBindings(root, family)
         return
     }
 

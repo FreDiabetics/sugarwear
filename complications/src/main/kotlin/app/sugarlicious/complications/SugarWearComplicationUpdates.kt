@@ -11,17 +11,6 @@ import java.time.ZoneId
 object SugarWearComplicationUpdates {
     internal val providers: List<Class<*>> =
         listOf(
-            GlucoseComplication::class.java,
-            GlucoseLongTextComplication::class.java,
-            GlucoseRangedValueComplication::class.java,
-            GlucoseTrendComplication::class.java,
-            GlucoseTrendLongTextComplication::class.java,
-            GlucoseTrendRangedValueComplication::class.java,
-            ApexGlucoseRangeComplication::class.java,
-            TrendOnlyComplication::class.java,
-            GlucoseDeltaComplication::class.java,
-            CgmDeltaRangedComplication::class.java,
-            CgmValueAgeRangedComplication::class.java,
             NativeApexGraphComplication::class.java,
             NativeSimpleUltraGraphComplication::class.java,
             NativeOrbitGraphComplication::class.java,
@@ -29,15 +18,14 @@ object SugarWearComplicationUpdates {
             NativeAxisGraphComplication::class.java,
             NativePulseGraphComplication::class.java,
             NativeOrbitLayeredGraphComplication::class.java,
-            TirRangedValueComplication::class.java,
-            TirTextComplication::class.java,
-            TitrTextComplication::class.java,
-            TirPairTextComplication::class.java,
             OrbitDailyTirComplication::class.java,
-            DateComplication::class.java,
-        )
+        ) + WearCatalog.variants.keys
 
-    fun request(context: Context) = request(context, ActiveProviderUpdates::request)
+    fun refreshAppearance(context: Context) {
+        WearCatalog.variants.filterValues { !it.field.date }.keys.forEach { ActiveProviderUpdates.requestKnownActive(context, it) }
+    }
+
+    fun request(context: Context) = request(context, ActiveProviderUpdates::requestKnownActive)
 
     internal fun request(context: Context, requestProvider: (Context, Class<*>) -> Unit) {
         if (context.packageName != "app.sugarwear") return
@@ -47,8 +35,7 @@ object SugarWearComplicationUpdates {
     internal fun timedProviders(freshnessChanged: Boolean, dateChanged: Boolean): List<Class<*>> =
         when {
             freshnessChanged -> providers
-            dateChanged -> listOf(CgmValueAgeRangedComplication::class.java, DateComplication::class.java)
-            else -> listOf(CgmValueAgeRangedComplication::class.java)
+            else -> WearCatalog.variants.filterValues { it.field.age || dateChanged && it.field.date }.keys.toList()
         }
 
     class TimedRefresh(

@@ -204,6 +204,7 @@ abstract class TherapyComplicationService(
     }
 
     override fun getPreviewData(type: ComplicationType): ComplicationData {
+        if (packageName == "app.sugarwear") WearCatalog.variants[javaClass]?.let { return wearPreview(this, it) }
         // One instant for both fixture samples and viewport boundaries, including the oldest dot.
         val now =
             if (kind == ProviderKind.DATE && packageName == "app.sugarwear") {
@@ -220,6 +221,9 @@ abstract class TherapyComplicationService(
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData {
         ActiveProviderUpdates.activate(this, javaClass, request.complicationInstanceId)
         ActiveComplicationRegistry.activate(this, request.complicationInstanceId, catalogId)
+        if (packageName == "app.sugarwear") {
+            WearCatalog.variants[javaClass]?.let { return wearTimeline(this, it, request).defaultComplicationData }
+        }
         val resolved =
             if (packageName == "app.sugarwear") {
                 DirectSensorReadingResolver.resolveWatchDirect(this)

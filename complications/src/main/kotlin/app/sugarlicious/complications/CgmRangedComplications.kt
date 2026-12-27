@@ -42,16 +42,7 @@ private val ageLimitMinutes = CgmReconnectScheduler.EXPECTED_READING_INTERVAL_MS
 internal fun deltaComplicationWireText(text: String): String =
     if (text == ComplicationPresentationFormatter.DELTA_SIGNAL_LOSS) "Signalv" else text
 
-class CgmDeltaRangedComplication : TrackedTimelineComplicationService() {
-    override fun getPreviewData(type: ComplicationType): ComplicationData = cgmDeltaProgress(this, WatchfacePreview.DELTA)
-
-    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationDataTimeline {
-        ActiveProviderUpdates.activate(this, javaClass, request.complicationInstanceId)
-        val now = System.currentTimeMillis()
-        val state = DirectSensorReadingResolver.resolveWatchDirect(this, now)
-        return cgmDeltaTimeline(this, state, now, DirectToWatchActions.collector(this))
-    }
-}
+class CgmDeltaRangedComplication : WearComplicationService()
 
 internal fun pulseDeltaAge(
     context: Context,
@@ -95,17 +86,7 @@ abstract class TrackedTimelineComplicationService : SuspendingTimelineComplicati
     }
 }
 
-class CgmValueAgeRangedComplication : TrackedTimelineComplicationService() {
-    override fun getPreviewData(type: ComplicationType): ComplicationData = cgmAgeProgress(this, WatchfacePreview.AGE_MINUTES * MINUTE_MS)
-
-    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationDataTimeline {
-        ActiveProviderUpdates.activate(this, javaClass, request.complicationInstanceId)
-        val now = System.currentTimeMillis()
-        val reading = DirectSensorReadingResolver.resolveWatchDirect(this, now)?.glucose
-        val measuredAt = reading?.takeIf { it.quality == CgmQuality.VALID }?.measuredAtEpochMs
-        return cgmAgeTimeline(this, measuredAt, now, DirectToWatchActions.collector(this))
-    }
-}
+class CgmValueAgeRangedComplication : WearComplicationService()
 
 internal fun cgmDeltaTimeline(context: Context, state: TherapyDisplayState?, nowMs: Long, tap: PendingIntent? = null): ComplicationDataTimeline {
     val current = cgmDeltaForState(context, state, nowMs, tap)

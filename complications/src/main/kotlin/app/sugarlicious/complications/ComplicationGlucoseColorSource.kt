@@ -20,6 +20,7 @@ interface ComplicationGraphGuideSource {
 /** Supplies the active alarm limits to the dedicated ApeX glucose complication. */
 interface ApexGlucoseRangeSource {
     fun apexGlucoseRange(valueMgDl: Double, now: Long): CgmRangeClass?
+    fun glucoseInk(range: CgmRangeClass?): Int = NativeProgressColors.glucose(range)
 }
 
 // Native ranged-value colors. A watch face may override the ramp with its own theme.

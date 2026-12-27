@@ -234,19 +234,12 @@ class SugarWearEditorIntegrationTest {
         }
     }
 
-    @Test fun `delta ticker only uses the second clock within its signal loss branch`() {
+    @Test fun `glucose and delta stay visible without a signal loss ticker`() {
         for (face in listOf("apex", "orbit")) {
             val document = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
-            val branches = document.all("Scene//ComplicationSlot//Condition[Expressions/Expression[@name='delta_signal_loss']]")
-            assertTrue(branches.isNotEmpty(), face)
-            for (condition in branches) {
-                val expression = condition.need("Expressions/Expression").textContent
-                assertEquals("[COMPLICATION.TEXT] == \"Signalv\" || [COMPLICATION.TEXT] == \"Signalverlust\"", expression)
-                assertTrue(condition.all("Compare[@expression='delta_signal_loss']//Parameter[contains(@expression,'[SECOND]')]").isNotEmpty())
-                assertTrue(condition.all("Default//Parameter[@expression='[COMPLICATION.TEXT]']").isNotEmpty())
-            }
-            val alwaysTicking = document.all("Scene//ComplicationSlot//Parameter[contains(@expression,'[SECOND]') and not(ancestor::Compare[@expression='delta_signal_loss'])]")
-            assertTrue(alwaysTicking.isEmpty(), face)
+            assertTrue(document.all("Scene//ComplicationSlot//Expression[@name='delta_signal_loss']").isEmpty())
+            assertTrue(document.all("Scene//ComplicationSlot//Parameter[contains(@expression,'[SECOND]')]").isEmpty())
+            assertTrue(document.all("Scene//ComplicationSlot//PartDraw[@name='glucose-strike']").isNotEmpty())
         }
     }
 

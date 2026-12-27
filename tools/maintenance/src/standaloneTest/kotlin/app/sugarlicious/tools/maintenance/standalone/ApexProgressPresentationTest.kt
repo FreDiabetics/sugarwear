@@ -268,8 +268,8 @@ class ApexProgressPresentationTest {
                 for (line in group.all(".//PartDraw/Line")) {
                     for (axis in listOf("X", "Y")) {
                         val expression = line.need("Transform[@target='start$axis']").attr("value")
-                        assertContains(expression, "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] + 0.5), -10, 10)")
-                        assertEquals(2, expression.count { it == '?' })
+                        assertContains(expression, "clamp(floor(([COMPLICATION.TITLE] == \"mmol/L\" ? [COMPLICATION.RANGED_VALUE_VALUE] * 18 : [COMPLICATION.RANGED_VALUE_VALUE]) + 0.5), -10, 10)")
+                        assertEquals(2, expression.replace("[COMPLICATION.TITLE] == \"mmol/L\" ?", "").count { it == '?' })
                     }
                 }
             }
@@ -346,7 +346,7 @@ class ApexProgressPresentationTest {
         for (font in normalValueFonts) {
             val displayColor = font.need("Transform[@target='color']").attr("value")
             assertContains(displayColor, "ApexGlucose")
-            assertContains(displayColor, "? (#FFFFFFFF)")
+            assertTrue("#FFFFFFFF" in displayColor || "[REFERENCE.apexComplicationPaint_6_RANGED_VALUE_" in displayColor)
         }
     }
 
@@ -363,6 +363,10 @@ class ApexProgressPresentationTest {
                 for (element in titles + icons) {
                     val target = if (element.tagName == "Font") "color" else "tintColor"
                     val tint = element.one("Transform[@target='$target']")?.attr("value")
+                    if (slot == "4" && element.tagName == "Font" && tint?.contains("#FFFF3B30") == true) {
+                        assertContains(tint, "MON")
+                        continue
+                    }
                     assertEquals(palette != "apex-provider-palette", tint == detail)
                     if (palette != "apex-provider-palette") assertEquals(detail, element.attr(target))
                 }

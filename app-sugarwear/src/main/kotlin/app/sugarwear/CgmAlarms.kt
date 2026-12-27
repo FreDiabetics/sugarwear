@@ -21,7 +21,7 @@ import androidx.core.net.toUri
 import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
 import app.sugarlicious.complications.ActiveProviderUpdates
-import app.sugarlicious.complications.ApexGlucoseRangeComplication
+import app.sugarlicious.complications.SugarWearComplicationUpdates
 import app.sugarlicious.complications.ComplicationUpdatePlanner
 import app.sugarlicious.model.TherapyDisplayFormatter
 import app.sugarlicious.model.Trend
@@ -63,9 +63,7 @@ internal object CgmAlarmSettingsStore {
                 previousRules.ruleFor(it).thresholdMgDl != currentRules.ruleFor(it).thresholdMgDl
             }
         if (rangeChanged) {
-            ActiveProviderUpdates.requestKnownActive(context, ApexGlucoseRangeComplication::class.java)
-            ActiveProviderUpdates.requestKnownActive(context, app.sugarlicious.complications.TitrTextComplication::class.java)
-            ActiveProviderUpdates.requestKnownActive(context, app.sugarlicious.complications.TirPairTextComplication::class.java)
+            SugarWearComplicationUpdates.refreshAppearance(context)
             ComplicationUpdatePlanner.graphProviders.forEach { ActiveProviderUpdates.requestKnownActive(context, it) }
         }
     }
