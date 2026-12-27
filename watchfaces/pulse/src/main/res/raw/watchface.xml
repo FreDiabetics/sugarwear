@@ -622,7 +622,7 @@
                         </Font>
                     </TextCircular>
                 </PartText>
-                <PartImage x="10" y="249" width="28" height="27" tintColor="#FFE5E5E5">
+                <PartImage x="10" y="249" width="28" height="27" tintColor="[CONFIGURATION.accent.0]">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                 </PartImage>
@@ -655,11 +655,11 @@
                             </Font>
                         </TextCircular>
                     </PartText>
-                    <PartImage x="10" y="249" width="28" height="27" tintColor="#FFE5E5E5">
+                    <PartImage x="10" y="249" width="28" height="27" tintColor="[CONFIGURATION.accent.0]">
                         <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                         <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; &amp;&amp; [COMPLICATION.RANGED_VALUE_MAX] != 11 ? 255 : 0" />
                     </PartImage>
-                    <PartImage x="10" y="249" width="28" height="27" tintColor="#FFE5E5E5">
+                    <PartImage x="10" y="249" width="28" height="27" tintColor="[CONFIGURATION.accent.0]">
                         <Image resource="uv_mark" />
                         <Transform target="alpha" value="[COMPLICATION.RANGED_VALUE_MAX] == 11 || [COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 255 : 0" />
                     </PartImage>
@@ -853,7 +853,7 @@
                             </Font>
                         </TextCircular>
                     </PartText>
-                    <PartImage x="10" y="249" width="28" height="27" tintColor="#FFE5E5E5">
+                    <PartImage x="10" y="249" width="28" height="27" tintColor="[CONFIGURATION.accent.0]">
                         <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                         <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                     </PartImage>
@@ -1038,7 +1038,7 @@
                 </Condition>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
-                <PartImage x="10" y="249" width="28" height="27" tintColor="#FFE5E5E5">
+                <PartImage x="10" y="249" width="28" height="27" tintColor="[CONFIGURATION.accent.0]">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />

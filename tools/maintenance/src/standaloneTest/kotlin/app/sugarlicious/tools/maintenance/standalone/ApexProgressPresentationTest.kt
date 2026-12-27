@@ -9,7 +9,6 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_BUILT_IN_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_LIGHT_SURFACE
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_MULTICOLOR
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_SAGE
-import app.sugarlicious.tools.maintenance.watchface.APEX_MIDDLE_WHITE_TEXT
 import app.sugarlicious.tools.maintenance.watchface.APEX_MINOR_INDEX_INK
 import app.sugarlicious.tools.maintenance.watchface.APEX_NATIVE_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTER_REFERENCE_INK
@@ -68,7 +67,9 @@ class ApexProgressPresentationTest {
                 weatherIcon.all("Variant[@mode='AMBIENT']").map { it.attr("value") },
             )
             assertTrue(weatherIcon.attr("tintColor").isEmpty())
-            assertEquals("#FFFFFFFF", weatherIcon.need("Transform[@target='tintColor']").attr("value").outsideReferenceDial())
+            val middle = palette.need("ancestor::ComplicationSlot").attr("slotId") in setOf("4", "5", "6")
+            val expected = if (middle) "[REFERENCE.apexAmoledDetailAccent]" else "#FFFFFFFF"
+            assertEquals(expected, weatherIcon.need("Transform[@target='tintColor']").attr("value").outsideReferenceDial())
             assertTrue("WEATHER.CONDITION" !in regularIcon.need("Transform[@target='tintColor']").attr("value"))
         }
         val custom = face.all("Scene/ComplicationSlot/Complication[@type='SHORT_TEXT']//Group[@name='apex-user-palette']")
@@ -349,31 +350,25 @@ class ApexProgressPresentationTest {
         }
     }
 
-    @Test fun `the German weekday is red only in the normal date title`() {
-        val date = face.need("Scene/ComplicationSlot[@slotId='4']/Complication[@type='SHORT_TEXT']")
-        val mode = date.need(".//Condition[Expressions/Expression[@name='apex_normal_palette']]")
-        val titleFonts = ".//PartText//Font[.//Parameter[contains(@expression,'[COMPLICATION.TITLE]')]]"
-        val normal = mode.need("Compare[@expression='apex_normal_palette']/Group")
-        assertEquals(APEX_NATIVE_PALETTE, mode.need("Expressions/Expression[@name='apex_provider_palette']").textContent)
-        val normalTitles = normal.all(titleFonts)
-        assertTrue(normalTitles.isNotEmpty())
-        for (font in normalTitles) {
-            assertEquals("32", font.attr("size"))
-            assertEquals("BOLD", font.attr("weight"))
-            val color = font.need("Transform[@target='color']").attr("value")
-            for (day in listOf("MON", "DIE", "MIT", "DON", "FRE", "SAM", "SON")) {
-                assertTrue("[COMPLICATION.TITLE] == \"$day\"" in color)
+    @Test fun `middle titles and icons share the detail accent outside Bunt`() {
+        val detail = "[REFERENCE.apexAmoledDetailAccent]"
+        for (slot in listOf("4", "5", "6")) {
+            val short = face.need("Scene/ComplicationSlot[@slotId='$slot']/Complication[@type='SHORT_TEXT']")
+            assertEquals(APEX_NATIVE_PALETTE, short.need(".//Expression[@name='apex_provider_palette']").textContent)
+            for (palette in listOf("apex-normal-palette", "apex-user-palette", "apex-provider-palette")) {
+                val group = short.need(".//Group[@name='$palette']")
+                val titles = group.all(".//Font[.//Parameter[contains(@expression,'[COMPLICATION.TITLE]')]]")
+                val icons = group.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
+                assertTrue(titles.isNotEmpty() && icons.isNotEmpty())
+                for (element in titles + icons) {
+                    val target = if (element.tagName == "Font") "color" else "tintColor"
+                    val tint = element.one("Transform[@target='$target']")?.attr("value")
+                    assertEquals(palette != "apex-provider-palette", tint == detail)
+                }
+                if (slot == "4") {
+                    assertTrue(titles.all { it.attr("size") == "32" && it.attr("weight") == "BOLD" })
+                }
             }
-            assertTrue("? ($ACCENT_ENABLED ? $EDITOR_ACCENT : #FFFF4137)" in color)
-        }
-        val weekdayTransforms = normal.all(".//Transform[@target='color' and contains(@value, 'FRE')]")
-        assertEquals(normalTitles.size, weekdayTransforms.size)
-        for (font in mode.need("Default/Group").all(titleFonts)) {
-            assertEquals("[REFERENCE.apexAmoledDetailInk1]", font.attr("color"))
-            assertEquals(
-                "$APEX_MIDDLE_WHITE_TEXT ? #FFFAFAFA : ((($ACCENT_ENABLED && !($APEX_AMOLED_STYLE)) ? $EDITOR_ACCENT : [REFERENCE.apexAmoledDetailInk1]))",
-                font.need("Transform[@target='color']").attr("value").outsideReferenceDial(),
-            )
         }
     }
 
@@ -421,6 +416,9 @@ class ApexProgressPresentationTest {
 
     @Test fun `Bunt uses provider images and range ramps in all Bunt palettes`() {
         val scene = face.need("Scene")
+        val ramp = "[COMPLICATION.RANGED_VALUE_COLORS]"
+        assertTrue(scene.all(".//Font[contains(@color,'$ramp')]").isEmpty())
+        assertTrue(scene.all(".//Transform[(@target='color' or @target='tintColor') and contains(@value,'$ramp')]").isEmpty())
         val settings = face.need("UserConfigurations")
         assertTrue(settings.all("*[@id='individualComplicationColors']").isEmpty())
         val choices = scene.all(".//Compare[@expression='apex_provider_palette']")
@@ -521,17 +519,6 @@ class ApexProgressPresentationTest {
         }
     }
 
-    @Test fun `black uses its mode ink for the title on the right`() {
-        val title = face.need("Scene/ComplicationSlot[@slotId='5']//Group[@name='apex-normal-palette']//Font[.//Parameter[contains(@expression,'[COMPLICATION.TITLE]')]]")
-        assertTrue(
-            title
-                .need("Transform[@target='color']")
-                .attr("value")
-                .outsideReferenceDial()
-                .contains("$APEX_BLACK_STYLE ? $EDITOR_ACCENT"),
-        )
-    }
-
     @Test fun `ApeX complication ink only reads the palette of the active mode`() {
         val scene = face.need("Scene")
         val scopes = scene.all("ComplicationSlot[not(@slotId='7')]")
@@ -613,10 +600,12 @@ class ApexProgressPresentationTest {
         val inner = scene.need("ComplicationSlot[@slotId='5']/Complication[@type='SHORT_TEXT']")
         val fonts = inner.all(".//Group[@name='apex-normal-palette']//Font")
         assertTrue(fonts.isNotEmpty())
-        assertTrue(fonts.all { it.need("Transform[@target='color']").attr("value").startsWith("$APEX_REFERENCE_DIAL ? #FFFAFAFA :") })
+        val values = fonts.filter { it.one(".//Parameter[contains(@expression,'[COMPLICATION.TITLE]')]") == null }
+        assertTrue(values.isNotEmpty())
+        assertTrue(values.all { it.need("Transform[@target='color']").attr("value").startsWith("$APEX_REFERENCE_DIAL ? #FFFAFAFA :") })
         val icons = inner.all(".//Group[@name='apex-normal-palette']//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
         assertTrue(icons.isNotEmpty())
-        assertTrue(icons.all { it.need("Transform[@target='tintColor']").attr("value").startsWith("$APEX_REFERENCE_DIAL ?") })
+        assertTrue(icons.all { it.need("Transform[@target='tintColor']").attr("value") == "[REFERENCE.apexAmoledDetailAccent]" })
         for (name in listOf("minute-dots")) {
             val tint = scene.need(".//Group[@name='$name']/Transform[@target='tintColor']").attr("value")
             assertTrue(tint.startsWith("$APEX_REFERENCE_DIAL ? $APEX_MINOR_INDEX_INK :"), name)

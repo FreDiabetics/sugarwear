@@ -40,6 +40,17 @@ internal fun configureApexReferenceModePaint(scene: Element) {
         }
     }
 
+    // Bunt selects its own provider artwork. All other middle short-text fields use the same detail swatch.
+    for (shortText in scene.all("$INNER_SLOT/Complication[@type='SHORT_TEXT']")) {
+        val titles = shortText.all(".//Font[$NON_PROVIDER and .//Parameter[contains(@expression,'[COMPLICATION.TITLE]')]]")
+        val icons = shortText.all(".//PartImage[$NON_PROVIDER and Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
+        for (element in titles + icons) {
+            val attribute = if (element.tagName == "Font") "color" else "tintColor"
+            val ink = "[REFERENCE.apexAmoledDetailAccent]"
+            element.need("Transform[@target='$attribute']").set("value" to ink)
+        }
+    }
+
     val scales = "Group[contains(@name,'-available-track') or contains(@name,'-delta-scale') or contains(@name,'-age-scale') or @name='battery-graph']"
     scene
         .all(".//$scales//Stroke[not(ancestor::ComplicationSlot) and $SOLID_PAINT]")
