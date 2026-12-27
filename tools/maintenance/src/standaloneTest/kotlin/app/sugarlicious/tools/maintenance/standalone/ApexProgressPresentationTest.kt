@@ -367,7 +367,7 @@ class ApexProgressPresentationTest {
         val curve = ranged.need(".//Group[@name='apex-provider-palette']//Group[@name='progress-solid-6']//Stroke/Transform[@target='color']").attr("value")
         assertTrue("ApexGlucoseLow\") ? #FFFF3931" in curve)
         assertTrue("ApexGlucoseTarget\") ? #FF26DF66" in curve)
-        assertTrue("ApexGlucoseHigh\") ? #FFFFB901" in curve)
+        assertTrue("ApexGlucoseHigh\") ? #FFFFD040" in curve)
         assertTrue("#FF9E9E9E" in curve)
         val normal = ranged.need(".//Compare/Group[@name='apex-normal-palette']")
         val normalOutline = normal.need("PartDraw[@name='apex-inner-outline']/Arc/Stroke/Transform")

@@ -29,6 +29,7 @@ internal const val PINK = "#FFFF3174"
 private const val WHITE = "#FFFAFAFA"
 internal val APEX_WEEKDAY_TITLE = titleIs("MON", "DIE", "MIT", "DON", "FRE", "SAM", "SON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
 private const val APEX_BUNT_SET_TWO = "$APEX_SOLID_OR_METALLIC_BUNT && [CONFIGURATION.handStyle] == \"15\" && [CONFIGURATION.hourMinuteColor] == \"TRUE\""
+private const val GLUCOSE_HIGH_COLOR = "#FFFFD040"
 private const val UNAVAILABLE_COLOR = "#FF9E9E9E"
 internal const val APEX_METALLIC_LIGHT_SURFACE = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FFE3E3E3"
 internal const val APEX_LIGHT_MIDDLE_PROGRESS = "$APEX_NORMAL_STYLE || ($APEX_METALLIC_LIGHT_SURFACE)"
@@ -401,14 +402,14 @@ internal fun normalColor(slotId: String, type: String, prior: String, nativeGluc
     if (type == "RANGED_VALUE" && nativeGlucose) {
         conditions += "$TITLE == \"ApexGlucoseLow\"" to "#FFFF3931"
         conditions += "$TITLE == \"ApexGlucoseTarget\"" to "#FF26DF66"
-        conditions += "$TITLE == \"ApexGlucoseHigh\"" to "#FFFFB901"
+        conditions += "$TITLE == \"ApexGlucoseHigh\"" to GLUCOSE_HIGH_COLOR
         conditions += "$TITLE == \"ApexGlucoseUnavailable\"" to UNAVAILABLE_COLOR
         if (slotId == "6") {
             // Older Sugarlicious providers send a glucose gauge without the ApexGlucose status title.
             val legacy = "$MIN == 40 && $MAX >= 200"
             val value = "[COMPLICATION.RANGED_VALUE_VALUE]"
             conditions += "$legacy && ($TEXT == \"-\" || $TEXT == \"\")" to UNAVAILABLE_COLOR
-            conditions += "$legacy && $value > 150" to "#FFFFB901"
+            conditions += "$legacy && $value > 150" to GLUCOSE_HIGH_COLOR
             conditions += "$legacy && $value < 80" to "#FFFF3931"
             conditions += legacy to "#FF26DF66"
         }
