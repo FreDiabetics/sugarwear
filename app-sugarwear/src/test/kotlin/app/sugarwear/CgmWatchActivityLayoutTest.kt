@@ -1519,6 +1519,30 @@ class CgmWatchActivityLayoutTest {
     }
 
     @Test
+    @Config(shadows = [PausedOverviewCredentialShadow::class])
+    fun `cancelling pairing returns to no sensor and stops collection`() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val store = CgmSensorStateStore(context)
+        val now = System.currentTimeMillis()
+        val state = CgmPersistedState(sensor = CgmSensor("pairing"), collectorEnabled = true)
+        store.save(startCgmPairingAttempt(state, now))
+        val activity =
+            Robolectric.buildActivity(CgmWatchActivity::class.java)
+                .also { activeControllers += it }
+                .setup()
+                .visible()
+                .get()
+                .awaitUi()
+        val root = activity.window.decorView
+        val cancel = checkNotNull(findText(root, "Abbrechen"))
+        assertTrue(cancel.performClick())
+        awaitCondition(activity) { store.read().sensor == null && findText(root, "Kein Sensor\nverbunden") != null }
+        assertFalse(store.read().collectorEnabled)
+        assertNull(findText(root, "Abbrechen"))
+        assertNotNull(findText(root, "Sensor verbinden"))
+    }
+
+    @Test
     fun `local unlink permits new pairing without companion access`() {
         val context =
             androidx.test.core.app.ApplicationProvider
