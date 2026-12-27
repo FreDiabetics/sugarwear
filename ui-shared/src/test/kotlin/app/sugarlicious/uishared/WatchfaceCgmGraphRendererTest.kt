@@ -20,6 +20,40 @@ import kotlin.math.roundToInt
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WatchfaceCgmGraphRendererTest {
     @Test
+    fun `fixed target spans the guide width and extends below the low guide without samples`() {
+        val guides = CgmThresholds(lowMgDl = 80.0, highMgDl = 150.0)
+        fun render(layer: WatchfaceGraphLayer): Bitmap {
+            val bitmap = Bitmap.createBitmap(660, 194, Bitmap.Config.ARGB_8888)
+            WatchfaceCgmGraphRenderer.render(
+                Canvas(bitmap),
+                bitmap.width,
+                bitmap.height,
+                emptyList(),
+                GraphTimeWindow.live(10_000_000L, WatchfaceCgmGraphRenderer.HISTORY_MS),
+                guides,
+                dynamicScale = true,
+                semicircle = true,
+                alwaysShowThresholdGuides = true,
+                layer = layer,
+                showFixedTarget = true,
+            )
+            return bitmap
+        }
+
+        val low = render(WatchfaceGraphLayer.BELOW_RANGE)
+        val high = render(WatchfaceGraphLayer.ABOVE_RANGE)
+        val target = render(WatchfaceGraphLayer.IN_RANGE)
+        fun rows(image: Bitmap) = (0 until image.height).filter { Color.alpha(image.getPixel(330, it)) > 0 }
+        val band = rows(target)
+        assertTrue(band.first() < rows(high).first())
+        assertTrue(band.last() > rows(low).last())
+        val y = rows(low).first()
+        for (x in 0 until target.width) {
+            assertEquals(Color.alpha(low.getPixel(x, y)) > 0, Color.alpha(target.getPixel(x, y)) > 0)
+        }
+    }
+
+    @Test
     fun `compact plots honor the alarm limits and always use the last ninety minutes`() {
         val now = 1_800_000_000_000L
         val minute = 60_000L

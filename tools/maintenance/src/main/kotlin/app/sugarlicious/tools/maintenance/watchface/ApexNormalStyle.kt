@@ -395,7 +395,15 @@ internal fun normalColor(slotId: String, type: String, prior: String, nativeGluc
         conditions += "$TITLE == \"ApexGlucoseTarget\"" to "#FF26DF66"
         conditions += "$TITLE == \"ApexGlucoseHigh\"" to "#FFFFB901"
         conditions += "$TITLE == \"ApexGlucoseUnavailable\"" to UNAVAILABLE_COLOR
-        if (slotId == "6") conditions += "$MIN == 40 && $MAX >= 200" to UNAVAILABLE_COLOR
+        if (slotId == "6") {
+            // Older Sugarlicious providers send a glucose gauge without the ApexGlucose status title.
+            val legacy = "$MIN == 40 && $MAX >= 200"
+            val value = "[COMPLICATION.RANGED_VALUE_VALUE]"
+            conditions += "$legacy && ($TEXT == \"-\" || $TEXT == \"\")" to UNAVAILABLE_COLOR
+            conditions += "$legacy && $value > 150" to "#FFFFB901"
+            conditions += "$legacy && $value < 80" to "#FFFF3931"
+            conditions += legacy to "#FF26DF66"
+        }
     }
     conditions += APEX_DELTA_TITLE to if (nativeGlucose && type == "RANGED_VALUE") apexDeltaInk() else YELLOW
     conditions += titleIs("Alter", "Age", "Sensor age", "Sensoralter") to if (nativeGlucose) APEX_AGE_INK else RED

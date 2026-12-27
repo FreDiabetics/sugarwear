@@ -1104,6 +1104,7 @@ open class DirectToWatchGraphComplication : DirectToWatchComplicationService() {
                     style = graphStyle,
                     dynamicScale = true,
                     displayUnit = DirectToWatchPreferences.glucoseUnit(this),
+                    fixedWatchfaceTarget = true,
                     emptyLabel = "",
                 ),
         )

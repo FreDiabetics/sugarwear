@@ -4653,12 +4653,13 @@
                         </Text>
                     </PartText>
                     <Group name="atlas_reading" x="2" y="0" width="306" height="34">
-                        <PartImage x="0" y="-336" width="306" height="370" tintColor="#FFFFFFFF">
+                        <PartImage x="0" y="-336" width="306" height="482" tintColor="#FFFFFFFF">
                             <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                             <Transform target="tintColor" value="[CONFIGURATION.accent.0] == [CONFIGURATION.accent.1] ? [CONFIGURATION.accent.0] : #FFFFFFFF" />
                         </PartImage>
                     </Group>
                     <Group name="atlas_plot" x="2" y="34" width="306" height="112">
+                        <PartImage height="482" name="graph-target-range" tintColor="#FFFFFFFF" width="306" x="0" y="-370"><Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" /></PartImage>
                         <Condition>
                             <Expressions>
                                 <Expression name="bars">[CONFIGURATION.graph_style] == "bars"</Expression>
@@ -4666,19 +4667,19 @@
                                 <Expression name="dots">[CONFIGURATION.graph_style] == "dots"</Expression>
                             </Expressions>
                             <Compare expression="bars">
-                                <PartImage x="0" y="0" width="306" height="370" tintColor="[CONFIGURATION.accent.0]">
+                                <PartImage x="0" y="0" width="306" height="482" tintColor="[CONFIGURATION.accent.0]">
                                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                                 </PartImage>
                             </Compare>
                             <Compare expression="line">
-                                <PartImage x="0" y="-112" width="306" height="370" tintColor="[CONFIGURATION.accent.0]">
+                                <PartImage x="0" y="-112" width="306" height="482" tintColor="[CONFIGURATION.accent.0]">
                                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                                 </PartImage>
                             </Compare>
                             <Compare expression="dots">
-                                <PartImage x="0" y="-224" width="306" height="370" tintColor="[CONFIGURATION.accent.0]">
+                                <PartImage x="0" y="-224" width="306" height="482" tintColor="[CONFIGURATION.accent.0]">
                                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                                 </PartImage>

@@ -2,6 +2,7 @@ package app.sugarlicious.complications
 
 import android.content.Context
 import android.graphics.Canvas
+import app.sugarlicious.uishared.WatchfaceGraphTarget
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
@@ -83,7 +84,7 @@ fun drawAtlasGraph(
     val scale =
         WearCgmGraphScale.complicationAxis(
             samples,
-            thresholds.copy(lowMgDl = minOf(70.0, thresholds.lowMgDl), highMgDl = maxOf(180.0, thresholds.highMgDl)),
+            WatchfaceGraphTarget.axisThresholds(thresholds),
         )
 
     fun y(value: Double) = plotBottom - (plotBottom - PLOT_TOP) * scale.ratio(value).toFloat()
@@ -94,6 +95,12 @@ fun drawAtlasGraph(
             textSize = 19f
         }
     val profile = WatchfaceGraphProfile.ATLAS
+    if (selectedStyle == null) {
+        val saved = canvas.save()
+        canvas.translate(0f, (AtlasGraphStyle.entries.size * profile.height + ATLAS_HEADER_HEIGHT).toFloat())
+        WatchfaceGraphTarget.draw(canvas, 0f, profile.width.toFloat(), ::y)
+        canvas.restoreToCount(saved)
+    }
     val current = samples.lastOrNull { !CgmGraphHistoryPresentation.isRetired(it, activeIdentity) }
     val dotUnit = (if (popupUnit == null) 2.8f / WatchfaceGraphDots.HISTORY_RADIUS else profile.width / 200f) * DOT_SCALE
     val ringRadius = WatchfaceGraphDots.CURRENT_RADIUS * dotUnit
@@ -114,8 +121,7 @@ fun drawAtlasGraph(
         fun sampleX(sample: GlucoseSample) = window.plotX(sample.measuredAtEpochMs, edge, right - edge)
 
         paint.style = Paint.Style.FILL
-        paint.alpha = 42
-        canvas.drawRect(0f, y(180.0), plotRight, y(70.0), paint)
+        if (selectedStyle != null) WatchfaceGraphTarget.draw(canvas, 0f, plotRight, ::y)
         paint.strokeCap = Paint.Cap.BUTT
         if (style != AtlasGraphStyle.BARS) {
             paint.alpha = 110

@@ -726,7 +726,7 @@
             <BoundingBox x="0" y="0" width="216" height="60" />
             <Complication type="EMPTY" />
             <Complication type="LONG_TEXT">
-                <Group name="graph-clipped-content" x="0" y="0" width="216" height="60">
+                <Group name="graph-clipped-content" x="0" y="0" width="216" height="60"><PartImage height="240" name="graph-target-range" tintColor="#FFFFFFFF" width="216" x="0" y="-180"><Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" /></PartImage>
                     <PartImage x="0" y="0" width="216" height="60" renderMode="MASK">
                         <Image resource="apex_graph_panel" />
                     </PartImage>
@@ -736,7 +736,7 @@
                                 <Fill color="#FFFFFFFF" />
                             </Rectangle>
                         </PartDraw>
-                        <PartImage x="0" y="0" width="216" height="180" tintColor="#FFFF4137">
+                        <PartImage x="0" y="0" width="216" height="240" tintColor="#FFFF4137">
                             <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                         </PartImage>
                     </Group>
@@ -746,7 +746,7 @@
                                 <Fill color="#FFFFFFFF" />
                             </Rectangle>
                         </PartDraw>
-                        <PartImage x="0" y="-60" width="216" height="180" tintColor="[REFERENCE.circle_comp_2]">
+                        <PartImage x="0" y="-60" width="216" height="240" tintColor="[REFERENCE.circle_comp_2]">
                             <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                         </PartImage>
                     </Group>
@@ -756,7 +756,7 @@
                                 <Fill color="#FFFFFFFF" />
                             </Rectangle>
                         </PartDraw>
-                        <PartImage x="0" y="-120" width="216" height="180" tintColor="#FFFEBA18">
+                        <PartImage x="0" y="-120" width="216" height="240" tintColor="#FFFEBA18">
                             <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                         </PartImage>
                     </Group>

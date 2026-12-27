@@ -205,6 +205,7 @@ data class SharedWearCgmGraphInput(
     val absoluteTimeAxis: Boolean = false,
     val bloodGlucoseMarkerCornerRadiusDp: Float = 0f,
     val decimalSeparator: Char = '.',
+    val fixedWatchfaceTarget: Boolean = false,
 )
 
 private fun SharedWearCgmGraphInput.glucoseLabel(valueMgDl: Double): String =
@@ -399,7 +400,10 @@ object SharedWearCgmGraphRenderer {
                 .toList()
         val baseScale =
             when {
-                input.dynamicScale -> WearCgmGraphScale.complicationAxis(history, input.thresholds)
+                input.dynamicScale -> WearCgmGraphScale.complicationAxis(
+                    history,
+                    if (input.fixedWatchfaceTarget) WatchfaceGraphTarget.axisThresholds(input.thresholds) else input.thresholds,
+                )
                 input.compactLowRange -> WearCgmGraphScale.inAppAxis(input.maximumMgDl, CgmThresholds.DEFAULT)
                 else -> WearCgmGraphScale.fixedAxis(input.maximumMgDl)
             }
@@ -497,7 +501,11 @@ object SharedWearCgmGraphRenderer {
         val targetBottom = if (input.compactLowRange) metrics.yFor(CgmThresholds.DEFAULT_LOW_MG_DL) else metrics.lowY
         canvas.drawRect(metrics.axisLeftPx, visual.top, visual.right, targetTop, fill)
         canvas.drawRect(metrics.axisLeftPx, targetBottom, visual.right, visual.bottom, fill)
-        drawSplitArea(targetTop, targetBottom, palette.targetArea)
+        if (input.fixedWatchfaceTarget) {
+            WatchfaceGraphTarget.draw(canvas, visual.left, metrics.axisLeftPx, metrics::yFor)
+        } else {
+            drawSplitArea(targetTop, targetBottom, palette.targetArea)
+        }
         val activeHistory = history.filter { !CgmGraphHistoryPresentation.isRetired(it, input.activeIdentity) }
         when (CgmGraphPolicy.rangeExcursion(activeHistory, input.thresholds).takeIf { input.style.rangeBackgroundEnabled }) {
             RangeExcursion.HIGH -> {

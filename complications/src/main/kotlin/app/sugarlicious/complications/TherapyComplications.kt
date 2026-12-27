@@ -422,7 +422,7 @@ abstract class TherapyComplicationService(
                     glucoseText,
                     glucose?.trend?.takeIf { fresh && boundary == null },
                     bitmap.width.toFloat(),
-                    bitmap.height - 9f,
+                    AtlasGraphStyle.entries.size * graphProfile.height + ATLAS_HEADER_HEIGHT - 9f,
                     header,
                 )
             }
@@ -872,10 +872,10 @@ abstract class TherapyComplicationService(
         val (width, height) = complicationImageSize(kind, graphProfile)
         val rows =
             when {
-                apexBands -> 3
-                graphProfile == WatchfaceGraphProfile.ATLAS -> AtlasGraphStyle.entries.size
+                apexBands -> if (graphProfile == WatchfaceGraphProfile.SIMPLEULTRA) 4 else 3
+                graphProfile == WatchfaceGraphProfile.ATLAS -> AtlasGraphStyle.entries.size + 1
                 graphProfile == WatchfaceGraphProfile.AXIS -> 2
-                packedOrbit -> 1 + ORBIT_GRAPH_STYLES
+                packedOrbit -> 2 + ORBIT_GRAPH_STYLES
                 else -> 1
             }
         val headerHeight = if (graphProfile == WatchfaceGraphProfile.ATLAS) ATLAS_HEADER_HEIGHT else 0
@@ -914,6 +914,11 @@ abstract class TherapyComplicationService(
             watchface = kind == ProviderKind.GRAPH,
             inRangeCanvas = rangeCanvas,
             apexBands = apexBands,
+            fixedTargetCanvas = when {
+                packedOrbit -> Canvas(bitmap).apply { translate(0f, (height * (1 + ORBIT_GRAPH_STYLES)).toFloat()) }
+                apexBands && graphProfile == WatchfaceGraphProfile.SIMPLEULTRA -> Canvas(bitmap).apply { translate(0f, (height * 3).toFloat()) }
+                else -> null
+            },
         )
         return bitmap
     }
@@ -967,6 +972,7 @@ abstract class TherapyComplicationService(
         watchface: Boolean,
         inRangeCanvas: Canvas?,
         apexBands: Boolean,
+        fixedTargetCanvas: Canvas?,
     ) {
         val width = canvas.width
         val thresholds = if (apexBands) readCgmThresholds() else DirectToWatchPreferences.thresholds(this)
@@ -1018,6 +1024,7 @@ abstract class TherapyComplicationService(
                     dynamicScale = true,
                     alwaysShowThresholdGuides = true,
                     targetLines = !axis,
+                    showFixedTarget = true,
                     rangeInk = ink,
                 )
                 if (!axis && inRangeCanvas != null) {
@@ -1043,6 +1050,7 @@ abstract class TherapyComplicationService(
                             drawSamples = !missingGuides,
                             layer = layer,
                             rangeInk = mask,
+                            showFixedTarget = !missingGuides,
                         )
                         inRangeCanvas.restoreToCount(saved)
                     }
@@ -1062,6 +1070,7 @@ abstract class TherapyComplicationService(
                         dynamicScale = true,
                         alwaysShowThresholdGuides = true,
                         rangeInk = ink.copy(guideColor = Color.WHITE),
+                        showFixedTarget = true,
                         drawSamples = false,
                     )
                     canvas.restoreToCount(saved)
@@ -1101,7 +1110,8 @@ abstract class TherapyComplicationService(
                         dynamicScale = true,
                         displayUnit = displayUnit,
                         inRangeCanvas = customRange,
-                        showFixedTarget = apexBands && graphProfile == WatchfaceGraphProfile.APEX,
+                        showFixedTarget = apexBands || fixedTargetCanvas != null || inRangeCanvas == null,
+                        fixedTargetCanvas = fixedTargetCanvas,
                         activeIdentity = identity,
                         layer = layer,
                         showThresholdLabels = !apexBands && inRangeCanvas == null,
@@ -1140,6 +1150,7 @@ abstract class TherapyComplicationService(
             scaledDensity = density * resources.configuration.fontScale,
             input =
                 SharedWearCgmGraphInput(
+                    fixedWatchfaceTarget = watchface,
                     history = samples,
                     timeWindow = timeWindow,
                     nowEpochMs = now,

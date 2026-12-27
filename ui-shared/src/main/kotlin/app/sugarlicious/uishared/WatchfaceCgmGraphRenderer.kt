@@ -59,9 +59,22 @@ data class WatchfaceGraphRangeInk(
 }
 
 /** Transparent, monochrome complication artwork. The receiving watchface owns color and framing. */
+object WatchfaceGraphTarget {
+    const val LOW = 70.0
+    const val HIGH = 180.0
+
+    fun axisThresholds(thresholds: CgmThresholds) = thresholds.copy(
+        lowMgDl = minOf(thresholds.lowMgDl, LOW),
+        highMgDl = maxOf(thresholds.highMgDl, HIGH),
+    )
+
+    fun draw(canvas: Canvas, left: Float, right: Float, y: (Double) -> Float) {
+        val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x1AFFFFFF }
+        canvas.drawRect(left, y(HIGH), right, y(LOW), shade)
+    }
+}
+
 object WatchfaceCgmGraphRenderer {
-    private const val APEX_TARGET_LOW = 79.0
-    private const val APEX_TARGET_HIGH = 180.0
     const val HISTORY_MS = 90 * 60_000L
 
     fun render(
@@ -93,6 +106,7 @@ object WatchfaceCgmGraphRenderer {
         alwaysShowThresholdGuides: Boolean = false,
         usePopupWindow: Boolean = false,
         showFixedTarget: Boolean = false,
+        fixedTargetCanvas: Canvas? = null,
     ) {
         // Native faces composite the monochrome base with a separate, tintable in-range image.
         require(inRangeCanvas == null || (layer == WatchfaceGraphLayer.ALL && semicircle && !showTimeAxis))
@@ -112,10 +126,7 @@ object WatchfaceCgmGraphRenderer {
         if (samples.isEmpty() && !drawMaximum && !drawGuides && !showFixedTarget) return
 
         // The base and tinted layers share bounds from every visible sample before color filtering.
-        val axisThresholds = if (!showFixedTarget) thresholds else thresholds.copy(
-            lowMgDl = minOf(thresholds.lowMgDl, APEX_TARGET_LOW),
-            highMgDl = maxOf(thresholds.highMgDl, APEX_TARGET_HIGH),
-        )
+        val axisThresholds = if (showFixedTarget) WatchfaceGraphTarget.axisThresholds(thresholds) else thresholds
         val yScale =
             when {
                 dynamicScale -> WearCgmGraphScale.complicationAxis(samples, axisThresholds)
@@ -197,9 +208,11 @@ object WatchfaceCgmGraphRenderer {
 
         fun y(value: Double) = bottom - yScale.ratio(value).toFloat() * (bottom - top)
 
-        if (showFixedTarget && layer == WatchfaceGraphLayer.IN_RANGE) {
-            val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0x1AFFFFFF }
-            canvas.drawRect(0f, y(APEX_TARGET_HIGH), width.toFloat(), y(APEX_TARGET_LOW), shade)
+        // Match the horizontal span of the guide lines, even with no readings.
+        val guideInset = if (semicircle) inset - 5.4f * unit else 0f
+        val guideEnd = width - guideInset
+        if (showFixedTarget && drawSamples && (layer == WatchfaceGraphLayer.IN_RANGE || layer == WatchfaceGraphLayer.ALL)) {
+            WatchfaceGraphTarget.draw(fixedTargetCanvas ?: canvas, guideInset, guideEnd, ::y)
         }
 
         fun labelBaseline(value: Double, ink: Rect) = labels.baseline(value, y(value), ink)
@@ -305,9 +318,6 @@ object WatchfaceCgmGraphRenderer {
             }
 
         if (drawGuides) {
-            // Leave room beyond the outer edge of the newest sample's ring.
-            val guideInset = if (semicircle) inset - 5.4f * unit else 0f
-            val guideEnd = width - guideInset
             val guide =
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     strokeWidth = (if (alwaysShowThresholdGuides) 2.4f else 1.4f) * unit

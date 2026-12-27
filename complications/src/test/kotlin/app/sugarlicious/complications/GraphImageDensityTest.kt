@@ -99,10 +99,10 @@ class GraphImageDensityTest {
         val ambient = (requireNotNull(image.ambientImage).loadDrawable(service) as BitmapDrawable).bitmap
         val profile = WatchfaceGraphProfile.ORBIT
         assertEquals(profile.width, bitmap.width)
-        assertEquals(profile.height * 4, bitmap.height)
+        assertEquals(profile.height * 5, bitmap.height)
         assertTrue(bitmap.sameAs(ambient))
         val dots = 2 * profile.height until 3 * profile.height
-        val guides = 3 * profile.height until bitmap.height
+        val guides = 3 * profile.height until 4 * profile.height
         assertTrue(dots.all { y -> Color.alpha(bitmap.getPixel(0, y)) == 0 })
         assertTrue(dots.any { y -> (100..500).any { x -> bitmap.getPixel(x, y) == Color.WHITE } })
         val whiteGuides = guides.filter { y -> bitmap.getPixel(bitmap.width / 2, y) == Color.WHITE }
@@ -174,7 +174,7 @@ class GraphImageDensityTest {
         val data = service.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData
         val bitmap = (requireNotNull(data.monochromaticImage).image.loadDrawable(service) as BitmapDrawable).bitmap
         assertEquals(306, bitmap.width)
-        assertEquals(336 + ATLAS_HEADER_HEIGHT, bitmap.height)
+        assertEquals(448 + ATLAS_HEADER_HEIGHT, bitmap.height)
         assertTrue(whitePixels(Bitmap.createBitmap(bitmap, 0, 336, 306, ATLAS_HEADER_HEIGHT)) > 0)
         assertNull(data.smallImage)
         val rows = (0..2).map { Bitmap.createBitmap(bitmap, 0, it * 112, 306, 112) }
@@ -196,10 +196,10 @@ class GraphImageDensityTest {
         val thresholds = CgmThresholds(lowMgDl = 70.0, highMgDl = 180.0)
         val ratio = WearCgmGraphScale.complicationAxis(samples, thresholds).ratio(120.0)
         for (style in listOf(null, AtlasGraphStyle.DOTS)) {
-            val bitmap = Bitmap.createBitmap(306, if (style == null) 336 else 112, Bitmap.Config.ARGB_8888)
+            val bitmap = Bitmap.createBitmap(306, if (style == null) 448 + ATLAS_HEADER_HEIGHT else 112, Bitmap.Config.ARGB_8888)
             drawAtlasGraph(Canvas(bitmap), samples, window, thresholds, CgmGraphSensorIdentity(source, "active"), selectedStyle = style)
             val y = (if (style == null) 224 else 0) + (84 - 81 * ratio).toInt()
-            assertEquals(42, Color.alpha(bitmap.getPixel(153, y)))
+            assertEquals(if (style == null) 0 else 26, Color.alpha(bitmap.getPixel(153, y)))
             assertTrue((157..158).any { x -> Color.alpha(bitmap.getPixel(x, y)) > 150 })
             assertEquals(255, Color.alpha(bitmap.getPixel(103, y)))
             assertTrue(Color.alpha(bitmap.getPixel(300, y)) in 100..200)
@@ -209,7 +209,7 @@ class GraphImageDensityTest {
     @Test
     fun `Atlas bars keep the target band without drawing alarm lines on the face or popup`() {
         fun plot(style: AtlasGraphStyle?, height: Int): Bitmap {
-            val bitmap = Bitmap.createBitmap(306, if (style == null) height * 3 else height, Bitmap.Config.ARGB_8888)
+            val bitmap = Bitmap.createBitmap(306, if (style == null) height * 4 + ATLAS_HEADER_HEIGHT else height, Bitmap.Config.ARGB_8888)
             drawAtlasGraph(
                 canvas = Canvas(bitmap),
                 history = emptyList(),
@@ -228,9 +228,11 @@ class GraphImageDensityTest {
         val face = plot(null, 112)
         val bars = band(face, 0, 112)
         val popup = band(plot(AtlasGraphStyle.BARS, 160), 0, 160)
-        for (row in listOf(bars, popup)) {
-            assertTrue(row.any { it == 42 })
-            assertTrue(row.all { it <= 42 })
+        assertTrue(bars.all { it == 0 })
+        val target = band(face, 336 + ATLAS_HEADER_HEIGHT, 112)
+        for (row in listOf(target, popup)) {
+            assertTrue(row.any { it == 26 })
+            assertTrue(row.all { it <= 26 })
         }
         assertTrue(band(face, 112, 112).any { it > 42 })
         assertTrue(band(face, 224, 112).any { it > 42 })
@@ -279,7 +281,9 @@ class GraphImageDensityTest {
         val target = Bitmap.createBitmap(bitmap, 0, 194, 660, 194)
         assertEquals(0, target.getPixel(0, 0))
         assertEquals(0, target.getPixel(0, 193))
-        assertEquals(0x1AFFFFFF, target.getPixel(0, 124))
+        assertEquals(0, target.getPixel(0, 124))
+        assertEquals(0, target.getPixel(659, 124))
+        assertTrue((0 until target.width).count { target.getPixel(it, 124) == 0x1AFFFFFF } > 300)
     }
 
     @Test
@@ -289,7 +293,7 @@ class GraphImageDensityTest {
         val image = requireNotNull(data.monochromaticImage)
         val bitmap = (image.image.loadDrawable(service) as BitmapDrawable).bitmap
         assertEquals(432, bitmap.width)
-        assertEquals(3 * 120, bitmap.height)
+        assertEquals(4 * 120, bitmap.height)
         assertTrue(whitePixels(bitmap) > 0)
         assertTrue(ComplicationUpdatePlanner.allManagedProviders.contains(NativeSimpleUltraGraphComplication::class.java))
     }
