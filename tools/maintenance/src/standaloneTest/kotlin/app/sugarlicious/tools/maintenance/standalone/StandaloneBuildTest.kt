@@ -93,6 +93,50 @@ class StandaloneBuildTest {
         }
     }
 
+    @Test fun pulsePreservesProviderTextAndOffersBothInnerRingStyles() {
+        val dial = parseXml(root.resolve("watchfaces/pulse/src/main/res/raw/watchface.xml"))
+        for ((position, expected) in listOf("top" to 3, "bottom" to 2, "right" to 1)) {
+            val setting = "inner_${position}_style"
+            val options = dial.all("UserConfigurations/ListConfiguration[@id='$setting']/ListOption")
+            assertEquals(listOf("indicator", "segment"), options.map { it.attr("id") })
+            val expressions = dial.all("Scene//Expression[@name='indicator']").map { it.textContent }
+            assertEquals(expected, expressions.count { setting in it })
+        }
+        for (slot in listOf(101, 104, 107, 110, 117, 119)) {
+            val ranged = dial.need("Scene/ComplicationSlot[@slotId='$slot']/Complication[@type='RANGED_VALUE']")
+            assertTrue(ranged.all(".//Template/Parameter").any { "[COMPLICATION.TEXT]" in it.attr("expression") })
+        }
+        val indicators = dial.all("Scene//Compare[@expression='indicator']/Group/PartDraw[@renderMode='MASK']")
+        assertEquals(6, indicators.size)
+        assertTrue(indicators.all { it.all("Arc").size == 2 && it.all("Ellipse").size == 1 })
+        for ((slot, alignment) in listOf(119 to "END", 110 to "START")) {
+            val values = dial.all("Scene/ComplicationSlot[@slotId='$slot']//PartText/Text")
+            assertTrue(values.isNotEmpty() && values.all { it.attr("align") == alignment })
+        }
+        assertEquals("END", dial.need("Scene/PartText[.//Parameter[contains(@expression,'[STEP_COUNT]')]]/Text").attr("align"))
+        val date = dial.need("Scene/PartText/TextCircular/Font/Upper/Template")
+        assertEquals(listOf("EEEE", "d", "MMM"), date.all("Parameter").map { it.attr("expression").split('"')[1] })
+        assertTrue(date.textContent.startsWith("%s %s. %s"))
+    }
+
+    @Test fun atlasDisplaysComplicationTitlesAndKeepsUnitsOnTheRightArc() {
+        val dial = parseXml(root.resolve("watchfaces/atlas/src/main/res/raw/watchface.xml"))
+        for (slot in listOf(101, 103)) {
+            for (type in listOf("SHORT_TEXT", "RANGED_VALUE")) {
+                val complication = dial.need("Scene/ComplicationSlot[@slotId='$slot']/Complication[@type='$type']")
+                val parameters = complication.all("PartText/Text/Font/Template/Parameter").map { it.attr("expression") }
+                assertContains(parameters, "[COMPLICATION.TITLE]")
+                assertTrue(parameters.any { "[COMPLICATION.TEXT]" in it })
+            }
+        }
+        val right = dial.need("Scene/ComplicationSlot[@slotId='107']/Complication[@type='RANGED_VALUE']")
+        val label = right.need("Group/PartText/Text/Font/Template/Parameter").attr("expression")
+        assertContains(label, "[COMPLICATION.TEXT]")
+        assertContains(label, "[COMPLICATION.RANGED_VALUE_MIN] == 0")
+        assertContains(label, "[COMPLICATION.RANGED_VALUE_MAX] == 100")
+        assertContains(label, "+ \"%\"")
+    }
+
     @Test fun installerOnlyBuildsOwnedWatchPackages() {
         val build = root.resolve("build.gradle.kts").readText()
         val installTasks = assertNotNull(Regex("dependsOn\\(([^\\n]+)\\)").find(build)).groupValues[1]

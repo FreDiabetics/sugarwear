@@ -3829,15 +3829,29 @@
             <DefaultProviderPolicy defaultSystemProvider="HEART_RATE" defaultSystemProviderType="SHORT_TEXT" />
             <BoundingOval x="0" y="0" width="102" height="102" />
             <Complication type="SHORT_TEXT">
-                <Condition><Expressions><Expression name="glucose_trend">[COMPLICATION.TITLE] == "Glukose · Trend"</Expression></Expressions><Compare expression="glucose_trend"><PartImage x="35" y="14" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
+                <PartText x="3" y="8" width="96" height="38">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
+                    <Transform target="alpha" value="[COMPLICATION.TITLE] != &quot;&quot; &amp;&amp; [COMPLICATION.TITLE] != &quot;Glukose · Trend&quot; ? 255 : 0" />
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                            <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFF5D99 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="35" y="14" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFF5D99 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
-                <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 57 : (14)" /></PartImage></Compare><Default><PartImage x="35" y="14" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
+                    <Transform target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; || ([COMPLICATION.TITLE] == &quot;&quot; &amp;&amp; [COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot;) ? 255 : 0" />
+                    <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 57 : 14" />
+                </PartImage>
+                <PartImage x="35" y="14" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFF5D99 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
                     <Image resource="heart_icon" />
-                <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 57 : (14)" /></PartImage></Default></Condition>
+                    <Transform target="alpha" value="[COMPLICATION.TITLE] == &quot;&quot; &amp;&amp; [COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 255 : 0" />
+                </PartImage>
                 <PartText x="0" y="46" width="102" height="48">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
@@ -3847,20 +3861,40 @@
                             <Transform target="color" value="[CONFIGURATION.accent.0] == [CONFIGURATION.accent.1] ? [CONFIGURATION.accent.0] : #FFFFFFFF" />
                         </Font>
                     </Text>
-                <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 5 : (46)" /></PartText>
+                    <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 5 : 46" />
+                </PartText>
             </Complication>
 
             <Complication type="RANGED_VALUE">
+                <PartText x="3" y="8" width="96" height="38">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
+                    <Transform target="alpha" value="[COMPLICATION.TITLE] != &quot;&quot; &amp;&amp; [COMPLICATION.TITLE] != &quot;Glukose · Trend&quot; ? 255 : 0" />
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                            <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFF5D99 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
+                        </Font>
+                    </Text>
+                </PartText>
+                <PartImage x="35" y="14" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
+                    <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFF5D99 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    <Transform target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; || ([COMPLICATION.TITLE] == &quot;&quot; &amp;&amp; [COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot;) ? 255 : 0" />
+                    <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 57 : 14" />
+                </PartImage>
                 <PartImage x="35" y="14" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFF5D99 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
                     <Image resource="heart_icon" />
+                    <Transform target="alpha" value="[COMPLICATION.TITLE] == &quot;&quot; &amp;&amp; [COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartText x="0" y="46" width="102" height="48">
+                    <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 5 : 46" />
                     <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="34" color="#FFFFFFFF">
-                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT] != &quot;&quot; ? [COMPLICATION.TEXT] : numberFormat(&quot;#,##0&quot;, [COMPLICATION.RANGED_VALUE_VALUE])" />
                             </Template>
                             <Transform target="color" value="[CONFIGURATION.accent.0] == [CONFIGURATION.accent.1] ? [CONFIGURATION.accent.0] : #FFFFFFFF" />
                         </Font>
@@ -3986,12 +4020,23 @@
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" primaryProvider="com.samsung.android.watch.weather/com.samsung.android.watch.weather.complication.WeatherComplicationService" primaryProviderType="SHORT_TEXT" />
             <BoundingOval x="0" y="0" width="102" height="102" />
             <Complication type="SHORT_TEXT">
+                <PartText x="3" y="8" width="96" height="38">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
+                    <Transform target="alpha" value="[COMPLICATION.TITLE] != &quot;&quot; &amp;&amp; [COMPLICATION.TITLE] != &quot;Glukose · Trend&quot; ? 255 : 0" />
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                            <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : (([CONFIGURATION.bg_color] == &quot;color_15&quot; || [CONFIGURATION.bg_color] == &quot;color_16&quot; || [CONFIGURATION.bg_color] == &quot;color_17&quot; || [CONFIGURATION.bg_color] == &quot;color_18&quot; || [CONFIGURATION.bg_color] == &quot;color_19&quot; || [CONFIGURATION.bg_color] == &quot;color_20&quot; || [CONFIGURATION.bg_color] == &quot;color_21&quot;) ? [CONFIGURATION.accent.0] : ([CONFIGURATION.accent.0] == #FFD03643 ? #FFFF6571 : ([CONFIGURATION.accent.0] == #FF4B5BFF ? #FF7886FF : ([CONFIGURATION.accent.0] == #FF914F35 ? #FFC98564 : ([CONFIGURATION.accent.0] == #FF10704B ? #FF30B983 : ([CONFIGURATION.accent.0] == #FF0054CE ? #FF5C9BFF : ([CONFIGURATION.accent.0] == #FF2B1FC4 ? #FF8C82FF : ([CONFIGURATION.accent.0] == #FF732AD1 ? #FFB48AFF : ([CONFIGURATION.accent.0] == #FF4D4D4D ? #FF9E9E9E : [CONFIGURATION.accent.0]))))))))))" />
+                        </Font>
+                    </Text>
+                </PartText>
                 <PartImage x="34" y="13" width="34" height="34" tintColor="#FFFFFFFF">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : (([CONFIGURATION.bg_color] == &quot;color_15&quot; || [CONFIGURATION.bg_color] == &quot;color_16&quot; || [CONFIGURATION.bg_color] == &quot;color_17&quot; || [CONFIGURATION.bg_color] == &quot;color_18&quot; || [CONFIGURATION.bg_color] == &quot;color_19&quot; || [CONFIGURATION.bg_color] == &quot;color_20&quot; || [CONFIGURATION.bg_color] == &quot;color_21&quot;) ? [CONFIGURATION.accent.0] : ([CONFIGURATION.accent.0] == #FFD03643 ? #FFFF6571 : ([CONFIGURATION.accent.0] == #FF4B5BFF ? #FF7886FF : ([CONFIGURATION.accent.0] == #FF914F35 ? #FFC98564 : ([CONFIGURATION.accent.0] == #FF10704B ? #FF30B983 : ([CONFIGURATION.accent.0] == #FF0054CE ? #FF5C9BFF : ([CONFIGURATION.accent.0] == #FF2B1FC4 ? #FF8C82FF : ([CONFIGURATION.accent.0] == #FF732AD1 ? #FFB48AFF : ([CONFIGURATION.accent.0] == #FF4D4D4D ? #FF9E9E9E : [CONFIGURATION.accent.0]))))))))))" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
-                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
-                <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 57 : (13)" /></PartImage>
+                    <Transform target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; || ([COMPLICATION.TITLE] == &quot;&quot; &amp;&amp; [COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot;) ? 255 : 0" />
+                    <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 57 : 13" />
+                </PartImage>
                 <PartText x="0" y="46" width="102" height="48">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
@@ -4001,21 +4046,34 @@
                             <Transform target="color" value="[CONFIGURATION.accent.0] == [CONFIGURATION.accent.1] ? [CONFIGURATION.accent.0] : #FFFFFFFF" />
                         </Font>
                     </Text>
-                <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 5 : (46)" /></PartText>
+                    <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 5 : 46" />
+                </PartText>
             </Complication>
 
             <Complication type="RANGED_VALUE">
+                <PartText x="3" y="8" width="96" height="38">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
+                    <Transform target="alpha" value="[COMPLICATION.TITLE] != &quot;&quot; &amp;&amp; [COMPLICATION.TITLE] != &quot;Glukose · Trend&quot; ? 255 : 0" />
+                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                        <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.0]">
+                            <Template>%s<Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                            <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : (([CONFIGURATION.bg_color] == &quot;color_15&quot; || [CONFIGURATION.bg_color] == &quot;color_16&quot; || [CONFIGURATION.bg_color] == &quot;color_17&quot; || [CONFIGURATION.bg_color] == &quot;color_18&quot; || [CONFIGURATION.bg_color] == &quot;color_19&quot; || [CONFIGURATION.bg_color] == &quot;color_20&quot; || [CONFIGURATION.bg_color] == &quot;color_21&quot;) ? [CONFIGURATION.accent.0] : ([CONFIGURATION.accent.0] == #FFD03643 ? #FFFF6571 : ([CONFIGURATION.accent.0] == #FF4B5BFF ? #FF7886FF : ([CONFIGURATION.accent.0] == #FF914F35 ? #FFC98564 : ([CONFIGURATION.accent.0] == #FF10704B ? #FF30B983 : ([CONFIGURATION.accent.0] == #FF0054CE ? #FF5C9BFF : ([CONFIGURATION.accent.0] == #FF2B1FC4 ? #FF8C82FF : ([CONFIGURATION.accent.0] == #FF732AD1 ? #FFB48AFF : ([CONFIGURATION.accent.0] == #FF4D4D4D ? #FF9E9E9E : [CONFIGURATION.accent.0]))))))))))" />
+                        </Font>
+                    </Text>
+                </PartText>
                 <PartImage x="34" y="13" width="34" height="34" tintColor="#FFFFFFFF">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : (([CONFIGURATION.bg_color] == &quot;color_15&quot; || [CONFIGURATION.bg_color] == &quot;color_16&quot; || [CONFIGURATION.bg_color] == &quot;color_17&quot; || [CONFIGURATION.bg_color] == &quot;color_18&quot; || [CONFIGURATION.bg_color] == &quot;color_19&quot; || [CONFIGURATION.bg_color] == &quot;color_20&quot; || [CONFIGURATION.bg_color] == &quot;color_21&quot;) ? [CONFIGURATION.accent.0] : ([CONFIGURATION.accent.0] == #FFD03643 ? #FFFF6571 : ([CONFIGURATION.accent.0] == #FF4B5BFF ? #FF7886FF : ([CONFIGURATION.accent.0] == #FF914F35 ? #FFC98564 : ([CONFIGURATION.accent.0] == #FF10704B ? #FF30B983 : ([CONFIGURATION.accent.0] == #FF0054CE ? #FF5C9BFF : ([CONFIGURATION.accent.0] == #FF2B1FC4 ? #FF8C82FF : ([CONFIGURATION.accent.0] == #FF732AD1 ? #FFB48AFF : ([CONFIGURATION.accent.0] == #FF4D4D4D ? #FF9E9E9E : [CONFIGURATION.accent.0]))))))))))" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
-                    <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                    <Transform target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; || ([COMPLICATION.TITLE] == &quot;&quot; &amp;&amp; [COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot;) ? 255 : 0" />
+                    <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 57 : 13" />
                 </PartImage>
                 <PartText x="0" y="46" width="102" height="48">
+                    <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 5 : 46" />
                     <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="33" color="#FFFFFFFF">
-                            <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
+                            <Template>%s<Parameter expression="[COMPLICATION.TEXT] != &quot;&quot; ? [COMPLICATION.TEXT] : numberFormat(&quot;#,##0&quot;, [COMPLICATION.RANGED_VALUE_VALUE])" />
                             </Template>
                             <Transform target="color" value="[CONFIGURATION.accent.0] == [CONFIGURATION.accent.1] ? [CONFIGURATION.accent.0] : #FFFFFFFF" />
                         </Font>
@@ -4158,7 +4216,7 @@
             <Complication type="RANGED_VALUE">
                 <Group name="atlas_left_ranged_value" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
-                    <PartText x="7" y="326" width="68" height="40" angle="68">
+                    <PartText x="26" y="291" width="68" height="40" pivotX="0" pivotY="0.5" angle="71.64">
                         <Text align="START" isAutoSize="TRUE" maxLines="1">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.1]">
                                 <Template>%s<Parameter expression="[COMPLICATION.TEXT] != &quot;&quot; ? [COMPLICATION.TEXT] : numberFormat(&quot;#,##0&quot;, [COMPLICATION.RANGED_VALUE_VALUE])" /></Template>
@@ -4239,7 +4297,7 @@
             <Complication type="GOAL_PROGRESS">
                 <Group name="atlas_left_goal_progress" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
-                    <PartText x="7" y="326" width="68" height="40" angle="68">
+                    <PartText x="26" y="291" width="68" height="40" pivotX="0" pivotY="0.5" angle="71.64">
                         <Text align="START" isAutoSize="TRUE" maxLines="1">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.1]">
                                 <Template>%s<Parameter expression="numberFormat(&quot;#,##0&quot;, [COMPLICATION.GOAL_PROGRESS_VALUE])" /></Template>
@@ -4304,7 +4362,7 @@
                 </Group>
             </Complication>
             <Complication type="SHORT_TEXT">
-                <PartText x="7" y="326" width="68" height="40" angle="68">
+                <PartText x="26" y="291" width="68" height="40" pivotX="0" pivotY="0.5" angle="71.64">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Text align="START" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.1]">
@@ -4430,11 +4488,11 @@
             <Complication type="RANGED_VALUE">
                 <Group name="atlas_right_ranged_value" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
-                    <PartText x="426" y="297" width="53" height="39" angle="-70">
-                        <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                    <PartText x="388" y="288" width="68" height="40" pivotX="1" pivotY="0.5" angle="-72.5">
+                        <Text align="END" isAutoSize="TRUE" maxLines="1">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.0]">
                                 <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : [CONFIGURATION.accent.0]" />
-                                <Template>%s<Parameter expression="numberFormat(&quot;#,##0&quot;, [COMPLICATION.RANGED_VALUE_VALUE])" /></Template>
+                                <Template>%s<Parameter expression="[COMPLICATION.RANGED_VALUE_MIN] == 0 &amp;&amp; [COMPLICATION.RANGED_VALUE_MAX] == 100 &amp;&amp; ([COMPLICATION.TEXT] == &quot;&quot; || [COMPLICATION.TEXT] == numberFormat(&quot;0&quot;, [COMPLICATION.RANGED_VALUE_VALUE])) ? numberFormat(&quot;0&quot;, [COMPLICATION.RANGED_VALUE_VALUE]) + &quot;%&quot; : ([COMPLICATION.TEXT] != &quot;&quot; ? [COMPLICATION.TEXT] : numberFormat(&quot;#,##0&quot;, [COMPLICATION.RANGED_VALUE_VALUE]))" /></Template>
                             </Font>
                         </Text>
                     </PartText>
@@ -4543,11 +4601,11 @@
             <Complication type="GOAL_PROGRESS">
                 <Group name="atlas_right_goal_progress" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
-                    <PartText x="426" y="297" width="53" height="39" angle="-70">
-                        <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                    <PartText x="388" y="288" width="68" height="40" pivotX="1" pivotY="0.5" angle="-72.5">
+                        <Text align="END" isAutoSize="TRUE" maxLines="1">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.0]">
                                 <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : [CONFIGURATION.accent.0]" />
-                                <Template>%s<Parameter expression="numberFormat(&quot;#,##0&quot;, [COMPLICATION.GOAL_PROGRESS_VALUE])" /></Template>
+                                <Template>%s<Parameter expression="[COMPLICATION.TEXT] != &quot;&quot; ? [COMPLICATION.TEXT] : numberFormat(&quot;#,##0&quot;, [COMPLICATION.GOAL_PROGRESS_VALUE])" /></Template>
                             </Font>
                         </Text>
                     </PartText>
@@ -4650,9 +4708,9 @@
                 </Group>
             </Complication>
             <Complication type="SHORT_TEXT">
-                <PartText x="426" y="297" width="53" height="39" angle="-70">
+                <PartText x="388" y="288" width="68" height="40" pivotX="1" pivotY="0.5" angle="-72.5">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
-                    <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                    <Text align="END" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.0]">
                                 <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : [CONFIGURATION.accent.0]" />
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />

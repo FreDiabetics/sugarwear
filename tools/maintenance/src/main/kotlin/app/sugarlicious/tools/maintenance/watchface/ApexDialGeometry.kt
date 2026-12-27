@@ -105,17 +105,18 @@ private data class ApexOuterLayout(
     val slot: String,
     val quadrant: String,
     val barRotation: Int,
-    val iconAngle: Double,
+    val iconGapDegrees: Double,
     val captionLimit: Int,
 )
 
-// Angles measured on the 480-pixel Ultra Analog dial, clockwise from twelve.
+// Measure from the fixed track, since the indicator can move away from either end.
+// The gap is from the icon center to the track centerline, in degrees.
 private val apexOuterLayouts =
     listOf(
-        ApexOuterLayout("10", "upper_left", 3, 280.5, 360),
-        ApexOuterLayout("1", "upper_right", 6, 12.5, 90),
-        ApexOuterLayout("11", "lower_right", 5, 99.1, 180),
-        ApexOuterLayout("3", "lower_left", 6, 192.8, 271),
+        ApexOuterLayout("10", "upper_left", 3, 9.5, 360),
+        ApexOuterLayout("1", "upper_right", 6, 7.5, 90),
+        ApexOuterLayout("11", "lower_right", 5, 8.5, 180),
+        ApexOuterLayout("3", "lower_left", 6, 9.5, 271),
     )
 
 internal fun configureApexOuterLabelsAndAngles(face: Element) {
@@ -128,14 +129,15 @@ internal fun configureApexOuterLabelsAndAngles(face: Element) {
             group.set("angle" to layout.barRotation, "pivotX" to 0.5, "pivotY" to 0.5)
         }
 
-        val angle = Math.toRadians(layout.iconAngle)
+        val track = slot.need(".//$progress/PartDraw[@name='full-progress-bar']/Arc")
+        val trackStart = track.attr("startAngle").toInt() + layout.barRotation
+        val angle = Math.toRadians(trackStart - layout.iconGapDegrees)
         val iconLeft = (DIAL_CENTER + radius * sin(angle) - APEX_OUTER_ICON_SIZE / 2.0).roundToInt()
         val iconTop = (DIAL_CENTER - radius * cos(angle) - APEX_OUTER_ICON_SIZE / 2.0).roundToInt()
         for (icon in slot.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]' or Image/@resource='[COMPLICATION.SMALL_IMAGE]']")) {
             icon.all("Transform[@target='x' or @target='y']").forEach(Element::remove)
             icon.set("width" to APEX_OUTER_ICON_SIZE, "height" to APEX_OUTER_ICON_SIZE, "x" to iconLeft, "y" to iconTop)
         }
-        val track = slot.need(".//$progress/PartDraw[@name='full-progress-bar']/Arc")
         val anchor = track.attr("endAngle").toInt() + layout.barRotation + APEX_CAPTION_GAP_DEGREES
         for (caption in slot.all(".//TextCircular")) {
             caption.all(".//Font").forEach { it.set("size" to APEX_OUTER_LABEL_SIZE) }

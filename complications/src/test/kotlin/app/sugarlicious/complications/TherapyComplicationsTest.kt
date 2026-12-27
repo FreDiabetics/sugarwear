@@ -114,6 +114,23 @@ class TherapyComplicationsTest {
     }
 
     @Test
+    fun `IOB and COB include units in short and ranged complication text`() {
+        val iob = Robolectric.buildService(IobComplication::class.java).create().get()
+        val rangedIob = Robolectric.buildService(IobRangedValueComplication::class.java).create().get()
+        val cob = Robolectric.buildService(CobComplication::class.java).create().get()
+        val rangedCob = Robolectric.buildService(CobRangedValueComplication::class.java).create().get()
+        val shortIobData = iob.getPreviewData(ComplicationType.SHORT_TEXT) as ShortTextComplicationData
+        val rangedIobData = rangedIob.getPreviewData(ComplicationType.RANGED_VALUE) as RangedValueComplicationData
+        val shortCobData = cob.getPreviewData(ComplicationType.SHORT_TEXT) as ShortTextComplicationData
+        val rangedCobData = rangedCob.getPreviewData(ComplicationType.RANGED_VALUE) as RangedValueComplicationData
+        val now = Instant.now()
+        assertEquals("1.20U", shortIobData.text.getTextAt(iob.resources, now).toString())
+        assertEquals("1.20U", rangedIobData.text!!.getTextAt(rangedIob.resources, now).toString())
+        assertEquals("15g", shortCobData.text.getTextAt(cob.resources, now).toString())
+        assertEquals("15g", rangedCobData.text!!.getTextAt(rangedCob.resources, now).toString())
+    }
+
+    @Test
     fun `basal IOB COB shows values without redundant labels`() {
         val service = Robolectric.buildService(IobCobBasalComplication::class.java).create().get()
         val data = service.getPreviewData(ComplicationType.SHORT_TEXT) as ShortTextComplicationData

@@ -485,10 +485,10 @@ class ApexProgressPresentationTest {
     @Test fun `ApeX bar and complication labels use the measured Ultra Analog layout`() {
         val sections =
             mapOf(
-                "10" to listOf("3", "360"),
-                "1" to listOf("6", "90"),
-                "11" to listOf("5", "180"),
-                "3" to listOf("6", "271"),
+                "10" to listOf("3", "360", "9.5"),
+                "1" to listOf("6", "90", "7.5"),
+                "11" to listOf("5", "180", "8.5"),
+                "3" to listOf("6", "271", "9.5"),
             )
         val scene = face.need("Scene")
         for ((slot, layout) in sections) {
@@ -500,7 +500,14 @@ class ApexProgressPresentationTest {
             val icon = artwork.need(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
             assertEquals(listOf("26", "26"), listOf(icon.attr("width"), icon.attr("height")))
             assertTrue(icon.all("Transform[@target='x' or @target='y']").isEmpty())
-            val trackEnd = bar.need("PartDraw[@name='full-progress-bar']/Arc").attr("endAngle").toInt() + bar.attr("angle").toInt()
+            val track = bar.need("PartDraw[@name='full-progress-bar']/Arc")
+            val start = track.attr("startAngle").toInt()
+            val end = track.attr("endAngle").toInt()
+            assertEquals(48, end - start)
+            val iconAngle = Math.toDegrees(kotlin.math.atan2(icon.attr("x").toDouble() - 243, 243 - icon.attr("y").toDouble()))
+            val gap = (start + bar.attr("angle").toInt() - iconAngle + 360) % 360
+            assertEquals(layout[2].toDouble(), gap, 0.2, "slot $slot")
+            val trackEnd = end + bar.attr("angle").toInt()
             val captions = scene.all("ComplicationSlot[@slotId='$slot']/Complication[@type='RANGED_VALUE' or @type='GOAL_PROGRESS']//TextCircular")
             assertTrue(captions.isNotEmpty())
             for (text in captions) {

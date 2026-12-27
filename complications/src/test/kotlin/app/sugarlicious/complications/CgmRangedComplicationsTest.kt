@@ -57,6 +57,7 @@ class CgmRangedComplicationsTest {
     @Test fun `delta is signed and saturates without shifting zero`() {
         for ((delta, expected) in listOf(-12.0 to -10f, -5.0 to -5f, 0.0 to 0f, 5.0 to 5f, 12.0 to 10f)) {
             val data = cgmDeltaProgress(context, delta)
+            assertEquals("Delta", data.title?.getTextAt(context.resources, java.time.Instant.EPOCH).toString())
             assertEquals(-10f, data.min)
             assertEquals(10f, data.max)
             assertEquals(expected, data.value)

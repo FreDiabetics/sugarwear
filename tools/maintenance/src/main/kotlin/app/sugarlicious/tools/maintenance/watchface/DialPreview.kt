@@ -238,10 +238,10 @@ private fun Graphics2D.drawOuterPreviewIcon(quadrant: String, apex: Boolean, ink
     val previous = transform
     val (x, y) =
         when (quadrant) {
-            "upper_left" -> if (apex) 58 to 219 else 74 to 204
-            "upper_right" -> if (apex) 300 to 59 else 319 to 83
-            "lower_right" -> if (apex) 455 to 288 else 436 to 308
-            else -> 211 to 453
+            "upper_left" -> if (apex) 57 to 226 else 74 to 204
+            "upper_right" -> if (apex) 303 to 60 else 319 to 83
+            "lower_right" -> if (apex) 455 to 289 else 436 to 308
+            else -> if (apex) 216 to 454 else 211 to 453
         }
     translate(x, y)
     color = ink

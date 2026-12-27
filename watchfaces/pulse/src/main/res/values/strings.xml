@@ -35,6 +35,11 @@
     <string name="slot_7">UV-Index</string>
     <string name="edge_text">Außenring rechts</string>
     <string name="slot_9">Innen links · Regenwahrscheinlichkeit</string>
+    <string name="inner_top_style">Mittlerer Ring · Links oben</string>
+    <string name="inner_bottom_style">Mittlerer Ring · Links unten</string>
+    <string name="inner_right_style">Mittlerer Ring · Rechts</string>
+    <string name="inner_progress_indicator">Voller Balken mit Anzeiger</string>
+    <string name="inner_progress_segment">Segmentbalken</string>
     <string name="lower_panel">Anzeige unten</string>
     <string name="lower_panel_graph">Glukoseverlauf</string>
     <string name="lower_panel_pulse">Puls</string>
