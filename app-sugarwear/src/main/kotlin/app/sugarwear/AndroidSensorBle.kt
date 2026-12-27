@@ -52,6 +52,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 internal const val CGM_INITIAL_PAIRING_SCAN_TIMEOUT_MS = 30 * 60_000L
+
 // Samsung Wear OS can stop delivering results from a long discovery scan after five minutes.
 internal const val CGM_DISCOVERY_SEGMENT_MS = 4 * 60_000L
 internal const val CGM_RECONNECT_SCAN_TIMEOUT_MS = 60_000L
@@ -1335,7 +1336,6 @@ internal class CgmGattConnection(
                         ensureBonded(device)
                         if (!connected) throw CgmBondReconnectRequired(key)
                         enable(current, controlCharacteristic, indication = true)
-                        backfillCharacteristic?.let { enable(current, it, indication = false) }
                         onState(CgmProtocolState.REQUESTING_GLUCOSE)
                         write(current, controlCharacteristic, GLUCOSE_REQUEST, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
                     }
@@ -1345,7 +1345,6 @@ internal class CgmGattConnection(
                         if (next != null && next.size == 1 && next[0]?.contentEquals(GLUCOSE_REQUEST) == true) {
                             authentication.sharedKey()?.let(onSharedKey)
                             enable(current, controlCharacteristic, indication = true)
-                            backfillCharacteristic?.let { enable(current, it, indication = false) }
                             onState(CgmProtocolState.AUTHENTICATED)
                             onState(CgmProtocolState.REQUESTING_GLUCOSE)
                             write(current, controlCharacteristic, GLUCOSE_REQUEST, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
@@ -1356,6 +1355,7 @@ internal class CgmGattConnection(
                 }
 
                 CgmGattProfile.controlUuid -> {
+                    traceAuthentication("control response opcode=${payload.firstOrNull()?.toInt()?.and(0xff)} size=${payload.size}")
                     if (G7CalibrationProtocol.isShortG7Response(payload)) {
                         logCalibration("short_reply_outside_request")
                     }
@@ -1394,7 +1394,12 @@ internal class CgmGattConnection(
                             BACKFILL_TOTAL_TIMEOUT_MS,
                             MAX_BACKFILL_RECORDS,
                             receiveEvent = { withTimeoutOrNull(BACKFILL_IDLE_TIMEOUT_MS) { disconnectSignal.receive(notifications) } },
-                            sendRequest = { write(current, controlCharacteristic, request, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) },
+                            sendRequest = {
+                                // Keep the optional subscription out of the first live request.
+                                // A descriptor failure here belongs to history, after live publication.
+                                enable(current, backfillCharacteristic, indication = false)
+                                write(current, controlCharacteristic, request, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
+                            },
                         )
                     }
                 }
@@ -1571,6 +1576,7 @@ internal class CgmGattConnection(
             characteristic.getDescriptor(CgmGattProfile.clientConfigurationUuid)
                 ?: throw CgmBleException("G7-GATT-209", "G7-Benachrichtigungsdeskriptor fehlt", true)
         val value = if (indication) BluetoothGattDescriptor.ENABLE_INDICATION_VALUE else BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+        if (characteristic.uuid == CgmGattProfile.controlUuid) traceAuthentication("control descriptor submitted")
         if (gatt.writeDescriptor(descriptor, value) != BluetoothStatusCodes.SUCCESS) {
             throw CgmBleException("G7-GATT-210", "G7-Benachrichtigung konnte nicht konfiguriert werden", true)
         }
@@ -1580,6 +1586,7 @@ internal class CgmGattConnection(
             } catch (timeout: TimeoutCancellationException) {
                 throw CgmBleException(CGM_DESCRIPTOR_CALLBACK_TIMEOUT_ERROR_CODE, "G7-Descriptor ohne Callback", true, timeout)
             }
+        if (characteristic.uuid == CgmGattProfile.controlUuid) traceAuthentication("control descriptor callback status=$status")
         if (uuid != characteristic.uuid || status != BluetoothGatt.GATT_SUCCESS) {
             throw CgmBleException("G7-GATT-211", "G7-Benachrichtigung wurde abgelehnt ($status)", true, gattStatus = status)
         }
