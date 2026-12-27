@@ -3839,19 +3839,29 @@
                         </Font>
                     </Text>
                 </PartText>
-                <PartImage x="35" y="14" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
+                <Group name="atlas_left_icon_0" x="35" y="14" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFF5D99 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
-                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; || ([COMPLICATION.TITLE] == &quot;&quot; &amp;&amp; [COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot;) ? 255 : 0" />
                     <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 57 : 14" />
-                </PartImage>
-                <PartImage x="35" y="14" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
+                                    <PartDraw x="0" y="0" width="32" height="32">
+                        <Rectangle x="0" y="0" width="32" height="32"><Fill color="#FFFFFFFF" /></Rectangle>
+                    </PartDraw>
+                    <PartImage x="0" y="0" width="32" height="32" renderMode="MASK">
+                        <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    </PartImage>
+                </Group>
+                <Group name="atlas_left_heart_1" x="35" y="14" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFF5D99 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
-                    <Image resource="heart_icon" />
                     <Transform target="alpha" value="[COMPLICATION.TITLE] == &quot;&quot; &amp;&amp; [COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 255 : 0" />
-                </PartImage>
+                                    <PartDraw x="0" y="0" width="32" height="32">
+                        <Rectangle x="0" y="0" width="32" height="32"><Fill color="#FFFFFFFF" /></Rectangle>
+                    </PartDraw>
+                    <PartImage x="0" y="0" width="32" height="32" renderMode="MASK">
+                        <Image resource="heart_icon" />
+                    </PartImage>
+                </Group>
                 <PartText x="0" y="46" width="102" height="48">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
@@ -3876,19 +3886,29 @@
                         </Font>
                     </Text>
                 </PartText>
-                <PartImage x="35" y="14" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
+                <Group name="atlas_left_icon_2" x="35" y="14" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFF5D99 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
-                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; || ([COMPLICATION.TITLE] == &quot;&quot; &amp;&amp; [COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot;) ? 255 : 0" />
                     <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 57 : 14" />
-                </PartImage>
-                <PartImage x="35" y="14" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
+                                    <PartDraw x="0" y="0" width="32" height="32">
+                        <Rectangle x="0" y="0" width="32" height="32"><Fill color="#FFFFFFFF" /></Rectangle>
+                    </PartDraw>
+                    <PartImage x="0" y="0" width="32" height="32" renderMode="MASK">
+                        <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    </PartImage>
+                </Group>
+                <Group name="atlas_left_heart_3" x="35" y="14" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFF5D99 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
-                    <Image resource="heart_icon" />
                     <Transform target="alpha" value="[COMPLICATION.TITLE] == &quot;&quot; &amp;&amp; [COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 255 : 0" />
-                </PartImage>
+                                    <PartDraw x="0" y="0" width="32" height="32">
+                        <Rectangle x="0" y="0" width="32" height="32"><Fill color="#FFFFFFFF" /></Rectangle>
+                    </PartDraw>
+                    <PartImage x="0" y="0" width="32" height="32" renderMode="MASK">
+                        <Image resource="heart_icon" />
+                    </PartImage>
+                </Group>
                 <PartText x="0" y="46" width="102" height="48">
                     <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 5 : 46" />
                     <Variant mode="AMBIENT" target="alpha" value="240" />
@@ -3902,12 +3922,17 @@
                 </PartText>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
-                <PartImage x="20" y="20" width="62" height="62" tintColor="[CONFIGURATION.accent.0]">
+                <Group name="atlas_left_icon_4" x="20" y="20" width="62" height="62" tintColor="[CONFIGURATION.accent.0]">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFF5D99 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
-                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
-                </PartImage>
+                                    <PartDraw x="0" y="0" width="62" height="62">
+                        <Rectangle x="0" y="0" width="62" height="62"><Fill color="#FFFFFFFF" /></Rectangle>
+                    </PartDraw>
+                    <PartImage x="0" y="0" width="62" height="62" renderMode="MASK">
+                        <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    </PartImage>
+                </Group>
             </Complication>
         </ComplicationSlot>
         <!-- The middle slot uses the provider image as a mask. Lift dark icon colors on dark backgrounds. -->
@@ -4216,12 +4241,12 @@
             <Complication type="RANGED_VALUE">
                 <Group name="atlas_left_ranged_value" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
-                    <PartText x="26" y="291" width="68" height="40" pivotX="0" pivotY="0.5" angle="71.64">
-                        <Text align="START" isAutoSize="TRUE" maxLines="1">
+                    <PartText x="0" y="0" width="480" height="480">
+                        <TextCircular centerX="240" centerY="240" width="452" height="452" startAngle="251.64" endAngle="233" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.1]">
                                 <Template>%s<Parameter expression="[COMPLICATION.TEXT] != &quot;&quot; ? [COMPLICATION.TEXT] : numberFormat(&quot;#,##0&quot;, [COMPLICATION.RANGED_VALUE_VALUE])" /></Template>
                             </Font>
-                        </Text>
+                        </TextCircular>
                     </PartText>
                     <Condition>
                         <Expressions>
@@ -4297,12 +4322,12 @@
             <Complication type="GOAL_PROGRESS">
                 <Group name="atlas_left_goal_progress" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
-                    <PartText x="26" y="291" width="68" height="40" pivotX="0" pivotY="0.5" angle="71.64">
-                        <Text align="START" isAutoSize="TRUE" maxLines="1">
+                    <PartText x="0" y="0" width="480" height="480">
+                        <TextCircular centerX="240" centerY="240" width="452" height="452" startAngle="251.64" endAngle="233" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.1]">
                                 <Template>%s<Parameter expression="numberFormat(&quot;#,##0&quot;, [COMPLICATION.GOAL_PROGRESS_VALUE])" /></Template>
                             </Font>
-                        </Text>
+                        </TextCircular>
                     </PartText>
                     <Condition>
                         <Expressions>
@@ -4362,14 +4387,14 @@
                 </Group>
             </Complication>
             <Complication type="SHORT_TEXT">
-                <PartText x="26" y="291" width="68" height="40" pivotX="0" pivotY="0.5" angle="71.64">
+                <PartText x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
-                    <Text align="START" isAutoSize="TRUE" maxLines="1">
+                    <TextCircular centerX="240" centerY="240" width="452" height="452" startAngle="251.64" endAngle="233" direction="COUNTER_CLOCKWISE" align="START" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.1]">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
                             </Template>
                             </Font>
-                    </Text>
+                    </TextCircular>
                 </PartText>
                 <PartImage x="30" y="107" width="36" height="36" tintColor="#FFFFFFFF">
                     <Transform target="tintColor" value="(([CONFIGURATION.bg_color] == &quot;color_15&quot; || [CONFIGURATION.bg_color] == &quot;color_16&quot; || [CONFIGURATION.bg_color] == &quot;color_17&quot; || [CONFIGURATION.bg_color] == &quot;color_18&quot; || [CONFIGURATION.bg_color] == &quot;color_19&quot; || [CONFIGURATION.bg_color] == &quot;color_20&quot; || [CONFIGURATION.bg_color] == &quot;color_21&quot;) ? [CONFIGURATION.accent.1] : ([CONFIGURATION.accent.1] == #FFBC2960 ? #FFFF649E : ([CONFIGURATION.accent.1] == #FF914F35 ? #FFC98564 : ([CONFIGURATION.accent.1] == #FF10704B ? #FF30B983 : ([CONFIGURATION.accent.1] == #FF0054CE ? #FF5C9BFF : ([CONFIGURATION.accent.1] == #FF2B1FC4 ? #FF8C82FF : ([CONFIGURATION.accent.1] == #FF732AD1 ? #FFB48AFF : ([CONFIGURATION.accent.1] == #FF4D4D4D ? #FF9E9E9E : [CONFIGURATION.accent.1]))))))))" />
@@ -4488,13 +4513,13 @@
             <Complication type="RANGED_VALUE">
                 <Group name="atlas_right_ranged_value" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
-                    <PartText x="388" y="288" width="68" height="40" pivotX="1" pivotY="0.5" angle="-72.5">
-                        <Text align="END" isAutoSize="TRUE" maxLines="1">
+                    <PartText x="0" y="0" width="480" height="480">
+                        <TextCircular centerX="240" centerY="240" width="453" height="453" startAngle="126" endAngle="107.5" direction="COUNTER_CLOCKWISE" align="END" ellipsis="TRUE">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.0]">
                                 <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : [CONFIGURATION.accent.0]" />
                                 <Template>%s<Parameter expression="[COMPLICATION.RANGED_VALUE_MIN] == 0 &amp;&amp; [COMPLICATION.RANGED_VALUE_MAX] == 100 &amp;&amp; ([COMPLICATION.TEXT] == &quot;&quot; || [COMPLICATION.TEXT] == numberFormat(&quot;0&quot;, [COMPLICATION.RANGED_VALUE_VALUE])) ? numberFormat(&quot;0&quot;, [COMPLICATION.RANGED_VALUE_VALUE]) + &quot;%&quot; : ([COMPLICATION.TEXT] != &quot;&quot; ? [COMPLICATION.TEXT] : numberFormat(&quot;#,##0&quot;, [COMPLICATION.RANGED_VALUE_VALUE]))" /></Template>
                             </Font>
-                        </Text>
+                        </TextCircular>
                     </PartText>
                     <PartImage x="413" y="106" width="38" height="38" tintColor="[CONFIGURATION.accent.0]">
                         <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : [CONFIGURATION.accent.0]" />
@@ -4601,13 +4626,13 @@
             <Complication type="GOAL_PROGRESS">
                 <Group name="atlas_right_goal_progress" x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
-                    <PartText x="388" y="288" width="68" height="40" pivotX="1" pivotY="0.5" angle="-72.5">
-                        <Text align="END" isAutoSize="TRUE" maxLines="1">
+                    <PartText x="0" y="0" width="480" height="480">
+                        <TextCircular centerX="240" centerY="240" width="453" height="453" startAngle="126" endAngle="107.5" direction="COUNTER_CLOCKWISE" align="END" ellipsis="TRUE">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.0]">
                                 <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : [CONFIGURATION.accent.0]" />
                                 <Template>%s<Parameter expression="[COMPLICATION.TEXT] != &quot;&quot; ? [COMPLICATION.TEXT] : numberFormat(&quot;#,##0&quot;, [COMPLICATION.GOAL_PROGRESS_VALUE])" /></Template>
                             </Font>
-                        </Text>
+                        </TextCircular>
                     </PartText>
                 <PartImage x="413" y="106" width="38" height="38" tintColor="#FFFFFFFF">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
@@ -4708,15 +4733,15 @@
                 </Group>
             </Complication>
             <Complication type="SHORT_TEXT">
-                <PartText x="388" y="288" width="68" height="40" pivotX="1" pivotY="0.5" angle="-72.5">
+                <PartText x="0" y="0" width="480" height="480">
                     <Variant mode="AMBIENT" target="alpha" value="240" />
-                    <Text align="END" isAutoSize="TRUE" maxLines="1">
+                    <TextCircular centerX="240" centerY="240" width="453" height="453" startAngle="126" endAngle="107.5" direction="COUNTER_CLOCKWISE" align="END" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.0]">
                                 <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : [CONFIGURATION.accent.0]" />
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
                             </Template>
                         </Font>
-                    </Text>
+                    </TextCircular>
                 </PartText>
                 <PartImage x="413" y="106" width="38" height="38" tintColor="#FFFFFFFF">
                     <Variant mode="AMBIENT" target="alpha" value="240" />

@@ -167,11 +167,35 @@ class StandaloneBuildTest {
             }
         }
         val right = dial.need("Scene/ComplicationSlot[@slotId='107']/Complication[@type='RANGED_VALUE']")
-        val label = right.need("Group/PartText/Text/Font/Template/Parameter").attr("expression")
+        val label = right.need("Group/PartText/TextCircular/Font/Template/Parameter").attr("expression")
         assertContains(label, "[COMPLICATION.TEXT]")
         assertContains(label, "[COMPLICATION.RANGED_VALUE_MIN] == 0")
         assertContains(label, "[COMPLICATION.RANGED_VALUE_MAX] == 100")
         assertContains(label, "+ \"%\"")
+    }
+
+    @Test fun atlasCentersOuterLabelsAndTintsLeftIcons() {
+        val dial = parseXml(root.resolve("watchfaces/atlas/src/main/res/raw/watchface.xml"))
+        for ((slot, alignment) in listOf(105 to "START", 107 to "END")) {
+            val outer = dial.need("Scene/ComplicationSlot[@slotId='$slot']")
+            val labels = outer.all(".//PartText/TextCircular")
+            assertEquals(3, labels.size)
+            val arc = outer.one(".//Arc")
+            val tick = outer.one(".//PartDraw[Line]/Line")
+            val diameter = arc?.attr("width") ?: (tick!!.attr("startX").toInt() + tick.attr("endX").toInt() - 480).toString()
+            for (label in labels) {
+                assertEquals("240", label.attr("centerX"))
+                assertEquals("240", label.attr("centerY"))
+                assertEquals(diameter, label.attr("width"))
+                assertEquals(diameter, label.attr("height"))
+                assertEquals("COUNTER_CLOCKWISE", label.attr("direction"))
+                assertEquals(alignment, label.attr("align"))
+            }
+        }
+        val left = dial.need("Scene/ComplicationSlot[@slotId='101']")
+        val icons = left.all(".//PartImage")
+        assertEquals(5, icons.size)
+        assertTrue(icons.all { it.attr("renderMode") == "MASK" && it.need("parent::Group").attr("tintColor") == "[CONFIGURATION.accent.0]" })
     }
 
     @Test fun installerOnlyBuildsOwnedWatchPackages() {
