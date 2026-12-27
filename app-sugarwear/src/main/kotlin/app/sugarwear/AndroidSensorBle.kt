@@ -878,7 +878,7 @@ internal class CgmHardwareCollector(
                 if (liveReceived) throw error
                 if (rotatingAddress) throw unconfirmedCgmAddressFailure(error)
                 val observedBondState = currentBondState(sensor.deviceAddress)
-                if (
+                val restartBondedSession =
                     shouldRestartCgmAuthentication(
                         recordedAddress = initialSensor.deviceAddress,
                         candidateAddress = sensor.deviceAddress,
@@ -887,17 +887,7 @@ internal class CgmHardwareCollector(
                         errorCode = error.errorCode,
                         recoveryAlreadyAttempted = authenticationRecoveryAttempted,
                     )
-                ) {
-                    authenticationRecoveryAttempted = true
-                    onSessionKeyReset()
-                    sharedKey = null
-                    discoveryRequired = false
-                    android.util.Log.i("G7Pairing", "Restarting authentication without the saved session key")
-                    onState(CgmProtocolState.RECOVERING)
-                    delay(BOND_RECONNECT_DELAY_MS)
-                    continue
-                }
-                if (
+                val retryAbsentBond =
                     shouldRetryAbsentCgmBond(
                         initialAddress = initialSensor.deviceAddress,
                         candidateAddress = sensor.deviceAddress,
@@ -905,7 +895,7 @@ internal class CgmHardwareCollector(
                         errorCode = error.errorCode,
                         recoveryAlreadyAttempted = authenticationRecoveryAttempted,
                     )
-                ) {
+                if (restartBondedSession || retryAbsentBond) {
                     authenticationRecoveryAttempted = true
                     // A fresh setup (including reinstall) has no recorded address. Retry only
                     // the peer that just rejected authentication; do not persist its identity
@@ -913,11 +903,15 @@ internal class CgmHardwareCollector(
                     val hadSessionKey = sharedKey != null || !initialSensor.deviceAddress.isNullOrBlank()
                     sharedKey = null
                     if (hadSessionKey) onSessionKeyReset()
-                    discoveryRequired = !initialSensor.deviceAddress.isNullOrBlank()
-                    fallbackUsed = false
-                    bondReconnectAttempts = 0
-                    gatt133Retries = 0
-                    noCallbackRetries = 0
+                    discoveryRequired = retryAbsentBond && !initialSensor.deviceAddress.isNullOrBlank()
+                    if (retryAbsentBond) {
+                        fallbackUsed = false
+                        bondReconnectAttempts = 0
+                        gatt133Retries = 0
+                        noCallbackRetries = 0
+                    } else {
+                        android.util.Log.i("G7Pairing", "Restarting authentication without the saved session key")
+                    }
                     onState(CgmProtocolState.RECOVERING)
                     delay(BOND_RECONNECT_DELAY_MS)
                     continue
