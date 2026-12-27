@@ -1519,12 +1519,14 @@ class CgmWatchActivityLayoutTest {
     }
 
     @Test
-    @Config(shadows = [PausedOverviewCredentialShadow::class])
+    @Config(shadows = [PairingCredentialShadow::class])
     fun `cancelling pairing returns to no sensor and stops collection`() {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val store = CgmSensorStateStore(context)
         val now = System.currentTimeMillis()
         val state = CgmPersistedState(sensor = CgmSensor("pairing"), collectorEnabled = true)
+        context.getSharedPreferences(CGM_CREDENTIAL_PREFERENCES, android.content.Context.MODE_PRIVATE)
+            .edit().putString("pairing_code", "test-setup").apply()
         store.save(startCgmPairingAttempt(state, now))
         val activity =
             Robolectric.buildActivity(CgmWatchActivity::class.java)
@@ -1536,10 +1538,13 @@ class CgmWatchActivityLayoutTest {
         val root = activity.window.decorView
         val cancel = checkNotNull(findText(root, "Abbrechen"))
         assertTrue(cancel.performClick())
-        awaitCondition(activity) { store.read().sensor == null && findText(root, "Kein Sensor\nverbunden") != null }
+        awaitCondition(activity) {
+            store.read().sensor == null &&
+                findText(root, "Kein Sensor\nverbunden") != null &&
+                findText(root, "Sensor verbinden")?.isEnabled == true
+        }
         assertFalse(store.read().collectorEnabled)
         assertNull(findText(root, "Abbrechen"))
-        assertNotNull(findText(root, "Sensor verbinden"))
     }
 
     @Test

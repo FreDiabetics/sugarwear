@@ -204,14 +204,14 @@ internal fun startCgmPairingAttempt(state: CgmPersistedState, nowEpochMs: Long):
     )
 }
 
-internal fun resetCgmRuntimeForRestart(state: CgmPersistedState): CgmPersistedState =
+internal fun resetCgmRuntimeForRestart(state: CgmPersistedState, automaticRecovery: Boolean = false): CgmPersistedState =
     state.copy(
         connectionState = CgmConnectionState.DISCONNECTED,
-        protocolState = CgmProtocolState.UNINITIALIZED,
+        protocolState = if (automaticRecovery && state.lastError != null) CgmProtocolState.RECOVERING else CgmProtocolState.UNINITIALIZED,
         authenticationState = if (hasEstablishedCgmSensorSession(state)) state.authenticationState else app.sugarlicious.sensor.protocol.CgmAuthenticationState.UNKNOWN,
         retryCount = 0,
         nextReconnectEpochMs = null,
-        lastError = null,
+        lastError = if (automaticRecovery) state.lastError else null,
         activeAttemptId = null,
         scanStartedAtEpochMs = null,
         scanTimeoutAtEpochMs = state.pairingDeadlineEpochMs,

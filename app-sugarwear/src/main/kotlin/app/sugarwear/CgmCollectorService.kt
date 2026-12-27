@@ -1552,7 +1552,9 @@ class CgmCollectorService : Service() {
                 if (recycleRuntime) {
                     // Retain the user setting, sensor/session, last reading, history and ledger.
                     // Only volatile protocol state is reset before recreating the Service runtime.
-                    store.saveFromCollector(resetCgmRuntimeForRestart(store.read()))
+                    // This is an internal radio reset. The user still needs the failed attempt
+                    // and its restart action until the next scan or an explicit retry.
+                    store.saveFromCollector(resetCgmRuntimeForRestart(store.read(), automaticRecovery = true))
                     runtimeRecycleRequested = true
                 }
                 attemptStore.record(

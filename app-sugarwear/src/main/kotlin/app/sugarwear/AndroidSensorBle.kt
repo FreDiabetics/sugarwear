@@ -1531,6 +1531,8 @@ internal class CgmGattConnection(
     ) {
         disconnectSignal.throwIfDisconnected()
         val writeStatus = gatt.writeCharacteristic(characteristic, value, writeType)
+        val glucoseRequest = characteristic.uuid == CgmGattProfile.controlUuid && value.contentEquals(GLUCOSE_REQUEST)
+        if (glucoseRequest) traceAuthentication("glucose request submitted status=$writeStatus")
         if (writeStatus != BluetoothStatusCodes.SUCCESS) {
             throw CgmBleException("G7-GATT-212", "G7-Daten konnten nicht gesendet werden · status=$writeStatus · characteristic=${characteristic.uuid} · type=$writeType", true)
         }
@@ -1540,6 +1542,7 @@ internal class CgmGattConnection(
             withTimeout(OPERATION_TIMEOUT_MS) {
                 while (true) {
                     val (uuid, status) = disconnectSignal.receive(writeEvents)
+                    if (glucoseRequest && uuid == characteristic.uuid) traceAuthentication("glucose request callback status=$status")
                     val disposition = classifyCgmWriteCallback(characteristic.uuid, uuid, status)
                     when (disposition) {
                         CgmWriteCallbackDisposition.EXPECTED_SUCCESS -> return@withTimeout

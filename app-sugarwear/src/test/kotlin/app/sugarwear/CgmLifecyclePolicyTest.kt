@@ -395,6 +395,10 @@ class CgmLifecyclePolicyTest {
             )
 
         val restarted = resetCgmRuntimeForRestart(original)
+        val automatic = resetCgmRuntimeForRestart(original, automaticRecovery = true)
+        assertEquals(original.lastError, automatic.lastError)
+        assertEquals(CgmProtocolState.RECOVERING, automatic.protocolState)
+        assertNull(automatic.activeAttemptId)
 
         assertTrue(restarted.collectorEnabled)
         assertEquals(CollectorOwner.WATCH, restarted.collectorOwner)

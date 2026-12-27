@@ -758,12 +758,14 @@ class CgmWatchActivity : ComponentActivity() {
                         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
                     )
 
-                    addView(
-                        label(phaseText, 16f, palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true).apply {
-                            gravity = Gravity.CENTER
-                            setPadding(4.dp, 9.dp, 4.dp, 6.dp)
-                        },
-                    )
+                    if (!display.pairingFailure) {
+                        addView(
+                            label(phaseText, 16f, palette.argb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true).apply {
+                                gravity = Gravity.CENTER
+                                setPadding(4.dp, 9.dp, 4.dp, 6.dp)
+                            },
+                        )
+                    }
                 }
             tile.addView(
                 inlineProgress,
