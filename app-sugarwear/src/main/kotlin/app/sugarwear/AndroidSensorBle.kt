@@ -805,12 +805,6 @@ internal class CgmHardwareCollector(
                 )
             attempts++
             val usedSessionKey = sharedKey?.size == 16
-            // A previously paired sensor may accept authentication but disconnect before
-            // delivering data. Only commit the replacement after a fresh reading.
-            val deferKeyUntilLive =
-                !usedSessionKey && bondStateBeforeAttempt == BluetoothDevice.BOND_BONDED &&
-                    !initialSensor.deviceAddress.isNullOrBlank() &&
-                    initialSensor.deviceAddress.equals(sensor.deviceAddress, ignoreCase = true)
             connection.traceAuthentication("start cached=$usedSessionKey bond=$bondStateBeforeAttempt")
             try {
                 val outcome =
@@ -827,7 +821,9 @@ internal class CgmHardwareCollector(
                                     throw CgmBleException("G7-AUTH-MISMATCH", "Sensoradresse gehört zu einer anderen Sitzung", false)
                                 }
                                 sharedKey = it
-                                if (!rotatingAddress && !deferKeyUntilLive) sensor.deviceAddress?.let { address -> onSharedKey(address, it) }
+                                // The sensor confirmed authentication. Reuse this key even if the
+                                // measurement window closes before the glucose reply arrives.
+                                if (!rotatingAddress) sensor.deviceAddress?.let { address -> onSharedKey(address, it) }
                             },
                             lastStoredSensorClock = lastStoredSensorClock,
                             onLiveReading = { live ->
@@ -837,9 +833,6 @@ internal class CgmHardwareCollector(
                                         throw CgmBleException("G7-AUTH-MISMATCH", "Neue Adresse ohne bestätigte G7-Sitzung", false)
                                     }
                                     onSharedKey(requireNotNull(sensor.deviceAddress), requireNotNull(sharedKey))
-                                }
-                                if (deferKeyUntilLive && isFreshCgmCycleReading(live.toCgm(), System.currentTimeMillis())) {
-                                    sharedKey?.let { onSharedKey(requireNotNull(sensor.deviceAddress), it) }
                                 }
                                 liveReceived = true
                                 onLiveReading(live)
@@ -1106,7 +1099,7 @@ internal class CgmGattConnection(
     private val closeStarted = AtomicBoolean(false)
 
     fun traceAuthentication(event: String) {
-        if (android.util.Log.isLoggable("G7Pairing", android.util.Log.DEBUG)) {
+        if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             android.util.Log.d("G7Pairing", "attempt=${ownership.attemptId} generation=${ownership.generation} $event")
         }
     }
