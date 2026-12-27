@@ -17,7 +17,15 @@ internal class AndroidCgmPairingCommands(
     internal var connectCommand: (String) -> Unit = { connectCgmSensorToThisWatch(app, it) }
 
     internal var unlinkCommand: (removeBond: Boolean) -> CgmUnlinkResult = { removeBond ->
-        if (removeBond) unlinkCgmSensor(app) else detachCgmSensorLocally(app)
+        if (removeBond) {
+            unlinkCgmSensor(
+                app,
+                requireBondRemoval = true,
+                confirmedAddress = cgmRecordedSensorAddresses(app).singleOrNull(),
+            )
+        } else {
+            detachCgmSensorLocally(app)
+        }
     }
 
     @Volatile

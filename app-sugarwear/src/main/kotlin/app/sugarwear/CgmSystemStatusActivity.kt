@@ -563,7 +563,7 @@ class CgmSystemStatusActivity : CgmSettingsHostActivity() {
         if (unlinkFailed) {
             target.addView(
                 label(
-                    "Entkopplung durch Android nicht bestätigt. Sensor bleibt pausiert und kann nicht als vollständig getrennt gelten. Auf Samsung-Uhren sind BLE-Geräte im Bluetooth-Menü oft nicht sichtbar; bitte die Entkopplung hier erneut versuchen. Die Glukosehistorie bleibt erhalten.",
+                    unlinkFailureReason ?: "Android hat die Entkopplung nicht bestätigt.",
                     11f,
                     palette.argb(CgmAppearanceRole.GLUCOSE_ERROR),
                 ),
@@ -575,7 +575,6 @@ class CgmSystemStatusActivity : CgmSettingsHostActivity() {
                 buttonParams(),
             )
         }
-        unlinkFailureReason?.let { target.addView(label(it, 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY))) }
         if (associated) {
             target.addView(
                 pill("Für andere Uhr freigeben", palette) { showSensorReleaseConfirmation() }
@@ -602,8 +601,8 @@ class CgmSystemStatusActivity : CgmSettingsHostActivity() {
         if (bondRepairInFlight || unlinkInFlight) return
         if (detach) {
             showCgmSettingsDialog(
-                title = "Sensor vollst�ndig trennen?",
-                message = "Der Empfang endet und die Sensorzuordnung auf dieser Uhr wird gel�scht. Die Messhistorie bleibt erhalten.",
+                title = "Sensor vollständig trennen?",
+                message = "Die Uhr beendet den Empfang und entfernt die Bluetooth-Kopplung des Sensors. Die Messhistorie bleibt erhalten.",
                 cancel = "Abbrechen",
                 confirm = "Trennen",
                 centeredConfirmation = true,

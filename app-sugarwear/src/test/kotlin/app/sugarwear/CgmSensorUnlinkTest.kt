@@ -90,6 +90,23 @@ class CgmSensorUnlinkTest {
         }
     }
 
+    @Test
+    fun `full disconnect through pairing commands preserves the paused sensor when the radio is off`() {
+        val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+        setup(context)
+        val store = CgmSensorStateStore(context)
+        store.save(store.read().copy(collectorEnabled = true))
+        val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
+        org.robolectric.Shadows.shadowOf(adapter).setState(android.bluetooth.BluetoothAdapter.STATE_OFF)
+        val commands = AndroidCgmPairingCommands(context)
+
+        assertFalse(kotlinx.coroutines.runBlocking { commands.unlink(removeBond = true) })
+        assertFalse(store.read().collectorEnabled)
+        assertEquals(target, store.read().sensor?.deviceAddress)
+        assertTrue(CgmCredentialStore(context).hasSetupMaterial())
+        assertTrue(commands.unlinkWarning.orEmpty().contains("Entkopplung"))
+    }
+
     @Test fun `confirmed full unlink keeps association and credentials when Android refuses exact bond removal`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         setup(context)

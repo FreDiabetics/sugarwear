@@ -109,11 +109,20 @@ internal fun unlinkCgmSensor(
     val stateStore = CgmSensorStateStore(app)
     val addresses = cgmRecordedSensorAddresses(app)
     val historical = stateStore.read()
+    // A disconnect request stops reception even when the recorded identities conflict.
+    releaseCgmCollectorOwnership(app)
+    android.util.Log.i("SugarWearUnlink", "Collector stopped and live BLE cycle cancelled")
+    CgmCollectorDiagnosticStore(app).discardScheduledCycle()
     val targetAddress =
         if (requireBondRemoval) {
-            val currentAddress = cgmBondRepairAddress(addresses, historical.unconfirmedCandidateAddress)
+            // A discovery hint is not an authenticated sensor identity.
+            val currentAddress = addresses.singleOrNull()
             if (addresses.size > 1 || !currentAddress.equals(confirmedAddress, ignoreCase = true)) {
-                return CgmUnlinkResult(CgmBondRemovalStatus.FAILED, localAssociationCleared = false)
+                return CgmUnlinkResult(
+                    CgmBondRemovalStatus.FAILED,
+                    localAssociationCleared = false,
+                    failureReason = "Die Sensoradresse ist nicht eindeutig. Der Empfang ist pausiert.",
+                )
             }
             currentAddress
         } else {
@@ -126,19 +135,18 @@ internal fun unlinkCgmSensor(
     if (historicalAddress != null && historicalStart != null && historicalReading.status == CgmReadingStatus.VALID) {
         CgmHistoryIdentityStore(app).rememberAuthenticated(historicalAddress, historicalStart, historicalReading.sensorId, historicalReading.sessionId)
     }
-    // Stop the live BLE owner before touching a bond. Failed removal never resumes it.
-    releaseCgmCollectorOwnership(app)
-    android.util.Log.i("SugarWearUnlink", "Collector stopped and live BLE cycle cancelled")
-    CgmCollectorDiagnosticStore(app).discardScheduledCycle()
-    // OS bond removal is best effort. A disabled radio or ambiguous address
-    // must never prevent deletion of this watch's active association.
+    // Full disconnection requires confirmation before discarding the only
+    // recorded address. Local cancellation can still clear an unfinished setup.
     val bondRemovalStatus =
         if (addresses.size > 1) CgmBondRemovalStatus.FAILED else bondRemover.remove(app, targetAddress)
 
     android.util.Log.i("SugarWearUnlink", "Bluetooth bond removal: $bondRemovalStatus")
     if (requireBondRemoval && bondRemovalStatus == CgmBondRemovalStatus.FAILED) {
-        if (historical.collectorEnabled) CgmCollectorService.start(app)
-        return CgmUnlinkResult(bondRemovalStatus, localAssociationCleared = false)
+        return CgmUnlinkResult(
+            bondRemovalStatus,
+            localAssociationCleared = false,
+            failureReason = "Android hat die Entkopplung nicht bestätigt. Der Empfang ist pausiert.",
+        )
     }
 
     // Never touch g7_readings.db: history is retained across sensor changes.
