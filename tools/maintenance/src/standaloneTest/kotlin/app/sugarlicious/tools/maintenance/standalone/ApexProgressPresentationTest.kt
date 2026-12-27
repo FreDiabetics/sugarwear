@@ -104,7 +104,7 @@ class ApexProgressPresentationTest {
         for (icon in icons) {
             fun trend(key: String) = icon.need("Transform[@target='$key']").attr("value").substringAfterLast(" ? ").substringBefore(" : ").toInt()
             val origin = icon.need("ancestor::Group[@name='complication-origin']")
-            assertEquals(68, trend("height"))
+            assertEquals(64, trend("height"))
             assertEquals(50, trend("y") + trend("height") / 2 - origin.attr("width").toInt() / 2)
             assertEquals(trend("height"), trend("width"))
             assertTrue(trend("y") + trend("height") <= origin.attr("height").toInt())
@@ -162,11 +162,11 @@ class ApexProgressPresentationTest {
         }
     }
 
-    @Test fun `both side outlines fit their clipping oval in every dial layout`() {
+    @Test fun `middle outlines retain their original sizes and fit their clipping ovals`() {
         val face = face
-        val pivot = face.attr("width").toDouble() / 2
-        val slots = face.all("Scene/ComplicationSlot[@slotId='4' or @slotId='5']")
-        assertEquals(2, slots.size)
+        assertTrue(face.all("Scene/Group[@name='inset-erase-baked-circles']/Transform[@target='scaleX' or @target='scaleY']").isEmpty())
+        val slots = face.all("Scene/ComplicationSlot[@slotId='4' or @slotId='5' or @slotId='6']")
+        assertEquals(3, slots.size)
         for (slot in slots) {
             val oval = slot.need("BoundingOval")
             val clipRadius = oval.attr("width").toDouble() / 2
@@ -177,16 +177,12 @@ class ApexProgressPresentationTest {
             assertEquals(6, outlines.size)
             for (outline in outlines) {
                 val origin = outline.need("ancestor::Group[@name='complication-origin']")
-                val inset = outline.need("ancestor::Group[@name='inset-complication']/Transform[@target='scaleX']").attr("value")
-                val scales = inset.substringAfter("? ").split(" : ").map(String::toDouble)
+                val inset = outline.need("ancestor::Group[@name='inset-complication']")
+                assertTrue(inset.all("Transform[@target='scaleX' or @target='scaleY']").isEmpty())
                 val x = origin.attr("x").toDouble() + outline.attr("centerX").toDouble()
                 val y = origin.attr("y").toDouble() + outline.attr("centerY").toDouble()
                 val outlineRadius = (outline.attr("width").toDouble() + outline.need("Stroke").attr("thickness").toDouble()) / 2
-                for (scale in scales) {
-                    val dx = pivot + (x - pivot) * scale - clipX
-                    val dy = pivot + (y - pivot) * scale - clipY
-                    assertTrue(hypot(dx, dy) + outlineRadius * scale < clipRadius, "slot ${slot.attr("slotId")}, scale $scale")
-                }
+                assertTrue(hypot(x - clipX, y - clipY) + outlineRadius < clipRadius, "slot ${slot.attr("slotId")}")
             }
         }
     }
@@ -702,7 +698,7 @@ class ApexProgressPresentationTest {
                 assertEquals(6, circles.size)
                 assertTrue(circles.all { it.need("Stroke").attr("color") == "#FFFFFFFF" })
             }
-            assertEquals("[CONFIGURATION.backgroundPattern] == \"$option\" ? 24 : 0", pattern.need("Transform[@target='alpha']").attr("value"))
+            assertEquals("[CONFIGURATION.backgroundPattern] == \"$option\" ? 60 : 0", pattern.need("Transform[@target='alpha']").attr("value"))
             assertEquals(
                 "$APEX_REFERENCE_DIAL ? $APEX_OUTER_REFERENCE_INK : ($APEX_SOLID_STYLE && !($APEX_SOLID_MULTICOLOR) ? $EDITOR_ACCENT : #FFFFFFFF)",
                 pattern.need("Transform[@target='tintColor']").attr("value"),

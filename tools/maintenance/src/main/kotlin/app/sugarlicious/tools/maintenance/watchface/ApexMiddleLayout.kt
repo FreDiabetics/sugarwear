@@ -12,13 +12,18 @@ internal class ApexMiddleRing(val box: Int, val backing: Int, outer: Double, thi
 }
 
 // The provider pads each arrow to a common canvas for the widest double arrow.
-internal const val APEX_TREND_BOX = 68
+internal const val APEX_TREND_BOX = 64
 internal const val APEX_TREND_OFFSET = 50
+private const val SIDE_TREND_BOX = 48
+private const val SIDE_TREND_OFFSET = 39
 private val sideRing = ApexMiddleRing(box = 120, backing = 103, outer = 97.7, thickness = 9.4)
 internal val APEX_BOTTOM_RING = ApexMiddleRing(box = 148, backing = 132, outer = 124.4, thickness = 11.75)
 
 internal fun layoutApexMiddleSlots(face: Element) {
     val scene = face.need("Scene")
+    // Outer indices reserve space for the outer tracks, but the three inner slots
+    // use the original dial coordinates in both layouts.
+    scene.need("Group[@name='inset-erase-baked-circles']").all("Transform[@target='scaleX' or @target='scaleY']").forEach(Element::remove)
     val backings = scene.all(".//PartDraw[@name='erase-baked-circles']/Ellipse")
     val textures = scene.all(".//Group[@name='apex-reference-circle-textures']//Compare")
     for ((index, id) in listOf("4", "5", "6").withIndex()) {
@@ -39,7 +44,7 @@ internal fun layoutApexMiddleSlots(face: Element) {
             }
         }
 
-        // The clip stays fixed when the outer indices shrink the artwork by 9%.
+        // Keep the touch area larger than the visible backing.
         val slot = scene.need("ComplicationSlot[@slotId='$id']")
         val margin = 12
         val clip = ring.box + 18
@@ -50,6 +55,7 @@ internal fun layoutApexMiddleSlots(face: Element) {
             missing.need("Text/Font").set("size" to 45)
         }
         for (inset in slot.all("Complication/Group[@name='inset-complication']")) {
+            inset.all("Transform[@target='scaleX' or @target='scaleY']").forEach(Element::remove)
             inset.set("x" to margin - x, "y" to margin - y)
             val origin = inset.need("Group[@name='complication-origin']")
             val oldWidth = origin.attr("width")
@@ -72,9 +78,9 @@ internal fun layoutApexMiddleSlots(face: Element) {
                 }
             }
             val ranged = (inset.parentNode as Element).attr("type") == "RANGED_VALUE"
-            if (bottom && ranged) {
+            if (ranged) {
                 // Extend only the containers holding the padded trend bitmap.
-                val height = center + APEX_TREND_OFFSET + APEX_TREND_BOX / 2
+                val height = center + if (bottom) APEX_TREND_OFFSET + APEX_TREND_BOX / 2 else SIDE_TREND_OFFSET + SIDE_TREND_BOX / 2
                 origin.set("height" to height)
                 for (palette in origin.all(".//Group[PartImage/Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
                     palette.set("height" to height)
@@ -94,7 +100,6 @@ private fun layoutMiddleContent(origin: Element, bottom: Boolean, ranged: Boolea
         val width = if (bottom) 120 else 96
         val offset = when {
             title -> if (bottom) -27 else -22
-            ranged && bottom -> 0
             ranged -> 0
             else -> if (bottom) 23 else 18
         }
@@ -118,7 +123,7 @@ private fun layoutMiddleContent(origin: Element, bottom: Boolean, ranged: Boolea
             else -> 30
         }
         val offset = when {
-            ranged -> if (bottom) 50 else 39
+            ranged -> if (bottom) APEX_TREND_OFFSET else SIDE_TREND_OFFSET
             bottom -> 27
             else -> 23
         }
@@ -131,11 +136,10 @@ private fun layoutMiddleContent(origin: Element, bottom: Boolean, ranged: Boolea
                 continue
             }
             val key = transform.attr("target")
-            val trend = if (bottom) APEX_TREND_BOX else 32
-            val trendOffset = if (bottom) APEX_TREND_OFFSET else offset
+            val trend = if (bottom) APEX_TREND_BOX else SIDE_TREND_BOX
             val value = when (key) {
                 "x" -> center - trend / 2
-                "y" -> center + trendOffset - trend / 2
+                "y" -> center + offset - trend / 2
                 else -> trend
             }
             transform.set("value" to transform.attr("value").substringBeforeLast(" ? ") + " ? $value : ${image.attr(key)}")

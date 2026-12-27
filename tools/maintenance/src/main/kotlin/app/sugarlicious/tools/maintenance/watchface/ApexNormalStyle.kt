@@ -36,6 +36,7 @@ internal const val APEX_MIDDLE_WHITE_TEXT = "$APEX_NORMAL_STYLE || ($APEX_METALL
 internal const val EDITOR_ACCENT = "[REFERENCE.apexEditorAccent]"
 internal const val ACCENT_ENABLED = "$EDITOR_ACCENT != #FF000000"
 internal const val APEX_OUTLINE_THICKNESS = 1.5
+internal const val APEX_PATTERN_ALPHA = 60
 internal const val APEX_OUTLINE_ALPHA = 90
 
 // An arc is measured at its stroke center. Its outside edge reaches the backing diameter.
@@ -328,7 +329,7 @@ private fun configureApexBackgroundPatterns(scene: Element) {
     for ((name, option) in listOf("background-web" to "1", "background-target" to "2")) {
         val pattern = scene.need(".//Group[@name='$name']")
         pattern.need("Transform[@target='alpha']").set(
-            "value" to "[CONFIGURATION.backgroundPattern] == \"$option\" ? 24 : 0",
+            "value" to "[CONFIGURATION.backgroundPattern] == \"$option\" ? $APEX_PATTERN_ALPHA : 0",
         )
         pattern.set("tintColor" to "#FFFFFFFF")
         val tint =

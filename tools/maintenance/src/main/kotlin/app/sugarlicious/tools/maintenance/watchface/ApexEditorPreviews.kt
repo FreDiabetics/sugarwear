@@ -101,7 +101,7 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
             if (setting == "backgroundPattern" && id != "0") {
                 if (id == "1") {
                     val resource = face.need("Scene//Group[@name='background-web']/PartImage/Image").attr("resource")
-                    canvas.drawImage(tintedPreviewImage(image(resource), Color(24, 24, 24)), 0, 0, DIAL_SIZE, DIAL_SIZE, null)
+                    canvas.drawImage(tintedPreviewImage(image(resource), Color(APEX_PATTERN_ALPHA, APEX_PATTERN_ALPHA, APEX_PATTERN_ALPHA)), 0, 0, DIAL_SIZE, DIAL_SIZE, null)
                 } else {
                     canvas.drawBackgroundSample(face.need("Scene//Group[@name='background-target']/PartDraw"))
                 }
@@ -330,7 +330,7 @@ internal fun Graphics2D.drawCenteredSample(label: String, x: Double, baseline: D
 }
 
 private fun Graphics2D.drawBackgroundSample(pattern: Element) {
-    color = Color(24, 24, 24)
+    color = Color(APEX_PATTERN_ALPHA, APEX_PATTERN_ALPHA, APEX_PATTERN_ALPHA)
     stroke = roundedStroke(1.5f)
     for (shape in pattern.children()) {
         if (shape.tagName == "Ellipse") {
