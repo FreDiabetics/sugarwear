@@ -4,7 +4,6 @@ import app.sugarlicious.tools.maintenance.watchface.ACCENT_ENABLED
 import app.sugarlicious.tools.maintenance.watchface.APEX_AMOLED_MULTICOLOR
 import app.sugarlicious.tools.maintenance.watchface.APEX_AMOLED_SAGE
 import app.sugarlicious.tools.maintenance.watchface.APEX_AMOLED_STYLE
-import app.sugarlicious.tools.maintenance.watchface.APEX_BLACK_STYLE
 import app.sugarlicious.tools.maintenance.watchface.APEX_BUILT_IN_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_LIGHT_SURFACE
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_MULTICOLOR
@@ -19,6 +18,7 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_REFERENCE_DIAL
 import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_MULTICOLOR
 import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_STYLE
 import app.sugarlicious.tools.maintenance.watchface.EDITOR_ACCENT
+import app.sugarlicious.tools.maintenance.watchface.GRAPH_ARC_RADIUS
 import app.sugarlicious.tools.maintenance.watchface.all
 import app.sugarlicious.tools.maintenance.watchface.attr
 import app.sugarlicious.tools.maintenance.watchface.complicationArtwork
@@ -105,6 +105,7 @@ class ApexProgressPresentationTest {
             fun trend(key: String) = icon.need("Transform[@target='$key']").attr("value").substringAfterLast(" ? ").substringBefore(" : ").toInt()
             val origin = icon.need("ancestor::Group[@name='complication-origin']")
             assertEquals(68, trend("height"))
+            assertEquals(50, trend("y") + trend("height") / 2 - origin.attr("width").toInt() / 2)
             assertEquals(trend("height"), trend("width"))
             assertTrue(trend("y") + trend("height") <= origin.attr("height").toInt())
         }
@@ -200,14 +201,11 @@ class ApexProgressPresentationTest {
             assertEquals(255, image.getRGB(if (x == 2) 84 else image.width - 85, image.height - 20) ushr 24)
             assertEquals(0, image.getRGB(x, image.height - 1) ushr 24)
         }
-        val pattern = face.need("Scene//Group[@name='background-web']/PartDraw/Ellipse[last()]")
-        val patternRadius = pattern.attr("width").toDouble() / 2
-        val center = pattern.attr("x").toDouble() + patternRadius
+        val center = face.attr("width").toDouble() / 2
         val firstCenterPixel = (0 until image.height).first { image.getRGB(image.width / 2, it) ushr 24 >= 128 }
         val visibleTop = mask.attr("y").toDouble() + firstCenterPixel / 2.0
-        val outset = pattern.attr("y").toDouble() - visibleTop
-        val radius = patternRadius + outset
-        assertEquals(7.0, outset)
+        val radius = GRAPH_ARC_RADIUS
+        assertEquals(center - radius, visibleTop, .5)
         for (x in listOf(80, 190, image.width / 2, image.width - 191, image.width - 81)) {
             val displayX = mask.attr("x").toDouble() + (x + .5) / 2
             val expectedY = radius - kotlin.math.sqrt(radius * radius - (displayX - center) * (displayX - center))
@@ -693,11 +691,18 @@ class ApexProgressPresentationTest {
         assertTrue(layers.indexOf(dial) < layers.indexOf(scene.need("Group[@name='inset-graph-panel-backing']")))
         for ((name, option) in listOf("background-web" to "1", "background-target" to "2")) {
             val pattern = dial.need("Group/Group[@name='$name']")
-            val extent = pattern.need("PartDraw/Ellipse[@width='340' and @height='340']")
-            assertEquals("86", extent.attr("x"))
-            assertEquals("86", extent.attr("y"))
-            assertTrue(pattern.all(".//Stroke").all { it.attr("color") == "#FFFFFFFF" })
-            assertEquals("[CONFIGURATION.backgroundPattern] == \"$option\" ? ($APEX_BLACK_STYLE ? 170 : 55) : 0", pattern.need("Transform[@target='alpha']").attr("value"))
+            if (name == "background-web") {
+                val image = pattern.need("PartImage")
+                assertEquals("512", image.attr("width"))
+                assertEquals("512", image.attr("height"))
+                assertEquals("ultra_analog_index_bg_01", image.need("Image").attr("resource"))
+                assertTrue(pattern.all("PartDraw").isEmpty())
+            } else {
+                val circles = pattern.all("PartDraw/Ellipse")
+                assertEquals(6, circles.size)
+                assertTrue(circles.all { it.need("Stroke").attr("color") == "#FFFFFFFF" })
+            }
+            assertEquals("[CONFIGURATION.backgroundPattern] == \"$option\" ? 24 : 0", pattern.need("Transform[@target='alpha']").attr("value"))
             assertEquals(
                 "$APEX_REFERENCE_DIAL ? $APEX_OUTER_REFERENCE_INK : ($APEX_SOLID_STYLE && !($APEX_SOLID_MULTICOLOR) ? $EDITOR_ACCENT : #FFFFFFFF)",
                 pattern.need("Transform[@target='tintColor']").attr("value"),

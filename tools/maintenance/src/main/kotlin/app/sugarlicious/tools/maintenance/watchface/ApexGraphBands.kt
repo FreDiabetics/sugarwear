@@ -25,7 +25,7 @@ private const val GRAPH_TAP_WIDTH = 142
 private const val GRAPH_TAP_HEIGHT = 42
 private const val GRAPH_PLOT_Y = 88
 private const val GRAPH_PLOT_HEIGHT = 89
-private const val GRAPH_PATTERN_OUTSET = 7
+internal const val GRAPH_ARC_RADIUS = 177.0
 private const val GRAPH_RASTER_PADDING = 2
 private const val GRAPH_METALLIC_TEXTURE_SIZE = 392
 internal const val GRAPH_OUTLINE = "[REFERENCE.apexGraphOutline]"
@@ -45,7 +45,7 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
     val width = GRAPH_PANEL_WIDTH
     val y = GRAPH_PLOT_Y
     val height = GRAPH_PLOT_HEIGHT
-    writeApexGraphPanel(drawable, face.need("Scene//Group[@name='background-web']/PartDraw/Ellipse[last()]"))
+    writeApexGraphPanel(drawable)
     writeApexSageMetallicInsets(drawable)
     val palette = apexGraphPalette(face)
     configureGraphPaint(face.need("Scene"), palette)
@@ -297,12 +297,12 @@ private fun configureApexGraphPopup(face: Element, tap: Element, colors: List<Ap
     }
 }
 
-private fun writeApexGraphPanel(drawable: Path, pattern: Element) {
+private fun writeApexGraphPanel(drawable: Path) {
     val bottom = GRAPH_PANEL_HEIGHT.toDouble()
-    val diameter = pattern.attr("width").toDouble() + 2 * GRAPH_PATTERN_OUTSET
-    val radius = diameter / 2
-    val left = pattern.attr("x").toDouble() - GRAPH_PATTERN_OUTSET - GRAPH_PANEL_X
-    val top = pattern.attr("y").toDouble() - GRAPH_PATTERN_OUTSET - GRAPH_PANEL_Y
+    val radius = GRAPH_ARC_RADIUS
+    val diameter = 2 * radius
+    val left = 256 - radius - GRAPH_PANEL_X
+    val top = 256 - radius - GRAPH_PANEL_Y
     val corner = GRAPH_CORNER_RADIUS
     // The corner circles touch both the dial arc and the horizontal bottom edge.
     val cornerCenterY = bottom - corner

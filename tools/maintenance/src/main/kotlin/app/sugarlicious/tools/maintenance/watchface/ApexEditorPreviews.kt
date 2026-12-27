@@ -99,8 +99,12 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
             canvas.fill(dial)
             if (mode == "metallic") canvas.drawImage(metallicPreview, 0, 0, DIAL_SIZE, DIAL_SIZE, null)
             if (setting == "backgroundPattern" && id != "0") {
-                val pattern = if (id == "1") "background-web" else "background-target"
-                canvas.drawBackgroundSample(face.need("Scene//Group[@name='$pattern']/PartDraw"))
+                if (id == "1") {
+                    val resource = face.need("Scene//Group[@name='background-web']/PartImage/Image").attr("resource")
+                    canvas.drawImage(tintedPreviewImage(image(resource), Color(24, 24, 24)), 0, 0, DIAL_SIZE, DIAL_SIZE, null)
+                } else {
+                    canvas.drawBackgroundSample(face.need("Scene//Group[@name='background-target']/PartDraw"))
+                }
             }
             canvas.drawGraphSample(graph, graphBacking, graphOutline, modeAccent)
             val dialTransform = canvas.transform
@@ -326,8 +330,8 @@ internal fun Graphics2D.drawCenteredSample(label: String, x: Double, baseline: D
 }
 
 private fun Graphics2D.drawBackgroundSample(pattern: Element) {
-    color = Color(174, 178, 186)
-    stroke = roundedStroke(2f)
+    color = Color(24, 24, 24)
+    stroke = roundedStroke(1.5f)
     for (shape in pattern.children()) {
         if (shape.tagName == "Ellipse") {
             draw(Ellipse2D.Double(shape.attr("x").toDouble(), shape.attr("y").toDouble(), shape.attr("width").toDouble(), shape.attr("height").toDouble()))

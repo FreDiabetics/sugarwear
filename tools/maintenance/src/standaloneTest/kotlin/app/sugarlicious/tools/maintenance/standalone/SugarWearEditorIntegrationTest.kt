@@ -354,6 +354,7 @@ class SugarWearEditorIntegrationTest {
                                 "original_outer_hour_markers",
                                 "ultra_analog_metal_comp_13",
                                 "ultra_analog_metal_comp_13_small",
+                                "ultra_analog_index_bg_01",
                                 "orbit_custom_hub_4",
                             )
                         } else {

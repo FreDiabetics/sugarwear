@@ -1,9 +1,6 @@
 package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 internal const val APEX_COLOR_STYLE = "complicationColorStyle"
 internal const val APEX_NORMAL_STYLE = "[CONFIGURATION.$APEX_COLOR_STYLE] == \"normal\""
@@ -306,23 +303,6 @@ private fun applyNormalColors(content: Element, slotId: String, type: String) {
 
 private fun configureApexDialColors(scene: Element) {
     scene.one("Group[@name='inset-center-contours']")?.remove()
-    for (name in listOf("background-web", "background-target")) {
-        val pattern = scene.need(".//Group[@name='$name']")
-        if (name == "background-web") {
-            val drawing = pattern.need("PartDraw")
-            drawing.children().forEach { it.remove() }
-            for (radius in 34..170 step 34) {
-                drawing.add("Ellipse", "x" to 256 - radius, "y" to 256 - radius, "width" to 2 * radius, "height" to 2 * radius).add("Stroke")
-            }
-            for (angle in 0 until 360 step 15) {
-                val radians = angle * PI / 180
-                drawing
-                    .add("Line", "startX" to 256, "startY" to 256, "endX" to fixed(256 + 170 * cos(radians), 3), "endY" to fixed(256 + 170 * sin(radians), 3))
-                    .add("Stroke")
-            }
-        }
-        for (stroke in pattern.all(".//Stroke")) stroke.set("color" to "#FFFFFFFF", "thickness" to 1)
-    }
     for (node in scene.all("Group//SecondHand[@tintColor]")) {
         val group = node.parentNode.parentNode as Element
         val transform = group.add("Transform", "target" to "tintColor", "value" to "$APEX_BUILT_IN_PALETTE ? $RED : ${node.attr("tintColor")}")
@@ -332,15 +312,28 @@ private fun configureApexDialColors(scene: Element) {
 }
 
 private fun configureApexBackgroundPatterns(scene: Element) {
+    val web = scene.need(".//Group[@name='background-web']")
+    web.all("PartDraw | PartImage").forEach(Element::remove)
+    web.add("PartImage", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+        .add("Image", "resource" to "ultra_analog_index_bg_01")
+
+    // The circles-only option follows the six rings in the original 480 px image.
+    val circles = scene.need(".//Group[@name='background-target']/PartDraw")
+    circles.all("Ellipse").forEach(Element::remove)
+    for (radiusPx in listOf(37.5, 65.5, 94.5, 120.0, 150.5, 178.5)) {
+        val radius = radiusPx * 512 / 480
+        circles.add("Ellipse", "x" to 256 - radius, "y" to 256 - radius, "width" to 2 * radius, "height" to 2 * radius)
+            .add("Stroke", "color" to "#FFFFFFFF", "thickness" to 1.5)
+    }
     for ((name, option) in listOf("background-web" to "1", "background-target" to "2")) {
         val pattern = scene.need(".//Group[@name='$name']")
         pattern.need("Transform[@target='alpha']").set(
-            "value" to "[CONFIGURATION.backgroundPattern] == \"$option\" ? ($APEX_BLACK_STYLE ? 170 : 55) : 0",
+            "value" to "[CONFIGURATION.backgroundPattern] == \"$option\" ? 24 : 0",
         )
         pattern.set("tintColor" to "#FFFFFFFF")
         val tint =
             pattern.one("Transform[@target='tintColor']")
-                ?: pattern.add("Transform", "target" to "tintColor").also { pattern.insertBefore(it, pattern.need("PartDraw")) }
+                ?: pattern.add("Transform", "target" to "tintColor").also { pattern.insertBefore(it, pattern.need("PartDraw | PartImage")) }
         tint.set("value" to "$APEX_SOLID_STYLE && !($APEX_SOLID_MULTICOLOR) ? $EDITOR_ACCENT : #FFFFFFFF")
     }
 }

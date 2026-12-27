@@ -13,7 +13,7 @@ internal class ApexMiddleRing(val box: Int, val backing: Int, outer: Double, thi
 
 // The provider pads each arrow to a common canvas for the widest double arrow.
 internal const val APEX_TREND_BOX = 68
-internal const val APEX_TREND_OFFSET = 40
+internal const val APEX_TREND_OFFSET = 50
 private val sideRing = ApexMiddleRing(box = 120, backing = 103, outer = 97.7, thickness = 9.4)
 internal val APEX_BOTTOM_RING = ApexMiddleRing(box = 148, backing = 132, outer = 124.4, thickness = 11.75)
 
@@ -71,7 +71,16 @@ internal fun layoutApexMiddleSlots(face: Element) {
                     gap.set("value" to value.replace(previous, angle))
                 }
             }
-            layoutMiddleContent(origin, bottom, (inset.parentNode as Element).attr("type") == "RANGED_VALUE")
+            val ranged = (inset.parentNode as Element).attr("type") == "RANGED_VALUE"
+            if (bottom && ranged) {
+                // Extend only the containers holding the padded trend bitmap.
+                val height = center + APEX_TREND_OFFSET + APEX_TREND_BOX / 2
+                origin.set("height" to height)
+                for (palette in origin.all(".//Group[PartImage/Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
+                    palette.set("height" to height)
+                }
+            }
+            layoutMiddleContent(origin, bottom, ranged)
         }
     }
     alignApexMiddleOutlines(face)
