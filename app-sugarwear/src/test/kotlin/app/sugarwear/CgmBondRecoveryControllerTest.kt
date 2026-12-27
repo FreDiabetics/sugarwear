@@ -58,6 +58,32 @@ class CgmBondRecoveryControllerTest {
             assertEquals(before, store.read())
         }
 
+    @Test
+    @Config(shadows = [HandoffCredentials::class])
+    fun `confirmed handoff stays paused when Android cannot remove the bond`() =
+        runTest {
+            val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+            org.robolectric.Shadows.shadowOf(context).grantPermissions(
+                android.Manifest.permission.BLUETOOTH_CONNECT,
+                android.Manifest.permission.BLUETOOTH_SCAN,
+            )
+            val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
+            val device = adapter.getRemoteDevice("AA:BB:CC:DD:EE:FF")
+            org.robolectric.Shadows.shadowOf(device).setName("DXCM1234")
+            org.robolectric.Shadows.shadowOf(adapter).setState(android.bluetooth.BluetoothAdapter.STATE_ON)
+            org.robolectric.Shadows.shadowOf(adapter).setBondedDevices(setOf(device))
+            val store = CgmSensorStateStore(context)
+            val sensor = app.sugarlicious.sensor.protocol.CgmSensor("sensor", sessionId = "session", deviceAddress = device.address)
+            store.save(store.read().copy(sensor = sensor, collectorEnabled = true))
+            val controller = CgmBondRecoveryController(context)
+            val candidate = checkNotNull(controller.repairTarget())
+
+            assertEquals(CgmRecoveryResult.SystemSettingsRequired, controller.releaseForOtherWatch(candidate, userConfirmed = true))
+            assertFalse(store.read().collectorEnabled)
+            assertEquals(sensor, store.read().sensor)
+            assertTrue(adapter.bondedDevices.contains(device))
+        }
+
     @Test(expected = kotlinx.coroutines.CancellationException::class)
     @Config(shadows = [CancelledRecoveryCredentials::class])
     fun `reconnect preserves coroutine cancellation`() =
@@ -76,4 +102,10 @@ class CgmBondRecoveryControllerTest {
 internal class CancelledRecoveryCredentials {
     @org.robolectric.annotation.Implementation
     fun hasSetupMaterial(): Boolean = throw kotlinx.coroutines.CancellationException("Recovery cancelled")
+}
+
+@org.robolectric.annotation.Implements(CgmCredentialStore::class, isInAndroidSdk = false)
+internal class HandoffCredentials {
+    @org.robolectric.annotation.Implementation
+    fun read() = StoredCgmCredentials("1234", null, null, app.sugarlicious.sensor.protocol.CgmDefaultGKey.parts, null, null)
 }

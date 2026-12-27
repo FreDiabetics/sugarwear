@@ -1,6 +1,7 @@
 package app.sugarwear
 
 import app.sugarlicious.model.DataSourceId
+import app.sugarlicious.sensor.protocol.CgmAuthenticationState
 import app.sugarlicious.sensor.protocol.CgmPersistedState
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
@@ -183,6 +184,27 @@ class CgmPairingViewModelTest {
             advanceTimeBy(1)
             runCurrent()
             assertNull(vm.state.value.step)
+        }
+
+    @Test fun `only the first authenticated live reading requests a removal association without blocking success`() =
+        runTest {
+            val commands = Commands()
+            val vm = SensorConnectionViewModel(commands, scope = backgroundScope, sdkInt = 37)
+            vm.open(CgmPairingScreenStep.CONNECTING)
+            val sensor = connected().copy(collectorEnabled = true, authenticationState = CgmAuthenticationState.AUTHENTICATED)
+            vm.sensorChanged(sensor.copy(lastReading = null))
+            assertNull(vm.state.value.effect)
+            vm.sensorChanged(sensor)
+            val request = vm.state.value.effect as CgmPairingEffect.AssociateSensor
+            assertEquals(sensor.sensor?.deviceAddress, request.address)
+            assertEquals(CgmPairingScreenStep.CONNECTED, vm.state.value.step)
+            vm.sensorChanged(sensor)
+            assertEquals(request, vm.state.value.effect)
+            vm.associationFinished(request.token)
+            vm.sensorChanged(sensor)
+            assertNull(vm.state.value.effect)
+            assertEquals(CgmPairingScreenStep.CONNECTED, vm.state.value.step)
+            assertTrue(commands.calls.isEmpty())
         }
 
     @Test fun `access denial returns to code without running connect`() =

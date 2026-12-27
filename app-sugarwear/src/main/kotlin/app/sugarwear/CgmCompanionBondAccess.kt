@@ -108,11 +108,28 @@ internal class CgmCompanionBondAccess(
         if (bonded) onReady() else onFailure("Bluetooth-Verbindung ist noch nicht abgeschlossen")
     }
 
-    fun ensureForBondRepair(address: String, onReady: () -> Unit, onFailure: (String) -> Unit) {
-        ensure(onReady, onFailure, allowWatchAssociation = true) {
-            require(backend.isBonded(address))
-            listOf(address)
+    fun requestPairingAssociation(address: String, onReady: () -> Unit, onFailure: (String) -> Unit) {
+        if (sdkInt < 36) return onReady()
+        val recorded = runCatching { unlinkAddresses().singleOrNull() }.getOrNull()
+        if (recorded.isNullOrBlank() || !recorded.equals(address, ignoreCase = true)) {
+            return onFailure("Sensoradresse ist nicht eindeutig")
         }
+        ensureForBondRepair(
+            address,
+            onReady = {
+                val assigned = backend.ownedAssociations().any { it.address.equals(address, ignoreCase = true) }
+                if (assigned) onReady() else onFailure("Android hat die Sensorzuordnung nicht bestätigt")
+            },
+            onFailure = onFailure,
+        )
+    }
+
+    fun ensureForBondRepair(address: String, onReady: () -> Unit, onFailure: (String) -> Unit) {
+        ensureForAuthenticatedSensor(
+            address,
+            onReady = { ensure(onReady, onFailure, allowWatchAssociation = true) { listOf(address) } },
+            onFailure = onFailure,
+        )
     }
 
     private fun ensure(onReady: () -> Unit, onFailure: (String) -> Unit, allowWatchAssociation: Boolean = false, addresses: () -> List<String>) {
@@ -244,7 +261,7 @@ internal fun removeCgmBondThroughCompanion(context: Context, address: String, de
         address,
         manager.myAssociations.map { CgmOwnedCompanionAssociation(it.id, it.deviceMacAddress?.toString()) },
         manager::removeBond,
-        { awaitCgmBondRemoval(readBondState = readState) },
+        { awaitCgmBondRemoval(readBondState = readState) && adapter.bondedDevices.none { it.address.equals(address, ignoreCase = true) } },
         manager::disassociate,
         alreadyGone = initialState == BluetoothDevice.BOND_NONE,
         keepAssociation = keepAssociation,

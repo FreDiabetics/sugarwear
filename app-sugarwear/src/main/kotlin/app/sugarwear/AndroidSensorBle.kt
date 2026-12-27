@@ -1143,6 +1143,13 @@ internal class CgmGattConnection(
                     if (!device.address.equals(sensor.deviceAddress, ignoreCase = true)) return
                     when (intent.action) {
                         BluetoothDevice.ACTION_KEY_MISSING -> traceAuthentication("link key missing")
+                        BluetoothDevice.ACTION_PAIRING_REQUEST, BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
+                            if (Build.VERSION.SDK_INT >= 37) {
+                                val pairingContext = intent.getIntExtra(BluetoothDevice.EXTRA_PAIRING_CONTEXT, -1)
+                                val bondState = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)
+                                traceAuthentication("link action=${intent.action} pairingContext=$pairingContext bondState=$bondState")
+                            }
+                        }
                         BluetoothDevice.ACTION_ENCRYPTION_CHANGE -> {
                             val transport = intent.getIntExtra(BluetoothDevice.EXTRA_TRANSPORT, -1)
                             val status = intent.getIntExtra(BluetoothDevice.EXTRA_ENCRYPTION_STATUS, -1)
@@ -1152,7 +1159,14 @@ internal class CgmGattConnection(
                     }
                 }
             }
-        val filter = IntentFilter(BluetoothDevice.ACTION_ENCRYPTION_CHANGE).apply { addAction(BluetoothDevice.ACTION_KEY_MISSING) }
+        val filter =
+            IntentFilter(BluetoothDevice.ACTION_ENCRYPTION_CHANGE).apply {
+                addAction(BluetoothDevice.ACTION_KEY_MISSING)
+                if (Build.VERSION.SDK_INT >= 37) {
+                    addAction(BluetoothDevice.ACTION_PAIRING_REQUEST)
+                    addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+                }
+            }
         try {
             context.registerReceiver(observer, filter, Context.RECEIVER_EXPORTED)
             linkObserver = observer

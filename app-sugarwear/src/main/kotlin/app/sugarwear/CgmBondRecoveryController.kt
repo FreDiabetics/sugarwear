@@ -147,40 +147,28 @@ internal class CgmBondRecoveryController(
             if (!candidate.address.equals(repairTarget()?.address, ignoreCase = true)) {
                 return@withContext CgmRecoveryResult.Failed("Der zugeordnete G7 hat sich geändert oder ist nicht eindeutig")
             }
-            if (Build.VERSION.SDK_INT < 36) return@withContext CgmRecoveryResult.SystemSettingsRequired
-            val manager =
-                app.getSystemService(CompanionDeviceManager::class.java)
-                    ?: return@withContext CgmRecoveryResult.SystemSettingsRequired
-            if (manager.myAssociations.none { it.deviceMacAddress?.toString().equals(candidate.address, ignoreCase = true) }) {
-                return@withContext CgmRecoveryResult.SystemSettingsRequired
-            }
-
             val store = CgmSensorStateStore(app)
             val credentials = CgmCredentialStore(app)
             val before = store.read()
             if (credentials.read() == null) return@withContext CgmRecoveryResult.Failed("Sensor-Zugangsdaten fehlen")
+            // A confirmed handoff must stay paused even if Android refuses bond removal.
             releaseCgmCollectorOwnership(app)
             val generation = store.collectorGeneration()
-            var removed = false
-            try {
-                removed = removeCgmBond(app, candidate.address, keepAssociation = true) == CgmBondRemovalStatus.REMOVED
-                if (removed) CgmRecoveryResult.ReleasedForOtherWatch else CgmRecoveryResult.SystemSettingsRequired
-            } finally {
-                synchronized(CgmSensorStateStore.lifecycleLock) {
-                    val current = store.read()
-                    if (store.collectorGeneration() == generation && current.sensor == before.sensor) {
-                        if (removed) {
-                            credentials.clearSessionKey()
-                            store.save(
-                                resetCgmRuntimeForRestart(current).copy(
-                                    authenticationState = CgmAuthenticationState.REQUIRED,
-                                ),
-                            )
-                        }
-                        if (!removed && before.collectorEnabled) CgmCollectorService.start(app)
-                    }
+            if (Build.VERSION.SDK_INT < 36 || removeCgmBond(app, candidate.address, keepAssociation = true) != CgmBondRemovalStatus.REMOVED) {
+                return@withContext CgmRecoveryResult.SystemSettingsRequired
+            }
+            synchronized(CgmSensorStateStore.lifecycleLock) {
+                val current = store.read()
+                if (store.collectorGeneration() == generation && current.sensor == before.sensor) {
+                    credentials.clearSessionKey()
+                    store.save(
+                        resetCgmRuntimeForRestart(current).copy(
+                            authenticationState = CgmAuthenticationState.REQUIRED,
+                        ),
+                    )
                 }
             }
+            CgmRecoveryResult.ReleasedForOtherWatch
         }
 
     private fun hasBluetoothPermissions(): Boolean =

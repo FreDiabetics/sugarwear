@@ -345,8 +345,9 @@ class CgmWatchActivity : ComponentActivity() {
         applyCgmSystemChrome(window, background)
         val content = CgmPairingTileLayout(this)
         val step = pairingStep ?: CgmPairingScreenStep.ENTER_CODE
-        val pairingFailed = pairingBondAccessFailure != null ||
-            (!pairingPreparing && isTerminalCgmPairingFailure(state, pairingStartedAtEpochMs, System.currentTimeMillis()))
+        val pairingFailed =
+            pairingBondAccessFailure != null ||
+                (!pairingPreparing && isTerminalCgmPairingFailure(state, pairingStartedAtEpochMs, System.currentTimeMillis()))
         val progress = cgmPairingProgress(state, pairingStartedAtEpochMs, pairingStartInFlight, pairingAccessPending || pairingBondAccessInFlight, pairingBondAccessFailure, overviewPairing = true)
         val accessMessage =
             when {
@@ -1319,11 +1320,14 @@ class CgmWatchActivity : ComponentActivity() {
                             { reason -> pairingModel.accessFailed(effect.token, reason) },
                         )
                 }
-            is CgmPairingEffect.VerifyBond ->
-                companionBondAccess.ensureForAuthenticatedSensor(
+            is CgmPairingEffect.AssociateSensor ->
+                companionBondAccess.requestPairingAssociation(
                     effect.address,
-                    { pairingModel.bondReady(effect.token) },
-                    { reason -> pairingModel.bondFailed(effect.token, reason) },
+                    { pairingModel.associationFinished(effect.token) },
+                    {
+                        android.util.Log.w("SugarWearUnlink", "Android did not grant G7 bond removal access")
+                        pairingModel.associationFinished(effect.token)
+                    },
                 )
         }
     }

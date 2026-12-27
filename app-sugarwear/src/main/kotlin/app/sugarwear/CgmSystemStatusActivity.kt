@@ -632,20 +632,23 @@ class CgmSystemStatusActivity : CgmSettingsHostActivity() {
                 onConfirm = { dialog ->
                     confirmed = true
                     dialog.dismiss()
-                    repairBondAccess.ensureForBondRepair(
-                        candidate.address,
-                        onReady = {
-                            lifecycleScope.launch {
-                                when (val result = controller.releaseForOtherWatch(candidate, userConfirmed = true)) {
-                                    CgmRecoveryResult.ReleasedForOtherWatch ->
-                                        showBondRepairResult("Sensor freigegeben. Auf der anderen Uhr verbinden. Für den Rückwechsel hier „Fortsetzen“ wählen.")
-                                    is CgmRecoveryResult.Failed -> showBondRepairResult(result.reason)
-                                    else -> showBondRepairResult("Android erlaubt SugarWear nicht, diese Kopplung zu entfernen.")
+                    status.pause {
+                        if (isFinishing || isDestroyed) return@pause
+                        repairBondAccess.ensureForBondRepair(
+                            candidate.address,
+                            onReady = {
+                                lifecycleScope.launch {
+                                    when (val result = controller.releaseForOtherWatch(candidate, userConfirmed = true)) {
+                                        CgmRecoveryResult.ReleasedForOtherWatch ->
+                                            showBondRepairResult("Sensor freigegeben. Auf der anderen Uhr verbinden. F\u00fcr den R\u00fcckwechsel hier Fortsetzen w\u00e4hlen.")
+                                        is CgmRecoveryResult.Failed -> showBondRepairResult(result.reason)
+                                        else -> showBondRepairResult("Der Empfang ist pausiert. Android hat die Entkopplung nicht best\u00e4tigt.")
+                                    }
                                 }
-                            }
-                        },
-                        onFailure = { showBondRepairResult(it) },
-                    )
+                            },
+                            onFailure = { showBondRepairResult("Der Empfang ist pausiert. $it") },
+                        )
+                    }
                 },
             ).setOnDismissListener { if (!confirmed) bondRepairInFlight = false }
         }

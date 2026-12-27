@@ -50,6 +50,47 @@ class CgmCompanionBondAccessTest {
         }
     }
 
+    @Test fun `pairing requests only the authenticated watch sensor and reuses the confirmed association`() {
+        val backend = Backend().apply { bonded.addAll(listOf(first, second)) }
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        org.robolectric.Shadows.shadowOf(activity.packageManager).setSystemFeature(android.content.pm.PackageManager.FEATURE_WATCH, true)
+        val access = CgmCompanionBondAccess(activity, backend, sdkInt = 36, unlinkAddresses = { setOf(first) })
+        var ready = 0
+        access.requestPairingAssociation(first, { ready++ }, { error(it) })
+        assertEquals(listOf(first), backend.requested)
+        assertEquals(0, ready)
+        backend.owned.add(CgmOwnedCompanionAssociation(7, first.lowercase()))
+        backend.created!!.invoke(first)
+        assertEquals(1, ready)
+        access.requestPairingAssociation(first, { ready++ }, { error(it) })
+        assertEquals(listOf(first), backend.requested)
+        assertEquals(2, ready)
+    }
+
+    @Test fun `watch rejection ends the request without claiming access or retrying`() {
+        val backend = Backend().apply { bonded.add(first) }
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val access = CgmCompanionBondAccess(activity, backend, sdkInt = 37, unlinkAddresses = { setOf(first) })
+        var failures = 0
+        access.requestPairingAssociation(first, { error("No association") }, { failures++ })
+        backend.failed!!.invoke()
+        backend.created!!.invoke(first)
+        assertEquals(1, failures)
+        assertEquals(listOf(first), backend.requested)
+    }
+
+    @Test fun `pairing rejects a different sensor and a callback without an owned association`() {
+        val backend = Backend().apply { bonded.addAll(listOf(first, second)) }
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val access = CgmCompanionBondAccess(activity, backend, sdkInt = 36, unlinkAddresses = { setOf(first) })
+        var failed = 0
+        access.requestPairingAssociation(second, { error("different sensor") }, { failed++ })
+        assertTrue(backend.requested.isEmpty())
+        access.requestPairingAssociation(first, { error("missing association") }, { failed++ })
+        backend.created!!.invoke(first)
+        assertEquals(2, failed)
+    }
+
     @Test fun `successful sensor bond does not require an extra companion association`() {
         val backend = Backend().apply { bonded.add(first) }
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()

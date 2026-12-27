@@ -4,8 +4,10 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.companion.CompanionDeviceManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import java.util.Locale
 
 /**
@@ -48,6 +50,7 @@ internal fun cgmBondInventory(
     recordedAddresses: Set<String>,
     bondedDevices: List<Pair<String, String?>>,
     activeBondState: Int?,
+    hasRemovalAssociation: Boolean? = null,
 ): CgmBluetoothBondSnapshot {
     val normalized = recordedAddresses.map { it.uppercase(Locale.ROOT) }.toSet()
     val otherG7 =
@@ -65,10 +68,11 @@ internal fun cgmBondInventory(
         otherG7BondCount = otherG7.size,
         otherG7Devices = otherG7.map { (address, name) -> "${name ?: "G7"} · ${cgmMaskedBluetoothAddress(address)}" },
         warning =
-            if (normalized.size > 1) {
-                "Sensoridentität widersprüchlich: keine automatische Entkopplung zulässig."
-            } else {
-                null
+            when {
+                normalized.size > 1 -> "Sensoridentität widersprüchlich: keine automatische Entkopplung zulässig."
+                activeBondState == BluetoothDevice.BOND_BONDED && hasRemovalAssociation == false ->
+                    "SugarWear fehlt die Android-Zuordnung für die Entkopplung dieses Sensors."
+                else -> null
             },
     )
 }
@@ -102,7 +106,17 @@ internal fun readCgmBluetoothBondSnapshot(context: Context): CgmBluetoothBondSna
                 adapter.getRemoteDevice(address).bondState
             }
         val devices = adapter.bondedDevices.orEmpty().map { it.address to it.name }
-        cgmBondInventory(recorded, devices, bondState)
+        val hasRemovalAssociation =
+            if (Build.VERSION.SDK_INT >= 36 && bondState == BluetoothDevice.BOND_BONDED) {
+                val address = recorded.single()
+                app
+                    .getSystemService(CompanionDeviceManager::class.java)
+                    ?.myAssociations
+                    ?.any { it.deviceMacAddress?.toString().equals(address, ignoreCase = true) } ?: false
+            } else {
+                null
+            }
+        cgmBondInventory(recorded, devices, bondState, hasRemovalAssociation)
     } catch (_: SecurityException) {
         cgmBondInventory(recorded, emptyList(), null).copy(
             warning = "Android verweigert die Bluetooth-Bond-Abfrage.",

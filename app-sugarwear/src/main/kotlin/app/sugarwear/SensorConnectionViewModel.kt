@@ -3,6 +3,7 @@ package app.sugarwear
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.sugarlicious.sensor.protocol.CgmAuthenticationState
 import app.sugarlicious.sensor.protocol.CgmPersistedState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -37,7 +38,7 @@ internal sealed interface CgmPairingEffect {
         val operation: CgmPairingOperation,
     ) : CgmPairingEffect
 
-    data class VerifyBond(
+    data class AssociateSensor(
         override val token: Long,
         val address: String,
     ) : CgmPairingEffect
@@ -300,27 +301,29 @@ internal class SensorConnectionViewModel(
         if (current.startInFlight || current.step != CgmPairingScreenStep.CONNECTING) return
         if (advanceCgmPairingScreen(current.step, sensor) != CgmPairingScreenStep.CONNECTED) return
         if (sdkInt >= 36 && !current.bondReady) {
+            // Removing a bond later needs an app-owned association. The verified
+            // live reading already establishes pairing, independent of this request.
+            val association =
+                if (sensor.collectorEnabled && sensor.authenticationState == CgmAuthenticationState.AUTHENTICATED) {
+                    CgmPairingEffect.AssociateSensor(++generation, checkNotNull(sensor.sensor?.deviceAddress))
+                } else {
+                    null
+                }
             mutableState.update {
                 it.copy(
                     bondInFlight = false,
                     bondReady = true,
                     bondFailure = null,
-                    effect = null,
+                    effect = association,
                 )
             }
         }
         showSuccess()
     }
 
-    fun bondReady(token: Long) {
-        if (state.value.effect !is CgmPairingEffect.VerifyBond || token != generation) return
-        mutableState.update { it.copy(bondInFlight = false, bondReady = true, effect = null) }
-        sensorChanged(latestSensor)
-    }
-
-    fun bondFailed(token: Long, reason: String) {
-        if (state.value.effect !is CgmPairingEffect.VerifyBond || token != generation) return
-        mutableState.update { it.copy(bondInFlight = false, bondFailure = reason, effect = null) }
+    fun associationFinished(token: Long) {
+        if (state.value.effect !is CgmPairingEffect.AssociateSensor || token != generation) return
+        mutableState.update { it.copy(effect = null) }
     }
 
     private fun showSuccess() {
@@ -361,7 +364,7 @@ internal class SensorConnectionViewModel(
                     effect =
                         when (effect) {
                             is CgmPairingEffect.Access -> effect.copy(token = token)
-                            is CgmPairingEffect.VerifyBond -> effect.copy(token = token)
+                            is CgmPairingEffect.AssociateSensor -> effect.copy(token = token)
                         },
                 )
             }

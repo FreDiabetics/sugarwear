@@ -228,7 +228,11 @@ internal fun removeCgmBond(
             }
         }
         val after = readableCgmBondState({ adapter.state }, { device.bondState })
-        if (after == BluetoothDevice.BOND_NONE) CgmBondRemovalStatus.REMOVED else CgmBondRemovalStatus.FAILED
+        if (after == BluetoothDevice.BOND_NONE && bonded.none { it.address.equals(address, ignoreCase = true) }) {
+            CgmBondRemovalStatus.REMOVED
+        } else {
+            CgmBondRemovalStatus.FAILED
+        }
     }.getOrElse { error ->
         android.util.Log.w("G7BondRemoval", "platform_failure=${error.javaClass.simpleName}")
         CgmBondRemovalStatus.FAILED
