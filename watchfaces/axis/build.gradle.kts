@@ -8,7 +8,7 @@ android {
         applicationId = "app.sugarwear.watchface.axis"
         minSdk = 36
         targetSdk = 37
-        versionCode = 100105101
+        versionCode = 100105102
         versionName = rootProject.extra["sugarwearVersionName"] as String
     }
     buildTypes {
