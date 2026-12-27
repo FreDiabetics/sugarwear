@@ -191,7 +191,7 @@ internal fun graphPopupComplicationBounds(target: GraphPopupTarget, width: Float
         when (target.dialName) {
             "Atlas" -> Rect(65.25f, 132f, 294.75f, 216f)
             "Pulse" -> Rect(115.5f, 210f, 244.5f, 252f)
-            "Axis" -> Rect(100.5f, 87.75f, 259.5f, 143.25f)
+            "Axis" -> Rect(100.5f, 96.75f, 259.5f, 152.25f)
             else -> null
         }
     if (dialBounds != null) {

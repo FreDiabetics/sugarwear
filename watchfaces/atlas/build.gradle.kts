@@ -8,7 +8,7 @@ android {
         applicationId = "app.sugarwear.watchface.atlas"
         minSdk = 36
         targetSdk = 37
-        versionCode = 100105115
+        versionCode = 100105118
         versionName = rootProject.extra["sugarwearVersionName"] as String
     }
     buildTypes {
@@ -20,7 +20,6 @@ android {
     }
     buildFeatures { buildConfig = false }
     packaging { resources.excludes += setOf("kotlin/**", "META-INF/*.version", "META-INF/*.kotlin_module") }
-
 }
 configurations.configureEach {
     if (name.endsWith("RuntimeClasspath") ||

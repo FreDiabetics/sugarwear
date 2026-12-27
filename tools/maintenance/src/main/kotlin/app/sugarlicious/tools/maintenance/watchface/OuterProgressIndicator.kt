@@ -5,6 +5,9 @@ import org.w3c.dom.Element
 // The gap style spaces the centers of its two rounded ends by seven degrees.
 internal const val OUTER_SEGMENT_GAP = 7
 
+// The indicator has its own rounded ends. Leave only a narrow space around the dot.
+internal const val OUTER_INDICATOR_GAP = 6
+
 internal fun configureOuterProgressIndicators(face: Element) {
     val scene = face.need("Scene")
     for (group in scene.all("ComplicationSlot//Group[starts-with(@name,'outer-') and contains(@name,'-indicator')]")) {
@@ -12,13 +15,13 @@ internal fun configureOuterProgressIndicators(face: Element) {
         val diameter = bar.need("Stroke | WeightedStroke").attr("thickness")
         val mask = group.need("PartDraw[contains(@name,'value-indicator')]")
         val dot = mask.need("Ellipse")
-        if (dot.attr("width") != diameter) {
-            val oldOffset = general(dot.attr("width").toDouble() / 2)
-            val offset = general(diameter.toDouble() / 2)
-            dot.set("width" to diameter, "height" to diameter)
-            for (position in dot.all("Transform")) {
-                position.set("value" to position.attr("value").replace(" - $oldOffset", " - $offset"))
-            }
+        val offset = general(diameter.toDouble() / 2)
+        for ((axis, dimension) in listOf("x" to "width", "y" to "height")) {
+            if (dot.attr(dimension) == diameter) continue
+            val oldOffset = general(dot.attr(dimension).toDouble() / 2)
+            dot.set(dimension to diameter)
+            val position = dot.need("Transform[@target='$axis']")
+            position.set("value" to position.attr("value").replace(" - $oldOffset", " - $offset"))
         }
 
         // Reveal the same painted arc at the dot and on both sides, including the gradient.
@@ -28,8 +31,8 @@ internal fun configureOuterProgressIndicators(face: Element) {
         dot.one("Stroke | Fill")?.remove()
         dot.add("Fill", "color" to "#FFFFFFFF")
         val position = dot.indicatorAngle()
-        mask.addIndicatorSegment(bar, "endAngle", "($position) - $OUTER_SEGMENT_GAP", diameter)
-        mask.addIndicatorSegment(bar, "startAngle", "($position) + $OUTER_SEGMENT_GAP", diameter)
+        mask.addIndicatorSegment(bar, "endAngle", "($position) - $OUTER_INDICATOR_GAP", diameter)
+        mask.addIndicatorSegment(bar, "startAngle", "($position) + $OUTER_INDICATOR_GAP", diameter)
         mask.appendChild(dot)
     }
 

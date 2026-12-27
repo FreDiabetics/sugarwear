@@ -168,8 +168,8 @@ internal fun Graphics2D.drawOuterPreview(
     }
     when (option) {
         "indicator" -> {
-            arc(start, marker - OUTER_SEGMENT_GAP, ink)
-            arc(marker + OUTER_SEGMENT_GAP, end, ink)
+            arc(start, marker - OUTER_INDICATOR_GAP, ink)
+            arc(marker + OUTER_INDICATOR_GAP, end, ink)
             val angle = Math.toRadians(marker)
             color = ink
             fill(Ellipse2D.Double(CENTER + radius * sin(angle) - diameter / 2, CENTER - radius * cos(angle) - diameter / 2, diameter, diameter))

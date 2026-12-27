@@ -44,9 +44,12 @@ class WatchfaceGraphPopupViewTest {
                 }
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             view.draw(Canvas(bitmap))
-            val column = (320..362).flatMap { x -> (20..300).map { y -> bitmap.getPixel(x, y) } }
-            assertTrue("$name high limit", Color.WHITE in column)
-            assertTrue("$name low limit", Color.LTGRAY in column)
+            val highInk = if (name == "atlas") target.argb else Color.WHITE
+            val lowInk = if (name == "atlas") target.argb else Color.LTGRAY
+            val highLabel = (326..362).any { x -> (20..159).any { y -> bitmap.getPixel(x, y) == highInk } }
+            val lowLabel = (326..362).any { x -> (160..299).any { y -> bitmap.getPixel(x, y) == lowInk } }
+            assertTrue("$name high limit", highLabel)
+            assertTrue("$name low limit", lowLabel)
             bitmap.recycle()
         }
     }
@@ -60,7 +63,7 @@ class WatchfaceGraphPopupViewTest {
         val atlas = target("atlas")
         val pulse = target("pulse")
         val axis = target("axis")
-        assertEquals(Rect(100.5f, 87.75f, 259.5f, 143.25f), graphPopupComplicationBounds(axis, 360f, 360f))
+        assertEquals(Rect(100.5f, 96.75f, 259.5f, 152.25f), graphPopupComplicationBounds(axis, 360f, 360f))
         assertEquals(0xFF40483C.toInt(), atlas.backgroundArgb)
         assertEquals(0xFFF48823.toInt(), atlas.rangeInk?.guideColor)
         assertEquals(android.graphics.Color.WHITE, pulse.rangeInk?.target)

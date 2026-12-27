@@ -379,8 +379,8 @@ class StandaloneBuildTest {
                 val before = segments.first().need("Transform[@target='endAngle']").attr("value")
                 val after = segments.last().need("Transform[@target='startAngle']").attr("value")
                 assertEquals(before.count { it == '(' }, before.count { it == ')' }, before)
-                assertContains(before, " - 7")
-                assertEquals(before.replace(" - 7", " + 7"), after)
+                assertContains(before, " - 6")
+                assertEquals(before.replace(" - 6", " + 6"), after)
                 val halfDiameter = diameter.toDouble() / 2
                 for (axis in listOf("x", "y")) {
                     val expression = marker.need("Transform[@target='$axis']").attr("value")

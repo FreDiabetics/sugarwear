@@ -489,13 +489,13 @@ class WatchfaceGraphLabels(
     }
 
     /** Draw only the two alarm labels and return the right edge available to the plot. */
-    fun drawLimits(canvas: Canvas, y: (Double) -> Float): Float {
+    fun drawLimits(canvas: Canvas, color: Int, y: (Double) -> Float): Float {
         val values = listOf(thresholds.highMgDl, thresholds.lowMgDl)
         val column = columnLeft(values, y)
         paint.textAlign = Paint.Align.LEFT
         for (value in values) {
             val text = text(value)
-            paint.color = ink(value == thresholds.highMgDl)
+            paint.color = color
             canvas.drawText(text, column, baseline(value, y(value), paint.graphLabelInk(text)), paint)
         }
         return column - WatchfaceGraphDots.EDGE_INSET * unit

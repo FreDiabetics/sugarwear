@@ -101,7 +101,7 @@ fun drawAtlasGraph(
         canvas.clipRect(0f, 0f, profile.width.toFloat(), chartHeight)
         val plotRight =
             if (popupUnit != null) {
-                WatchfaceGraphLabels(profile.width.toFloat(), chartHeight, popupUnit, thresholds).drawLimits(canvas, ::y)
+                WatchfaceGraphLabels(profile.width.toFloat(), chartHeight, popupUnit, thresholds).drawLimits(canvas, ink, ::y)
             } else {
                 profile.width.toFloat()
             }

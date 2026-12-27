@@ -392,6 +392,12 @@
                 </PartImage>
             </Default>
         </Condition>
+        <PartDraw x="0" y="0" width="480" height="480" alpha="0">
+            <Variant mode="AMBIENT" target="alpha" value="255" />
+            <Rectangle x="0" y="0" width="480" height="480">
+                <Fill color="#FF000000" />
+            </Rectangle>
+        </PartDraw>
         <Condition>
             <Expressions>
                 <Expression name="font_font_1">[CONFIGURATION.font] == "font_1"</Expression>
@@ -405,6 +411,7 @@
             <Compare expression="font_font_1">
                 <Group name="font_1_clock" x="0" y="0" width="480" height="480" tintColor="#FFFFFFFF">
                     <Group name="font_1_live" x="0" y="0" width="480" height="480">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
                         <Condition>
                             <Expressions>
                                 <Expression name="seconds_on">[CONFIGURATION.seconds] == "on"</Expression>
@@ -445,6 +452,12 @@
                             </SequenceImages>
                         </PartAnimatedImage>
                     </Group>
+                    <DigitalClock x="54" y="57" width="372" height="89" alpha="0">
+                        <Variant mode="AMBIENT" target="alpha" value="240" />
+                        <TimeText x="0" y="0" width="372" height="89" align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE">
+                            <BitmapFont family="font_1" size="82" color="#FFFFFFFF"></BitmapFont>
+                        </TimeText>
+                    </DigitalClock>
                     <Group name="font_1_roll_0" x="0" y="0" width="480" height="480">
                         <Variant mode="AMBIENT" target="alpha" value="0" />
                         <PartText x="54" y="57" width="372" height="89">
@@ -824,6 +837,7 @@
             <Compare expression="font_font_2">
                 <Group name="font_2_clock" x="0" y="0" width="480" height="480" tintColor="#FFFFFFFF">
                     <Group name="font_2_live" x="0" y="0" width="480" height="480">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
                         <Condition>
                             <Expressions>
                                 <Expression name="seconds_on">[CONFIGURATION.seconds] == "on"</Expression>
@@ -864,6 +878,12 @@
                             </SequenceImages>
                         </PartAnimatedImage>
                     </Group>
+                    <DigitalClock x="54" y="57" width="372" height="89" alpha="0">
+                        <Variant mode="AMBIENT" target="alpha" value="240" />
+                        <TimeText x="0" y="0" width="372" height="89" align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE">
+                            <BitmapFont family="font_2" size="82" color="#FFFFFFFF"></BitmapFont>
+                        </TimeText>
+                    </DigitalClock>
                     <Group name="font_2_roll_0" x="0" y="0" width="480" height="480">
                         <Variant mode="AMBIENT" target="alpha" value="0" />
                         <PartText x="54" y="57" width="372" height="89">
@@ -1243,6 +1263,7 @@
             <Compare expression="font_font_3">
                 <Group name="font_3_clock" x="0" y="0" width="480" height="480" tintColor="#FFFFFFFF">
                     <Group name="font_3_live" x="0" y="0" width="480" height="480">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
                         <Condition>
                             <Expressions>
                                 <Expression name="seconds_on">[CONFIGURATION.seconds] == "on"</Expression>
@@ -1283,6 +1304,12 @@
                             </SequenceImages>
                         </PartAnimatedImage>
                     </Group>
+                    <DigitalClock x="54" y="57" width="372" height="89" alpha="0">
+                        <Variant mode="AMBIENT" target="alpha" value="240" />
+                        <TimeText x="0" y="0" width="372" height="89" align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE">
+                            <BitmapFont family="font_3" size="82" color="#FFFFFFFF"></BitmapFont>
+                        </TimeText>
+                    </DigitalClock>
                     <Group name="font_3_roll_0" x="0" y="0" width="480" height="480">
                         <Variant mode="AMBIENT" target="alpha" value="0" />
                         <PartText x="54" y="57" width="372" height="89">
@@ -1662,6 +1689,7 @@
             <Compare expression="font_font_4">
                 <Group name="font_4_clock" x="0" y="0" width="480" height="480" tintColor="#FFFFFFFF">
                     <Group name="font_4_live" x="0" y="0" width="480" height="480">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
                         <Condition>
                             <Expressions>
                                 <Expression name="seconds_on">[CONFIGURATION.seconds] == "on"</Expression>
@@ -1702,6 +1730,12 @@
                             </SequenceImages>
                         </PartAnimatedImage>
                     </Group>
+                    <DigitalClock x="54" y="57" width="372" height="89" alpha="0">
+                        <Variant mode="AMBIENT" target="alpha" value="240" />
+                        <TimeText x="0" y="0" width="372" height="89" align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE">
+                            <BitmapFont family="font_4" size="82" color="#FFFFFFFF"></BitmapFont>
+                        </TimeText>
+                    </DigitalClock>
                     <Group name="font_4_roll_0" x="0" y="0" width="480" height="480">
                         <Variant mode="AMBIENT" target="alpha" value="0" />
                         <PartText x="54" y="57" width="372" height="89">
@@ -2081,6 +2115,7 @@
             <Compare expression="font_font_5">
                 <Group name="font_5_clock" x="0" y="0" width="480" height="480" tintColor="#FFFFFFFF">
                     <Group name="font_5_live" x="0" y="0" width="480" height="480">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
                         <Condition>
                             <Expressions>
                                 <Expression name="seconds_on">[CONFIGURATION.seconds] == "on"</Expression>
@@ -2121,6 +2156,12 @@
                             </SequenceImages>
                         </PartAnimatedImage>
                     </Group>
+                    <DigitalClock x="54" y="57" width="372" height="89" alpha="0">
+                        <Variant mode="AMBIENT" target="alpha" value="240" />
+                        <TimeText x="0" y="0" width="372" height="89" align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE">
+                            <BitmapFont family="font_5" size="82" color="#FFFFFFFF"></BitmapFont>
+                        </TimeText>
+                    </DigitalClock>
                     <Group name="font_5_roll_0" x="0" y="0" width="480" height="480">
                         <Variant mode="AMBIENT" target="alpha" value="0" />
                         <PartText x="54" y="57" width="372" height="89">
@@ -2500,6 +2541,7 @@
             <Compare expression="font_font_6">
                 <Group name="font_6_clock" x="0" y="0" width="480" height="480" tintColor="#FFFFFFFF">
                     <Group name="font_6_live" x="0" y="0" width="480" height="480">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
                         <Condition>
                             <Expressions>
                                 <Expression name="seconds_on">[CONFIGURATION.seconds] == "on"</Expression>
@@ -2540,6 +2582,12 @@
                             </SequenceImages>
                         </PartAnimatedImage>
                     </Group>
+                    <DigitalClock x="54" y="57" width="372" height="89" alpha="0">
+                        <Variant mode="AMBIENT" target="alpha" value="240" />
+                        <TimeText x="0" y="0" width="372" height="89" align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE">
+                            <BitmapFont family="font_6" size="82" color="#FFFFFFFF"></BitmapFont>
+                        </TimeText>
+                    </DigitalClock>
                     <Group name="font_6_roll_0" x="0" y="0" width="480" height="480">
                         <Variant mode="AMBIENT" target="alpha" value="0" />
                         <PartText x="54" y="57" width="372" height="89">
@@ -2919,6 +2967,7 @@
             <Compare expression="font_font_7">
                 <Group name="font_7_clock" x="0" y="0" width="480" height="480" tintColor="#FFFFFFFF">
                     <Group name="font_7_live" x="0" y="0" width="480" height="480">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
                         <Condition>
                             <Expressions>
                                 <Expression name="seconds_on">[CONFIGURATION.seconds] == "on"</Expression>
@@ -2959,6 +3008,12 @@
                             </SequenceImages>
                         </PartAnimatedImage>
                     </Group>
+                    <DigitalClock x="54" y="57" width="372" height="89" alpha="0">
+                        <Variant mode="AMBIENT" target="alpha" value="240" />
+                        <TimeText x="0" y="0" width="372" height="89" align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE">
+                            <BitmapFont family="font_7" size="82" color="#FFFFFFFF"></BitmapFont>
+                        </TimeText>
+                    </DigitalClock>
                     <Group name="font_7_roll_0" x="0" y="0" width="480" height="480">
                         <Variant mode="AMBIENT" target="alpha" value="0" />
                         <PartText x="54" y="57" width="372" height="89">
@@ -3338,6 +3393,7 @@
             <Default>
                 <Group name="font_8_clock" x="0" y="0" width="480" height="480" tintColor="#FFFFFFFF">
                     <Group name="font_8_live" x="0" y="0" width="480" height="480">
+                        <Variant mode="AMBIENT" target="alpha" value="0" />
                         <Condition>
                             <Expressions>
                                 <Expression name="seconds_on">[CONFIGURATION.seconds] == "on"</Expression>
@@ -3378,6 +3434,12 @@
                             </SequenceImages>
                         </PartAnimatedImage>
                     </Group>
+                    <DigitalClock x="54" y="57" width="372" height="89" alpha="0">
+                        <Variant mode="AMBIENT" target="alpha" value="240" />
+                        <TimeText x="0" y="0" width="372" height="89" align="CENTER" format="hh:mm" hourFormat="SYNC_TO_DEVICE">
+                            <BitmapFont family="font_8" size="88" color="#FFFFFFFF"></BitmapFont>
+                        </TimeText>
+                    </DigitalClock>
                     <Group name="font_8_roll_0" x="0" y="0" width="480" height="480">
                         <Variant mode="AMBIENT" target="alpha" value="0" />
                         <PartText x="54" y="57" width="372" height="89">
@@ -3756,7 +3818,8 @@
             </Default>
         </Condition>
         <Group name="atlas_panels" x="80" y="304" width="320" height="104" tintColor="#FF252525">
-            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Variant mode="AMBIENT" target="alpha" value="240" />
+            <Variant mode="AMBIENT" target="tintColor" value="#FF252525" />
             <Transform target="tintColor" value="[CONFIGURATION.bg_color] == &quot;color_0&quot; ? #FF252525 : ([CONFIGURATION.bg_color] == &quot;color_1&quot; ? #FF1A201C : ([CONFIGURATION.bg_color] == &quot;color_2&quot; ? #FF1E201A : ([CONFIGURATION.bg_color] == &quot;color_3&quot; ? #FF1A1D23 : ([CONFIGURATION.bg_color] == &quot;color_4&quot; ? #FF221A1A : ([CONFIGURATION.bg_color] == &quot;color_5&quot; ? #FFB4393D : ([CONFIGURATION.bg_color] == &quot;color_6&quot; ? #FFC352AA : ([CONFIGURATION.bg_color] == &quot;color_7&quot; ? #FF7D4B25 : ([CONFIGURATION.bg_color] == &quot;color_8&quot; ? #FF705941 : ([CONFIGURATION.bg_color] == &quot;color_9&quot; ? #FF33914C : ([CONFIGURATION.bg_color] == &quot;color_10&quot; ? #FF292E25 : ([CONFIGURATION.bg_color] == &quot;color_11&quot; ? #FF306BA4 : ([CONFIGURATION.bg_color] == &quot;color_12&quot; ? #FF253F53 : ([CONFIGURATION.bg_color] == &quot;color_13&quot; ? #FF191C2E : ([CONFIGURATION.bg_color] == &quot;color_14&quot; ? #FF774EB3 : ([CONFIGURATION.bg_color] == &quot;color_15&quot; ? #FFF2BCC0 : ([CONFIGURATION.bg_color] == &quot;color_16&quot; ? #FFDDCDB3 : ([CONFIGURATION.bg_color] == &quot;color_17&quot; ? #FFB4CFC2 : ([CONFIGURATION.bg_color] == &quot;color_18&quot; ? #FFBCD5EA : ([CONFIGURATION.bg_color] == &quot;color_19&quot; ? #FFB4B2EB : ([CONFIGURATION.bg_color] == &quot;color_20&quot; ? #FFCEB0E3 : (#FFC4C4C4)))))))))))))))))))))" />
             <PartImage x="0" y="0" width="104" height="104"><Image resource="round_panel" /></PartImage>
             <PartImage x="108" y="0" width="104" height="104"><Image resource="round_panel" /></PartImage>
@@ -3766,13 +3829,17 @@
             <DefaultProviderPolicy defaultSystemProvider="HEART_RATE" defaultSystemProviderType="SHORT_TEXT" />
             <BoundingOval x="0" y="0" width="102" height="102" />
             <Complication type="SHORT_TEXT">
-                <PartImage x="35" y="14" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
+                <Condition><Expressions><Expression name="glucose_trend">[COMPLICATION.TITLE] == "Glukose · Trend"</Expression></Expressions><Compare expression="glucose_trend"><PartImage x="35" y="14" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFF5D99 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 57 : (14)" /></PartImage></Compare><Default><PartImage x="35" y="14" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
+                    <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFF5D99 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
                     <Image resource="heart_icon" />
-                </PartImage>
+                <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 57 : (14)" /></PartImage></Default></Condition>
                 <PartText x="0" y="46" width="102" height="48">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="34" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -3780,16 +3847,17 @@
                             <Transform target="color" value="[CONFIGURATION.accent.0] == [CONFIGURATION.accent.1] ? [CONFIGURATION.accent.0] : #FFFFFFFF" />
                         </Font>
                     </Text>
-                </PartText>
+                <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 5 : (46)" /></PartText>
             </Complication>
+
             <Complication type="RANGED_VALUE">
                 <PartImage x="35" y="14" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFF5D99 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="heart_icon" />
                 </PartImage>
                 <PartText x="0" y="46" width="102" height="48">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="34" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -3801,8 +3869,8 @@
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
                 <PartImage x="20" y="20" width="62" height="62" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFF5D99 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
@@ -3812,19 +3880,24 @@
             <DefaultProviderPolicy defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
             <BoundingOval x="0" y="0" width="102" height="102" />
             <Complication type="SHORT_TEXT">
-                <PartImage x="20" y="20" width="62" height="62" tintColor="[CONFIGURATION.accent.0]">
+                <Group name="atlas_middle_short_text" x="20" y="20" width="62" height="62" pivotX="0" pivotY="0" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFE95B31 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="x" value="[COMPLICATION.TEXT] == &quot;&quot; ? 20 : 29" />
-                    <Transform target="y" value="[COMPLICATION.TEXT] == &quot;&quot; ? 20 : 8" />
-                    <Transform target="width" value="[COMPLICATION.TEXT] == &quot;&quot; ? 62 : 44" />
-                    <Transform target="height" value="[COMPLICATION.TEXT] == &quot;&quot; ? 62 : 44" />
+                    <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 53 : ([COMPLICATION.TEXT] == &quot;&quot; ? 20 : 8)" />
+                    <Transform target="scaleX" value="[COMPLICATION.TEXT] == &quot;&quot; ? 1 : 0.70967742" />
+                    <Transform target="scaleY" value="[COMPLICATION.TEXT] == &quot;&quot; ? 1 : 0.70967742" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
-                </PartImage>
+                    <PartDraw x="0" y="0" width="62" height="62">
+                        <Rectangle x="0" y="0" width="62" height="62"><Fill color="#FFFFFFFF" /></Rectangle>
+                    </PartDraw>
+                    <PartImage x="0" y="0" width="62" height="62" renderMode="MASK">
+                        <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    </PartImage>
+                </Group>
                 <PartText x="0" y="46" width="102" height="48">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Transform target="y" value="[COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 27 : 46" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
+                    <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 3 : ([COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 27 : 46)" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="29" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
@@ -3833,15 +3906,21 @@
                     </Text>
                 </PartText>
             </Complication>
+
             <Complication type="RANGED_VALUE">
-                <PartImage x="20" y="20" width="62" height="62" tintColor="[CONFIGURATION.accent.0]">
+                <Group name="atlas_middle_ranged_value" x="20" y="20" width="62" height="62" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFE95B31 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
-                </PartImage>
+                    <PartDraw x="0" y="0" width="62" height="62">
+                        <Rectangle x="0" y="0" width="62" height="62"><Fill color="#FFFFFFFF" /></Rectangle>
+                    </PartDraw>
+                    <PartImage x="0" y="0" width="62" height="62" renderMode="MASK">
+                        <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    </PartImage>
+                </Group>
                 <PartText x="0" y="46" width="102" height="48">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="y" value="[COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 27 : 46" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="29" color="#FFFFFFFF">
@@ -3852,14 +3931,19 @@
                 </PartText>
             </Complication>
             <Complication type="GOAL_PROGRESS">
-                <PartImage x="20" y="20" width="62" height="62" tintColor="[CONFIGURATION.accent.0]">
+                <Group name="atlas_middle_goal_progress" x="20" y="20" width="62" height="62" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFE95B31 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
-                </PartImage>
+                    <PartDraw x="0" y="0" width="62" height="62">
+                        <Rectangle x="0" y="0" width="62" height="62"><Fill color="#FFFFFFFF" /></Rectangle>
+                    </PartDraw>
+                    <PartImage x="0" y="0" width="62" height="62" renderMode="MASK">
+                        <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    </PartImage>
+                </Group>
                 <PartText x="0" y="46" width="102" height="48">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="y" value="[COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 27 : 46" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="29" color="#FFFFFFFF">
@@ -3870,24 +3954,29 @@
                 </PartText>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
-                <PartImage x="20" y="20" width="62" height="62" tintColor="[CONFIGURATION.accent.0]">
+                <Group name="atlas_middle_monochromatic_image" x="20" y="20" width="62" height="62" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFE95B31 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
-                </PartImage>
+                    <PartDraw x="0" y="0" width="62" height="62">
+                        <Rectangle x="0" y="0" width="62" height="62"><Fill color="#FFFFFFFF" /></Rectangle>
+                    </PartDraw>
+                    <PartImage x="0" y="0" width="62" height="62" renderMode="MASK">
+                        <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                    </PartImage>
+                </Group>
             </Complication>
             <Complication type="SMALL_IMAGE">
                 <PartImage x="20" y="20" width="62" height="62">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Image resource="[COMPLICATION.SMALL_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.SMALL_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
             </Complication>
             <Complication type="EMPTY">
                 <PartImage x="20" y="20" width="62" height="62" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFE95B31 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="compass_mark" />
                 </PartImage>
             </Complication>
@@ -3897,13 +3986,13 @@
             <BoundingOval x="0" y="0" width="102" height="102" />
             <Complication type="SHORT_TEXT">
                 <PartImage x="34" y="13" width="34" height="34" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
-                </PartImage>
+                <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 57 : (13)" /></PartImage>
                 <PartText x="0" y="46" width="102" height="48">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="33" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -3911,17 +4000,18 @@
                             <Transform target="color" value="[CONFIGURATION.accent.0] == [CONFIGURATION.accent.1] ? [CONFIGURATION.accent.0] : #FFFFFFFF" />
                         </Font>
                     </Text>
-                </PartText>
+                <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 5 : (46)" /></PartText>
             </Complication>
+
             <Complication type="RANGED_VALUE">
                 <PartImage x="34" y="13" width="34" height="34" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : ([CONFIGURATION.accent.0] == #FFFFA0D5 || [CONFIGURATION.accent.0] == #FFFF8887 || [CONFIGURATION.accent.0] == #FFFFA65F || [CONFIGURATION.accent.0] == #FFFFDE42 || [CONFIGURATION.accent.0] == #FFFFF844 || [CONFIGURATION.accent.0] == #FFE9FF00 || [CONFIGURATION.accent.0] == #FFA4F24A || [CONFIGURATION.accent.0] == #FF8BFEFE || [CONFIGURATION.accent.0] == #FF92D8FF || [CONFIGURATION.accent.0] == #FFF2ADFF || [CONFIGURATION.accent.0] == #FF7AEEFF || [CONFIGURATION.accent.0] == #FFFDDA55 || [CONFIGURATION.accent.0] == #FFFFD936 || [CONFIGURATION.accent.0] == #FFCAF813 ? [CONFIGURATION.accent.1] : [CONFIGURATION.accent.0])" />
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartText x="0" y="46" width="102" height="48">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="33" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -3933,7 +4023,7 @@
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
                 <PartImage x="29" y="13" width="44" height="44">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
@@ -3944,7 +4034,7 @@
             <BoundingRoundBox x="0" y="0" width="310" height="149" cornerRadius="8" />
             <Complication type="LONG_TEXT">
                 <PartText x="2" y="1" width="306" height="39">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="[CONFIGURATION.accent.0]">
                             <Template>%s<Parameter expression="[COMPLICATION.TITLE]" />
@@ -3954,7 +4044,7 @@
                     <Transform target="alpha" value="[COMPLICATION.TITLE] == &quot;OrbitGraphAccent&quot; || [COMPLICATION.TITLE] == &quot;OrbitGraphLayers&quot; || [COMPLICATION.TITLE] == &quot;Glukose&quot; ? 0 : 255" />
                 </PartText>
                 <PartText x="2" y="41" width="306" height="103">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="3">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -3964,7 +4054,6 @@
                     <Transform target="alpha" value="[COMPLICATION.TITLE] == &quot;OrbitGraphAccent&quot; || [COMPLICATION.TITLE] == &quot;OrbitGraphLayers&quot; || [COMPLICATION.TITLE] == &quot;Glukose&quot; ? 0 : 255" />
                 </PartText>
                 <PartDraw x="0" y="0" width="1" height="1">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Transform target="alpha" value="[COMPLICATION.TITLE] == &quot;OrbitGraphAccent&quot; || [COMPLICATION.TITLE] == &quot;OrbitGraphLayers&quot; || [COMPLICATION.TITLE] == &quot;Glukose&quot; ? 255 : 0" />
                     <Reference name="atlasGraphLONGTEXT" source="alpha" defaultValue="255" />
                     <Rectangle x="0" y="0" width="1" height="1">
@@ -3974,12 +4063,12 @@
             </Complication>
             <Complication type="SHORT_TEXT">
                 <PartImage x="139" y="4" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
-                </PartImage>
+                <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 97 : (4)" /></PartImage>
                 <PartText x="0" y="33" width="310" height="114">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="28" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -3987,9 +4076,8 @@
                             <Transform target="color" value="[CONFIGURATION.accent.0] == [CONFIGURATION.accent.1] ? [CONFIGURATION.accent.0] : #FFFFFFFF" />
                         </Font>
                     </Text>
-                </PartText>
+                <Transform target="y" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 18 : (33)" /><Transform target="height" value="[COMPLICATION.TITLE] == &quot;Glukose · Trend&quot; ? 68 : (114)" /></PartText>
                 <PartDraw x="0" y="0" width="1" height="1">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Transform target="alpha" value="0" />
                     <Reference name="atlasGraphSHORTTEXT" source="alpha" defaultValue="255" />
                     <Rectangle x="0" y="0" width="1" height="1">
@@ -3997,14 +4085,15 @@
                     </Rectangle>
                 </PartDraw>
             </Complication>
+
             <Complication type="RANGED_VALUE">
                 <PartImage x="139" y="4" width="32" height="32" tintColor="[CONFIGURATION.accent.0]">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartText x="0" y="33" width="310" height="114">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="28" color="#FFFFFFFF">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -4014,7 +4103,6 @@
                     </Text>
                 </PartText>
                 <PartDraw x="0" y="0" width="1" height="1">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Transform target="alpha" value="0" />
                     <Reference name="atlasGraphRANGEDVALUE" source="alpha" defaultValue="255" />
                     <Rectangle x="0" y="0" width="1" height="1">
@@ -4024,12 +4112,11 @@
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
                 <PartImage x="133" y="51" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartDraw x="0" y="0" width="1" height="1">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Transform target="alpha" value="0" />
                     <Reference name="atlasGraphMONOCHROMATICIMAGE" source="alpha" defaultValue="255" />
                     <Rectangle x="0" y="0" width="1" height="1">
@@ -4039,11 +4126,10 @@
             </Complication>
             <Complication type="SMALL_IMAGE">
                 <PartImage x="2" y="0" width="306" height="149">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Image resource="[COMPLICATION.SMALL_IMAGE]" />
                 </PartImage>
                 <PartDraw x="0" y="0" width="1" height="1">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Transform target="alpha" value="0" />
                     <Reference name="atlasGraphSMALLIMAGE" source="alpha" defaultValue="255" />
                     <Rectangle x="0" y="0" width="1" height="1">
@@ -4053,11 +4139,10 @@
             </Complication>
             <Complication type="PHOTO_IMAGE">
                 <PartImage x="2" y="0" width="306" height="149">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Image resource="[COMPLICATION.PHOTO_IMAGE]" />
                 </PartImage>
                 <PartDraw x="0" y="0" width="1" height="1">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Transform target="alpha" value="0" />
                     <Reference name="atlasGraphPHOTOIMAGE" source="alpha" defaultValue="255" />
                     <Rectangle x="0" y="0" width="1" height="1">
@@ -4071,7 +4156,7 @@
             <BoundingArc centerX="240" centerY="240" width="480" height="480" thickness="51" startAngle="235" endAngle="302" direction="CLOCKWISE" isRoundEdge="TRUE" />
             <Complication type="RANGED_VALUE">
                 <Group name="atlas_left_ranged_value" x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <PartText x="7" y="326" width="68" height="40" angle="68">
                         <Text align="START" isAutoSize="TRUE" maxLines="1">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.1]">
@@ -4092,15 +4177,15 @@
                                 </PartDraw>
                                 <PartDraw x="0" y="0" width="480" height="480" renderMode="MASK">
                                     <Arc centerX="240" centerY="240" width="452" height="452" startAngle="255.64" endAngle="293.36">
-                                        <Transform target="endAngle" value="clamp((255.64 + 37.72 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) - 7, 255.64, 293.36)" />
+                                        <Transform target="endAngle" value="clamp((255.64 + 37.72 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) - 6, 255.64, 293.36)" />
                                         <Stroke cap="ROUND" thickness="19.12" color="#FFFFFFFF">
-                                            <Transform target="color" value="(255.64 + 37.72 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) - 7 &gt; 255.64 ? #FFFFFFFF : #00000000" />
+                                            <Transform target="color" value="(255.64 + 37.72 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) - 6 &gt; 255.64 ? #FFFFFFFF : #00000000" />
                                         </Stroke>
                                     </Arc>
                                     <Arc centerX="240" centerY="240" width="452" height="452" startAngle="255.64" endAngle="293.36">
-                                        <Transform target="startAngle" value="clamp((255.64 + 37.72 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) + 7, 255.64, 293.36)" />
+                                        <Transform target="startAngle" value="clamp((255.64 + 37.72 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) + 6, 255.64, 293.36)" />
                                         <Stroke cap="ROUND" thickness="19.12" color="#FFFFFFFF">
-                                            <Transform target="color" value="(255.64 + 37.72 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) + 7 &lt; 293.36 ? #FFFFFFFF : #00000000" />
+                                            <Transform target="color" value="(255.64 + 37.72 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) + 6 &lt; 293.36 ? #FFFFFFFF : #00000000" />
                                         </Stroke>
                                     </Arc>
                                     <Ellipse x="240" y="240" width="19.12" height="19.12">
@@ -4151,7 +4236,7 @@
             </Complication>
             <Complication type="GOAL_PROGRESS">
                 <Group name="atlas_left_goal_progress" x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <PartText x="7" y="326" width="68" height="40" angle="68">
                         <Text align="START" isAutoSize="TRUE" maxLines="1">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.1]">
@@ -4172,15 +4257,15 @@
                                 </PartDraw>
                                 <PartDraw x="0" y="0" width="480" height="480" renderMode="MASK">
                                     <Arc centerX="240" centerY="240" width="452" height="452" startAngle="255.64" endAngle="293.36">
-                                        <Transform target="endAngle" value="clamp((255.64 + 37.72 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1)) - 7, 255.64, 293.36)" />
+                                        <Transform target="endAngle" value="clamp((255.64 + 37.72 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1)) - 6, 255.64, 293.36)" />
                                         <Stroke cap="ROUND" thickness="19.12" color="#FFFFFFFF">
-                                            <Transform target="color" value="(255.64 + 37.72 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1)) - 7 &gt; 255.64 ? #FFFFFFFF : #00000000" />
+                                            <Transform target="color" value="(255.64 + 37.72 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1)) - 6 &gt; 255.64 ? #FFFFFFFF : #00000000" />
                                         </Stroke>
                                     </Arc>
                                     <Arc centerX="240" centerY="240" width="452" height="452" startAngle="255.64" endAngle="293.36">
-                                        <Transform target="startAngle" value="clamp((255.64 + 37.72 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1)) + 7, 255.64, 293.36)" />
+                                        <Transform target="startAngle" value="clamp((255.64 + 37.72 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1)) + 6, 255.64, 293.36)" />
                                         <Stroke cap="ROUND" thickness="19.12" color="#FFFFFFFF">
-                                            <Transform target="color" value="(255.64 + 37.72 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1)) + 7 &lt; 293.36 ? #FFFFFFFF : #00000000" />
+                                            <Transform target="color" value="(255.64 + 37.72 * clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / clamp([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE], 0.001, 1000000000.0), 0, 1)) + 6 &lt; 293.36 ? #FFFFFFFF : #00000000" />
                                         </Stroke>
                                     </Arc>
                                     <Ellipse x="240" y="240" width="19.12" height="19.12">
@@ -4209,7 +4294,7 @@
                         </Default>
                     </Condition>
                 <PartImage x="30" y="107" width="36" height="36" tintColor="[CONFIGURATION.accent.1]">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
@@ -4217,7 +4302,7 @@
             </Complication>
             <Complication type="SHORT_TEXT">
                 <PartText x="7" y="326" width="68" height="40" angle="68">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Text align="START" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.1]">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -4226,14 +4311,14 @@
                     </Text>
                 </PartText>
                 <PartImage x="30" y="107" width="36" height="36" tintColor="[CONFIGURATION.accent.1]">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
                 <PartImage x="16" y="218" width="44" height="44" tintColor="[CONFIGURATION.accent.1]">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
@@ -4244,7 +4329,7 @@
             <BoundingArc centerX="240" centerY="240" width="480" height="480" thickness="51" startAngle="145" endAngle="215" direction="CLOCKWISE" isRoundEdge="TRUE" />
             <Complication type="SHORT_TEXT">
                 <Group name="atlas_sun_times" x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Condition>
                         <Expressions>
                             <Expression name="has_second_value">[COMPLICATION.TITLE] != ""</Expression>
@@ -4290,7 +4375,7 @@
             </Complication>
             <Complication type="LONG_TEXT">
                 <PartText x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <TextCircular centerX="240" centerY="240" width="448" height="448" startAngle="207" endAngle="153" direction="COUNTER_CLOCKWISE" align="CENTER" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="[CONFIGURATION.accent.1]">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -4302,7 +4387,7 @@
             </Complication>
             <Complication type="RANGED_VALUE">
                 <PartText x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <TextCircular centerX="240" centerY="240" width="448" height="448" startAngle="191" endAngle="149" direction="COUNTER_CLOCKWISE" align="CENTER" ellipsis="TRUE">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="[CONFIGURATION.accent.1]">
                             <Template>%s<Parameter expression="[COMPLICATION.TEXT]" />
@@ -4311,19 +4396,19 @@
                     </TextCircular>
                 </PartText>
                 <PartImage x="179" y="438" width="36" height="36" angle="12" tintColor="[CONFIGURATION.accent.1]">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
                 <PartImage x="179" y="438" width="36" height="36" angle="12" tintColor="[CONFIGURATION.accent.1]">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Image resource="sunrise_mark" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 255 : 0" />
                 </PartImage>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
                 <PartImage x="218" y="421" width="44" height="44" tintColor="[CONFIGURATION.accent.1]">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
@@ -4334,7 +4419,7 @@
             <BoundingArc centerX="240" centerY="240" width="476" height="476" thickness="51" startAngle="57" endAngle="124" direction="CLOCKWISE" isRoundEdge="TRUE" />
             <Complication type="RANGED_VALUE">
                 <Group name="atlas_right_ranged_value" x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <PartText x="426" y="297" width="53" height="39" angle="-70">
                         <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.0]">
@@ -4447,7 +4532,7 @@
             </Complication>
             <Complication type="GOAL_PROGRESS">
                 <Group name="atlas_right_goal_progress" x="0" y="0" width="480" height="480">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <PartText x="426" y="297" width="53" height="39" angle="-70">
                         <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.0]">
@@ -4457,8 +4542,8 @@
                         </Text>
                     </PartText>
                 <PartImage x="413" y="106" width="38" height="38" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                         <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : [CONFIGURATION.accent.0]" />
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
@@ -4556,7 +4641,7 @@
             </Complication>
             <Complication type="SHORT_TEXT">
                 <PartText x="426" y="297" width="53" height="39" angle="-70">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                         <Font family="SYNC_TO_DEVICE" weight="BOLD" size="24" color="[CONFIGURATION.accent.0]">
                                 <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : [CONFIGURATION.accent.0]" />
@@ -4566,16 +4651,16 @@
                     </Text>
                 </PartText>
                 <PartImage x="413" y="106" width="38" height="38" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                         <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : [CONFIGURATION.accent.0]" />
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
             </Complication>
             <Complication type="MONOCHROMATIC_IMAGE">
                 <PartImage x="420" y="218" width="44" height="44" tintColor="[CONFIGURATION.accent.0]">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                         <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : [CONFIGURATION.accent.0]" />
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
                     <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
                     <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                 </PartImage>
@@ -4586,6 +4671,7 @@
             <BoundingBox x="0" y="0" width="310" height="149" />
             <Complication type="LONG_TEXT">
                 <Group name="atlas_graph_panel" x="0" y="0" width="310" height="149">
+                    <Variant mode="AMBIENT" target="alpha" value="240" />
                     <PartText x="2" y="0" width="152" height="34">
                         <Text align="START" isAutoSize="TRUE" maxLines="1">
                             <Font family="SYNC_TO_DEVICE" weight="BOLD" size="23" color="[CONFIGURATION.accent.0]">
@@ -22048,7 +22134,7 @@
             </Complication>
         </ComplicationSlot>
         <PartText x="177" y="16" width="56" height="56">
-            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Variant mode="AMBIENT" target="alpha" value="240" />
             <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                 <Font family="SYNC_TO_DEVICE" weight="BOLD" size="33" color="#FFFFFFFF">
                     <Template>%s<Parameter expression="icuText(&quot;d&quot;)" />
@@ -22058,7 +22144,7 @@
             </Text>
         </PartText>
         <PartText x="222" y="16" width="90" height="56">
-            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Variant mode="AMBIENT" target="alpha" value="240" />
             <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                 <Font family="SYNC_TO_DEVICE" weight="BOLD" size="33" color="[CONFIGURATION.accent.0]">
                     <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FF0087AA : ([CONFIGURATION.accent.0] == #FFF05249 || [CONFIGURATION.accent.0] == #FF8FCA00 || [CONFIGURATION.accent.0] == #FF29D76C || [CONFIGURATION.accent.0] == #FF60AEFF ? #FFFFFFFF : [CONFIGURATION.accent.0])" />
