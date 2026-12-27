@@ -154,7 +154,7 @@ internal class CgmBondRecoveryController(
             // A confirmed handoff must stay paused even if Android refuses bond removal.
             releaseCgmCollectorOwnership(app)
             val generation = store.collectorGeneration()
-            if (Build.VERSION.SDK_INT < 36 || removeCgmBond(app, candidate.address, keepAssociation = true) != CgmBondRemovalStatus.REMOVED) {
+            if (Build.VERSION.SDK_INT < 36 || removeCgmBond(app, candidate.address) != CgmBondRemovalStatus.REMOVED) {
                 return@withContext CgmRecoveryResult.SystemSettingsRequired
             }
             synchronized(CgmSensorStateStore.lifecycleLock) {

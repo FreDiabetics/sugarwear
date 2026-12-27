@@ -602,7 +602,7 @@ class CgmSystemStatusActivity : CgmSettingsHostActivity() {
         if (detach) {
             showCgmSettingsDialog(
                 title = "Sensor vollständig trennen?",
-                message = "Die Uhr beendet den Empfang und entfernt die Bluetooth-Kopplung des Sensors. Die Messhistorie bleibt erhalten.",
+                message = "Die Uhr beendet den Empfang und entfernt die Bluetooth-Kopplung. Die Messhistorie und eine vorhandene Android-Zuordnung bleiben erhalten.",
                 cancel = "Abbrechen",
                 confirm = "Trennen",
                 centeredConfirmation = true,

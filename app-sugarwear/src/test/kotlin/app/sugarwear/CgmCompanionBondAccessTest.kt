@@ -122,8 +122,6 @@ class CgmCompanionBondAccessTest {
                 owned,
                 requestRemoval = { removed.add(it) },
                 confirmGone = { true },
-                disassociate = { error("The confirmed association must survive a watch handoff") },
-                keepAssociation = true,
             )
 
         assertEquals(CgmBondRemovalStatus.REMOVED, result)
@@ -239,7 +237,7 @@ class CgmCompanionBondAccessTest {
         assertTrue(backend.requested.isEmpty())
     }
 
-    @Test fun `public removal disassociates only matching owned records after confirmed bond disappearance`() {
+    @Test fun `full disconnect removes the bond once and keeps all associations`() {
         val associations = listOf(CgmOwnedCompanionAssociation(1, first), CgmOwnedCompanionAssociation(2, second), CgmOwnedCompanionAssociation(3, first.lowercase()))
         val events = mutableListOf<String>()
 
@@ -255,67 +253,57 @@ class CgmCompanionBondAccessTest {
                     events.add("confirmed")
                     true
                 },
-                { events.add("disassociate:$it") },
             )
 
         assertEquals(CgmBondRemovalStatus.REMOVED, result)
-        assertEquals(listOf("remove:1", "confirmed", "disassociate:1", "disassociate:3"), events)
+        assertEquals(listOf("remove:1", "confirmed"), events)
     }
 
     @Test fun `declined or unconfirmed public removal preserves associations`() {
         for (requested in listOf(false, true)) {
-            var removed = 0
             assertEquals(
                 CgmBondRemovalStatus.FAILED,
-                removeConfirmedCgmCompanionBond(first, listOf(CgmOwnedCompanionAssociation(1, first)), { requested }, { false }, { removed++ }),
+                removeConfirmedCgmCompanionBond(first, listOf(CgmOwnedCompanionAssociation(1, first)), { requested }, { false }),
             )
-            assertEquals(0, removed)
         }
     }
 
     @Test fun `declined public unpair can never pass even if a stale callback reports gone`() {
-        var disassociated = false
         val result =
             removeConfirmedCgmCompanionBond(
                 first,
                 listOf(CgmOwnedCompanionAssociation(1, first)),
                 { false },
                 { true },
-                { disassociated = true },
             )
         assertEquals(CgmBondRemovalStatus.FAILED, result)
-        assertFalse(disassociated)
     }
 
-    @Test fun `already gone bond cleans only matching associations without another removal request`() {
-        val removed = mutableListOf<Int>()
+    @Test fun `already gone bond keeps the association without another removal request`() {
         val result =
             removeConfirmedCgmCompanionBond(
                 first,
                 listOf(CgmOwnedCompanionAssociation(1, first), CgmOwnedCompanionAssociation(2, second)),
                 { error("bond is already gone") },
                 { true },
-                { removed.add(it) },
                 alreadyGone = true,
             )
 
         assertEquals(CgmBondRemovalStatus.REMOVED, result)
-        assertEquals(listOf(1), removed)
         assertEquals(
             CgmBondRemovalStatus.REMOVED,
-            removeConfirmedCgmCompanionBond(first, emptyList(), { error("no association") }, { true }, {}, alreadyGone = true),
+            removeConfirmedCgmCompanionBond(first, emptyList(), { error("no association") }, { true }, alreadyGone = true),
         )
     }
 
-    @Test fun `association cleanup failure reports failed even when bond is already gone`() {
+    @Test fun `failed bond verification reports failure even when the bond was initially absent`() {
         assertEquals(
             CgmBondRemovalStatus.FAILED,
             removeConfirmedCgmCompanionBond(
                 first,
                 listOf(CgmOwnedCompanionAssociation(1, first)),
                 { error("bond is already gone") },
-                { false },
-                { throw SecurityException("cleanup denied") },
+                { throw SecurityException("Bluetooth access denied") },
                 alreadyGone = true,
             ),
         )

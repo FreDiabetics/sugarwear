@@ -204,7 +204,6 @@ internal fun cgmSensorUnlinkAddresses(context: Context): Set<String> =
 internal fun removeCgmBond(
     context: Context,
     address: String?,
-    keepAssociation: Boolean = false,
 ): CgmBondRemovalStatus {
     if (address.isNullOrBlank()) return CgmBondRemovalStatus.NOT_REQUIRED
     if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
@@ -224,7 +223,7 @@ internal fun removeCgmBond(
                     .orEmpty()
                     .any { it.deviceMacAddress?.toString().equals(address, ignoreCase = true) }
             if (ownsAssociation) {
-                return@runCatching removeCgmBondThroughCompanion(context, address, device, keepAssociation)
+                return@runCatching removeCgmBondThroughCompanion(context, address, device)
             }
         }
         val after = readableCgmBondState({ adapter.state }, { device.bondState })

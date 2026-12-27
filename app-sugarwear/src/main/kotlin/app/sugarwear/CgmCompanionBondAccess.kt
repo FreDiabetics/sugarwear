@@ -227,24 +227,21 @@ internal class CgmCompanionBondAccess(
     }
 }
 
-/** Only matching associations owned by this app are removed, after the real bond is gone. */
+/** Keep the app's association so the same sensor can be unpaired again after a later pairing. */
 internal fun removeConfirmedCgmCompanionBond(
     address: String,
     associations: List<CgmOwnedCompanionAssociation>,
     requestRemoval: (Int) -> Boolean,
     confirmGone: () -> Boolean,
-    disassociate: (Int) -> Unit,
     alreadyGone: Boolean = false,
-    keepAssociation: Boolean = false,
 ): CgmBondRemovalStatus {
-    val owned = associations.filter { it.address.equals(address, ignoreCase = true) }
     return try {
         if (!alreadyGone) {
-            if (owned.isEmpty()) return CgmBondRemovalStatus.FAILED
-            if (!requestRemoval(owned.first().id)) return CgmBondRemovalStatus.FAILED
+            val owned = associations.firstOrNull { it.address.equals(address, ignoreCase = true) }
+                ?: return CgmBondRemovalStatus.FAILED
+            if (!requestRemoval(owned.id)) return CgmBondRemovalStatus.FAILED
         }
         if (!confirmGone()) return CgmBondRemovalStatus.FAILED
-        if (!keepAssociation) owned.forEach { disassociate(it.id) }
         CgmBondRemovalStatus.REMOVED
     } catch (_: Exception) {
         CgmBondRemovalStatus.FAILED
@@ -252,7 +249,7 @@ internal fun removeConfirmedCgmCompanionBond(
 }
 
 @SuppressLint("NewApi", "MissingPermission")
-internal fun removeCgmBondThroughCompanion(context: Context, address: String, device: BluetoothDevice, keepAssociation: Boolean): CgmBondRemovalStatus {
+internal fun removeCgmBondThroughCompanion(context: Context, address: String, device: BluetoothDevice): CgmBondRemovalStatus {
     val manager = context.getSystemService(CompanionDeviceManager::class.java) ?: return CgmBondRemovalStatus.FAILED
     val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter ?: return CgmBondRemovalStatus.FAILED
     val readState = { readableCgmBondState({ adapter.state }, { device.bondState }) }
@@ -262,8 +259,6 @@ internal fun removeCgmBondThroughCompanion(context: Context, address: String, de
         manager.myAssociations.map { CgmOwnedCompanionAssociation(it.id, it.deviceMacAddress?.toString()) },
         manager::removeBond,
         { awaitCgmBondRemoval(readBondState = readState) && adapter.bondedDevices.none { it.address.equals(address, ignoreCase = true) } },
-        manager::disassociate,
         alreadyGone = initialState == BluetoothDevice.BOND_NONE,
-        keepAssociation = keepAssociation,
     )
 }
