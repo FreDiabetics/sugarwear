@@ -92,7 +92,7 @@ object WatchfaceCgmGraphRenderer {
         drawSamples: Boolean = true,
         alwaysShowThresholdGuides: Boolean = false,
         usePopupWindow: Boolean = false,
-        apexTargetCanvas: Canvas? = null,
+        showFixedTarget: Boolean = false,
     ) {
         // Native faces composite the monochrome base with a separate, tintable in-range image.
         require(inRangeCanvas == null || (layer == WatchfaceGraphLayer.ALL && semicircle && !showTimeAxis))
@@ -109,10 +109,10 @@ object WatchfaceCgmGraphRenderer {
                 .distinctBy { listOf(it.sensorId, it.sessionId, it.source, it.measuredAtEpochMs) }
         val drawMaximum = showMaximum && !dynamicScale && !semicircle && layer != WatchfaceGraphLayer.IN_RANGE
         val drawGuides = targetLines && layer != WatchfaceGraphLayer.IN_RANGE && (alwaysShowThresholdGuides || samples.isNotEmpty())
-        if (samples.isEmpty() && !drawMaximum && !drawGuides) return
+        if (samples.isEmpty() && !drawMaximum && !drawGuides && !showFixedTarget) return
 
         // The base and tinted layers share bounds from every visible sample before color filtering.
-        val axisThresholds = if (apexTargetCanvas == null) thresholds else thresholds.copy(
+        val axisThresholds = if (!showFixedTarget) thresholds else thresholds.copy(
             lowMgDl = minOf(thresholds.lowMgDl, APEX_TARGET_LOW),
             highMgDl = maxOf(thresholds.highMgDl, APEX_TARGET_HIGH),
         )
@@ -197,9 +197,9 @@ object WatchfaceCgmGraphRenderer {
 
         fun y(value: Double) = bottom - yScale.ratio(value).toFloat() * (bottom - top)
 
-        if (apexTargetCanvas != null && layer == WatchfaceGraphLayer.BELOW_RANGE) {
-            val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0x33808080 }
-            apexTargetCanvas.drawRect(0f, y(APEX_TARGET_HIGH), width.toFloat(), y(APEX_TARGET_LOW), shade)
+        if (showFixedTarget && layer == WatchfaceGraphLayer.IN_RANGE) {
+            val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0x1AFFFFFF }
+            canvas.drawRect(0f, y(APEX_TARGET_HIGH), width.toFloat(), y(APEX_TARGET_LOW), shade)
         }
 
         fun labelBaseline(value: Double, ink: Rect) = labels.baseline(value, y(value), ink)

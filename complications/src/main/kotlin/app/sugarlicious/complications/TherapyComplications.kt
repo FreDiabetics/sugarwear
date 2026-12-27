@@ -402,8 +402,6 @@ abstract class TherapyComplicationService(
             val rangeBitmap =
                 if (graphProfile == WatchfaceGraphProfile.PULSE) {
                     createGraphBitmap(graphProfile.width, graphProfile.height * 4)
-                } else if (nativeGraph && graphProfile == WatchfaceGraphProfile.APEX) {
-                    createGraphBitmap(graphProfile.width, graphProfile.height)
                 } else if (nativeGraph && !apexBands && !packedOrbit && !dialGraph) {
                     createGraphBitmap(graphProfile.width, graphProfile.height * ORBIT_GRAPH_STYLES)
                 } else {
@@ -469,12 +467,6 @@ abstract class TherapyComplicationService(
                     LongTextComplicationData
                         .Builder(PlainComplicationText.Builder(if (previewMode) "full" else WatchfaceHandsOpacity.text(this, graphProfile)).build(), description)
                         .setTitle(PlainComplicationText.Builder("ApexGraphBands").build())
-                        .apply {
-                            rangeBitmap?.let {
-                                val target = Icon.createWithBitmap(it)
-                                setSmallImage(SmallImage.Builder(target, SmallImageType.PHOTO).setAmbientImage(target).build())
-                            }
-                        }
                         .setMonochromaticImage(MonochromaticImage.Builder(icon).setAmbientImage(icon).build())
                         .setTapAction(tap)
                         .build()
@@ -1108,8 +1100,8 @@ abstract class TherapyComplicationService(
                         semicircle = true,
                         dynamicScale = true,
                         displayUnit = displayUnit,
-                        inRangeCanvas = if (apexBands) null else customRange,
-                        apexTargetCanvas = if (apexBands) customRange else null,
+                        inRangeCanvas = customRange,
+                        showFixedTarget = apexBands && graphProfile == WatchfaceGraphProfile.APEX,
                         activeIdentity = identity,
                         layer = layer,
                         showThresholdLabels = !apexBands && inRangeCanvas == null,

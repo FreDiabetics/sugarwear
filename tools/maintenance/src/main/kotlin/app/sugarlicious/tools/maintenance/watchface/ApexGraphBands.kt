@@ -73,8 +73,6 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
         }
     val bands = choice.need("Compare")
     bands.children().forEach { it.remove() }
-    bands.add("PartImage", "name" to "graph-target-range", "x" to x, "y" to y, "width" to width, "height" to height)
-        .add("Image", "resource" to "[COMPLICATION.SMALL_IMAGE]")
     val colors = listOf(RED, "#FFFFFFFF", YELLOW)
     for ((index, color) in colors.withIndex()) {
         val layer = bands.add("Group", "name" to "graph-band-$index", "x" to x, "y" to y, "width" to width, "height" to height)

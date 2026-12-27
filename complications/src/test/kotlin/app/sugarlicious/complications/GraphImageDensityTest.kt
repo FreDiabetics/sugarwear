@@ -276,16 +276,10 @@ class GraphImageDensityTest {
         assertEquals(660, bitmap.width)
         assertEquals(3 * 194, bitmap.height)
         assertTrue(whitePixels(bitmap) > 0)
-        val target = (requireNotNull(data.smallImage).image.loadDrawable(service) as BitmapDrawable).bitmap
-        assertEquals(660, target.width)
-        assertEquals(194, target.height)
-        assertEquals(0, target.getPixel(330, 0))
-        assertEquals(0, target.getPixel(330, 193))
-        val shade = target.getPixel(330, 124)
-        assertEquals(0x33, android.graphics.Color.alpha(shade))
-        assertEquals(android.graphics.Color.red(shade), android.graphics.Color.green(shade))
-        assertEquals(android.graphics.Color.red(shade), android.graphics.Color.blue(shade))
-        assertTrue(android.graphics.Color.red(shade) in 125..131)
+        val target = Bitmap.createBitmap(bitmap, 0, 194, 660, 194)
+        assertEquals(0, target.getPixel(0, 0))
+        assertEquals(0, target.getPixel(0, 193))
+        assertEquals(0x1AFFFFFF, target.getPixel(0, 124))
     }
 
     @Test
