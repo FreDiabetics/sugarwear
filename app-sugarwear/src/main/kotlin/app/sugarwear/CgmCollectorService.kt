@@ -768,6 +768,7 @@ class CgmCollectorService : Service() {
                             }
                         },
                         scanTimeoutMsOverride = boundedScanTimeout,
+                        pairingElapsedMs = persisted.pairingStartedAtEpochMs?.let { (startedAt - it).coerceAtLeast(0L) } ?: 0L,
                         reconnectStrategy = reconnectStrategy,
                         widenRecoveryScan = reconnectStrategy == CgmReconnectStrategy.BOUNDED_SCAN && shouldWidenCgmRecoveryScan(persisted),
                         onTelemetry = { telemetry ->

@@ -343,6 +343,36 @@ class CgmGattCriticalPathTest {
             assertTrue(shadowOf(adapter.bluetoothLeScanner).scanCallbacks.isEmpty())
         }
 
+    @Test fun `a renewed setup scan retains rejected candidates and permits the previous peer after the initial window`() =
+        runTest {
+            val context = ApplicationProvider.getApplicationContext<Application>()
+            shadowOf(context).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+            val adapter = context.getSystemService(BluetoothManager::class.java).adapter
+            shadowOf(adapter).setState(BluetoothAdapter.STATE_ON)
+            val previous = adapter.getRemoteDevice("AA:BB:CC:DD:EE:16")
+            val rejected = adapter.getRemoteDevice("AA:BB:CC:DD:EE:17")
+            CgmHistoryIdentityStore(context).rememberAuthenticated(previous.address, 1_800_000_000_000L, "old", "session")
+            val scanner = SensorScanner(context, CgmDeviceMatcher { _, _, _ -> true })
+            scanner.prepareDiscovery(freshSetup = true, discoveryBudgetMs = CGM_INITIAL_PAIRING_SCAN_TIMEOUT_MS, pairingElapsedMs = CGM_SLOT_INTERVAL_MS)
+            scanner.rejectCandidate(rejected.address)
+            val result = async(start = CoroutineStart.UNDISPATCHED) { scanner.findKnownSensor(CgmSensor("setup"), CGM_INITIAL_PAIRING_SCAN_TIMEOUT_MS) }
+            val platform = shadowOf(adapter.bluetoothLeScanner)
+            val first = platform.scanCallbacks.single()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CGM_DISCOVERY_SEGMENT_MS))
+            runCurrent()
+            val renewed = platform.scanCallbacks.single()
+            assertTrue(first !== renewed)
+            @Suppress("DEPRECATION")
+            fun advertise(device: android.bluetooth.BluetoothDevice) {
+                renewed.onScanResult(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, ScanResult(device, null, -50, 0L))
+            }
+            advertise(rejected)
+            assertFalse(result.isCompleted)
+            advertise(previous)
+            assertEquals(previous.address, result.await()?.deviceAddress)
+            assertTrue(platform.scanCallbacks.isEmpty())
+        }
+
     @Test fun `radio starts before diagnostic persistence and callback returns without persistence`() =
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<Application>()

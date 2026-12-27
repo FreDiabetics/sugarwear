@@ -52,6 +52,8 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 internal const val CGM_INITIAL_PAIRING_SCAN_TIMEOUT_MS = 30 * 60_000L
+// Samsung Wear OS can stop delivering results from a long discovery scan after five minutes.
+internal const val CGM_DISCOVERY_SEGMENT_MS = 4 * 60_000L
 internal const val CGM_RECONNECT_SCAN_TIMEOUT_MS = 60_000L
 internal const val CGM_GATT_133_ERROR_CODE = "G7-GATT-133"
 internal const val CGM_DIRECT_CONNECT_TIMEOUT_ERROR_CODE = "G7-GATT-215"
@@ -225,7 +227,7 @@ internal class SensorScanner(
     private var freshSetup: Boolean = false
     private val candidates = CgmDiscoveryCandidates()
 
-    fun prepareDiscovery(freshSetup: Boolean, discoveryBudgetMs: Long) {
+    fun prepareDiscovery(freshSetup: Boolean, discoveryBudgetMs: Long, pairingElapsedMs: Long = 0L) {
         this.freshSetup = freshSetup
         if (freshSetup) {
             // Give an unrecognized sensor a full receive interval before offering an old peer.
@@ -238,7 +240,8 @@ internal class SensorScanner(
                     emptyList()
                 }
             val previouslyUsed = CgmHistoryIdentityStore(context).authenticatedAddressHashes() + bonded
-            candidates.reset(previouslyUsed, minOf(CGM_SLOT_INTERVAL_MS, discoveryBudgetMs / 2))
+            val preferenceMs = minOf((CGM_SLOT_INTERVAL_MS - pairingElapsedMs).coerceAtLeast(0L), discoveryBudgetMs / 2)
+            candidates.reset(previouslyUsed, preferenceMs)
         } else {
             candidates.reset()
         }
@@ -260,7 +263,25 @@ internal class SensorScanner(
         sensor: CgmSensor?,
         timeoutMs: Long,
         candidateAddressHint: String?,
-    ): CgmSensor? = scan(sensor, timeoutMs, candidateAddressHint)
+    ): CgmSensor? {
+        if (!freshSetup || !sensor?.deviceAddress.isNullOrBlank() || !candidateAddressHint.isNullOrBlank()) {
+            return scan(sensor, timeoutMs, candidateAddressHint)
+        }
+        // Keep the candidate exclusions and the original deadline across platform scan renewals.
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        var remaining = timeoutMs
+        while (remaining > CGM_DISCOVERY_SEGMENT_MS) {
+            try {
+                return scan(sensor, CGM_DISCOVERY_SEGMENT_MS, null)
+            } catch (error: CgmBleException) {
+                if (error.errorCode != "G7-BLE-107") throw error
+                flushTelemetry()
+                remaining = deadline - SystemClock.elapsedRealtime()
+                if (remaining <= 0L) throw error
+            }
+        }
+        return scan(sensor, remaining, null)
+    }
 
     suspend fun findInWindow(sensor: CgmSensor, timeoutMs: Long, expectedMs: Long, allowRotation: Boolean): CgmSensor? {
         val now = SystemClock.elapsedRealtime()
@@ -607,6 +628,7 @@ internal class CgmHardwareCollector(
         onSharedKey: (String, ByteArray) -> Unit = { _, _ -> },
         onSessionKeyReset: () -> Unit = {},
         scanTimeoutMsOverride: Long? = null,
+        pairingElapsedMs: Long = 0L,
         reconnectStrategy: CgmReconnectStrategy = CgmReconnectStrategy.KNOWN_ADDRESS_DIRECT,
         unconfirmedCandidateAddress: String? = null,
         onTelemetry: (CgmBleTelemetry) -> Unit = {},
@@ -626,6 +648,7 @@ internal class CgmHardwareCollector(
         (scanner as? SensorScanner)?.prepareDiscovery(
             freshSetup = allowsRetiredCgmCandidateForSetup(initialSensor, credentials.sharedKey != null, credentials.sharedKeyAddress),
             discoveryBudgetMs = discoveryBudgetMs,
+            pairingElapsedMs = pairingElapsedMs,
         )
         val discoveryDeadline = android.os.SystemClock.elapsedRealtime() + discoveryBudgetMs
         var sharedKey =
