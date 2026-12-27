@@ -347,6 +347,14 @@ object WatchfaceCgmGraphRenderer {
         if (!drawSamples || samples.isEmpty()) return
         val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
 
+        fun accepts(value: Double): Boolean {
+            if (rangeInk?.includeAlarmLimits == true) {
+                if (value == pointColorThresholds.lowMgDl) return layer == WatchfaceGraphLayer.ALL || layer == WatchfaceGraphLayer.BELOW_RANGE
+                if (value == pointColorThresholds.highMgDl) return layer == WatchfaceGraphLayer.ALL || layer == WatchfaceGraphLayer.ABOVE_RANGE
+            }
+            return layer.accepts(value, pointColorThresholds)
+        }
+
         fun pointColor(value: Double): Int {
             if (rangeInk != null) {
                 return when {
@@ -389,7 +397,7 @@ object WatchfaceCgmGraphRenderer {
                     inRangeCanvas?.clipOutPath(currentHole)
                 }
                 samples.forEach { sample ->
-                    if (sample == current || !layer.accepts(sample.valueMgDl, pointColorThresholds)) return@forEach
+                    if (sample == current || !accepts(sample.valueMgDl)) return@forEach
                     val retired =
                         app.sugarlicious.model.CgmGraphHistoryPresentation
                             .isRetired(sample, activeIdentity)
@@ -402,7 +410,7 @@ object WatchfaceCgmGraphRenderer {
                 if (rangeSave != null) inRangeCanvas.restoreToCount(rangeSave)
             }
         }
-        if (current == null || !layer.accepts(current.valueMgDl, pointColorThresholds)) return
+        if (current == null || !accepts(current.valueMgDl)) return
         val currentX = x(current)
         val currentY = y(current.valueMgDl)
 

@@ -4,24 +4,32 @@
     <Metadata key="PREVIEW_TIME" value="10:08:32" />
     <UserConfigurations>
         <ColorConfiguration id="accent" displayName="color" defaultValue="color_6">
-            <ColorOption id="color_0" displayName="color_color_0" colors="#FFFF35EB" />
-            <ColorOption id="color_1" displayName="color_color_1" colors="#FFFF403F" />
-            <ColorOption id="color_2" displayName="color_color_2" colors="#FFFF6E00" />
-            <ColorOption id="color_3" displayName="color_color_3" colors="#FFFFD100" />
-            <ColorOption id="color_4" displayName="color_color_4" colors="#FF96D207" />
-            <ColorOption id="color_5" displayName="color_color_5" colors="#FF31E075" />
-            <ColorOption id="color_6" displayName="color_color_6" colors="#FF3EAFFF" />
-            <ColorOption id="color_7" displayName="color_color_7" colors="#FFB27FFF" />
-            <ColorOption id="color_8" displayName="color_color_8" colors="#FF5A005E" />
-            <ColorOption id="color_9" displayName="color_color_9" colors="#FF660029" />
-            <ColorOption id="color_10" displayName="color_color_10" colors="#FF590B11" />
-            <ColorOption id="color_11" displayName="color_color_11" colors="#FF5C1E01" />
-            <ColorOption id="color_12" displayName="color_color_12" colors="#FF293E00" />
-            <ColorOption id="color_13" displayName="color_color_13" colors="#FF003612" />
-            <ColorOption id="color_14" displayName="color_color_14" colors="#FF002C51" />
-            <ColorOption id="color_15" displayName="color_color_15" colors="#FF3E0072" />
-            <ColorOption id="color_16" displayName="color_color_16" colors="#FF2B2B2B" />
-            <ColorOption id="color_17" displayName="color_color_17" colors="#FF1A98DB" />
+            <ColorOption id="color_0" displayName="color_color_0" colors="#FFFF35EB #FFFF35EB" />
+            <ColorOption id="color_1" displayName="color_color_1" colors="#FFFF403F #FFFF403F" />
+            <ColorOption id="color_2" displayName="color_color_2" colors="#FFFF6E00 #FFFF6E00" />
+            <ColorOption id="color_3" displayName="color_color_3" colors="#FFFFD100 #FFFFD100" />
+            <ColorOption id="color_4" displayName="color_color_4" colors="#FF96D207 #FF96D207" />
+            <ColorOption id="color_5" displayName="color_color_5" colors="#FF31E075 #FF31E075" />
+            <ColorOption id="color_6" displayName="color_color_6" colors="#FF3EAFFF #FF3EAFFF" />
+            <ColorOption id="color_7" displayName="color_color_7" colors="#FFB27FFF #FFB27FFF" />
+            <ColorOption id="color_8" displayName="color_color_8" colors="#FF5A005E #FF5A005E" />
+            <ColorOption id="color_9" displayName="color_color_9" colors="#FF660029 #FF660029" />
+            <ColorOption id="color_10" displayName="color_color_10" colors="#FF590B11 #FF590B11" />
+            <ColorOption id="color_11" displayName="color_color_11" colors="#FF5C1E01 #FF5C1E01" />
+            <ColorOption id="color_12" displayName="color_color_12" colors="#FF293E00 #FF293E00" />
+            <ColorOption id="color_13" displayName="color_color_13" colors="#FF003612 #FF003612" />
+            <ColorOption id="color_14" displayName="color_color_14" colors="#FF002C51 #FF002C51" />
+            <ColorOption id="color_15" displayName="color_color_15" colors="#FF3E0072 #FF3E0072" />
+            <ColorOption id="color_16" displayName="color_color_16" colors="#FF2B2B2B #FF2B2B2B" />
+            <ColorOption id="color_17" displayName="color_color_17" colors="#FF1A98DB #FF1A98DB" />
+            <ColorOption id="pair_0" displayName="pair_0" colors="#FFFF35EB #FF5A005E" />
+            <ColorOption id="pair_1" displayName="pair_1" colors="#FFFF403F #FF660029" />
+            <ColorOption id="pair_2" displayName="pair_2" colors="#FFFF6E00 #FF590B11" />
+            <ColorOption id="pair_3" displayName="pair_3" colors="#FFFFD100 #FF5C1E01" />
+            <ColorOption id="pair_4" displayName="pair_4" colors="#FF96D207 #FF293E00" />
+            <ColorOption id="pair_5" displayName="pair_5" colors="#FF31E075 #FF003612" />
+            <ColorOption id="pair_6" displayName="pair_6" colors="#FF3EAFFF #FF002C51" />
+            <ColorOption id="pair_7" displayName="pair_7" colors="#FFB27FFF #FF3E0072" />
         </ColorConfiguration>
         <ListConfiguration id="clocktype" displayName="clocktype" defaultValue="clock_digital">
             <ListOption id="clock_digital" displayName="clocktype_clock_digital" icon="clocktype_clock_digital" />
@@ -1291,14 +1299,61 @@
                     <Group name="pulse_graph_plot" x="0" y="0" width="172" height="56">
                         <Transform target="alpha" value="[CONFIGURATION.lower_panel] == &quot;graph&quot; ? 255 : 0" />
                         <Variant mode="AMBIENT" target="alpha" value="255" />
-                        <PartImage x="0" y="-72" width="175" height="128">
-                            <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
-                        </PartImage>
-                        <PartDraw x="0" y="0" width="172" height="56" renderMode="MASK">
-                            <Rectangle x="0" y="0" width="172" height="56">
-                                <Fill color="#FFFFFFFF" />
-                            </Rectangle>
-                        </PartDraw>
+                        <Group name="pulse_graph_fallback" x="0" y="0" width="172" height="56">
+                            <Transform target="alpha" value="[COMPLICATION.SMALL_IMAGE] == null ? 255 : 0" />
+                            <PartImage x="0" y="-72" width="175" height="128">
+                                <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
+                            </PartImage>
+                            <PartDraw x="0" y="0" width="172" height="56" renderMode="MASK">
+                                <Rectangle x="0" y="0" width="172" height="56">
+                                    <Fill color="#FFFFFFFF" />
+                                </Rectangle>
+                            </PartDraw>
+                        </Group>
+                        <Group name="pulse_graph_low" x="0" y="0" width="172" height="56">
+                            <Transform target="alpha" value="[COMPLICATION.SMALL_IMAGE] != null ? 255 : 0" />
+                            <PartImage x="0" y="0" width="172" height="224" tintColor="[CONFIGURATION.accent.1]">
+                                <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                            </PartImage>
+                            <PartDraw x="0" y="0" width="172" height="56" renderMode="MASK">
+                                <Rectangle x="0" y="0" width="172" height="56">
+                                    <Fill color="#FFFFFFFF" />
+                                </Rectangle>
+                            </PartDraw>
+                        </Group>
+                        <Group name="pulse_graph_target" x="0" y="0" width="172" height="56">
+                            <Transform target="alpha" value="[COMPLICATION.SMALL_IMAGE] != null ? 255 : 0" />
+                            <PartImage x="0" y="-56" width="172" height="224" tintColor="#FFFFFFFF">
+                                <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                            </PartImage>
+                            <PartDraw x="0" y="0" width="172" height="56" renderMode="MASK">
+                                <Rectangle x="0" y="0" width="172" height="56">
+                                    <Fill color="#FFFFFFFF" />
+                                </Rectangle>
+                            </PartDraw>
+                        </Group>
+                        <Group name="pulse_graph_high" x="0" y="0" width="172" height="56">
+                            <Transform target="alpha" value="[COMPLICATION.SMALL_IMAGE] != null ? 255 : 0" />
+                            <PartImage x="0" y="-112" width="172" height="224" tintColor="[CONFIGURATION.accent.0]">
+                                <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                            </PartImage>
+                            <PartDraw x="0" y="0" width="172" height="56" renderMode="MASK">
+                                <Rectangle x="0" y="0" width="172" height="56">
+                                    <Fill color="#FFFFFFFF" />
+                                </Rectangle>
+                            </PartDraw>
+                        </Group>
+                        <Group name="pulse_graph_unavailable" x="0" y="0" width="172" height="56">
+                            <Transform target="alpha" value="[COMPLICATION.SMALL_IMAGE] != null ? 255 : 0" />
+                            <PartImage x="0" y="-168" width="172" height="224" tintColor="#FF9E9E9E">
+                                <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                            </PartImage>
+                            <PartDraw x="0" y="0" width="172" height="56" renderMode="MASK">
+                                <Rectangle x="0" y="0" width="172" height="56">
+                                    <Fill color="#FFFFFFFF" />
+                                </Rectangle>
+                            </PartDraw>
+                        </Group>
                     </Group>
                     <Condition>
                         <Expressions>
@@ -1307,6 +1362,14 @@
                         <Compare expression="show_graph">
                             <Condition>
                                 <Expressions>
+                                    <Expression name="popup_pair_0">[CONFIGURATION.accent.0] == #FFFF35EB &amp;&amp; [CONFIGURATION.accent.1] == #FF5A005E</Expression>
+                                    <Expression name="popup_pair_1">[CONFIGURATION.accent.0] == #FFFF403F &amp;&amp; [CONFIGURATION.accent.1] == #FF660029</Expression>
+                                    <Expression name="popup_pair_2">[CONFIGURATION.accent.0] == #FFFF6E00 &amp;&amp; [CONFIGURATION.accent.1] == #FF590B11</Expression>
+                                    <Expression name="popup_pair_3">[CONFIGURATION.accent.0] == #FFFFD100 &amp;&amp; [CONFIGURATION.accent.1] == #FF5C1E01</Expression>
+                                    <Expression name="popup_pair_4">[CONFIGURATION.accent.0] == #FF96D207 &amp;&amp; [CONFIGURATION.accent.1] == #FF293E00</Expression>
+                                    <Expression name="popup_pair_5">[CONFIGURATION.accent.0] == #FF31E075 &amp;&amp; [CONFIGURATION.accent.1] == #FF003612</Expression>
+                                    <Expression name="popup_pair_6">[CONFIGURATION.accent.0] == #FF3EAFFF &amp;&amp; [CONFIGURATION.accent.1] == #FF002C51</Expression>
+                                    <Expression name="popup_pair_7">[CONFIGURATION.accent.0] == #FFB27FFF &amp;&amp; [CONFIGURATION.accent.1] == #FF3E0072</Expression>
                                     <Expression name="popup_0">[CONFIGURATION.accent.0] == #FFFF35EB</Expression>
                                     <Expression name="popup_1">[CONFIGURATION.accent.0] == #FFFF403F</Expression>
                                     <Expression name="popup_2">[CONFIGURATION.accent.0] == #FFFF6E00</Expression>
@@ -1326,6 +1389,70 @@
                                     <Expression name="popup_16">[CONFIGURATION.accent.0] == #FF2B2B2B</Expression>
                                     <Expression name="popup_17">[CONFIGURATION.accent.0] == #FF1A98DB</Expression>
                                 </Expressions>
+                                <Compare expression="popup_pair_0">
+                                    <PartDraw x="0" y="0" width="172" height="56">
+                                        <Launch target="app://sugarwear.watchface-graph/pulse?color=FFFF35EB&amp;low=FF5A005E&amp;background=FF1E1E1E" />
+                                        <Rectangle x="0" y="0" width="172" height="56">
+                                            <Fill color="#01000000" />
+                                        </Rectangle>
+                                    </PartDraw>
+                                </Compare>
+                                <Compare expression="popup_pair_1">
+                                    <PartDraw x="0" y="0" width="172" height="56">
+                                        <Launch target="app://sugarwear.watchface-graph/pulse?color=FFFF403F&amp;low=FF660029&amp;background=FF1E1E1E" />
+                                        <Rectangle x="0" y="0" width="172" height="56">
+                                            <Fill color="#01000000" />
+                                        </Rectangle>
+                                    </PartDraw>
+                                </Compare>
+                                <Compare expression="popup_pair_2">
+                                    <PartDraw x="0" y="0" width="172" height="56">
+                                        <Launch target="app://sugarwear.watchface-graph/pulse?color=FFFF6E00&amp;low=FF590B11&amp;background=FF1E1E1E" />
+                                        <Rectangle x="0" y="0" width="172" height="56">
+                                            <Fill color="#01000000" />
+                                        </Rectangle>
+                                    </PartDraw>
+                                </Compare>
+                                <Compare expression="popup_pair_3">
+                                    <PartDraw x="0" y="0" width="172" height="56">
+                                        <Launch target="app://sugarwear.watchface-graph/pulse?color=FFFFD100&amp;low=FF5C1E01&amp;background=FF1E1E1E" />
+                                        <Rectangle x="0" y="0" width="172" height="56">
+                                            <Fill color="#01000000" />
+                                        </Rectangle>
+                                    </PartDraw>
+                                </Compare>
+                                <Compare expression="popup_pair_4">
+                                    <PartDraw x="0" y="0" width="172" height="56">
+                                        <Launch target="app://sugarwear.watchface-graph/pulse?color=FF96D207&amp;low=FF293E00&amp;background=FF1E1E1E" />
+                                        <Rectangle x="0" y="0" width="172" height="56">
+                                            <Fill color="#01000000" />
+                                        </Rectangle>
+                                    </PartDraw>
+                                </Compare>
+                                <Compare expression="popup_pair_5">
+                                    <PartDraw x="0" y="0" width="172" height="56">
+                                        <Launch target="app://sugarwear.watchface-graph/pulse?color=FF31E075&amp;low=FF003612&amp;background=FF1E1E1E" />
+                                        <Rectangle x="0" y="0" width="172" height="56">
+                                            <Fill color="#01000000" />
+                                        </Rectangle>
+                                    </PartDraw>
+                                </Compare>
+                                <Compare expression="popup_pair_6">
+                                    <PartDraw x="0" y="0" width="172" height="56">
+                                        <Launch target="app://sugarwear.watchface-graph/pulse?color=FF3EAFFF&amp;low=FF002C51&amp;background=FF1E1E1E" />
+                                        <Rectangle x="0" y="0" width="172" height="56">
+                                            <Fill color="#01000000" />
+                                        </Rectangle>
+                                    </PartDraw>
+                                </Compare>
+                                <Compare expression="popup_pair_7">
+                                    <PartDraw x="0" y="0" width="172" height="56">
+                                        <Launch target="app://sugarwear.watchface-graph/pulse?color=FFB27FFF&amp;low=FF3E0072&amp;background=FF1E1E1E" />
+                                        <Rectangle x="0" y="0" width="172" height="56">
+                                            <Fill color="#01000000" />
+                                        </Rectangle>
+                                    </PartDraw>
+                                </Compare>
                                 <Compare expression="popup_0">
                                     <PartDraw x="0" y="0" width="172" height="56">
                                         <Launch target="app://sugarwear.watchface-graph/pulse?color=FFFF35EB&amp;background=FF1E1E1E" />

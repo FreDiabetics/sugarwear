@@ -56,7 +56,11 @@ internal data class GraphPopupTarget(
 
         private fun parseDial(uri: Uri): GraphPopupTarget? {
             val parameters = setOf("color", "background")
-            val allowed = if (uri.path == "/atlas") parameters + setOf("style", "title", "value") else parameters
+            val allowed = when (uri.path) {
+                "/atlas" -> parameters + setOf("style", "title", "value")
+                "/pulse" -> parameters + "low"
+                else -> parameters
+            }
             if (!allowed.containsAll(uri.queryParameterNames)) return null
             val hasStyle = "style" in uri.queryParameterNames
             val style =
@@ -77,6 +81,7 @@ internal data class GraphPopupTarget(
 
             val color = readColor("color") ?: return null
             val background = readColor("background") ?: return null
+            val low = if ("low" in uri.queryParameterNames) readColor("low") ?: return null else color
             val title = if ("title" in uri.queryParameterNames) readColor("title") ?: return null else color
             val value = if ("value" in uri.queryParameterNames) readColor("value") ?: return null else Color.WHITE
             val profile =
@@ -91,10 +96,10 @@ internal data class GraphPopupTarget(
                 argb = color,
                 outlineArgb = color,
                 rangeInk =
-                    if (profile == WatchfaceGraphProfile.ATLAS) {
-                        WatchfaceGraphRangeInk(color, color, color, color)
-                    } else {
-                        WatchfaceGraphRangeInk.compact(0xFFFF5C69.toInt(), 0xFFFFD040.toInt())
+                    when (profile) {
+                        WatchfaceGraphProfile.ATLAS -> WatchfaceGraphRangeInk(color, color, color, color)
+                        WatchfaceGraphProfile.PULSE -> WatchfaceGraphRangeInk(low, Color.WHITE, color, includeAlarmLimits = true)
+                        else -> WatchfaceGraphRangeInk.compact(0xFFFF5C69.toInt(), 0xFFFFD040.toInt())
                     },
                 atlasStyle = style,
                 atlasTitleArgb = title,
@@ -251,6 +256,7 @@ internal class WatchfaceGraphPopupView(
         val message: String?,
         val glucoseMgDl: Double?,
         val trend: app.sugarlicious.model.Trend?,
+        val unavailable: Boolean,
     )
 
     private data class GraphSettings(
@@ -365,7 +371,7 @@ internal class WatchfaceGraphPopupView(
             maximumMgDl = DirectToWatchPreferences.graphMaximumMgDl(context),
             displayUnit = DirectToWatchPreferences.glucoseUnit(context),
             rangeInk =
-                if (target.profile.isCompactGraph) {
+                if (target.profile == WatchfaceGraphProfile.AXIS) {
                     (context.applicationContext as? SugarWearApplication)?.compactGraphInk() ?: target.rangeInk
                 } else {
                     target.rangeInk
@@ -394,6 +400,7 @@ internal class WatchfaceGraphPopupView(
                         ?.takeIf { value.now - it.timestampEpochMs in 0 until 15 * 60_000L }
                         ?.glucoseMgDl,
                 trend = value.snapshot?.lastValidReading?.trend,
+                unavailable = value.snapshot?.lastValidReading?.let { value.now - it.timestampEpochMs !in 0 until CGM_SIGNAL_LOSS_AFTER_MS } ?: true,
             )
         display(next)
     }
@@ -500,10 +507,10 @@ internal class WatchfaceGraphPopupView(
             pointColorThresholds = graph.settings.pointColorThresholds,
             activeIdentity = graph.activeIdentity,
             rangeInk =
-                if (target.profile == WatchfaceGraphProfile.AXIS) {
-                    graph.settings.rangeInk?.copy(guideColor = target.argb)
-                } else {
-                    graph.settings.rangeInk
+                when {
+                    target.profile == WatchfaceGraphProfile.AXIS -> graph.settings.rangeInk?.copy(guideColor = target.argb)
+                    target.profile == WatchfaceGraphProfile.PULSE && graph.unavailable -> graph.settings.rangeInk?.copy(guideColor = 0xFF9E9E9E.toInt())
+                    else -> graph.settings.rangeInk
                 },
         )
     }

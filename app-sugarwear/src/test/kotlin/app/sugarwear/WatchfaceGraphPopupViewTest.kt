@@ -68,6 +68,12 @@ class WatchfaceGraphPopupViewTest {
         assertEquals(0xFF40483C.toInt(), atlas.backgroundArgb)
         assertEquals(0xFFF48823.toInt(), atlas.rangeInk?.guideColor)
         assertEquals(android.graphics.Color.WHITE, pulse.rangeInk?.target)
+        assertEquals(pulse.argb, pulse.rangeInk?.low)
+        assertEquals(pulse.argb, pulse.rangeInk?.high)
+        val pair = requireNotNull(GraphPopupTarget.parse(Uri.parse("app://sugarwear.watchface-graph/pulse?color=FFFF6E00&low=FF590B11&background=FF1E1E1E")))
+        assertEquals(0xFF590B11.toInt(), pair.rangeInk?.low)
+        assertEquals(0xFFFF6E00.toInt(), pair.rangeInk?.high)
+        assertEquals(Color.WHITE, pair.rangeInk?.target)
         assertEquals(android.graphics.Color.WHITE, axis.rangeInk?.target)
         val uri = "app://sugarwear.watchface-graph/atlas?color=FFF48823&background=FF40483C"
         for (style in app.sugarlicious.complications.AtlasGraphStyle.entries) {

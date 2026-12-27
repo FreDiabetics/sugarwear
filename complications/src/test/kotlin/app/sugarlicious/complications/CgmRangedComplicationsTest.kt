@@ -29,9 +29,9 @@ class CgmRangedComplicationsTest {
         assertTrue(age.getTextAt(context.resources, at.plusSeconds(120)).toString().contains("2"))
         assertTrue(age.getTextAt(context.resources, at.plusSeconds(180)).toString().contains("3"))
         val loss = pulseDeltaAge(context, state, measuredAt + 960_000L).first
-        assertEquals("Signalv", loss.getTextAt(context.resources, at.plusSeconds(960)).toString())
+        assertEquals("-1", loss.getTextAt(context.resources, at.plusSeconds(960)).toString())
         val missing = pulseDeltaAge(context, null, measuredAt).second
-        assertEquals("–", missing.getTextAt(context.resources, at).toString())
+        assertEquals("-", missing.getTextAt(context.resources, at).toString())
         val preview = pulseDeltaAge(context, state, measuredAt, preview = true).second
         assertEquals("2 Min.", preview.getTextAt(context.resources, at.plusSeconds(86_400)).toString())
     }

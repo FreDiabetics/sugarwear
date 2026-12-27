@@ -25,6 +25,14 @@
     <string name="color_color_15">16</string>
     <string name="color_color_16">17</string>
     <string name="color_color_17">18</string>
+    <string name="pair_0">Zweifarbig 1</string>
+    <string name="pair_1">Zweifarbig 2</string>
+    <string name="pair_2">Zweifarbig 3</string>
+    <string name="pair_3">Zweifarbig 4</string>
+    <string name="pair_4">Zweifarbig 5</string>
+    <string name="pair_5">Zweifarbig 6</string>
+    <string name="pair_6">Zweifarbig 7</string>
+    <string name="pair_7">Zweifarbig 8</string>
     <string name="clocktype_clock_digital">Digital</string>
     <string name="clocktype_clock_analog">Analog</string>
     <string name="slot_1">Kompass</string>

@@ -400,7 +400,9 @@ abstract class TherapyComplicationService(
             val packedOrbit = nativeGraph && packOrbitGraphInPrimaryImage
             val dialGraph = nativeGraph && graphProfile.isDialGraph
             val rangeBitmap =
-                if (nativeGraph && !apexBands && !packedOrbit && !dialGraph) {
+                if (graphProfile == WatchfaceGraphProfile.PULSE) {
+                    createGraphBitmap(graphProfile.width, graphProfile.height * 4)
+                } else if (nativeGraph && !apexBands && !packedOrbit && !dialGraph) {
                     createGraphBitmap(graphProfile.width, graphProfile.height * ORBIT_GRAPH_STYLES)
                 } else {
                     null
@@ -444,13 +446,19 @@ abstract class TherapyComplicationService(
                         } else {
                             icon
                         }
+                    val value = if (pulse && !displayable) "-" else glucoseText
                     LongTextComplicationData
-                        .Builder(PlainComplicationText.Builder(glucoseText).build(), description)
+                        .Builder(PlainComplicationText.Builder(value).build(), description)
                         .setTitle(title)
                         .setMonochromaticImage(MonochromaticImage.Builder(monochrome).setAmbientImage(monochrome).build())
                         .apply {
-                            if (graphProfile == WatchfaceGraphProfile.AXIS) {
-                                setSmallImage(SmallImage.Builder(icon, SmallImageType.PHOTO).setAmbientImage(icon).build())
+                            val graphIcon = when {
+                                pulse -> Icon.createWithBitmap(requireNotNull(rangeBitmap))
+                                graphProfile == WatchfaceGraphProfile.AXIS -> icon
+                                else -> null
+                            }
+                            if (graphIcon != null) {
+                                setSmallImage(SmallImage.Builder(graphIcon, SmallImageType.PHOTO).setAmbientImage(graphIcon).build())
                             }
                         }.setTapAction(tap)
                         .build()
@@ -836,7 +844,6 @@ abstract class TherapyComplicationService(
                 draw(canvas)
             }
         }
-        val text = if (delta == "Signalv") "–" else delta
         val paint =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
@@ -844,9 +851,9 @@ abstract class TherapyComplicationService(
                 textSize = 23f
                 textAlign = Paint.Align.CENTER
             }
-        val width = paint.measureText(text)
+        val width = paint.measureText(delta)
         if (width > 70f) paint.textSize *= 70f / width
-        canvas.drawText(text, 135f, 24f - (paint.ascent() + paint.descent()) / 2f, paint)
+        canvas.drawText(delta, 135f, 24f - (paint.ascent() + paint.descent()) / 2f, paint)
         return bitmap
     }
 
@@ -1013,6 +1020,33 @@ abstract class TherapyComplicationService(
                     targetLines = !axis,
                     rangeInk = ink,
                 )
+                if (!axis && inRangeCanvas != null) {
+                    val unavailable = TherapyDisplayFormatter.freshness(state, now) in setOf(Freshness.NO_DATA, Freshness.ERROR, Freshness.SIGNAL_LOSS)
+                    val mask = WatchfaceGraphRangeInk(Color.WHITE, Color.WHITE, Color.WHITE, includeAlarmLimits = true)
+                    // Pulse tints each row independently. The final row carries unavailable guides only.
+                    for ((row, layer) in listOf(WatchfaceGraphLayer.BELOW_RANGE, WatchfaceGraphLayer.IN_RANGE, WatchfaceGraphLayer.ABOVE_RANGE, WatchfaceGraphLayer.ALL).withIndex()) {
+                        val missingGuides = row == 3
+                        if (missingGuides && !unavailable) continue
+                        val saved = inRangeCanvas.save()
+                        inRangeCanvas.translate(0f, (height * row).toFloat())
+                        WatchfaceCgmGraphRenderer.render(
+                            inRangeCanvas,
+                            width,
+                            height,
+                            samples,
+                            timeWindow,
+                            guides,
+                            activeIdentity = identity,
+                            dynamicScale = true,
+                            alwaysShowThresholdGuides = true,
+                            targetLines = !unavailable || missingGuides,
+                            drawSamples = !missingGuides,
+                            layer = layer,
+                            rangeInk = mask,
+                        )
+                        inRangeCanvas.restoreToCount(saved)
+                    }
+                }
                 if (axis) {
                     // The second row is the editor-tinted guide mask, independent of the sample colors.
                     val saved = canvas.save()

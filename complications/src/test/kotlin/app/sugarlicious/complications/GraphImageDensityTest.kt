@@ -144,7 +144,13 @@ class GraphImageDensityTest {
             val data = service.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData
             val mask = (requireNotNull(data.monochromaticImage).image.loadDrawable(service) as BitmapDrawable).bitmap
             if (profile == WatchfaceGraphProfile.PULSE) {
-                assertNull(data.smallImage)
+                val layers = (requireNotNull(data.smallImage).image.loadDrawable(service) as BitmapDrawable).bitmap
+                assertEquals(profile.width, layers.width)
+                assertEquals(4 * profile.height, layers.height)
+                assertTrue(whitePixels(Bitmap.createBitmap(layers, 0, 0, profile.width, profile.height)) > 0)
+                assertTrue(whitePixels(Bitmap.createBitmap(layers, 0, profile.height, profile.width, profile.height)) > 0)
+                assertTrue(whitePixels(Bitmap.createBitmap(layers, 0, 2 * profile.height, profile.width, profile.height)) > 0)
+                assertEquals(0, whitePixels(Bitmap.createBitmap(layers, 0, 3 * profile.height, profile.width, profile.height)))
                 assertEquals(175, mask.width)
                 assertEquals(72 + profile.height, mask.height)
                 assertTrue(whitePixels(Bitmap.createBitmap(mask, 0, 36, 81, 36)) > 0)

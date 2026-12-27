@@ -50,7 +50,6 @@ internal fun pulseDeltaAge(
     nowMs: Long,
     preview: Boolean = false,
 ): Pair<ComplicationText, ComplicationText> {
-    val value = cgmDeltaForState(context, state, nowMs)
     val measuredAt =
         state
             ?.glucose
@@ -69,9 +68,20 @@ internal fun pulseDeltaAge(
                     ).setMinimumTimeUnit(TimeUnit.MINUTES)
                     .setDisplayAsNow(false)
                     .build()
-            } ?: PlainComplicationText.Builder("–").build()
+            } ?: PlainComplicationText.Builder("-").build()
         }
-    return requireNotNull(value.text) to age
+    val reading = state?.glucose
+    val delta = reading?.deltaMgDl?.takeIf { measuredAt != null && it.isFinite() }
+    val text = if (delta == null || reading == null) {
+        "-"
+    } else {
+        val signed = TherapyDisplayFormatter.signedDelta(delta, reading.displayUnit)
+        when (TherapyDisplayFormatter.freshness(state, nowMs)) {
+            Freshness.DELAYED, Freshness.STALE -> "$signed*"
+            else -> signed
+        }
+    }
+    return PlainComplicationText.Builder(text).build() to age
 }
 
 abstract class TrackedTimelineComplicationService : SuspendingTimelineComplicationDataSourceService() {
