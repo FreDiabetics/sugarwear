@@ -70,11 +70,19 @@ internal fun layoutApexMiddleSlots(face: Element) {
                 arc.all("Stroke | WeightedStroke").forEach { it.set("thickness" to ring.stroke) }
             }
             if (!bottom) {
-                val angle = fixed(19.5 * (ring.stroke / ring.diameter) / (12.0 / 118), 6)
-                for (gap in origin.all(".//Group[@name='progress-gap-$id']//Arc/Transform[@target='endAngle']")) {
-                    val value = gap.attr("value")
-                    val previous = value.substringAfter("clamp(220 + ").substringBefore(" + 280")
-                    gap.set("value" to value.replace(previous, angle))
+                // The two cap centers are at 222 and 498 degrees on Ultra Analog.
+                // Keep the fill, the remaining track and the rotated gradient in sync.
+                for (arc in origin.all(".//Arc[@startAngle!='0']")) {
+                    for (key in listOf("startAngle", "endAngle")) {
+                        val angle = arc.attr(key)
+                        if (angle == "220") arc.set(key to "222")
+                        if (angle == "500") arc.set(key to "498")
+                    }
+                    for (transform in arc.all("Transform[@target='endAngle']")) {
+                        val value = transform.attr("value")
+                        transform.set("value" to value.replace("220 + ", "222 + ").replace("280 * ", "276 * ")
+                            .replace(" * 280)", " * 276)").replace(", 220, 500)", ", 222, 498)").replace("? 500 :", "? 498 :"))
+                    }
                 }
             }
             val ranged = (inset.parentNode as Element).attr("type") == "RANGED_VALUE"
@@ -100,12 +108,12 @@ private fun layoutMiddleContent(origin: Element, bottom: Boolean, ranged: Boolea
         val width = if (bottom) 120 else 96
         val offset = when {
             title -> if (bottom) -27 else -22
-            ranged -> 0
+            ranged -> if (bottom) 0 else 1
             else -> if (bottom) 23 else 18
         }
         val y = center + offset - height / 2
         text.set("x" to center - width / 2, "y" to y, "width" to width, "height" to height)
-        text.need(".//Font").set("size" to if (title) 30 else if (bottom) 45 else 36)
+        text.need(".//Font").set("size" to if (title) 30 else if (bottom) 45 else if (ranged) 34 else 36)
         for (transform in text.all("Transform[@target='x' or @target='y']")) {
             if (transform.attr("target") == "x" || "WEATHER" in transform.attr("value") || "Wetter" in transform.attr("value")) {
                 transform.remove()
@@ -117,8 +125,7 @@ private fun layoutMiddleContent(origin: Element, bottom: Boolean, ranged: Boolea
     }
     for (image in origin.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
         val size = when {
-            ranged && bottom -> 30
-            ranged -> 24
+            ranged -> 30
             bottom -> 34
             else -> 30
         }

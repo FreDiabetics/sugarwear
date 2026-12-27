@@ -132,6 +132,27 @@ class ApexProgressPresentationTest {
         }
     }
 
+    @Test fun `both side gauges use the measured arc and centered value and icon positions`() {
+        val dial = face
+        for (id in listOf("4", "5")) {
+            val ranged = dial.need("Scene/ComplicationSlot[@slotId='$id']/Complication[@type='RANGED_VALUE']")
+            val tracks = ranged.all(".//Arc[@direction='CLOCKWISE' and @startAngle='222' and @endAngle='498']")
+            assertEquals(4, tracks.size)
+            for (palette in ranged.all(".//Group[Group[@name='progress-gap-$id']]")) {
+                val value = palette.need(".//PartText[.//Parameter[@expression='[COMPLICATION.TEXT]']]")
+                assertEquals("34", value.need("Text/Font").attr("size"))
+                assertEquals("39", value.attr("y"))
+                val icon = palette.need("PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
+                assertEquals("30", icon.attr("height"))
+                assertEquals("84", icon.attr("y"))
+                val remaining = palette.need("Group[@name='progress-gap-$id']//Arc")
+                assertEquals("498", remaining.attr("startAngle"))
+                assertEquals("222", remaining.attr("endAngle"))
+                assertContains(remaining.need("Transform[@target='endAngle']").attr("value"), "276 *")
+            }
+        }
+    }
+
     @Test fun `inner tracks and indicator match the measured Samsung battery rings`() {
         val dial = face
         val scale = 480.0 / dial.attr("width").toDouble()
