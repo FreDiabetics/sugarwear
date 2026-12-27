@@ -11,6 +11,9 @@ private const val MOVING_LONG_TICK = BASE_LONG_TICK + 1.5
 internal const val ROUNDED_DELTA = "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] + 0.5), -10, 10)"
 internal val deltaThresholds = listOf(-10, -9, -7, -5, -4, -1, 0, 1, 4, 5, 7, 9, 10)
 private const val DELTA_CENTER = 6
+private const val CGM_VALUE_AVAILABLE =
+    "[COMPLICATION.TEXT] != \"-\" && [COMPLICATION.TEXT] != \"—\" && " +
+        "[COMPLICATION.RANGED_VALUE_VALUE] <= [COMPLICATION.RANGED_VALUE_MAX]"
 private const val DELTA_ZERO_HIGHLIGHT = "delta-zero-highlight"
 private const val GRADIENT_SUFFIX = "-local-gradient"
 
@@ -70,8 +73,8 @@ internal fun configureMovingProgressTicks(face: Element) {
                     .removeSuffix(GRADIENT_SUFFIX)
                     .substringAfterLast('-')
                     .toInt()
-            val nearby = "$activeTick > 0 && abs($activeTick - $position) <= 1"
-            marker.need("Line").setMovingLength("$activeTick == $position", nearby)
+            val nearby = "$activeTick == ${position + 1}"
+            marker.need("Line").setMovingLength("$activeTick == $position", nearby, enabled = CGM_VALUE_AVAILABLE)
         }
     }
 }
@@ -129,8 +132,14 @@ private fun configureMovingDeltaTicks(face: Element) {
             val selected = deltaTickRange(index).deltaCondition()
             val previous = deltaTickRange((index - 1).coerceAtLeast(0))
             val next = deltaTickRange((index + 1).coerceAtMost(deltaThresholds.lastIndex))
-            val nearby = (previous.first..next.last).deltaCondition()
-            marker.need("Line").setMovingLength(selected, nearby)
+            val nearby = when (index) {
+                0, deltaThresholds.lastIndex -> "false"
+                DELTA_CENTER - 1 -> "$ROUNDED_DELTA == 0 || (${previous.deltaCondition()})"
+                DELTA_CENTER + 1 -> "$ROUNDED_DELTA == 0 || (${next.deltaCondition()})"
+                DELTA_CENTER -> (previous.first..next.last).deltaCondition()
+                else -> if (index < DELTA_CENTER) previous.deltaCondition() else next.deltaCondition()
+            }
+            marker.need("Line").setMovingLength(selected, nearby, enabled = CGM_VALUE_AVAILABLE)
         }
     }
 }
@@ -140,6 +149,7 @@ internal fun Element.setMovingLength(
     nearby: String,
     shortLength: Double = APEX_SHORT_TICK,
     longLength: Double = MOVING_LONG_TICK,
+    enabled: String? = null,
 ) {
     all("Transform[@target='startX' or @target='startY']").forEach(Element::remove)
     setTickLength(shortLength)
@@ -149,7 +159,9 @@ internal fun Element.setMovingLength(
         val direction = (start.toDouble() - end) / shortLength
         val long = fixed(end + direction * longLength, 6)
         val medium = fixed(end + direction * ((shortLength + longLength) / 2), 6)
-        add("Transform", "target" to "start$axis", "value" to "($selected) ? $long : (($nearby) ? $medium : $start)")
+        val length = "($selected) ? $long : (($nearby) ? $medium : $start)"
+        val expression = if (enabled == null) length else "($enabled) ? ($length) : $start"
+        add("Transform", "target" to "start$axis", "value" to expression)
     }
 }
 

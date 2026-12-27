@@ -254,6 +254,19 @@ class ApexProgressPresentationTest {
         assertEquals(expected, (0..12).map(::deltaTickRange))
     }
 
+    @Test fun `missing values keep the age and delta underlays short`() {
+        for (name in listOf("outer-upper_left-delta-scale", "outer-lower_right-age-scale")) {
+            val scale = face.need("Scene/ComplicationSlot/Complication[@type='RANGED_VALUE']//Group[@name='apex-bunt-underlay-$name']")
+            for (line in scale.all(".//Line")) {
+                for (axis in listOf("X", "Y")) {
+                    val expression = line.need("Transform[@target='start$axis']").attr("value")
+                    assertContains(expression, "[COMPLICATION.TEXT] != \"-\"")
+                    assertTrue(expression.endsWith(" : " + line.attr("start$axis")))
+                }
+            }
+        }
+    }
+
     @Test fun `delta ticks have short base lengths and a moving highlight including zero`() {
         val inactive = face.need("Scene//Group[@name='outer-upper_left-delta-scale']")
         val inactiveMarkers = inactive.all("PartDraw[Line]")
@@ -279,7 +292,9 @@ class ApexProgressPresentationTest {
                     for (axis in listOf("X", "Y")) {
                         val expression = line.need("Transform[@target='start$axis']").attr("value")
                         assertContains(expression, "clamp(floor(([COMPLICATION.TITLE] == \"mmol/L\" ? [COMPLICATION.RANGED_VALUE_VALUE] * 18 : [COMPLICATION.RANGED_VALUE_VALUE]) + 0.5), -10, 10)")
-                        assertEquals(2, expression.replace("[COMPLICATION.TITLE] == \"mmol/L\" ?", "").count { it == '?' })
+                        assertContains(expression, "[COMPLICATION.TEXT] != \"-\"")
+                        assertContains(expression, "[COMPLICATION.RANGED_VALUE_VALUE] <= [COMPLICATION.RANGED_VALUE_MAX]")
+                        assertEquals(3, expression.replace("[COMPLICATION.TITLE] == \"mmol/L\" ?", "").count { it == '?' })
                     }
                 }
             }
