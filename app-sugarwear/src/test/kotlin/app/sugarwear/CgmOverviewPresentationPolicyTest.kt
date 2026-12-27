@@ -31,6 +31,7 @@ class CgmOverviewPresentationPolicyTest {
         assertFalse(display(connecting).pairingFailure)
         assertFalse(display(connecting.copy(lastError = error.copy(occurredAtEpochMs = start - 1))).pairingFailure)
         assertTrue(display(connecting.copy(lastError = error)).pairingFailure)
+        assertFalse(display(connecting.copy(lastError = error, nextReconnectEpochMs = start + 5_000)).pairingFailure)
         assertFalse(display(connecting.copy(lastError = error, activeAttemptId = 1L)).pairingFailure)
         assertTrue(display(connecting.copy(lastError = error.copy(recoverable = false))).pairingFailure)
     }

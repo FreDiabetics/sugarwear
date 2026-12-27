@@ -117,6 +117,7 @@ class CgmWatchActivity : ComponentActivity() {
         set(value) = pairingModel.editCode(value)
     private val pairingStartInFlight get() = pairingModel.state.value.startInFlight
     private val pairingAccessPending get() = pairingModel.state.value.accessPending
+    private val pairingPreparing get() = pairingStartInFlight || pairingAccessPending || pairingBondAccessInFlight
     private val unlinkFailed get() = pairingModel.state.value.unlinkFailed
     private val unlinkFailureReason get() = pairingModel.state.value.unlinkFailureReason
     private val pairingBondAccessInFlight get() = pairingModel.state.value.bondInFlight
@@ -344,7 +345,8 @@ class CgmWatchActivity : ComponentActivity() {
         applyCgmSystemChrome(window, background)
         val content = CgmPairingTileLayout(this)
         val step = pairingStep ?: CgmPairingScreenStep.ENTER_CODE
-        val pairingFailed = pairingBondAccessFailure != null || isTerminalCgmPairingFailure(state, pairingStartedAtEpochMs, System.currentTimeMillis())
+        val pairingFailed = pairingBondAccessFailure != null ||
+            (!pairingPreparing && isTerminalCgmPairingFailure(state, pairingStartedAtEpochMs, System.currentTimeMillis()))
         val progress = cgmPairingProgress(state, pairingStartedAtEpochMs, pairingStartInFlight, pairingAccessPending || pairingBondAccessInFlight, pairingBondAccessFailure, overviewPairing = true)
         val accessMessage =
             when {
@@ -353,7 +355,7 @@ class CgmWatchActivity : ComponentActivity() {
                 else -> null
             }
         renderedPairingProgress = progress
-        renderedPairingFailure = pairingFailed || hasCgmPairingFailure(state, pairingStartedAtEpochMs)
+        renderedPairingFailure = showPairingRestart(state)
         renderedPairingRadio = overviewState.snapshot?.bluetoothPermission to overviewState.snapshot?.bluetoothEnabled
         if (step == CgmPairingScreenStep.CONNECTED) {
             content.addView(
@@ -1104,7 +1106,7 @@ class CgmWatchActivity : ComponentActivity() {
                     overviewPairing = true,
                 )
             val radio = snapshot.bluetoothPermission to snapshot.bluetoothEnabled
-            val failed = pairingBondAccessFailure != null || hasCgmPairingFailure(snapshot.persisted, pairingStartedAtEpochMs)
+            val failed = showPairingRestart(snapshot.persisted)
             val progressUnchanged = renderedPairingProgress == progress && renderedPairingRadio == radio && renderedPairingFailure == failed
             val unchanged = renderedPairingStep == step && pairingErrorCode == pairingFailureMessage && (step == CgmPairingScreenStep.ENTER_CODE || progressUnchanged)
             if (!unchanged) {
@@ -1445,6 +1447,9 @@ class CgmWatchActivity : ComponentActivity() {
                 }
             setOnClickListener { action() }
         }
+
+    private fun showPairingRestart(state: CgmPersistedState): Boolean =
+        pairingBondAccessFailure != null || (!pairingPreparing && hasCgmPairingFailure(state, pairingStartedAtEpochMs))
 
     private fun addConnectionActions(container: LinearLayout, state: CgmPersistedState, failed: Boolean) {
         val busy = pairingModel.state.value.unlinkInFlight || pairingStartInFlight || pairingAccessPending || pairingBondAccessInFlight
