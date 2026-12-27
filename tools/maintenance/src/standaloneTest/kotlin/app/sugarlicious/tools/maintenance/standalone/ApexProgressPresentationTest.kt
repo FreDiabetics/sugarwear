@@ -49,7 +49,7 @@ class ApexProgressPresentationTest {
         val palettes = face.all("Scene/ComplicationSlot/Complication[@type='SHORT_TEXT']//Group[@name='apex-normal-palette']")
         assertEquals(7, palettes.size)
         for (palette in palettes) {
-            val weather = palette.need("Condition[Expressions/Expression[@name='apex_weather_provider_icon']]")
+            val weather = palette.need(".//Condition[Expressions/Expression[@name='apex_weather_provider_icon']]")
             val gate = weather.need("Expressions/Expression").textContent
             for (label in listOf("Wetter", "Weather", "°", "°C", "°F")) {
                 assertContains(gate, "\"$label\"")

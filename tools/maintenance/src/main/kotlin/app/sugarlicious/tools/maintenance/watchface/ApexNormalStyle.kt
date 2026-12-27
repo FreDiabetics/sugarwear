@@ -553,9 +553,10 @@ private fun configureApexWeatherValueFallback(scene: Element) {
     val weatherAvailable = "(${titleIs("Wetter", "Weather")}) && [WEATHER.IS_AVAILABLE] && ![WEATHER.IS_ERROR]"
     val missingText = "textLength($TEXT) == 0"
     for (palette in right.all(".//Group[@name='$NORMAL_ARTWORK' or @name='$APEX_CUSTOM_ARTWORK' or @name='apex-provider-palette']")) {
-        palette.one("Condition[Expressions/Expression[@name='apex_weather_value_in_title']]")?.remove()
-        val text = palette.need(".//Compare[@expression='hasIcon']//PartText[.//Parameter[@expression='$TEXT']]")
-        val fallback = palette.add("Condition")
+        val standard = palette.one("Condition[Expressions/Expression[@name='glucose_trend']]/Default") ?: palette
+        palette.all(".//Condition[Expressions/Expression[@name='apex_weather_value_in_title']]").forEach(Element::remove)
+        val text = standard.need(".//Compare[@expression='hasIcon']//PartText[.//Parameter[@expression='$TEXT']]")
+        val fallback = standard.add("Condition")
         val expressions = fallback.add("Expressions")
         expressions.add("Expression", "name" to "apex_weather_value_in_title").textContent = "$missingText && ($titleTemperature)"
         expressions.add("Expression", "name" to "apex_weather_value_from_system").textContent = "$missingText && ($weatherAvailable)"

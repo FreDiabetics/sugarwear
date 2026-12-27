@@ -16,7 +16,8 @@ class ApexInnerComplicationsTest {
             val icon = short.need("PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
             assertEquals("0", icon.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
             assertNull(short.one(".//InlineImage"))
-            val branches = short.all("Condition[1]/Compare/Condition | Condition[1]/Default/Condition")
+            val standard = short.need("Condition[Expressions/Expression[@name='glucose_trend']]/Default")
+            val branches = standard.all("Condition[1]/Compare/Condition | Condition[1]/Default/Condition")
             assertEquals(2, branches.size)
             for (choice in branches) {
                 assertEquals("[COMPLICATION.MONOCHROMATIC_IMAGE] != null", choice.need("Expressions/Expression[@name='hasIcon']").textContent)
