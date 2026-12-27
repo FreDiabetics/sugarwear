@@ -98,22 +98,24 @@ internal const val APEX_OUTER_LABEL_SIZE = 22
 internal const val APEX_OUTER_MINOR_ALPHA = 92
 internal const val APEX_OUTER_HOUR_ALPHA = 166
 
+// Measured from the track centerline endpoint, including the rounded cap.
+private const val APEX_CAPTION_GAP_DEGREES = 4
+
 private data class ApexOuterLayout(
     val slot: String,
     val quadrant: String,
     val barRotation: Int,
     val iconAngle: Double,
-    val captionStart: Int,
-    val captionEnd: Int,
+    val captionLimit: Int,
 )
 
 // Angles measured on the 480-pixel Ultra Analog dial, clockwise from twelve.
 private val apexOuterLayouts =
     listOf(
-        ApexOuterLayout("10", "upper_left", 3, 280.5, 340, 360),
-        ApexOuterLayout("1", "upper_right", 6, 12.5, 71, 90),
-        ApexOuterLayout("11", "lower_right", 5, 99.1, 180, 160),
-        ApexOuterLayout("3", "lower_left", 6, 192.8, 271, 253),
+        ApexOuterLayout("10", "upper_left", 3, 280.5, 360),
+        ApexOuterLayout("1", "upper_right", 6, 12.5, 90),
+        ApexOuterLayout("11", "lower_right", 5, 99.1, 180),
+        ApexOuterLayout("3", "lower_left", 6, 192.8, 271),
     )
 
 internal fun configureApexOuterLabelsAndAngles(face: Element) {
@@ -133,10 +135,17 @@ internal fun configureApexOuterLabelsAndAngles(face: Element) {
             icon.all("Transform[@target='x' or @target='y']").forEach(Element::remove)
             icon.set("width" to APEX_OUTER_ICON_SIZE, "height" to APEX_OUTER_ICON_SIZE, "x" to iconLeft, "y" to iconTop)
         }
+        val track = slot.need(".//$progress/PartDraw[@name='full-progress-bar']/Arc")
+        val anchor = track.attr("endAngle").toInt() + layout.barRotation + APEX_CAPTION_GAP_DEGREES
         for (caption in slot.all(".//TextCircular")) {
             caption.all(".//Font").forEach { it.set("size" to APEX_OUTER_LABEL_SIZE) }
             if (caption.need("ancestor::Complication").attr("type") == "SHORT_TEXT") continue
-            caption.set("startAngle" to layout.captionStart, "endAngle" to layout.captionEnd)
+            // On the lower half the text runs counterclockwise, so its end faces the track.
+            if (caption.attr("direction") == "CLOCKWISE") {
+                caption.set("startAngle" to anchor, "endAngle" to layout.captionLimit, "align" to "START")
+            } else {
+                caption.set("startAngle" to layout.captionLimit, "endAngle" to anchor, "align" to "END")
+            }
         }
     }
 }

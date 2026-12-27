@@ -218,7 +218,8 @@ internal fun Graphics2D.drawOuterPreview(
     val halfAngle = Math.toDegrees(width / (2 * textRadius))
     val angle =
         when {
-            apex -> (startAngle + endAngle) / 2
+            apex && caption.attr("align") == "START" -> startAngle + halfAngle
+            apex -> endAngle + halfAngle
             age -> startAngle - halfAngle
             else -> endAngle - halfAngle
         }
