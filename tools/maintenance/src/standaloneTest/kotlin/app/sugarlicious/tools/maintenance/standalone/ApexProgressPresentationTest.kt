@@ -13,7 +13,7 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_MINOR_INDEX_INK
 import app.sugarlicious.tools.maintenance.watchface.APEX_NATIVE_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTER_REFERENCE_INK
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_ALPHA
-import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_THICKNESS
+import app.sugarlicious.tools.maintenance.watchface.APEX_MIDDLE_OUTLINE_THICKNESS
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_TINT
 import app.sugarlicious.tools.maintenance.watchface.APEX_REFERENCE_DIAL
 import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_MULTICOLOR
@@ -86,6 +86,36 @@ class ApexProgressPresentationTest {
         assertEquals(7, custom.size)
         for (palette in custom) {
             assertTrue(palette.all(".//Expression[@name='apex_weather_provider_icon']").isEmpty())
+        }
+    }
+
+    @Test fun `numeric dial uses native minute marks without the old background template`() {
+        val scene = face.need("Scene")
+        assertTrue(scene.all(".//Image[@resource='sugarlicious_analog_template']").isEmpty())
+        assertTrue(scene.all(".//PartDraw[@name='remove-baked-minute-dots']").isEmpty())
+        assertEquals(48, scene.all(".//Group[@name='minute-dots']/PartDraw/Ellipse").size)
+        scene.need(".//PartImage[@name='numeric-dial']/Image")
+        scene.need(".//Group[@name='hour-lines']")
+    }
+
+    @Test fun `all middle captions and icons share their backing center including dynamic trend sizes`() {
+        val dial = face
+        val backings = dial.all("Scene//PartDraw[@name='erase-baked-circles']/Ellipse")
+        for ((id, backing) in listOf("4", "5", "6").zip(backings)) {
+            val slot = dial.need("Scene/ComplicationSlot[@slotId='$id']")
+            val center = backing.attr("x").toDouble() + backing.attr("width").toDouble() / 2
+            for (part in slot.all(".//PartText | .//PartImage")) {
+                val origin = part.one("ancestor::Group[@name='complication-origin']") ?: slot
+                val left = origin.attr("x").toDouble()
+                assertEquals(center, left + part.attr("x").toDouble() + part.attr("width").toDouble() / 2, .001)
+                val x = part.one("Transform[@target='x']") ?: continue
+                val width = part.need("Transform[@target='width']")
+                val positions = x.attr("value").substringAfterLast(" ? ").split(" : ")
+                val widths = width.attr("value").substringAfterLast(" ? ").split(" : ")
+                for ((position, size) in positions.zip(widths)) {
+                    assertEquals(center, left + position.toDouble() + size.toDouble() / 2, .001)
+                }
+            }
         }
     }
 
@@ -190,7 +220,7 @@ class ApexProgressPresentationTest {
                 val thickness = stroke.attr("thickness").toDouble()
                 assertEquals(diameter, arc.attr("width").toDouble() + thickness, .001)
                 assertEquals(diameter, arc.attr("height").toDouble() + thickness, .001)
-                assertEquals(APEX_OUTLINE_THICKNESS, stroke.attr("thickness").toInt())
+                assertEquals(APEX_MIDDLE_OUTLINE_THICKNESS, thickness)
                 if (arc.one("ancestor::Group[@name='apex-provider-palette']") != null) {
                     assertEquals("#FFFFFFFF", stroke.attr("color"))
                 } else {

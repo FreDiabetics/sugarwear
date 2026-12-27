@@ -154,7 +154,7 @@ private fun layerApexGraphBelowDialMarks(face: Element, slot: Element) {
         foreground.all("Variant").forEach { inner.appendChild(it.copy()) }
         foreground
             .all(
-                "PartImage[@name='numeric-dial-background'] | PartDraw[@name='remove-baked-minute-dots' or @name='apex-pattern-accent-fill' or starts-with(@name,'apex-metallic-dial-')] | Group[@name='background-web' or @name='background-target']",
+                "PartDraw[@name='apex-pattern-accent-fill' or starts-with(@name,'apex-metallic-dial-')] | Group[@name='background-web' or @name='background-target']",
             ).forEach { inner.appendChild(it) }
     }
     scene.insertBefore(slot, dial)

@@ -66,9 +66,7 @@ internal fun configureApexIndexColors(face: Element) {
     scene.all(".//Expression").forEach { it.textContent = update(it.textContent) }
 
     val decoration = scene.need("Group[@name='inset-dial-decoration']")
-    val large =
-        decoration.all(".//PartImage[@name='numeric-dial' or @name='numeric-dial-background'] | .//Group[@name='hour-lines']") +
-            scene.all("Group[@name='inset-dial-background']//PartImage[@name='numeric-dial-background']")
+    val large = decoration.all(".//PartImage[@name='numeric-dial'] | .//Group[@name='hour-lines']")
     for (part in large) part.setIndexTint("#FFFFFFFF", "$HOUR_COLORED ? ${indexInk(2)} : #FFFFFFFF")
 
     val dots = decoration.need(".//Group[@name='minute-dots']")

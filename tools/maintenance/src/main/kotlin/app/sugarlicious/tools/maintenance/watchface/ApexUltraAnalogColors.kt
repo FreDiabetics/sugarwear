@@ -417,15 +417,7 @@ internal fun configureApexMetallicDial(face: Element) {
     scene.all(".//PartDraw[starts-with(@name,'apex-metallic-dial-')] | Group[@name='apex-metallic-background']").forEach(Element::remove)
     val metallicDial = scene.add("Group", "name" to "apex-metallic-background", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
     scene.insertBefore(metallicDial, scene.need("Group[@name='fixed-outer-indices']"))
-    val baseDial = scene.need(".//PartImage[@name='numeric-dial-background']")
-    val backgroundOpacity = baseDial.need("Transform[@target='alpha']")
-    backgroundOpacity.set("value" to "$APEX_REFERENCE_COLORS ? 0 : ($APEX_HOUR_NUMBERS ? 255 : 0)")
-    val erasedDots = scene.need(".//PartDraw[@name='remove-baked-minute-dots']")
-    val dotOpacity =
-        erasedDots.one("Transform[@target='alpha']") ?: erasedDots
-            .add("Transform", "target" to "alpha")
-            .also { erasedDots.insertBefore(it, erasedDots.firstChild) }
-    dotOpacity.set("value" to "$APEX_REFERENCE_COLORS ? 0 : 255")
+    scene.all(".//PartImage[@name='numeric-dial-background'] | .//PartDraw[@name='remove-baked-minute-dots']").forEach(Element::remove)
     metallicDial.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
     val mode = metallicDial.add("Condition")
     val modeExpression = mode.add("Expressions")
