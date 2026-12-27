@@ -81,27 +81,10 @@ internal fun configureApexNormalStyle(face: Element) {
         expandApexInnerArtworkBounds(scene)
     }
     configureApexBackgroundPatterns(scene)
-    allowApexMiddleOutlinesToFit(scene)
+    layoutApexMiddleSlots(face)
     configureApexWeatherIcons(scene)
     configureApexSlotText(scene)
     configureApexEditorAccent(face)
-}
-
-private fun allowApexMiddleOutlinesToFit(scene: Element) {
-    val clearance = 9
-    for (slot in scene.all("ComplicationSlot[@slotId='4' or @slotId='5' or @slotId='6']")) {
-        val artwork = slot.need("Complication[@type='SHORT_TEXT']//Group[@name='complication-origin']")
-        val width = artwork.attr("width").toInt()
-        val height = artwork.attr("height").toInt()
-        val diameter = maxOf(width, height) + 2 * clearance
-        // The inset layouts scale the artwork around the dial center inside the unscaled clip.
-        slot.need("BoundingOval").set(
-            "x" to artwork.attr("x").toInt() - slot.attr("x").toInt() - (diameter - width) / 2,
-            "y" to artwork.attr("y").toInt() - slot.attr("y").toInt() - (diameter - height) / 2,
-            "width" to diameter,
-            "height" to diameter,
-        )
-    }
 }
 
 private fun expandApexInnerArtworkBounds(scene: Element) {
@@ -197,7 +180,6 @@ private fun configureApexEditorAccent(face: Element) {
     }
     face.one("Scene//PartDraw[@name='apex-pattern-accent-fill']")?.remove()
     configureApexMetallicDial(face)
-    alignApexMiddleOutlines(face)
     val accentIcon = "apex_use_accent_for_icon"
     val weatherIcons = face.all("Scene//Compare[@expression='apex_weather_provider_icon']/PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
     for (icon in weatherIcons) {
@@ -223,7 +205,7 @@ private fun Element.applyReferenceIconTint() {
     (tint ?: add("Transform", "target" to "tintColor").also { insertBefore(it, firstChild) }).set("value" to referenceTint)
 }
 
-private fun alignApexMiddleOutlines(face: Element) {
+internal fun alignApexMiddleOutlines(face: Element) {
     val backings = face.all("Scene//PartDraw[@name='erase-baked-circles']/Ellipse")
     for ((slotId, backing) in listOf("4", "5", "6").zip(backings)) {
         val diameter = backing.attr("width").toDouble()
@@ -238,7 +220,7 @@ private fun alignApexMiddleOutlines(face: Element) {
                 "height" to diameter - APEX_OUTLINE_DIAMETER_INSET,
             )
             val stroke = arc.need("Stroke").set("thickness" to APEX_OUTLINE_THICKNESS)
-            stroke.need("Transform[@target='color']").set("value" to APEX_OUTLINE_TINT)
+            stroke.one("Transform[@target='color']")?.set("value" to APEX_OUTLINE_TINT)
         }
     }
 }

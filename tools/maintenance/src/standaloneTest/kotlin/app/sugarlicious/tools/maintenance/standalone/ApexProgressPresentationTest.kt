@@ -89,6 +89,36 @@ class ApexProgressPresentationTest {
         }
     }
 
+    @Test fun `inner tracks and indicator match the measured Samsung battery rings`() {
+        val dial = face
+        val scale = 480.0 / dial.attr("width").toDouble()
+        val backings = dial.all("Scene//PartDraw[@name='erase-baked-circles']/Ellipse")
+        for ((index, id) in listOf("4", "5", "6").withIndex()) {
+            val bottom = id == "6"
+            val backing = backings[index]
+            assertEquals(if (bottom) 132.0 else 103.0, backing.attr("width").toDouble() * scale, .001)
+            val slot = dial.need("Scene/ComplicationSlot[@slotId='$id']")
+            val tracks = slot.all("Complication[@type='RANGED_VALUE']//Arc[@startAngle!='0' and (Stroke or WeightedStroke)]")
+            assertTrue(tracks.isNotEmpty())
+            for (arc in tracks) {
+                val diameter = arc.attr("width").toDouble() * scale
+                val paint = arc.need("Stroke | WeightedStroke")
+                val thickness = paint.attr("thickness").toDouble() * scale
+                assertEquals(if (bottom) 124.4 else 97.7, diameter + thickness, .001)
+                assertEquals(if (bottom) 100.9 else 78.9, diameter - thickness, .001)
+                val origin = arc.need("ancestor::Group[@name='complication-origin']")
+                val cx = origin.attr("x").toDouble() + arc.attr("centerX").toDouble()
+                val cy = origin.attr("y").toDouble() + arc.attr("centerY").toDouble()
+                assertEquals(listOf(140.0, 340.0, 240.0)[index], cx * scale, .5)
+                assertEquals(if (bottom) 324.0 else 240.0, cy * scale, .5)
+            }
+            if (bottom) {
+                val dot = slot.need(".//PartDraw[@name='glucose-indicator']/Ellipse")
+                assertEquals(11.75, dot.attr("width").toDouble() * scale, .001)
+            }
+        }
+    }
+
     @Test fun `both side outlines fit their clipping oval in every dial layout`() {
         val face = face
         val pivot = face.attr("width").toDouble() / 2
@@ -231,7 +261,7 @@ class ApexProgressPresentationTest {
         assertTrue(inRange.all("Transform").isEmpty())
     }
 
-    @Test fun `the graph and the bottom complication have the same clearance to the sides`() {
+    @Test fun `the original circle positions leave room for the graph and the lower progress ring`() {
         val face = face
         val backings = face.all("Scene//PartDraw[@name='erase-baked-circles']/Ellipse")
         val lower = backings.last()
@@ -245,7 +275,9 @@ class ApexProgressPresentationTest {
             val centerX = side.attr("x").toDouble() + radius
             val top = side.attr("y").toDouble()
             val toLower = hypot(lowerX - centerX, lowerY - (top + radius)) - lowerRadius - radius
-            assertEquals(toLower, top - graphBottom, .5)
+            assertEquals(14.5, toLower, .5)
+            assertEquals(18.0, top - graphBottom, .5)
+            assertTrue(toLower > 0 && top > graphBottom)
         }
     }
 
@@ -405,7 +437,7 @@ class ApexProgressPresentationTest {
                     if (palette != "apex-provider-palette") assertEquals(detail, element.attr(target))
                 }
                 if (slot == "4") {
-                    assertTrue(titles.all { it.attr("size") == "32" && it.attr("weight") == "BOLD" })
+                    assertTrue(titles.all { it.attr("size") == "30" && it.attr("weight") == "BOLD" })
                 }
             }
         }

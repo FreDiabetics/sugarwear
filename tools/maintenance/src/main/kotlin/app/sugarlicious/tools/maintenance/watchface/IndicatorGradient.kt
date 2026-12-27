@@ -13,6 +13,7 @@ internal fun configureIndicatorGradient(root: Element, family: String) {
             shareApexComplicationPaint(root)
             configureMovingProgressTicks(root)
             configureApexGlucoseProgress(root)
+            if (standalone) layoutApexMiddleSlots(root)
         } else {
             configureSugarWearProgressGradients(root)
         }

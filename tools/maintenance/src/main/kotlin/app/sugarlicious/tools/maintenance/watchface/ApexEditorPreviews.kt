@@ -292,13 +292,13 @@ private fun Graphics2D.drawMiddleSamples(
                 color = titleInk
                 drawCenteredSample(if (index == 0) "MON" else sampleAge, centerX, centerY - 5, 28)
                 color = accent
-                drawCenteredSample(if (index == 0) "28" else sampleDelta, centerX, centerY + 36, 39)
+                drawCenteredSample(if (index == 0) "28" else sampleDelta, centerX, centerY + 30, 36)
             }
             2 -> {
-                val ring = 120.0
+                val ring = APEX_BOTTOM_RING.diameter
                 val left = centerX - ring / 2
                 val top = centerY - ring / 2
-                stroke = roundedStroke(13f)
+                stroke = roundedStroke(APEX_BOTTOM_RING.stroke.toFloat())
                 color = Color(ringInk.red, ringInk.green, ringInk.blue, 77)
                 if (!indicator) draw(Arc2D.Double(left, top, ring, ring, -249.0, -161.0, Arc2D.OPEN))
                 color = ringInk
@@ -306,12 +306,13 @@ private fun Graphics2D.drawMiddleSamples(
                     draw(Arc2D.Double(left, top, ring, ring, -130.0, -100.0 + GLUCOSE_INDICATOR_GAP, Arc2D.OPEN))
                     draw(Arc2D.Double(left, top, ring, ring, -230.0 - GLUCOSE_INDICATOR_GAP, -180.0 + GLUCOSE_INDICATOR_GAP, Arc2D.OPEN))
                     val angle = Math.toRadians(320.0)
-                    fill(java.awt.geom.Ellipse2D.Double(centerX + 60 * kotlin.math.sin(angle) - 6.5, centerY - 60 * kotlin.math.cos(angle) - 6.5, 13.0, 13.0))
+                    val dot = APEX_BOTTOM_RING.stroke
+                    fill(Ellipse2D.Double(centerX + ring / 2 * kotlin.math.sin(angle) - dot / 2, centerY - ring / 2 * kotlin.math.cos(angle) - dot / 2, dot, dot))
                 } else {
                     draw(Arc2D.Double(left, top, ring, ring, -130.0, -100.0, Arc2D.OPEN))
                 }
                 color = titleInk
-                drawCenteredSample(sampleGlucose, centerX, centerY + 14, 43)
+                drawCenteredSample(sampleGlucose, centerX, centerY + 14, 45)
                 color = ringInk
                 drawPreviewTrend(centerX, centerY + 50, 19.0)
             }
