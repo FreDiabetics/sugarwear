@@ -108,6 +108,9 @@ internal fun knownCgmAddressMatches(knownAddress: String?, candidateAddress: Str
 
 internal fun isConnectableCgmAdvertisement(connectable: Boolean): Boolean = connectable
 
+internal fun canUseCgmSetupAdvertisement(address: String?, seenAt: Long?, now: Long): Boolean =
+    !address.isNullOrBlank() && seenAt != null && now - seenAt in 0L..CGM_DIRECT_CONNECT_CALLBACK_TIMEOUT_MS
+
 internal fun usableCgmSharedKey(sharedKey: ByteArray?, bondState: Int?): ByteArray? =
     if (sharedKey != null && bondState == BluetoothDevice.BOND_NONE) null else sharedKey
 

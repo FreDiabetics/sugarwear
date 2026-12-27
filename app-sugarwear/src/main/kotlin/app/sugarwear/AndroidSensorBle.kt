@@ -640,6 +640,7 @@ internal class CgmHardwareCollector(
         allowFallbackScan: Boolean = true,
         expectedWindowElapsedMs: Long? = null,
         widenRecoveryScan: Boolean = false,
+        setupAdvertisementAt: Long? = null,
     ): CgmCollectionResult {
         var sensor = initialSensor
         if (CgmRetiredSensors(context).contains(sensor.deviceAddress)) {
@@ -684,10 +685,12 @@ internal class CgmHardwareCollector(
         // Leave the radio listening if even one direct timeout would bridge that phase.
         val leadMs = expectedWindowElapsedMs?.minus(SystemClock.elapsedRealtime())
         val shortLead = leadMs != null && leadMs in 1L until (CGM_DIRECT_CONNECT_CALLBACK_TIMEOUT_MS + CGM_GATT_RETRY_DELAY_MS)
+        // The filtered wake already found the known peer. Waiting for a second
+        // advertisement can miss the only opportunity to connect in this window.
+        var sensorFoundPending = canUseCgmSetupAdvertisement(sensor.deviceAddress, setupAdvertisementAt, System.currentTimeMillis())
         var discoveryRequired =
-            pairingRecoveryRequired || shortLead || !shouldUseDirectReconnect(reconnectStrategy, sensor.deviceAddress)
+            !sensorFoundPending && (pairingRecoveryRequired || shortLead || !shouldUseDirectReconnect(reconnectStrategy, sensor.deviceAddress))
         var fallbackUsed = false
-        var sensorFoundPending = false
         (scanner as? SensorScanner)?.telemetryListener = onTelemetry
 
         while (true) {

@@ -8,6 +8,17 @@ import org.junit.Test
 
 class CgmAdvertisementWakePolicyTest {
     @Test
+    fun `setup uses a fresh known peer without waiting for a second advertisement`() {
+        val now = 100_000L
+        val address = "AA:BB:CC:DD:EE:FF"
+        assertTrue(canUseCgmSetupAdvertisement(address, now - 150L, now))
+        assertFalse(canUseCgmSetupAdvertisement(null, now, now))
+        assertFalse(canUseCgmSetupAdvertisement(address, null, now))
+        assertFalse(canUseCgmSetupAdvertisement(address, now + 1, now))
+        assertFalse(canUseCgmSetupAdvertisement(address, now - CGM_DIRECT_CONNECT_CALLBACK_TIMEOUT_MS - 1, now))
+    }
+
+    @Test
     fun `paired sensor advertisement wakes enabled collector`() {
         assertTrue(
             shouldForwardCgmAdvertisementWake(

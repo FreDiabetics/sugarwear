@@ -355,7 +355,9 @@ class CgmAdvertisementWakeReceiver : BroadcastReceiver() {
                 CgmReconnectAlarmScheduler.scheduleRequested(app, now, slot)
             }
         val wakeToken = cycle.wakeToken ?: return false
-        if (diagnostics.markScheduledAlarmReceived(wakeToken, now, primary = false) == null) return false
+        val advertisementAgeMs = (SystemClock.elapsedRealtimeNanos() - matchingResult.timestampNanos) / 1_000_000L
+        val connectableAt = (now - advertisementAgeMs).takeIf { matchingResult.isConnectable && advertisementAgeMs >= 0L }
+        if (diagnostics.markScheduledAlarmReceived(wakeToken, now, primary = false, connectableAdvertisementAt = connectableAt) == null) return false
         CgmExpectedWindowLedger(app).markAdvertisementWake(cycle.expectedWindowId, now, matchingResult.rssi)
         CgmAdvertisementWakeScheduler.markForwardedSlot(app, slot, now)
         var transferred = false

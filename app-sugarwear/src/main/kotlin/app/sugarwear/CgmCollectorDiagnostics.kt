@@ -233,6 +233,7 @@ internal class CgmCollectorDiagnosticStore(
         wakeToken: String,
         nowEpochMs: Long,
         primary: Boolean = true,
+        connectableAdvertisementAt: Long? = null,
     ): CollectorCycleTiming? =
         synchronized(lock) {
             val pending = loadPendingCycle() ?: return@synchronized null
@@ -241,6 +242,7 @@ internal class CgmCollectorDiagnosticStore(
                 pending.copy(
                     alarmTriggeredAt = nowEpochMs.takeIf { primary },
                     receiverReceivedAt = nowEpochMs,
+                    advertisementFoundAt = connectableAdvertisementAt,
                 )
             controlPreferences.edit {
                 putString(KEY_PENDING_CYCLE, json.encodeToString(CollectorCycleTiming.serializer(), updated))

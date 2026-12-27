@@ -818,6 +818,11 @@ class CgmCollectorService : Service() {
                         },
                         allowFallbackScan = CgmCollectorReliability.shouldRunPresenceScan(store.read().health),
                         expectedWindowElapsedMs = scheduledCycle?.expectedReadingElapsedMs?.takeIf { hasEstablishedCgmSensorSession(persisted) },
+                        setupAdvertisementAt =
+                            scheduledCycle?.advertisementFoundAt?.takeIf {
+                                pairingRemainingMs != null &&
+                                    scheduledCycle.matchesCgmSession(collectionSensor.sensorId, sessionId)
+                            },
                         onLiveReading = { live ->
                             cycleContext.ensureActive()
                             if (token != cycleToken || !store.read().collectorEnabled) throw CancellationException("Collector paused")
