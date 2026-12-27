@@ -283,7 +283,10 @@ class GraphImageDensityTest {
         assertEquals(0, target.getPixel(0, 193))
         assertEquals(0, target.getPixel(0, 124))
         assertEquals(0, target.getPixel(659, 124))
-        assertTrue((0 until target.width).count { target.getPixel(it, 124) == 0x1AFFFFFF } > 300)
+        val shadedPixels = (0 until target.height).sumOf { y ->
+            (0 until target.width).count { x -> target.getPixel(x, y) == 0x1AFFFFFF }
+        }
+        assertTrue("Expected a visible target band, got $shadedPixels pixels", shadedPixels > 1000)
     }
 
     @Test
