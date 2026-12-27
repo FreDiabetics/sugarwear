@@ -38,12 +38,11 @@ internal const val APEX_METALLIC_SAGE = "$APEX_METALLIC_STYLE && [CONFIGURATION.
 internal const val APEX_MIDDLE_WHITE_TEXT = "$APEX_NORMAL_STYLE || ($APEX_METALLIC_LIGHT_SURFACE)"
 internal const val EDITOR_ACCENT = "[REFERENCE.apexEditorAccent]"
 internal const val ACCENT_ENABLED = "$EDITOR_ACCENT != #FF000000"
-internal const val APEX_OUTLINE_THICKNESS = 3
-internal const val APEX_MIDDLE_OUTLINE_THICKNESS = 1.5
+internal const val APEX_OUTLINE_THICKNESS = 1.5
 internal const val APEX_OUTLINE_ALPHA = 90
 
 // An arc is measured at its stroke center. Its outside edge reaches the backing diameter.
-internal const val APEX_OUTLINE_DIAMETER_INSET = APEX_MIDDLE_OUTLINE_THICKNESS
+internal const val APEX_OUTLINE_DIAMETER_INSET = APEX_OUTLINE_THICKNESS
 internal const val APEX_OUTLINE_TINT = "$APEX_NORMAL_STYLE ? $GRAPH_OUTLINE : ($ACCENT_ENABLED ? $EDITOR_ACCENT : #FFFFFFFF)"
 private val accentableColor = Regex("#[0-9A-Fa-f]{8}\\b|\\[(?:CONFIGURATION\\.material(?:Accent|SubTheme)\\.[0-9]+|REFERENCE\\.apex(?:ComplicationInk[012]|AmoledDetailInk[01])|COMPLICATION\\.RANGED_VALUE_COLORS)\\]")
 private val neutralColor = Regex("#[0-9a-f]{2}([0-9a-f]{2})\\1\\1", RegexOption.IGNORE_CASE)
@@ -220,7 +219,7 @@ internal fun alignApexMiddleOutlines(face: Element) {
                 "width" to diameter - APEX_OUTLINE_DIAMETER_INSET,
                 "height" to diameter - APEX_OUTLINE_DIAMETER_INSET,
             )
-            val stroke = arc.need("Stroke").set("thickness" to APEX_MIDDLE_OUTLINE_THICKNESS)
+            val stroke = arc.need("Stroke").set("thickness" to APEX_OUTLINE_THICKNESS)
             stroke.one("Transform[@target='color']")?.set("value" to APEX_OUTLINE_TINT)
         }
     }

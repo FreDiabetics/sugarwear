@@ -11,6 +11,9 @@ internal class ApexMiddleRing(val box: Int, val backing: Int, outer: Double, thi
     val stroke = thickness * DIAL_SCALE
 }
 
+// The provider pads each arrow to a common canvas for the widest double arrow.
+internal const val APEX_TREND_BOX = 68
+internal const val APEX_TREND_OFFSET = 40
 private val sideRing = ApexMiddleRing(box = 120, backing = 103, outer = 97.7, thickness = 9.4)
 internal val APEX_BOTTOM_RING = ApexMiddleRing(box = 148, backing = 132, outer = 124.4, thickness = 11.75)
 
@@ -119,10 +122,11 @@ private fun layoutMiddleContent(origin: Element, bottom: Boolean, ranged: Boolea
                 continue
             }
             val key = transform.attr("target")
-            val trend = if (bottom) 40 else 32
+            val trend = if (bottom) APEX_TREND_BOX else 32
+            val trendOffset = if (bottom) APEX_TREND_OFFSET else offset
             val value = when (key) {
                 "x" -> center - trend / 2
-                "y" -> center + offset - trend / 2
+                "y" -> center + trendOffset - trend / 2
                 else -> trend
             }
             transform.set("value" to transform.attr("value").substringBeforeLast(" ? ") + " ? $value : ${image.attr(key)}")

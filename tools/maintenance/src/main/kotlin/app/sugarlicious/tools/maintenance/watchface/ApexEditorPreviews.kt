@@ -285,7 +285,7 @@ private fun Graphics2D.drawMiddleSamples(
         val inset = APEX_OUTLINE_DIAMETER_INSET / 2.0
         val outlineSize = size - 2 * inset
         color = Color(accent.red, accent.green, accent.blue, APEX_OUTLINE_ALPHA)
-        stroke = roundedStroke(APEX_MIDDLE_OUTLINE_THICKNESS.toFloat())
+        stroke = roundedStroke(APEX_OUTLINE_THICKNESS.toFloat())
         draw(Ellipse2D.Double(x + inset, y + inset, outlineSize, outlineSize))
         when (index) {
             0, 1 -> {
@@ -314,7 +314,7 @@ private fun Graphics2D.drawMiddleSamples(
                 color = titleInk
                 drawCenteredSample(sampleGlucose, centerX, centerY + 14, 45)
                 color = ringInk
-                drawPreviewTrend(centerX, centerY + 50, 19.0)
+                drawPreviewTrend(centerX, centerY + APEX_TREND_OFFSET, 26.0)
             }
         }
     }

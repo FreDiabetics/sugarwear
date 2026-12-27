@@ -331,7 +331,7 @@ private fun writeApexGraphPanel(drawable: Path, pattern: Element) {
             canvas.translate(GRAPH_RASTER_PADDING, GRAPH_RASTER_PADDING)
             canvas.color = Color.WHITE
             if (name.endsWith("_outline")) {
-                val ring = Area(BasicStroke(APEX_OUTLINE_THICKNESS * 2f).createStrokedShape(outline))
+                val ring = Area(BasicStroke(APEX_OUTLINE_THICKNESS.toFloat() * 2f).createStrokedShape(outline))
                 ring.intersect(Area(outline))
                 canvas.fill(ring)
             } else {

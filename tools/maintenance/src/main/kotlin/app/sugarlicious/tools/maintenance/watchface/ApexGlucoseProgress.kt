@@ -37,7 +37,9 @@ internal fun configureApexGlucoseProgress(face: Element) {
         val icon = palette.need(".//PartImage[Image[@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']]")
         icon.all("Transform[@target='x' or @target='y' or @target='width' or @target='height']").forEach { it.remove() }
         val trend = "[COMPLICATION.RANGED_VALUE_MIN] == 40 && [COMPLICATION.RANGED_VALUE_MAX] >= 200"
-        for ((key, size) in mapOf("x" to "53", "y" to "100", "width" to "42", "height" to "42")) {
+        val trendOrigin = center - APEX_TREND_BOX / 2
+        val bounds = mapOf("x" to trendOrigin, "y" to trendOrigin + APEX_TREND_OFFSET, "width" to APEX_TREND_BOX, "height" to APEX_TREND_BOX)
+        for ((key, size) in bounds) {
             icon.add("Transform", "target" to key, "value" to "$trend ? $size : ${icon.attr(key)}")
         }
         val gap = palette.need("Group[@name='progress-gap-6']")

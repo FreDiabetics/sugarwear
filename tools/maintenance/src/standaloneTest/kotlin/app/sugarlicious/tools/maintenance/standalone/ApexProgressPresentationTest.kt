@@ -13,7 +13,7 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_MINOR_INDEX_INK
 import app.sugarlicious.tools.maintenance.watchface.APEX_NATIVE_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTER_REFERENCE_INK
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_ALPHA
-import app.sugarlicious.tools.maintenance.watchface.APEX_MIDDLE_OUTLINE_THICKNESS
+import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_THICKNESS
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_TINT
 import app.sugarlicious.tools.maintenance.watchface.APEX_REFERENCE_DIAL
 import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_MULTICOLOR
@@ -96,6 +96,18 @@ class ApexProgressPresentationTest {
         assertEquals(48, scene.all(".//Group[@name='minute-dots']/PartDraw/Ellipse").size)
         scene.need(".//PartImage[@name='numeric-dial']/Image")
         scene.need(".//Group[@name='hour-lines']")
+    }
+
+    @Test fun `the lower trend arrow fits its canvas`() {
+        val icons = face.all("Scene/ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']//PartImage")
+        assertTrue(icons.isNotEmpty())
+        for (icon in icons) {
+            fun trend(key: String) = icon.need("Transform[@target='$key']").attr("value").substringAfterLast(" ? ").substringBefore(" : ").toInt()
+            val origin = icon.need("ancestor::Group[@name='complication-origin']")
+            assertEquals(68, trend("height"))
+            assertEquals(trend("height"), trend("width"))
+            assertTrue(trend("y") + trend("height") <= origin.attr("height").toInt())
+        }
     }
 
     @Test fun `all middle captions and icons share their backing center including dynamic trend sizes`() {
@@ -220,7 +232,7 @@ class ApexProgressPresentationTest {
                 val thickness = stroke.attr("thickness").toDouble()
                 assertEquals(diameter, arc.attr("width").toDouble() + thickness, .001)
                 assertEquals(diameter, arc.attr("height").toDouble() + thickness, .001)
-                assertEquals(APEX_MIDDLE_OUTLINE_THICKNESS, thickness)
+                assertEquals(APEX_OUTLINE_THICKNESS, thickness)
                 if (arc.one("ancestor::Group[@name='apex-provider-palette']") != null) {
                     assertEquals("#FFFFFFFF", stroke.attr("color"))
                 } else {
@@ -262,9 +274,9 @@ class ApexProgressPresentationTest {
         val firstStroke = (0..15).first { image.getRGB(x, it) ushr 24 >= 128 }
         assertEquals(firstMask, firstStroke)
         val upperStroke = (0..15).sumOf { image.getRGB(x, it) ushr 24 } / 255.0
-        assertEquals(6.0, upperStroke, 0.02)
+        assertEquals(APEX_OUTLINE_THICKNESS * 2, upperStroke, 0.02)
         val lowerStroke = (image.height - 16 until image.height).sumOf { image.getRGB(x, it) ushr 24 } / 255.0
-        assertEquals(6.0, lowerStroke, 0.02)
+        assertEquals(APEX_OUTLINE_THICKNESS * 2, lowerStroke, 0.02)
     }
 
     @Test fun `the graph tints both out-of-range bands and keeps in-range dots white`() {
