@@ -35,6 +35,9 @@ internal fun wearTimeline(context: Context, variant: WearVariant, request: Compl
 
 internal fun wearTimelineForState(context: Context, variant: WearVariant, state: TherapyDisplayState?, now: Long, own: Boolean): ComplicationDataTimeline {
     val current = wearData(context, variant, state, now, own)
+    // Missing data cannot become available through a time change alone. A placeholder
+    // in a later entry must not be mixed with a bare NO_DATA default on Wear OS.
+    if (current is NoDataComplicationData) return ComplicationDataTimeline(current, emptyList())
     val measured = state?.glucose?.measuredAtEpochMs?.takeIf { it in 1..now }
     if (measured == null) return ComplicationDataTimeline(current, emptyList())
     if (variant.field in setOf(DELTA, DELTA_RING, DELTA_ONLY)) {

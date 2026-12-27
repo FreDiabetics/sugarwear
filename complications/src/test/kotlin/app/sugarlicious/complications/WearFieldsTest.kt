@@ -91,6 +91,16 @@ class WearFieldsTest {
         assertEquals(5f, eight.value)
     }
 
+    @Test fun missingDeltaDoesNotScheduleIncompatiblePlaceholders() {
+        val firstReading = state.copy(glucose = reading.copy(deltaMgDl = null))
+        for (provider in listOf(CgmDeltaRangedComplication::class.java, DeltaRingComplication::class.java)) {
+            val variant = WearCatalog.variants.getValue(provider)
+            val timeline = wearTimelineForState(context, variant, firstReading, now, own = false)
+            assertTrue(timeline.defaultComplicationData is NoDataComplicationData)
+            assertTrue(timeline.timelineEntries.isEmpty())
+        }
+    }
+
     @Test fun boundariesAndMissingDelta() {
         for ((value, label) in listOf(39.0 to "TIEF", 401.0 to "HOCH")) {
             val result = data(GlucoseLongTextComplication::class.java, state.copy(glucose = reading.copy(valueMgDl = value))) as LongTextComplicationData
