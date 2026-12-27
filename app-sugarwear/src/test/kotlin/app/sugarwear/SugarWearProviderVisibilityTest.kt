@@ -27,7 +27,7 @@ class SugarWearProviderVisibilityTest {
                 .services
                 .orEmpty()
                 .filter { it.permission == "com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER" }
-        val nativeFaces = setOf("NativeApexGraphComplication", "NativeSimpleUltraGraphComplication", "NativeAtlasGraphComplication", "NativeAxisGraphComplication", "NativePulseGraphComplication", "NativeOrbitGraphComplication", "NativeOrbitLayeredGraphComplication", "OrbitDailyTirComplication")
+        val nativeFaces = setOf(ApexGlucoseRangeComplication::class.java.simpleName, "NativeApexGraphComplication", "NativeSimpleUltraGraphComplication", "NativeAtlasGraphComplication", "NativeAxisGraphComplication", "NativePulseGraphComplication", "NativeOrbitGraphComplication", "NativeOrbitLayeredGraphComplication", "OrbitDailyTirComplication")
         val internal =
             services.filter {
                 val name = it.name.substringAfterLast('.')
@@ -35,12 +35,12 @@ class SugarWearProviderVisibilityTest {
             }
         assertEquals(nativeFaces, internal.map { it.name.substringAfterLast('.') }.filter { it in nativeFaces }.toSet())
         val ordinary = services - internal.toSet()
-        assertEquals(20, internal.size)
-        assertEquals(16, ordinary.size)
+        assertEquals(21, internal.size)
+        assertEquals(15, ordinary.size)
         assertTrue(ordinary.any { it.name.endsWith(".TirPairTextComplication") })
         assertTrue(ordinary.any { it.name.endsWith(".TirTextComplication") })
         assertTrue(ordinary.any { it.name.endsWith(".TitrTextComplication") })
-        assertTrue(ordinary.any { it.name == ApexGlucoseRangeComplication::class.java.name })
+        assertTrue(internal.any { it.name == ApexGlucoseRangeComplication::class.java.name })
         assertTrue(internal.all { it.exported && it.enabled && it.metaData.getBoolean("android.support.wearable.complications.HIDDEN") })
         assertTrue(ordinary.all { it.exported && it.enabled && it.metaData?.getBoolean("android.support.wearable.complications.HIDDEN") != true })
     }
