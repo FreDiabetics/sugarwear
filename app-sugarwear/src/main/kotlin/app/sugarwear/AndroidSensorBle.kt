@@ -14,8 +14,12 @@ import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
@@ -1092,9 +1096,41 @@ internal class CgmGattConnection(
     private val directResultRecorded = AtomicBoolean(false)
     private val closeStarted = AtomicBoolean(false)
 
+    private val debugTracing = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+    private var linkObserver: BroadcastReceiver? = null
+
     fun traceAuthentication(event: String) {
-        if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+        if (debugTracing) {
             android.util.Log.d("G7Pairing", "attempt=${ownership.attemptId} generation=${ownership.generation} $event")
+        }
+    }
+
+    /** Observe only this connection. An absent broadcast is not evidence of an unencrypted link. */
+    private fun observeLinkSecurity() {
+        if (!debugTracing || Build.VERSION.SDK_INT < 36) return
+        val observer =
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    if (closeStarted.get() || !CgmGattGenerationRegistry.isActive(ownership)) return
+                    val device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return
+                    if (!device.address.equals(sensor.deviceAddress, ignoreCase = true)) return
+                    when (intent.action) {
+                        BluetoothDevice.ACTION_KEY_MISSING -> traceAuthentication("link key missing")
+                        BluetoothDevice.ACTION_ENCRYPTION_CHANGE -> {
+                            val transport = intent.getIntExtra(BluetoothDevice.EXTRA_TRANSPORT, -1)
+                            val status = intent.getIntExtra(BluetoothDevice.EXTRA_ENCRYPTION_STATUS, -1)
+                            val enabled = intent.getBooleanExtra(BluetoothDevice.EXTRA_ENCRYPTION_ENABLED, false)
+                            traceAuthentication("link encryption transport=$transport status=$status enabled=$enabled")
+                        }
+                    }
+                }
+            }
+        val filter = IntentFilter(BluetoothDevice.ACTION_ENCRYPTION_CHANGE).apply { addAction(BluetoothDevice.ACTION_KEY_MISSING) }
+        try {
+            context.registerReceiver(observer, filter, Context.RECEIVER_EXPORTED)
+            linkObserver = observer
+        } catch (error: SecurityException) {
+            traceAuthentication("link diagnostics unavailable: ${error.javaClass.simpleName}")
         }
     }
 
@@ -1183,6 +1219,7 @@ internal class CgmGattConnection(
                     throw CgmBleException("G7-BLE-110", "Sensoradresse ist ungültig", false, it)
                 }
 
+        observeLinkSecurity()
         connectStartedAtEpochMs = System.currentTimeMillis()
         connectStartedElapsedMs = SystemClock.elapsedRealtime()
         gatt =
@@ -1263,6 +1300,9 @@ internal class CgmGattConnection(
                 CgmGattProfile.authenticationUuid -> {
                     val opcode = payload.firstOrNull()?.toInt()?.and(0xff)
                     traceAuthentication("auth opcode=$opcode size=${payload.size}")
+                    if (opcode == 5 && payload.size == 3) {
+                        traceAuthentication("auth status authenticated=${payload[1].toInt() == 1} bondStatus=${payload[2].toInt() and 0xff}")
+                    }
                     if (authentication.shouldBond(payload)) {
                         val key =
                             authentication.sharedKey()
@@ -1568,6 +1608,8 @@ internal class CgmGattConnection(
         connected = false
         runCatching { current?.disconnect() }
         runCatching { current?.close() }
+        linkObserver?.let { context.unregisterReceiver(it) }
+        linkObserver = null
         onTelemetry(
             CgmGattCleanupTelemetry(
                 cleanupStartedAt,
