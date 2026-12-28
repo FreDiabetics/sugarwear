@@ -30,24 +30,19 @@ class OrbitPresentationTest {
     private val customGradient = "$gradientEnabled && !($metallicMode)"
     private val metallicGradient = "$gradientEnabled && ($metallicMode)"
 
-    @Test fun ambientTransitionDesaturatesThenDimsBeforeSwitchingArtwork() {
+    @Test fun ambientTransitionMatchesApexAndPreservesTheAmbientClockAndGlucose() {
         val scene = face.need("Scene")
+        val apex = parseXml(resources.resolve("../../../../apex/src/main/res/raw/watchface.xml")).need("Scene")
         val layers = scene.all("*").takeLast(2)
-        assertEquals(listOf("ambient-desaturate", "ambient-dim-transition"), layers.map { it.attr("name") })
-        assertEquals("SATURATION", layers.first().attr("blendMode"))
-        val gray = layers.first().need("Variant[@mode='AMBIENT']")
-        val dim = layers.last().need("PartDraw[@name='ambient-dim']/Variant[@mode='AMBIENT']")
-        assertEquals("0", layers.last().need("Variant[@mode='AMBIENT']").attr("value"))
-        assertEquals("255", gray.attr("value"))
-        assertEquals("95", dim.attr("value"))
-        assertEquals("0", gray.attr("startOffset"))
-        assertEquals(gray.attr("duration"), dim.attr("startOffset"))
-        val switch = dim.attr("startOffset").toDouble() + dim.attr("duration").toDouble()
-        val artwork = scene.all(".//Variant[@mode='AMBIENT']").filter { it != gray && it != dim }
-        assertTrue(artwork.isNotEmpty())
-        for (variant in artwork) {
-            assertEquals(switch, variant.attr("startOffset").toDouble(), .001)
-            assertEquals(1.0, switch + variant.attr("duration").toDouble(), .001)
+        assertEquals(listOf("ambient-desaturate", "ambient-dim"), layers.map { it.attr("name") })
+        for ((index, layer) in layers.withIndex()) {
+            val reference = apex.all("*").takeLast(2)[index]
+            assertEquals(reference.attrs(), layer.attrs())
+            assertEquals(reference.need("Variant").attrs(), layer.need("Variant").attrs())
+            assertEquals(reference.need("Rectangle/Fill").attrs(), layer.need("Rectangle/Fill").attrs())
+        }
+        for (path in listOf("Group[@name='ambient-native-clock']", "ComplicationSlot[@slotId='3']", "ComplicationSlot[@slotId='18']")) {
+            assertEquals("255", scene.need("$path/Variant[@mode='AMBIENT' and @target='alpha']").attr("value"))
         }
     }
 

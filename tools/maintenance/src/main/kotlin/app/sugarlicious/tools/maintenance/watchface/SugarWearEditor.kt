@@ -75,7 +75,7 @@ internal fun generateSugarWearEditor(root: Path) {
                 configureOuterProgressIndicators(face)
                 configureOrbitProgress(face)
             }
-            configureAmbientTransition(face, module)
+            configureAmbientTransition(face)
         }
         val resources = if (module == "vigil") root.resolve("watchfaces/vigil/src/wff4/res") else source.parent.parent
         val configs = face.all("UserConfigurations/*[@id]")
@@ -121,31 +121,19 @@ internal fun generateSugarWearEditor(root: Path) {
     }
 }
 
-private fun configureAmbientTransition(face: Element, module: String) {
+private fun configureAmbientTransition(face: Element) {
     val scene = face.need("Scene")
     // Apply the fade once to the finished composition, including live provider colors.
     scene.all("ComplicationSlot[@slotId='6' or @slotId='7']/Variant[@target='alpha' and @value='160'] | .//Group[@name='graph-clipped-content']/Variant[@target='alpha' and @value='160']")
         .forEach(Element::remove)
-    scene.all("*[@name='ambient-desaturate' or @name='ambient-dim' or @name='ambient-dim-transition']").forEach(Element::remove)
-    // Finish both full-screen effects before Orbit switches to its reduced ambient artwork.
-    val dimDuration = if (module == "orbit") 0.35 else 0.5
-    if (module == "orbit") {
-        for (variant in scene.all(".//Variant[@mode='AMBIENT']")) {
-            variant.set("startOffset" to 0.85, "duration" to 0.15)
-        }
-    }
+    scene.all("PartDraw[@name='ambient-desaturate' or @name='ambient-dim']").forEach(Element::remove)
     val size = face.attr("width")
     for ((name, opacity) in listOf("ambient-desaturate" to 255, "ambient-dim" to 95)) {
+        val layer = scene.add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to size, "height" to size, "alpha" to 0)
         val grayscale = name == "ambient-desaturate"
-        val parent = if (module == "orbit" && !grayscale) {
-            val transition = scene.add("Group", "name" to "ambient-dim-transition", "x" to 0, "y" to 0, "width" to size, "height" to size)
-            transition.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0, "startOffset" to 0.85, "duration" to 0.15)
-            transition
-        } else scene
-        val layer = parent.add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to size, "height" to size, "alpha" to 0)
         if (grayscale) layer.set("blendMode" to "SATURATION")
         layer.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to opacity,
-            "startOffset" to if (grayscale) 0 else 0.5, "duration" to if (grayscale) 0.5 else dimDuration)
+            "startOffset" to if (grayscale) 0 else 0.5, "duration" to 0.5)
         layer.add("Rectangle", "x" to 0, "y" to 0, "width" to size, "height" to size).add("Fill", "color" to "#FF000000")
     }
 }
