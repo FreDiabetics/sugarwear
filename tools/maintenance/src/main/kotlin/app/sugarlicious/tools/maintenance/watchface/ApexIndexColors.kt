@@ -17,6 +17,7 @@ internal const val APEX_HOUR_LINES = "($HOUR_LINES_PLAIN || $HOURS == \"lines_co
 private const val HOUR_COLORED = "($HOURS == \"numbers_colored\" || $HOURS == \"lines_colored\")"
 
 private const val AMBIENT_DIAL = "[REFERENCE.apexAmbientDial] == #FFFFFFFF"
+private const val AMBIENT_PROGRESS = "[REFERENCE.apexAmbientProgress]"
 private const val NEUTRAL_INDEX = "#FF8A8D94"
 
 // The Samsung masks cover x/y 60..419 on a 480 px dial. The WFF canvas is 512 units wide.
@@ -126,10 +127,23 @@ private fun configureApexDialPaint(scene: Element) {
     scene.setApexColorReference("apexAmbientDial", "#FF000000")
     val marker = scene.need("PartDraw[@name='apexAmbientDial']")
     if (marker.one("Variant") == null) marker.add("Variant", "mode" to "AMBIENT", "target" to "tintColor", "value" to WHITE_INDEX)
+    scene.one("PartDraw[@name='apexAmbientProgress']")?.remove()
+    val progress = scene.add("PartDraw", "name" to "apexAmbientProgress", "x" to 0, "y" to 0, "width" to 1, "height" to 1, "alpha" to 0)
+    scene.insertBefore(progress, marker)
+    progress.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 255)
+    progress.add("Reference", "name" to "apexAmbientProgress", "source" to "alpha", "defaultValue" to 0)
+    progress.add("Rectangle", "x" to 0, "y" to 0, "width" to 1, "height" to 1).add("Fill", "color" to "#00000000")
 
     fun paint(name: String, custom: String, role: (ApexDialColors) -> String) {
-        fun lookup(config: String, ambient: Boolean): String {
-            val groups = selections.getValue(config).entries.groupBy { role(if (ambient) it.value.second else it.value.first) }
+        fun lookup(config: String, ambient: Boolean, transition: Boolean = false): String {
+            val groups =
+                selections.getValue(config).entries.groupBy { (_, colors) ->
+                    when {
+                        transition -> ambientInk(role(colors.first), role(colors.second))
+                        ambient -> role(colors.second)
+                        else -> role(colors.first)
+                    }
+                }
             return groups.entries.toList().dropLast(1).foldRight(groups.keys.last()) { (ink, options), fallback ->
                 val selected = options.joinToString(" || ") { it.key.selectedBy(config) }
                 "($selected) ? $ink : ($fallback)"
@@ -138,7 +152,11 @@ private fun configureApexDialPaint(scene: Element) {
 
         fun mode(config: String): String {
             val active = lookup(config, false)
-            return if (config == APEX_BLACK_ACCENT) active else "$AMBIENT_DIAL ? (${lookup(config, true)}) : ($active)"
+            if (config == APEX_BLACK_ACCENT) return active
+            val ambient = lookup(config, true)
+            if (ambient == active) return active
+            val blend = lookup(config, false, transition = true)
+            return "$AMBIENT_DIAL ? ($ambient) : ($AMBIENT_PROGRESS == 0 ? ($active) : ($blend))"
         }
         val value =
             "$APEX_BLACK_STYLE ? (${mode(APEX_BLACK_ACCENT)}) : " +
@@ -166,6 +184,17 @@ private fun configureApexDialPaint(scene: Element) {
     paint("apexInnerReferenceIcon", "[REFERENCE.apexAmoledDetailInk1]", ApexDialColors::circleIcon)
     paint("apexInnerReferenceValue", "[REFERENCE.apexAmoledDetailInk0]", ApexDialColors::circleValue)
     paint("apexCircleBase", "#FF000000", ApexDialColors::circleBase)
+}
+
+private fun ambientInk(active: String, ambient: String): String {
+    if (active == ambient) return active
+    val channels =
+        (1..7 step 2).joinToString(", ") { index ->
+            val start = active.substring(index, index + 2).toInt(16)
+            val end = ambient.substring(index, index + 2).toInt(16)
+            if (start == end) "$start" else "round($start + ($end - $start) * $AMBIENT_PROGRESS / 255.0)"
+        }
+    return "colorArgb($channels)"
 }
 
 internal fun configureApexIndexColors(face: Element) {
@@ -221,6 +250,7 @@ internal fun configureApexIndexColors(face: Element) {
     configureApexDialPaint(scene)
     configureApexHandColors(scene)
     scene.insertBefore(scene.need("PartDraw[@name='apexAmbientDial']"), scene.firstChild)
+    scene.insertBefore(scene.need("PartDraw[@name='apexAmbientProgress']"), scene.firstChild)
     val decoration = scene.need("Group[@name='inset-dial-decoration']/Group[@name='dial-decoration']")
     val numeric = decoration.need("PartImage[@name='numeric-dial']")
     val odd =

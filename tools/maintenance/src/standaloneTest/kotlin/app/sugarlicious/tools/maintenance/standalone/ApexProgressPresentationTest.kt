@@ -3,6 +3,7 @@ package app.sugarlicious.tools.maintenance.standalone
 import app.sugarlicious.tools.maintenance.watchface.ACCENT_ENABLED
 import app.sugarlicious.tools.maintenance.watchface.APEX_AMOLED_STYLE
 import app.sugarlicious.tools.maintenance.watchface.APEX_BUILT_IN_PALETTE
+import app.sugarlicious.tools.maintenance.watchface.APEX_IOB_SOURCE
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_LIGHT_SURFACE
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_MULTICOLOR
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_SAGE
@@ -64,6 +65,22 @@ class ApexProgressPresentationTest {
             assertEquals(1, ring.all("Group[@name='progress-fill-6']").size)
             assertEquals(1, ring.all(".//PartDraw[@renderMode='MASK']").size)
             assertTrue(ring.all(".//PartText | .//PartImage").isEmpty())
+        }
+    }
+
+    @Test fun `ApeX masks keep empty caps away from the circular dot`() {
+        val masks = face.all("Scene//PartDraw[@renderMode='MASK' and Ellipse and Arc]")
+        assertEquals(24, masks.size)
+        for (mask in masks) {
+            val marker = mask.need("Ellipse")
+            assertEquals(marker.attr("width"), marker.attr("height"))
+            for (arc in mask.all("Arc")) {
+                val stroke = arc.need("Stroke")
+                assertEquals(marker.attr("width"), stroke.attr("thickness"))
+                val visible = stroke.need("Transform[@target='color']").attr("value").substringBefore(" ? #FFFFFFFF")
+                val center = arc.need("Transform[@target='centerX']").attr("value")
+                assertEquals("$visible ? ${arc.attr("centerX")} : -${arc.attr("width")}", center)
+            }
         }
     }
 
@@ -674,7 +691,16 @@ class ApexProgressPresentationTest {
             assertEquals("403.3956", bar.need("PartDraw[@name='full-progress-bar']/Arc").attr("width"))
             val icon = artwork.need(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
             assertEquals(listOf("26", "26"), listOf(icon.attr("width"), icon.attr("height")))
-            assertTrue(icon.all("Transform[@target='x' or @target='y']").isEmpty())
+            for (axis in listOf("x", "y")) {
+                val position = icon.need("Transform[@target='$axis']").attr("value")
+                assertContains(position, "$APEX_IOB_SOURCE ? ")
+                assertTrue(position.endsWith(" : ${icon.attr(axis)}"))
+                assertTrue("[COMPLICATION.RANGED_VALUE_VALUE]" !in position)
+            }
+            if (slot == "3") {
+                assertEquals("$APEX_IOB_SOURCE ? 187 : 203", icon.need("Transform[@target='x']").attr("value"))
+                assertEquals("$APEX_IOB_SOURCE ? 437 : 441", icon.need("Transform[@target='y']").attr("value"))
+            }
             val track = bar.need("PartDraw[@name='full-progress-bar']/Arc")
             val start = track.attr("startAngle").toInt()
             val end = track.attr("endAngle").toInt()
@@ -949,7 +975,7 @@ class ApexProgressPresentationTest {
         val paths = mapOf("Condition/Default/Condition" to "", "Condition/Compare[@expression='apex_graph_popup_inset']/Condition" to "&inset=1")
         for ((path, suffix) in paths) {
             val palette = tap.need(path)
-            assertEquals("$url&low=FFFF4137&high=FFFEBA18&outline=FFFFFFFF&background=FF252525$suffix", palette.need("Default/PartDraw/Launch").attr("target"))
+            assertEquals("$url&low=FFFF4137&high=FFFEBA18&outline=FFFFFFFF&background=FF000000$suffix", palette.need("Default/PartDraw/Launch").attr("target"))
             val targets = palette.all("Compare").associate { it.attr("expression") to it.need("PartDraw/Launch").attr("target") }
             val themed = targets.filterKeys { !it.endsWith("_individual") }
             assertEquals(139, themed.size)
@@ -970,8 +996,13 @@ class ApexProgressPresentationTest {
                 } else {
                     assertEquals(values["low"], values["high"], name)
                 }
-                assertEquals("FF252525", values["background"], name)
-                assertTrue("texture" !in values, name)
+                val texture = face.one("Scene//Group[@name='graph-panel-textures']//Compare[@expression='$name']/PartImage/Image")
+                val expectedTexture = texture?.attr("resource")?.removeSuffix("_small")?.substringAfterLast('_')
+                assertEquals(expectedTexture, values["texture"], name)
+                if (name.startsWith("graph_black_") || name.startsWith("graph_amoled_")) {
+                    assertEquals("FF000000", values["background"], name)
+                }
+                if (name == "graph_normal_ultra_analog_solid_color_12") assertEquals("FF3A3A3A", values["background"])
                 assertEquals(suffix.isNotEmpty(), "inset" in values, name)
             }
         }

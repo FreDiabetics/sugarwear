@@ -340,11 +340,10 @@ class SugarWearEditorIntegrationTest {
                                 "original_outer_indices",
                                 "original_outer_hour_markers",
                                 "ultra_analog_metal_comp_13",
-                                "ultra_analog_metal_comp_13_small",
                                 "ultra_analog_index_bg_01",
                                 "ultra_analog_index_bg_02",
                                 "orbit_custom_hub_4",
-                            )
+                            ) + (1..14).map { "ultra_analog_metal_comp_%02d_small".format(it) }
                         } else {
                             listOf(
                                 "hour_indices",

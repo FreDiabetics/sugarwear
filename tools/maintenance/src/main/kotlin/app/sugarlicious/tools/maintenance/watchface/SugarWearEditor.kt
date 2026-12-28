@@ -131,7 +131,10 @@ private fun configureAmbientTransition(face: Element) {
     val size = face.attr("width")
     val transition =
         if (scene.one("PartDraw[@name='apexAmbientDial']") != null) {
-            // The Ultra Analog modes already switch to their own black palette in ambient mode.
+            // Align the fading surfaces and the palette with Ultra Analog's ambient easing.
+            for (variant in scene.all(".//Variant[@mode='AMBIENT' and not(@duration) and (@target='alpha' or @target='tintColor')]")) {
+                variant.set("interpolation" to "CUBIC_BEZIER", "controls" to "0.33 0 0.67 1")
+            }
             scene.add("Group", "name" to "apex-ambient-filter", "x" to 0, "y" to 0, "width" to size, "height" to size).also {
                 it.add("Transform", "target" to "alpha", "value" to "$APEX_AMOLED_STYLE ? 255 : 0")
             }

@@ -311,7 +311,14 @@ class ApeXOrbitPresentationTest {
         }
         for (group in listOf(background, insets, graph)) {
             assertEquals("0", group.need("Variant[@mode='AMBIENT']").attr("value"))
+            assertEquals("0.33 0 0.67 1", group.need("Variant[@mode='AMBIENT']").attr("controls"))
         }
+        val light = background.need(".//PartImage[@name='sugarwear_ultra_metallic_light']")
+        assertNull(light.one("Variant[@target='angle']"))
+        val progress = scene.need("PartDraw[@name='apexAmbientProgress']")
+        assertEquals("0", progress.attr("alpha"))
+        assertEquals("255", progress.need("Variant[@target='alpha']").attr("value"))
+        assertContains(scene.need("PartDraw[@name='apexOuterTrackInk']/Transform").attr("value"), "colorArgb(")
         assertTrue(scene.children().indexOf(graphBacking) < scene.children().indexOf(scene.need("ComplicationSlot[@slotId='7']")))
     }
 

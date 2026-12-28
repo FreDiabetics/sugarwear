@@ -416,7 +416,9 @@ internal fun configureApexMetallicDial(face: Element) {
             "positions" to sageMetallicPositions.joinToString(" "),
         )
     }
-    (palette.parentNode as Element).addUltraMetallicLight(0, 0, 512, 90)
+    // Ultra Analog fades the metal on sleep. Its orientation animation runs on wake.
+    val light = (palette.parentNode as Element).addUltraMetallicLight(0, 0, 512, 90)
+    light.one("Variant[@target='angle']")?.remove()
     configureApexReferenceSurfaces(face, scene, palette)
     metallicDial.addBrushedMetal().add(
         "Transform",

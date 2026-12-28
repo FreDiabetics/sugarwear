@@ -11,6 +11,7 @@ import java.awt.image.BufferedImage
 import java.nio.file.Path
 import javax.imageio.ImageIO
 import kotlin.math.asin
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 internal const val GRAPH_PANEL_X = 87
@@ -33,7 +34,6 @@ internal const val GRAPH_USES_PALETTE = APEX_REFERENCE_COLORS
 private const val GRAPH_SURFACE = "[REFERENCE.apexGraphSurface]"
 private const val GRAPH_OUT_OF_RANGE = "[REFERENCE.apexGraphRangeInk]"
 private const val BLACK = "#FF000000"
-private const val GRAPH_POPUP_BACKGROUND = "FF252525"
 private const val WHITE = "#FFFFFFFF"
 private const val GRAPH_CORNER_RADIUS = 19.0
 
@@ -48,6 +48,7 @@ internal fun configureApexGraphBands(face: Element, drawable: Path) {
     writeApexGraphPanel(drawable)
     writeApexSageMetallicInsets(drawable)
     val palette = apexGraphPalette(face)
+    palette.mapNotNull { it.texture }.distinct().forEach { writeApexGraphMetal(drawable, it) }
     configureGraphPaint(face.need("Scene"), palette)
     val origin = graph.parentNode as Element
     listOf("pivotX", "pivotY", "scaleX", "scaleY").forEach(origin::removeAttribute)
@@ -124,7 +125,7 @@ private fun configureGraphFrame(scene: Element, slot: Element, bounds: Array<Pai
                 expressions.add("Expression", "name" to entry.id).textContent = entry.selection
                 val option = choice.add("Compare", "expression" to entry.id)
                 val texture = option.addMaskedMetallicTexture()
-                texture.add("Image", "resource" to "${entry.texture}_small")
+                texture.add("Image", "resource" to "apex_graph_metal_${entry.texture?.substringAfterLast('_')}")
                 texture.addApexMetallicRotation(entry.id.removePrefix("graph_metallic_"), inset = true)
             }
         }
@@ -279,20 +280,59 @@ private fun configureApexGraphPopup(face: Element, tap: Element, colors: List<Ap
         val palette = layout.add("Condition")
         val expressions = palette.add("Expressions")
 
-        fun target(low: String, high: String, outline: String): Element =
+        fun target(low: String, high: String, color: ApexGraphColor? = null): Element =
             launch.copy().apply {
-                val url = "app://sugarwear.watchface-graph/apex?color=FFFFFFFF&low=${low.drop(1)}&high=${high.drop(1)}&outline=${outline.drop(1)}&background=$GRAPH_POPUP_BACKGROUND"
-                need("Launch").set("target" to if (inset) "$url&inset=1" else url)
+                val url =
+                    buildString {
+                        append("app://sugarwear.watchface-graph/apex?color=FFFFFFFF&low=${low.drop(1)}&high=${high.drop(1)}")
+                        append("&outline=${(color?.outline ?: WHITE).drop(1)}&background=${(color?.background ?: BLACK).drop(1)}")
+                        color?.texture?.let { append("&texture=${it.substringAfterLast('_')}") }
+                        if (inset) append("&inset=1")
+                    }
+                need("Launch").set("target" to url)
             }
 
         for (color in colors) {
             expressions.add("Expression", "name" to color.id).textContent = color.selection
             val low = if (color.usesCgmRangeColors) RED else color.ink
             val high = if (color.usesCgmRangeColors) YELLOW else color.ink
-            palette.add("Compare", "expression" to color.id).appendChild(target(low, high, color.outline))
+            palette.add("Compare", "expression" to color.id).appendChild(target(low, high, color))
         }
-        palette.add("Default").appendChild(target(RED, YELLOW, "#FFFFFFFF"))
+        palette.add("Default").appendChild(target(RED, YELLOW))
     }
+}
+
+// Preserve each source texel at the center of its corresponding 5 × 5 cell. The watchface and
+// the popup use this same field. Only the corners outside the source disc need a radial extension.
+private fun writeApexGraphMetal(drawable: Path, texture: String) {
+    val source = ImageIO.read(drawable.resolve("${texture}_small.png").toFile())
+    val size = source.width
+    val center = (size - 1) / 2.0
+    val radius = center - 3.0
+    val field = BufferedImage(size, size, BufferedImage.TYPE_INT_RGB)
+    for (y in 0 until size) {
+        for (x in 0 until size) {
+            val pixel = source.getRGB(x, y)
+            if (pixel ushr 24 == 255) {
+                field.setRGB(x, y, pixel)
+                continue
+            }
+            val scale = radius / kotlin.math.hypot(x - center, y - center)
+            val sx = (center + (x - center) * scale).roundToInt()
+            val sy = (center + (y - center) * scale).roundToInt()
+            field.setRGB(x, y, source.getRGB(sx, sy))
+        }
+    }
+    val output = BufferedImage(size * 5, size * 5, BufferedImage.TYPE_INT_RGB)
+    val canvas = output.createGraphics()
+    try {
+        canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+        canvas.drawImage(field, 0, 0, output.width, output.height, null)
+    } finally {
+        canvas.dispose()
+    }
+    val key = texture.substringAfterLast('_')
+    ImageIO.write(output, "png", drawable.resolve("apex_graph_metal_$key.png").toFile())
 }
 
 private fun writeApexGraphPanel(drawable: Path) {

@@ -4,16 +4,19 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.drawable.Drawable
+import android.graphics.Shader
 import android.net.Uri
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import androidx.compose.ui.geometry.Rect
-import androidx.core.content.ContextCompat
 import androidx.core.graphics.withTranslation
 import app.sugarlicious.complications.AtlasGraphStyle
 import app.sugarlicious.complications.COMPLICATION_CGM_THRESHOLD_PREFERENCES
@@ -149,7 +152,7 @@ internal data class GraphPopupTarget(
                     inset = true
                     continue
                 }
-                if (profile == WatchfaceGraphProfile.APEX && name == "texture" && Regex("0[1-9]|1[0-5]").matches(value)) {
+                if (profile == WatchfaceGraphProfile.APEX && name == "texture" && Regex("0[1-9]|1[0-5]|sage").matches(value)) {
                     texture = value
                     continue
                 }
@@ -205,6 +208,7 @@ private const val GRAPH_WIDTH = 330f
 private const val APEX_GRAPH_LEFT = 87f
 private const val APEX_GRAPH_TOP = 79f
 private const val APEX_GRAPH_WIDTH = 338f
+private const val APEX_METAL_FIELD_SIZE = 392f
 private const val APEX_GRAPH_HEIGHT = 104f
 private const val ORBIT_GRAPH_HEIGHT = 153f
 private const val APEX_INSET_SCALE = 0.91f
@@ -240,6 +244,18 @@ internal fun graphPopupComplicationBounds(target: GraphPopupTarget, width: Float
         right = ((left + graphWidth) * scale + inset) * (width / WATCHFACE_SIDE),
         bottom = ((top + graphHeight) * scale + inset) * (height / WATCHFACE_SIDE),
     )
+}
+
+// The WFF panel is a centered crop of the metallic field. Match its horizontal field of view.
+internal fun apexMetallicPaint(bitmap: Bitmap, width: Int, height: Int): Paint {
+    val side = maxOf(width, height) * APEX_METAL_FIELD_SIZE / APEX_GRAPH_WIDTH
+    val matrix = Matrix().apply {
+        setScale(side / bitmap.width, side / bitmap.height)
+        postTranslate((width - side) / 2f, (height - side) / 2f)
+    }
+    val texture = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    texture.setLocalMatrix(matrix)
+    return Paint(Paint.FILTER_BITMAP_FLAG).apply { shader = texture }
 }
 
 /** Rendering only; the existing overview ViewModel owns source selection and lifecycle. */
@@ -421,7 +437,7 @@ internal class WatchfaceGraphPopupView(
         canvas.drawRoundRect(inset, inset, width - inset, height - inset, radius, radius, border)
     }
 
-    private val graphTexture: Drawable? by lazy {
+    private val graphTexture: Paint? by lazy {
         // Older ApeX links may still request the duplicate texture 15.
         val texture = target.texture?.let { if (it == "15") "13" else it } ?: return@lazy null
         try {
@@ -429,8 +445,10 @@ internal class WatchfaceGraphPopupView(
 
             // ApeX is installed separately, so only its resource name is stable across APKs.
             @SuppressLint("DiscouragedApi")
-            val resource = watchface.resources.getIdentifier("ultra_analog_metal_comp_${texture}_small", "drawable", watchface.packageName)
-            if (resource == 0) null else ContextCompat.getDrawable(watchface, resource)
+            val resource = watchface.resources.getIdentifier("apex_graph_metal_$texture", "drawable", watchface.packageName)
+            if (resource == 0) return@lazy null
+            val bitmap = BitmapFactory.decodeResource(watchface.resources, resource) ?: return@lazy null
+            apexMetallicPaint(bitmap, width, height)
         } catch (_: PackageManager.NameNotFoundException) {
             null
         }
@@ -438,7 +456,8 @@ internal class WatchfaceGraphPopupView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        canvas.drawColor(if (target.texture != null) Color.DKGRAY else target.backgroundArgb)
+        canvas.drawColor(target.backgroundArgb)
+        graphTexture?.let(canvas::drawPaint)
         val graph = presentation ?: return
         if (target.profile == WatchfaceGraphProfile.ATLAS) {
             drawAtlasPopup(canvas, graph)

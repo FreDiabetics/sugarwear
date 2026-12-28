@@ -10,6 +10,7 @@ internal const val OUTER_INDICATOR_GAP = 6
 
 internal fun configureOuterProgressIndicators(face: Element) {
     val scene = face.need("Scene")
+    val apex = face.one("UserConfigurations/ListConfiguration[@id='$APEX_COLOR_STYLE']") != null
     for (group in scene.all("ComplicationSlot//Group[starts-with(@name,'outer-') and contains(@name,'-indicator')]")) {
         val bar = group.need(".//PartDraw[@name='full-progress-bar']/Arc")
         val diameter = bar.need("Stroke | WeightedStroke").attr("thickness")
@@ -31,12 +32,12 @@ internal fun configureOuterProgressIndicators(face: Element) {
         dot.one("Stroke | Fill")?.remove()
         dot.add("Fill", "color" to "#FFFFFFFF")
         val position = dot.indicatorAngle()
-        mask.addIndicatorSegment(bar, "endAngle", "($position) - $OUTER_INDICATOR_GAP", diameter)
-        mask.addIndicatorSegment(bar, "startAngle", "($position) + $OUTER_INDICATOR_GAP", diameter)
+        mask.addIndicatorSegment(bar, "endAngle", "($position) - $OUTER_INDICATOR_GAP", diameter, apex)
+        mask.addIndicatorSegment(bar, "startAngle", "($position) + $OUTER_INDICATOR_GAP", diameter, apex)
         mask.appendChild(dot)
     }
 
-    if (face.one("UserConfigurations/ListConfiguration[@id='$APEX_COLOR_STYLE']") != null) {
+    if (apex) {
         // Only individual marks are visible in tick mode, including Bunt and empty slots.
         val ticks = ".//Group[contains(@name,'-ticks')]"
         scene.all("$ticks/Condition[Compare/PartDraw[@name='progress-track']]").forEach(Element::remove)
@@ -73,13 +74,19 @@ private fun Element.indicatorAngle(): String {
     return if (angles.size == 1) angles.single() else "${x.substringBefore(" ? ")} ? ${angles.first()} : ${angles.last()}"
 }
 
-internal fun Element.addIndicatorSegment(bar: Element, target: String, boundary: String, diameter: String) {
+internal fun Element.addIndicatorSegment(bar: Element, target: String, boundary: String, diameter: String, clipEmpty: Boolean = false) {
     val start = bar.attr("startAngle")
     val end = bar.attr("endAngle")
     val arc = add("Arc")
     for ((name, value) in bar.attrs()) arc.set(name to value)
     arc.add("Transform", "target" to target, "value" to "clamp($boundary, $start, $end)")
     val visible = if (target == "endAngle") "$boundary > $start" else "$boundary < $end"
-    val stroke = arc.add("Stroke", "cap" to "ROUND", "thickness" to diameter, "color" to "#FFFFFFFF")
+    arc.addIndicatorCap(diameter, visible, clipEmpty)
+}
+
+internal fun Element.addIndicatorCap(diameter: String, visible: String, clipEmpty: Boolean = true) {
+    // A clamped empty arc can still leave a round cap in a mask. Keep it outside the drawing area.
+    if (clipEmpty) add("Transform", "target" to "centerX", "value" to "$visible ? ${attr("centerX")} : -${attr("width")}")
+    val stroke = add("Stroke", "cap" to "ROUND", "thickness" to diameter, "color" to "#FFFFFFFF")
     stroke.add("Transform", "target" to "color", "value" to "$visible ? #FFFFFFFF : #00000000")
 }

@@ -57,12 +57,20 @@ internal fun configureApexGlucoseProgress(face: Element) {
             arc.need("Transform[@target='endAngle']").set("value" to "($indicator && $valid ? 500 : $angle)$offset")
         }
         // The indicator mask clips its parent group. Keep the text and arrow outside it.
-        val ring = palette.one("Group[@name='glucose-ring']") ?: palette.add(
-            "Group", "name" to "glucose-ring", "x" to "0", "y" to "0", "width" to ringSize.box, "height" to ringSize.box,
-        ).also {
-            palette.insertBefore(it, fill)
-            it.appendChild(fill)
-        }
+        val ring =
+            palette.one("Group[@name='glucose-ring']")
+                ?: palette
+                    .add(
+                        "Group",
+                        "name" to "glucose-ring",
+                        "x" to "0",
+                        "y" to "0",
+                        "width" to ringSize.box,
+                        "height" to ringSize.box,
+                    ).also {
+                        palette.insertBefore(it, fill)
+                        it.appendChild(fill)
+                    }
         ring.one("Condition[Expressions/Expression[@name='glucose_indicator']]")?.remove()
         val condition = ring.add("Condition")
         condition.add("Expressions").add("Expression", "name" to "glucose_indicator").textContent = "$indicator && $valid"
@@ -73,8 +81,7 @@ internal fun configureApexGlucoseProgress(face: Element) {
             arc.add("Transform", "target" to "startAngle", "value" to start)
             arc.add("Transform", "target" to "endAngle", "value" to end)
             val visible = if (start == "220") "$angle - $GLUCOSE_INDICATOR_GAP > 220" else "$angle + $GLUCOSE_INDICATOR_GAP < 500"
-            arc.add("Stroke", "cap" to "ROUND", "thickness" to ringSize.stroke, "color" to "#FFFFFFFF")
-                .add("Transform", "target" to "color", "value" to "$visible ? #FFFFFFFF : #00000000")
+            arc.addIndicatorCap(ringSize.stroke.toString(), visible)
         }
         val dot = mask.add("Ellipse", "x" to "0", "y" to "0", "width" to ringSize.stroke, "height" to ringSize.stroke)
         dot.add("Transform", "target" to "x", "value" to "$dotOrigin + $radius * sin($angle * 0.017453292519943295)")

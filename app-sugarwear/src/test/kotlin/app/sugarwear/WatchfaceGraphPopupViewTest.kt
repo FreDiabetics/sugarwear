@@ -30,6 +30,41 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WatchfaceGraphPopupViewTest {
     @Test
+    fun `ApeX renders the selected metallic colors across the full popup`() {
+        val plate = Bitmap.createBitmap(535, 535, Bitmap.Config.ARGB_8888)
+        plate.eraseColor(Color.BLACK)
+        for (x in 268 until plate.width) {
+            for (y in 0 until plate.height) plate.setPixel(x, y, Color.BLUE)
+        }
+        val popup = Bitmap.createBitmap(480, 480, Bitmap.Config.ARGB_8888)
+        val paint = apexMetallicPaint(plate, 480, 480)
+        Canvas(popup).drawPaint(paint)
+        assertEquals(Color.BLUE, popup.getPixel(460, 240))
+        assertEquals(Color.BLACK, popup.getPixel(20, 240))
+        assertEquals(Color.BLUE, popup.getPixel(465, 40))
+        assertEquals(Color.BLACK, popup.getPixel(15, 40))
+        plate.recycle()
+        popup.recycle()
+    }
+
+    @Test
+    fun `ApeX uses the panel color when a texture is unavailable`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val link = "app://sugarwear.watchface-graph/apex?color=FFFFFFFF&background=FF3A3A3A"
+        for (texture in listOf(null, "01", "13", "sage")) {
+            val uri = Uri.parse(link + (texture?.let { "&texture=$it" } ?: ""))
+            val target = requireNotNull(GraphPopupTarget.parse(uri))
+            assertEquals(texture, target.texture)
+            val view = WatchfaceGraphPopupView(context, target).apply { layout(0, 0, 320, 320) }
+            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bitmap))
+            assertEquals(0xFF3A3A3A.toInt(), bitmap.getPixel(160, 160))
+            bitmap.recycle()
+        }
+        assertEquals(null, GraphPopupTarget.parse(Uri.parse("$link&texture=other")))
+    }
+
+    @Test
     fun `dial graph popups reserve a right column for both alarm limits`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val now = 50_000_000L

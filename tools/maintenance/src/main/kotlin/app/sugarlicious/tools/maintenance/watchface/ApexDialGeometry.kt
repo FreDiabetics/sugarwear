@@ -97,6 +97,9 @@ internal const val APEX_OUTER_LABEL_SIZE = 22
 // Measured from the track centerline endpoint, including the rounded cap.
 private const val APEX_CAPTION_GAP_DEGREES = 4
 
+// The syringe has a transparent margin. At 5° the visible edge clears the rounded cap at zero.
+private const val APEX_IOB_ICON_GAP_DEGREES = 5.0
+
 private data class ApexOuterLayout(
     val slot: String,
     val quadrant: String,
@@ -142,6 +145,13 @@ internal fun configureApexOuterLabelsAndAngles(face: Element) {
         for (icon in slot.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]' or Image/@resource='[COMPLICATION.SMALL_IMAGE]']")) {
             icon.all("Transform[@target='x' or @target='y']").forEach(Element::remove)
             icon.set("width" to APEX_OUTER_ICON_SIZE, "height" to APEX_OUTER_ICON_SIZE, "x" to iconLeft, "y" to iconTop)
+            if (icon.need("ancestor::Complication").attr("type") == "RANGED_VALUE") {
+                val iob = Math.toRadians(trackStart - APEX_IOB_ICON_GAP_DEGREES)
+                val x = (DIAL_CENTER + radius * sin(iob) - APEX_OUTER_ICON_SIZE / 2.0).roundToInt()
+                val y = (DIAL_CENTER - radius * cos(iob) - APEX_OUTER_ICON_SIZE / 2.0).roundToInt()
+                icon.add("Transform", "target" to "x", "value" to "$APEX_IOB_SOURCE ? $x : $iconLeft")
+                icon.add("Transform", "target" to "y", "value" to "$APEX_IOB_SOURCE ? $y : $iconTop")
+            }
         }
         val anchor = track.attr("endAngle").toInt() + layout.barRotation + APEX_CAPTION_GAP_DEGREES
         for (caption in slot.all(".//TextCircular")) {

@@ -25,6 +25,7 @@ internal const val RED = "#FFFF4137"
 internal const val PINK = "#FFFF3174"
 private const val WHITE = "#FFFAFAFA"
 internal val APEX_WEEKDAY_TITLE = titleIs("MON", "DIE", "MIT", "DON", "FRE", "SAM", "SON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
+internal val APEX_IOB_SOURCE = "${titleIs("IOB", "Insulin")} || (textLength($TEXT) > 1 && ${shortTextSuffix(1)} == \"U\")"
 private const val GLUCOSE_HIGH_COLOR = "#FFFFD040"
 private const val UNAVAILABLE_COLOR = "#FF9E9E9E"
 internal const val APEX_METALLIC_LIGHT_SURFACE = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FFE3E3E3"
@@ -376,7 +377,7 @@ internal fun normalColor(slotId: String, type: String, prior: String, nativeGluc
     conditions += APEX_DELTA_TITLE to if (nativeGlucose && type == "RANGED_VALUE") apexDeltaInk() else YELLOW
     conditions += titleIs("Alter", "Age", "Sensor age", "Sensoralter") to if (nativeGlucose) APEX_AGE_INK else RED
     val lastCharacter = shortTextSuffix(1)
-    conditions += "${titleIs("IOB", "Insulin")} || (textLength($TEXT) > 1 && $lastCharacter == \"U\")" to if (nativeGlucose) "#FF68BFFF" else BLUE
+    conditions += APEX_IOB_SOURCE to if (nativeGlucose) "#FF68BFFF" else BLUE
     conditions += "${titleIs("COB", "Kohlenhydrate", "Carbs")} || (textLength($TEXT) > 1 && $lastCharacter == \"g\")" to if (nativeGlucose) "#FFFC8C06" else ORANGE
     conditions += titleIs("Schritte", "Steps") to GREEN
     conditions += titleIs("Akku", "Battery") to BLUE
