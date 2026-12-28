@@ -230,6 +230,7 @@ internal fun overviewGlucoseCircleData(
                 colorAlarm != null -> CircleControl.LOW
                 else -> CircleControl.TARGET
             },
+        ringColor = CgmAppearanceRole.GRAPH_BACKGROUND.defaultArgb,
         trend = presentation.trend.takeIf { boundary == null },
         isOutdated = presentation.freshness == Freshness.STALE || presentation.freshness == Freshness.SIGNAL_LOSS,
         showRing = presentation.displayable || boundary != null,
@@ -277,7 +278,6 @@ internal fun overviewGlucoseForStatus(
     return overviewGlucoseCircleData(reading, thresholds, now, displayUnit = displayUnit, targetColor = fill)
         .withAppChrome(palette)
         .copy(
-            ringColor = gray,
             range =
                 when (role) {
                     CgmAppearanceRole.GLUCOSE_HIGH -> CircleControl.HIGH

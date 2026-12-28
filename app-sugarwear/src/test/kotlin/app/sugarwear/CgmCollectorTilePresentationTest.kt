@@ -131,7 +131,7 @@ class CgmCollectorTilePresentationTest {
             assertTrue(ColorUtils.calculateContrast(ink, background) >= 4.5)
             assertEquals(Color.red(ink), Color.green(ink))
             assertEquals(Color.red(ink), Color.blue(ink))
-            assertEquals(0xFFFFFFFF.toInt(), it.ringColor)
+            assertEquals(0xFF202020.toInt(), it.ringColor)
             assertEquals("mg/dL", it.unit)
         }
     }
@@ -147,7 +147,7 @@ class CgmCollectorTilePresentationTest {
     }
 
     @Test
-    fun `dark app ring matches the tile without recoloring the trend indicator`() {
+    fun `tile uses dark gray and app chrome preserves the trend indicator`() {
         for (mode in AppearanceMode.entries) {
             val palette = CgmAppearancePalette(mapOf(CgmAppearanceRole.GRAPH_BACKGROUND to 0xFF2C2C2C.toInt()), mode)
             val targetColor = palette.argb(CgmAppearanceRole.GRAPH_BACKGROUND)
@@ -166,7 +166,7 @@ class CgmCollectorTilePresentationTest {
             }
             assertEquals(targetColor, inRangeApp.fillColor)
             assertEquals(CgmAppearanceRole.GLUCOSE_HIGH.defaultArgb, highApp.fillColor)
-            assertEquals(0xFFFFFFFF.toInt(), inRange.ringColor)
+            assertEquals(0xFF202020.toInt(), inRange.withCircleStyle(GlucoseCircleStyle()).ringColor)
             assertEquals(6.dp, inRange.ringStrokeWidth)
         }
     }
