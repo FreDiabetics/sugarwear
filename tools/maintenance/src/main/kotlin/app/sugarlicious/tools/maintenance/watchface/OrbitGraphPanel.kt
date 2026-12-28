@@ -15,6 +15,7 @@ import kotlin.math.sin
 
 internal const val ORBIT_GRAPH_PANEL_DIAMETER = 322
 internal const val ORBIT_GRAPH_GRID = "orbit_graph_grid"
+
 // Ultra Performance renders its white grid at about 20% opacity.
 internal const val ORBIT_GRAPH_GRID_ALPHA = 26
 internal const val ORBIT_TARGET_NORMAL = "#FF313131"
@@ -41,7 +42,10 @@ internal fun configureOrbitGraphPanel(face: Element, drawable: Path) {
         chart.set("x" to 95, "width" to panelWidth, "height" to rows * ORBIT_GRAPH_PANEL_HEIGHT, "y" to panelTop - row * ORBIT_GRAPH_PANEL_HEIGHT)
     }
     panel.set("x" to 95, "y" to panelTop, "width" to panelWidth, "height" to ORBIT_GRAPH_PANEL_HEIGHT)
+    // The background and grid share one layer. The provider and its clipping mask live in slot 18.
     val graph = panel.need("..")
+    graph.need("Variant[@mode='AMBIENT' and @target='alpha']").set("value" to 0)
+    panel.one("Variant[@mode='AMBIENT' and @target='tintColor']")?.remove()
     graph.one("PartImage[@name='graph-grid']")?.remove()
     val grid = graph.add("PartImage", "name" to "graph-grid", "alpha" to ORBIT_GRAPH_GRID_ALPHA)
     for (key in listOf("x", "y", "width", "height")) grid.set(key to panel.attr(key))
@@ -82,8 +86,9 @@ internal fun configureOrbitGraphPanel(face: Element, drawable: Path) {
 private fun writeOrbitGraphGrid(drawable: Path, panel: BufferedImage) {
     // The Samsung asset has a 152 px radius and its baseline sits two pixels
     // above the bottom. Keep the original inner grid at its native scale.
-    fun artwork(name: String) = checkNotNull(OrbitGraphResource::class.java.getResourceAsStream("/orbit/ultra_performance_arch_$name.png"))
-        .use { ImageIO.read(it) }
+    fun artwork(name: String) =
+        checkNotNull(OrbitGraphResource::class.java.getResourceAsStream("/orbit/ultra_performance_arch_$name.png"))
+            .use { ImageIO.read(it) }
     val lines = artwork("line")
     val solid = artwork("solid")
     val grid = BufferedImage(panel.width, panel.height, BufferedImage.TYPE_INT_ARGB)

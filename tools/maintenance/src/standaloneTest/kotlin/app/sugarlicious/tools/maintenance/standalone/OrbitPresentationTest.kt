@@ -31,20 +31,49 @@ class OrbitPresentationTest {
     private val customGradient = "$gradientEnabled && !($metallicMode)"
     private val metallicGradient = "$gradientEnabled && ($metallicMode)"
 
-    @Test fun ambientTransitionMatchesApexAndPreservesTheAmbientClockAndGlucose() {
+    @Test fun ambientShowsWhiteHandsAndGlucoseWithoutAFullScreenFilter() {
         val scene = face.need("Scene")
-        val apex = parseXml(resources.resolve("../../../../apex/src/main/res/raw/watchface.xml")).need("Scene")
-        val layers = scene.all("*").takeLast(2)
-        assertEquals(listOf("ambient-desaturate", "ambient-dim"), layers.map { it.attr("name") })
-        for ((index, layer) in layers.withIndex()) {
-            val reference = apex.need("Group[@name='apex-ambient-filter']").all("PartDraw")[index]
-            assertEquals(reference.attrs(), layer.attrs())
-            assertEquals(reference.need("Variant").attrs(), layer.need("Variant").attrs())
-            assertEquals(reference.need("Rectangle/Fill").attrs(), layer.need("Rectangle/Fill").attrs())
+        assertTrue(scene.all(".//PartDraw[@name='ambient-desaturate' or @name='ambient-dim']").isEmpty())
+        val clock = scene.need("Group[@name='ambient-native-clock']")
+        assertEquals(clock, scene.all("*").last())
+        assertEquals("0", scene.need("Group[@name='hands']/Variant[@mode='AMBIENT' and @target='alpha']").attr("value"))
+        assertEquals("255", clock.need("Variant[@target='alpha']").attr("value"))
+        for (layer in scene.all("ComplicationSlot[@slotId='3' or @slotId='18']") + clock.all("Condition/Compare/AnalogClock")) {
+            val dim = layer.need("Variant[@mode='AMBIENT' and @target='alpha']")
+            assertEquals("204", dim.attr("value"))
+            assertEquals("0.5", dim.attr("startOffset"))
+            assertEquals("0.5", dim.attr("duration"))
         }
-        for (path in listOf("Group[@name='ambient-native-clock']", "ComplicationSlot[@slotId='3']", "ComplicationSlot[@slotId='18']")) {
-            assertEquals("255", scene.need("$path/Variant[@mode='AMBIENT' and @target='alpha']").attr("value"))
+        for (choice in clock.all("Condition/Compare")) {
+            val hands = choice.need("AnalogClock")
+            assertEquals("#FFFFFFFF", hands.need("HourHand").attr("tintColor"))
+            assertEquals("#FFFFFFFF", hands.need("MinuteHand").attr("tintColor"))
+            assertTrue(hands.all("SecondHand").isEmpty())
         }
+        for (ink in listOf("orbitMetalInk", "orbitPrimary1", "orbitTertiary0")) {
+            val variant = scene.need("PartDraw[@name='$ink']/Variant[@mode='AMBIENT' and @target='tintColor']")
+            assertEquals("#FFFFFFFF", variant.attr("value"))
+        }
+        val glucose = scene.need("ComplicationSlot[@slotId='3']")
+        val rings = glucose.all(".//PartDraw[Arc/Stroke and Transform[@target='tintColor']]")
+        val icons = glucose.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
+        val dots = scene.all("ComplicationSlot[@slotId='18']//PartImage[contains(@name,'dots')]")
+        assertEquals(4, rings.size)
+        assertTrue(icons.isNotEmpty() && dots.isNotEmpty())
+        for (part in rings + icons + dots) {
+            val tint = part.need("Variant[@mode='AMBIENT' and @target='tintColor']")
+            assertEquals("#FFFFFFFF", tint.attr("value"))
+            assertEquals("0", tint.attr("startOffset"))
+            assertEquals("0.5", tint.attr("duration"))
+        }
+        assertTrue(rings.all { it.need("Arc/Stroke").attr("color") == "#FFFFFFFF" })
+        val background = scene.need("Group[@name='dial']/Group[@name='upper-graph']")
+        assertEquals("0", background.need("Variant[@mode='AMBIENT' and @target='alpha']").attr("value"))
+        assertEquals(listOf("graph-panel", "graph-grid"), background.all("PartImage").map { it.attr("name") })
+        val graph = scene.need("ComplicationSlot[@slotId='18']//Group[@name='graph-mode-only']")
+        assertEquals("255", graph.need("Variant[@mode='AMBIENT' and @target='alpha']").attr("value"))
+        graph.need(".//PartImage[@renderMode='MASK']")
+        scene.need("ComplicationSlot[@slotId='3']/Complication[@type='RANGED_VALUE']//PartText[.//Parameter[@expression='[COMPLICATION.TEXT]']]")
     }
 
     @Test fun graphHasSquareBottomCornersAboveTheLowerArcs() {
@@ -155,9 +184,11 @@ class OrbitPresentationTest {
             assertEquals(row % 2 == 0, image.getRGB(x, y) ushr 24 > 0, "Incorrect grid fill in row $row")
         }
         assertTrue((0..10).any { image.getRGB(middle, it) ushr 24 > 0 })
-        assertTrue((0 until image.height).all { y ->
-            (0 until image.width).all { x -> mask.getRGB(x, y) ushr 24 != 0 || image.getRGB(x, y) ushr 24 == 0 }
-        })
+        assertTrue(
+            (0 until image.height).all { y ->
+                (0 until image.width).all { x -> mask.getRGB(x, y) ushr 24 != 0 || image.getRGB(x, y) ushr 24 == 0 }
+            },
+        )
     }
 
     @Test fun graphTapClearsDeltaStepsAndTheHandsCenter() {
@@ -391,6 +422,7 @@ class OrbitPresentationTest {
         val scene = face.need("Scene")
         val background = scene.need("Group[@name='original-metal-background']/Condition/Compare")
         val dialLight = background.need("PartImage[@name='$ULTRA_METALLIC_LIGHT']")
+        assertTrue(dialLight.all("Variant[@target='angle']").isEmpty())
         assertEquals(listOf(dialLight), scene.all(".//PartImage[@name='$ULTRA_METALLIC_LIGHT']"))
         assertEquals(ULTRA_METALLIC_TILT, dialLight.need("Gyro").attr("angle"))
         assertEquals(ORBIT_DIAL_LIGHT_ALPHA.toString(), dialLight.attr("alpha"))

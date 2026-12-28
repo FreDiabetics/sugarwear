@@ -14,7 +14,8 @@ internal fun configureOrbitGeometry(face: Element) {
     val dial = scene.need("Group[@name='dial']")
     val markers = dial.need("Group[@name='minute-markers']")
     markers.children().filter { it.tagName != "Variant" }.forEach(Element::remove)
-    markers.add("PartImage", "x" to 0, "y" to 0, "width" to 512, "height" to 512, "tintColor" to "[REFERENCE.orbitMinuteInk]")
+    markers
+        .add("PartImage", "x" to 0, "y" to 0, "width" to 512, "height" to 512, "tintColor" to "[REFERENCE.orbitMinuteInk]")
         .add("Image", "resource" to ORBIT_MINUTE_INDICES)
 
     configureOrbitDate(dial.need("Group[@name='indices']/Group[@name='date-capsule']"))
@@ -29,6 +30,57 @@ internal fun configureOrbitGeometry(face: Element) {
     configureOrbitLowerGeometry(scene)
 }
 
+internal fun configureOrbitAmbient(scene: Element) {
+    // The low-power renderer needs the final color on each visible layer.
+    scene.all("PartDraw[@name='ambient-desaturate' or @name='ambient-dim']").forEach(Element::remove)
+    scene.all(".//PartImage[@name='$ULTRA_METALLIC_LIGHT']/Variant[@target='angle']").forEach(Element::remove)
+
+    val clock = scene.need("Group[@name='ambient-native-clock']")
+    scene.appendChild(clock)
+    for (hand in clock.all(".//HourHand | .//MinuteHand")) {
+        if (!hand.attr("resource").endsWith("_inset")) hand.set("tintColor" to "#FFFFFFFF")
+    }
+
+    val graph = scene.need("ComplicationSlot[@slotId='18']")
+    val glucose = scene.need("ComplicationSlot[@slotId='3']")
+    val inks = scene.all("PartDraw[Reference] | ComplicationSlot[@slotId='18']//Group[@name='normal-graph-guide-ink']")
+    for (ink in inks) ink.orbitAmbientWhite()
+    for (image in graph.all(".//PartImage[not(@renderMode='MASK' or @name='graph-target-range')]")) {
+        image.orbitAmbientWhite()
+    }
+    for (image in glucose.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
+        image.orbitAmbientWhite()
+    }
+
+    // A stroke cannot own a Variant. Tint the white stroke at its drawing layer so both
+    // the solid ring and its gradient use the chosen ink in interactive mode.
+    for (paint in glucose.all(".//Group[@name='round-solid' or @name='round-gradient' or @name='round-goal-solid' or @name='round-goal-gradient']/PartDraw[Arc/Stroke[not(SweepGradient)]]")) {
+        val stroke = paint.need("Arc/Stroke")
+        val color = stroke.one("Transform[@target='color']")
+        if (color != null) {
+            paint.set("tintColor" to stroke.attr("color"))
+            stroke.set("color" to "#FFFFFFFF")
+            paint.insertBefore(color.set("target" to "tintColor"), paint.firstChild)
+        }
+        paint.orbitAmbientWhite()
+    }
+
+    // Fade out the interactive artwork and finish the hand crossfade before dimming.
+    for (variant in scene.all(".//Variant[@mode='AMBIENT' and @target='alpha' and @value='0']")) {
+        variant.set("startOffset" to 0, "duration" to 0.5, "interpolation" to "CUBIC_BEZIER", "controls" to "0.33 0 0.67 1")
+    }
+    clock.need("Variant[@target='alpha']").set("startOffset" to 0, "duration" to 0.5)
+    for (layer in listOf(graph, glucose) + clock.all("Condition/Compare/AnalogClock")) {
+        val dim = layer.one("Variant[@target='alpha']") ?: layer.add("Variant", "mode" to "AMBIENT", "target" to "alpha")
+        dim.set("startOffset" to 0.5, "duration" to 0.5, "value" to 204, "interpolation" to "LINEAR")
+    }
+}
+
+private fun Element.orbitAmbientWhite() {
+    val variant = one("Variant[@target='tintColor']") ?: add("Variant", "mode" to "AMBIENT", "target" to "tintColor")
+    variant.set("value" to "#FFFFFFFF", "startOffset" to 0, "duration" to 0.5, "interpolation" to "CUBIC_BEZIER", "controls" to "0.33 0 0.67 1")
+}
+
 private fun configureOrbitDate(date: Element) {
     date.need("PartDraw/RoundRectangle").set("x" to 431, "y" to 234, "width" to 50, "height" to 44, "cornerRadiusX" to 5, "cornerRadiusY" to 5)
     date.all("PartText | Condition").forEach(Element::remove)
@@ -41,8 +93,10 @@ private fun configureOrbitDate(date: Element) {
         for (digit in digits) {
             val name = "date_${place}_$digit"
             expressions.add("Expression", "name" to name).textContent = "$day == $digit"
-            val image = condition.add("Compare", "expression" to name)
-                .add("PartImage", "x" to offset, "y" to 239, "width" to 25, "height" to 34, "tintColor" to "#FFFFFFFF")
+            val image =
+                condition
+                    .add("Compare", "expression" to name)
+                    .add("PartImage", "x" to offset, "y" to 239, "width" to 25, "height" to 34, "tintColor" to "#FFFFFFFF")
             image.add("Transform", "target" to "tintColor", "value" to "[CONFIGURATION.orbitDisplayMode] == \"normal\" ? #FFFFFFFF : [REFERENCE.orbitTertiary0]")
             image.add("Image", "resource" to "orbit_date_$digit")
         }
@@ -65,17 +119,19 @@ internal data class OrbitTrack(
 
 private const val ORBIT_TRACK_RADIUS = 221.865
 internal const val ORBIT_FRAME_WIDTH = 24.034
+
 // The two quarter rings share straight cuts at x=242 and y=247 on the 480 px dial.
 internal const val ORBIT_CURVE_LEFT = 258
 internal const val ORBIT_CURVE_TOP = 263
 internal const val ORBIT_CURVE_WIDTH = 37.333
 internal const val ORBIT_OUTER_CURVE = ORBIT_GRAPH_PANEL_DIAMETER - ORBIT_CURVE_WIDTH
 
-internal val orbitTracks = listOf(
-    OrbitTrack("10", 315.0, 2.5, 71, 203, 298),
-    OrbitTrack("7", 45.0, -2.5, 325, 76, 32),
-    OrbitTrack("11", 135.0, 0.5, 441, 309, 119),
-)
+internal val orbitTracks =
+    listOf(
+        OrbitTrack("10", 315.0, 2.5, 71, 203, 298),
+        OrbitTrack("7", 45.0, -2.5, 325, 76, 32),
+        OrbitTrack("11", 135.0, 0.5, 441, 309, 119),
+    )
 
 private fun configureOrbitOuterGeometry(scene: Element) {
     val frames = scene.need("PartDraw[@name='metallic-outer-progress-frames']")
@@ -104,9 +160,10 @@ private fun configureOrbitOuterGeometry(scene: Element) {
         val paint = frame.one("Transform[@target='color']") ?: frame.add("Transform", "target" to "color")
         paint.set("value" to "[CONFIGURATION.outer_progress_$key] == \"indicator\" ? #00000000 : #FF000000")
         for (position in slot.all(".//Ellipse/Transform[@target='x' or @target='y']")) {
-            val expression = position.attr("value").replace(Regex("""(256 [+-] )\d+(?:\.\d+)? \*""")) {
-                "${it.groupValues[1]}$ORBIT_TRACK_RADIUS *"
-            }
+            val expression =
+                position.attr("value").replace(Regex("""(256 [+-] )\d+(?:\.\d+)? \*""")) {
+                    "${it.groupValues[1]}$ORBIT_TRACK_RADIUS *"
+                }
             position.set("value" to expression)
         }
         val left = layout.iconX - 13
@@ -175,10 +232,11 @@ private fun rotateOrbitTrack(slot: Element, arcs: List<Element>, center: Double,
     }
     val numbers = Regex("""(?<![.\d])\d+(?:\.\d+)?(?![.\d])""")
     for (transform in slot.all(".//Arc/Transform | .//Ellipse/Transform | .//PartDraw/Transform[@target='alpha'] | .//Stroke/Transform[@target='color']")) {
-        val adjusted = numbers.replace(transform.attr("value")) { match ->
-            val number = match.value.toDouble()
-            if (number in angles) general(number + shift) else match.value
-        }
+        val adjusted =
+            numbers.replace(transform.attr("value")) { match ->
+                val number = match.value.toDouble()
+                if (number in angles) general(number + shift) else match.value
+            }
         transform.set("value" to adjusted)
     }
 }
@@ -192,8 +250,11 @@ private fun configureOrbitLowerGeometry(scene: Element) {
         arc.set("centerX" to 146, "centerY" to 366, "width" to 131.2, "height" to 131.2)
         arc.need("Stroke").set("thickness" to "13.87")
     }
-    val glucose = circle.need("Complication[@type='RANGED_VALUE']//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']/Transform[@target='width']")
-        .attr("value").substringBefore(" ? ")
+    val glucose =
+        circle
+            .need("Complication[@type='RANGED_VALUE']//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']/Transform[@target='width']")
+            .attr("value")
+            .substringBefore(" ? ")
     for (part in circle.all(".//PartText")) {
         val width = part.attr("width").toInt()
         part.set("x" to 146 - width / 2)
@@ -254,15 +315,19 @@ private fun configureOrbitLowerGeometry(scene: Element) {
                 arc.set("startAngle" to 90, "endAngle" to 180)
                 val draw = arc.need("ancestor::PartDraw")
                 val parent = draw.need("..")
-                val group = if (parent.tagName == "Group") parent else {
-                    val wrapper = parent.add("Group", "name" to "curved-image-backing", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
-                    parent.insertBefore(wrapper, draw)
-                    wrapper.appendChild(draw)
-                    wrapper
-                }
+                val group =
+                    if (parent.tagName == "Group") {
+                        parent
+                    } else {
+                        val wrapper = parent.add("Group", "name" to "curved-image-backing", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+                        parent.insertBefore(wrapper, draw)
+                        wrapper.appendChild(draw)
+                        wrapper
+                    }
                 group.one("PartDraw[@name='curved-edge-mask']")?.remove()
                 val mask = group.add("PartDraw", "name" to "curved-edge-mask", "renderMode" to "MASK", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
-                mask.add("Rectangle", "x" to ORBIT_CURVE_LEFT, "y" to ORBIT_CURVE_TOP, "width" to 512 - ORBIT_CURVE_LEFT, "height" to 512 - ORBIT_CURVE_TOP)
+                mask
+                    .add("Rectangle", "x" to ORBIT_CURVE_LEFT, "y" to ORBIT_CURVE_TOP, "width" to 512 - ORBIT_CURVE_LEFT, "height" to 512 - ORBIT_CURVE_TOP)
                     .add("Fill", "color" to "#FFFFFFFF")
             }
         }
@@ -278,7 +343,9 @@ private fun configureOrbitLowerGeometry(scene: Element) {
             val radians = Math.toRadians(angle.toDouble())
             val width = if (icon) size else 32
             image.set(
-                "width" to width, "height" to width, "angle" to angle - 180,
+                "width" to width,
+                "height" to width,
+                "angle" to angle - 180,
                 "x" to (256 + radius * sin(radians) - width / 2.0).roundToInt(),
                 "y" to (256 - radius * cos(radians) - width / 2.0).roundToInt(),
             )
