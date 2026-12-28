@@ -28,6 +28,10 @@ class CgmRangedComplicationsTest {
         assertEquals("-1", delta.getTextAt(context.resources, at).toString())
         assertTrue(age.getTextAt(context.resources, at.plusSeconds(120)).toString().contains("2"))
         assertTrue(age.getTextAt(context.resources, at.plusSeconds(180)).toString().contains("3"))
+        for (elapsed in listOf(480_000L, 780_000L)) {
+            val delayed = pulseDeltaAge(context, state, measuredAt + elapsed).first
+            assertEquals("-1", delayed.getTextAt(context.resources, at.plusMillis(elapsed)).toString())
+        }
         val loss = pulseDeltaAge(context, state, measuredAt + 960_000L).first
         assertEquals("-1", loss.getTextAt(context.resources, at.plusSeconds(960)).toString())
         val missing = pulseDeltaAge(context, null, measuredAt).second
@@ -67,7 +71,7 @@ class CgmRangedComplicationsTest {
         assertUnavailableDelta(cgmDeltaProgress(context, Double.NaN))
     }
 
-    @Test fun `last validated delta remains visible and is marked when not current`() {
+    @Test fun `last validated delta remains visible without an asterisk when not current`() {
         val now = 2_000_000L
         val reading = GlucoseState(120.0, GlucoseUnit.MG_DL, measuredAtEpochMs = now, deltaMgDl = -1.0)
         val state = TherapyDisplayState(receivedAtEpochMs = now, glucose = reading)
@@ -78,7 +82,7 @@ class CgmRangedComplicationsTest {
             val later = now + age
             val last = cgmDeltaForState(context, state, later)
             assertEquals(-1f, last.value)
-            assertEquals("-1*", last.text?.getTextAt(context.resources, java.time.Instant.ofEpochMilli(later)).toString())
+            assertEquals("-1", last.text?.getTextAt(context.resources, java.time.Instant.ofEpochMilli(later)).toString())
         }
         val signalLossAt = now + 960_000L
         val lost = cgmDeltaForState(context, state, signalLossAt)
@@ -88,7 +92,7 @@ class CgmRangedComplicationsTest {
         assertEquals("Signalverlust", lost.contentDescription?.getTextAt(context.resources, at).toString())
         val timeline = cgmDeltaTimeline(context, state, now)
         assertEquals(
-            listOf("-1*", "Signalv"),
+            listOf("-1", "Signalv"),
             timeline.timelineEntries.map { (it.complicationData as RangedValueComplicationData).text?.getTextAt(context.resources, at).toString() },
         )
         val next = state.copy(glucose = reading.copy(measuredAtEpochMs = now + 300_000L, deltaMgDl = 1.0))

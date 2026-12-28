@@ -72,11 +72,11 @@ class ComplicationPresentationTest {
         assertEquals("2m", p.title)
     }
 
-    @Test fun `delta providers retain the previous delta with an asterisk until signal loss`() {
+    @Test fun `delta providers retain the signed delta until signal loss`() {
         val measuredAt = requireNotNull(state.glucose).measuredAtEpochMs
         for (provider in listOf(SugarliciousComplicationIds.TIME_DELTA, SugarliciousComplicationIds.DELTA_ONLY)) {
             for (age in listOf(10L, 15L)) {
-                assertEquals("+5*", ComplicationPresentationFormatter.format(provider, state, measuredAt + age * 60_000).text)
+                assertEquals("+5", ComplicationPresentationFormatter.format(provider, state, measuredAt + age * 60_000).text)
             }
             assertEquals("Signalverlust", ComplicationPresentationFormatter.format(provider, state, measuredAt + 16 * 60_000).text)
         }

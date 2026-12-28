@@ -73,12 +73,35 @@ class WearFieldsTest {
             val delayed = state.copy(glucose = reading.copy(measuredAtEpochMs = now - age))
             val short = data(GlucoseTrendDeltaAgeComplication::class.java, delayed) as ShortTextComplicationData
             assertEquals("126", short.text.value().toString())
-            assertTrue(short.title.value().toString().startsWith("+4*"))
+            assertTrue(short.title.value().toString().startsWith("+4 · "))
             val mmol = delayed.copy(glucose = delayed.glucose!!.copy(displayUnit = GlucoseUnit.MMOL_L))
             val ring = data(GlucoseTrendUnitComplication::class.java, mmol) as RangedValueComplicationData
             assertEquals("7.0", ring.text.value().toString())
             val long = data(GlucoseTrendDeltaAgeLongTextComplication::class.java, delayed) as LongTextComplicationData
             assertEquals("126 mg/dL", long.text.value().toString())
+        }
+    }
+
+    @Test fun delayedReadingsHaveNoAsteriskInAnyProviderFieldOrTimeline() {
+        for (unit in GlucoseUnit.entries) {
+            for (age in listOf(480_000L, 780_000L, 960_000L)) {
+                val delayed = state.copy(glucose = reading.copy(measuredAtEpochMs = now - age, displayUnit = unit))
+                for ((provider, variant) in WearCatalog.variants) {
+                    val timeline = wearTimelineForState(context, variant, delayed, now, own = true)
+                    val entries = listOf(timeline.defaultComplicationData) + timeline.timelineEntries.map { it.complicationData }
+                    for (entry in entries) {
+                        val fields = when (entry) {
+                            is ShortTextComplicationData -> listOf(entry.text, entry.title, entry.contentDescription)
+                            is LongTextComplicationData -> listOf(entry.text, entry.title, entry.contentDescription)
+                            is RangedValueComplicationData -> listOf(entry.text, entry.title, entry.contentDescription)
+                            else -> emptyList()
+                        }
+                        for (field in fields) {
+                            assertFalse("${provider.simpleName} $age $unit", field.value()?.contains('*') == true)
+                        }
+                    }
+                }
+            }
         }
     }
 

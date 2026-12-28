@@ -75,11 +75,7 @@ internal fun pulseDeltaAge(
     val text = if (delta == null || reading == null) {
         "-"
     } else {
-        val signed = TherapyDisplayFormatter.signedDelta(delta, reading.displayUnit)
-        when (TherapyDisplayFormatter.freshness(state, nowMs)) {
-            Freshness.DELAYED, Freshness.STALE -> "$signed*"
-            else -> signed
-        }
+        TherapyDisplayFormatter.signedDelta(delta, reading.displayUnit)
     }
     return PlainComplicationText.Builder(text).build() to age
 }

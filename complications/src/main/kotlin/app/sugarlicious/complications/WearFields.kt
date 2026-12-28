@@ -160,7 +160,6 @@ private fun readingFields(context: Context, variant: WearVariant, state: Therapy
     val mmol = unit == GlucoseUnit.MMOL_L
     val unitText = if (mmol) "mmol/L" else "mg/dL"
     val lost = freshness == Freshness.SIGNAL_LOSS
-    val deltaMarker = if (freshness == Freshness.DELAYED || freshness == Freshness.STALE) "*" else ""
     val minutes = reading?.let { (now - it.measuredAtEpochMs) / MINUTE }
     val age = when {
         minutes == null -> MISSING
@@ -169,7 +168,7 @@ private fun readingFields(context: Context, variant: WearVariant, state: Therapy
         else -> "vor $minutes Minuten"
     }
     val deltaValue = reading?.deltaMgDl?.takeIf { it.isFinite() }
-    val delta = deltaValue?.let { TherapyDisplayFormatter.signedDelta(it, unit) + deltaMarker } ?: MISSING
+    val delta = deltaValue?.let { TherapyDisplayFormatter.signedDelta(it, unit) } ?: MISSING
     val deltaText = styled(delta, if (lost) NativeProgressColors.UNAVAILABLE else null, lost && deltaValue != null)
     val boundary = cgmBoundaryDisplay(reading?.valueMgDl)
     val trend = reading?.trend?.takeUnless { it == Trend.UNKNOWN || boundary != null }

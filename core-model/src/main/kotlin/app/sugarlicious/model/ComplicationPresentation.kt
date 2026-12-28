@@ -142,7 +142,6 @@ object ComplicationPresentationFormatter {
         when {
             freshness == Freshness.SIGNAL_LOSS -> DELTA_SIGNAL_LOSS
             signed.isNullOrBlank() -> DASH
-            freshness == Freshness.DELAYED || freshness == Freshness.STALE -> "$signed*"
             else -> signed
         }
 
