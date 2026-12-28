@@ -119,7 +119,7 @@ private fun configureMovingOuterTicks(face: Element) {
 }
 
 // All marks in a complication use the same integer index. Publish it once, before the artwork.
-private fun Element.shareTickIndex(name: String, expression: String): String {
+internal fun Element.shareTickIndex(name: String, expression: String): String {
     val carrier = one("PartDraw[@name='$name']") ?: add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to 1, "height" to 1, "alpha" to 0).also {
         insertBefore(it, firstChild)
         it.add("Transform", "target" to "alpha")

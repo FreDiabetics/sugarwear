@@ -193,6 +193,19 @@ internal fun Graphics2D.drawOuterPreview(
         stroke = roundedStroke(diameter.toFloat())
         draw(Arc2D.Double(CENTER - radius, CENTER - radius, radius * 2, radius * 2, 90 - from, from - to, Arc2D.OPEN))
     }
+    val label =
+        when {
+            delta -> sampleDelta
+            age -> sampleAge
+            quadrant == "lower_left" -> "$SAMPLE_TIR%"
+            apex -> "$SAMPLE_BATTERY%"
+            else -> SAMPLE_STEPS
+        }
+    val caption = group.need("ancestor::Complication").need(".//TextCircular")
+    val startAngle = caption.attr("startAngle").toDouble()
+    val endAngle = caption.attr("endAngle").toDouble()
+    var iconInset = 0.0
+    var textInset = 0.0
     when (option) {
         "indicator" -> {
             arc(start, marker - OUTER_INDICATOR_GAP, ink)
@@ -227,27 +240,24 @@ internal fun Graphics2D.drawOuterPreview(
                         1 -> if (apex) 14.0 else (ORBIT_LONG_TICK + ORBIT_SHORT_TICK) / 2
                         else -> ORBIT_SHORT_TICK
                     }
+                if (!apex) {
+                    val layout = orbitTracks.first { it.slot == group.need("ancestor::ComplicationSlot").attr("slotId") }
+                    val iconAngle = kotlin.math.atan2(layout.iconX - CENTER, CENTER - layout.iconY)
+                    val markAngle = Math.toDegrees(angle) + if (delta) 360 else 0
+                    val inset = orbitTickInset(length)
+                    if (kotlin.math.abs(Math.toDegrees(angle - iconAngle)) <= 6) iconInset = maxOf(iconInset, inset)
+                    if (maxOf(startAngle, endAngle) - markAngle <= label.length * 5 + 2) textInset = maxOf(textInset, inset)
+                }
                 stroke = roundedStroke(line.need("Stroke").attr("thickness").toFloat())
                 val outer = radius + 5
                 draw(Line2D.Double(CENTER + (outer - length) * sin(angle), CENTER - (outer - length) * cos(angle), CENTER + outer * sin(angle), CENTER - outer * cos(angle)))
             }
         }
     }
-    val label =
-        when {
-            delta -> sampleDelta
-            age -> sampleAge
-            quadrant == "lower_left" -> "$SAMPLE_TIR%"
-            apex -> "$SAMPLE_BATTERY%"
-            else -> SAMPLE_STEPS
-        }
-    val caption = group.need("ancestor::Complication").need(".//TextCircular")
-    val startAngle = caption.attr("startAngle").toDouble()
-    val endAngle = caption.attr("endAngle").toDouble()
     val fontSize = caption.need(".//Font").attr("size").toInt()
     font = Font(Font.SANS_SERIF, Font.BOLD, fontSize)
     val width = fontMetrics.stringWidth(label)
-    val textRadius = caption.attr("width").toDouble() / 2
+    val textRadius = caption.attr("width").toDouble() / 2 - textInset
     val halfAngle = Math.toDegrees(width / (2 * textRadius))
     val angle =
         when {
@@ -263,27 +273,28 @@ internal fun Graphics2D.drawOuterPreview(
     val baseline = CENTER + (if (age || quadrant == "lower_left") offset else -offset) + fontSize / 3
     drawString(label, (CENTER - width / 2.0).toFloat(), baseline.toFloat())
     transform = previous
-    drawOuterPreviewIcon(quadrant, apex, ink)
+    drawOuterPreviewIcon(quadrant, apex, ink, iconInset)
     transform = original
 }
 
-private fun Graphics2D.drawOuterPreviewIcon(quadrant: String, apex: Boolean, ink: Color) {
+private fun Graphics2D.drawOuterPreviewIcon(quadrant: String, apex: Boolean, ink: Color, inset: Double) {
     val previous = transform
+    val layout = when (quadrant) {
+        "upper_left" -> orbitTracks[0]
+        "upper_right" -> orbitTracks[1]
+        else -> orbitTracks[2]
+    }
     val (x, y) =
         when (quadrant) {
-            "upper_left" -> if (apex) 57 to 226 else 74 to 204
-            "upper_right" -> if (apex) 303 to 60 else 324 to 80
-            "lower_right" -> if (apex) 455 to 289 else 436 to 308
+            "upper_left" -> if (apex) 57 to 226 else layout.iconX to layout.iconY
+            "upper_right" -> if (apex) 303 to 60 else layout.iconX to layout.iconY
+            "lower_right" -> if (apex) 455 to 289 else layout.iconX to layout.iconY
             else -> if (apex) 216 to 454 else 211 to 453
         }
-    translate(x, y)
+    val direction = kotlin.math.atan2(x - CENTER, CENTER - y)
+    translate(x - inset * sin(direction), y + inset * cos(direction))
     if (!apex) {
-        val angle = when (quadrant) {
-            "upper_left" -> -14
-            "upper_right" -> 19
-            else -> -13
-        }
-        rotate(Math.toRadians(angle.toDouble()))
+        rotate(Math.toRadians(layout.rotation.toDouble()))
     }
     color = ink
     stroke = roundedStroke(3f)

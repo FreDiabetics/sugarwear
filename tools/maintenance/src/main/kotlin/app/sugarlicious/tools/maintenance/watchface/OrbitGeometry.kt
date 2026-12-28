@@ -48,7 +48,7 @@ private fun configureOrbitDate(date: Element) {
     }
 }
 
-private data class OrbitTrack(
+internal data class OrbitTrack(
     val slot: String,
     val iconX: Int,
     val iconY: Int,
@@ -58,10 +58,10 @@ private data class OrbitTrack(
 
 private const val ORBIT_TRACK_RADIUS = 221.865
 
-private val orbitTracks = listOf(
-    OrbitTrack("10", 74, 204, -14, 298),
-    OrbitTrack("7", 324, 80, 19, 32),
-    OrbitTrack("11", 436, 308, -13, 119),
+internal val orbitTracks = listOf(
+    OrbitTrack("10", 71, 203, -14, 298),
+    OrbitTrack("7", 325, 76, 19, 32),
+    OrbitTrack("11", 441, 309, -13, 119),
 )
 
 private fun configureOrbitOuterGeometry(scene: Element) {
@@ -104,7 +104,7 @@ private fun configureOrbitOuterGeometry(scene: Element) {
             icon.set("width" to 26, "height" to 26, "angle" to layout.rotation)
         }
         for (caption in slot.all(".//TextCircular")) {
-            caption.set("width" to 383, "height" to 383, "ellipsis" to "FALSE")
+            caption.set("width" to 391, "height" to 391, "ellipsis" to "FALSE")
             caption.need("Font").set("size" to 23)
             val text = caption.need("ancestor::PartText")
             text.one("Transform[@target='angle']")?.remove()

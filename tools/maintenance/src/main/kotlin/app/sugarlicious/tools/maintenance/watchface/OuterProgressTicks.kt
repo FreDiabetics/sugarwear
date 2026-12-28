@@ -2,6 +2,7 @@ package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.hypot
 
 internal const val ORBIT_SHORT_TICK = 10.0
@@ -62,6 +63,7 @@ private fun Element.translateTickAxis(axis: String, offset: Double) {
 
 internal fun alignOrbitProgressTicks(face: Element) {
     alignOuterProgressTicks(face, ORBIT_SHORT_TICK)
+    val labels = mutableMapOf<Element, MutableList<OrbitTick>>()
     for (group in face.all("Scene/ComplicationSlot/Complication//Group[starts-with(@name,'outer-') and contains(@name,'-ticks')]")) {
         val name = group.attr("name")
         group.one("Group[@name='orbit-tick-outlines']")?.remove()
@@ -70,20 +72,24 @@ internal fun alignOrbitProgressTicks(face: Element) {
         group.insertBefore(outlines, firstMark)
         outlines.add("Transform", "target" to "alpha", "value" to "[CONFIGURATION.orbitDisplayMode] == \"normal\" ? 255 : 0")
         val cgm = name.endsWith("-cgm-ticks")
-        val goal = group.need("ancestor::Complication").attr("type") == "GOAL_PROGRESS"
+        val art = group.need("ancestor::Complication")
+        val goal = art.attr("type") == "GOAL_PROGRESS"
+        val gate = group.need("ancestor::Compare").attr("expression")
+        val visibleTicks = art.need(".//Expression[@name='$gate']").textContent
         val fraction =
             if (goal) {
                 "([COMPLICATION.GOAL_PROGRESS_TARGET_VALUE] > 0 ? [COMPLICATION.GOAL_PROGRESS_VALUE] / [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE] : 0)"
             } else {
                 RANGE_FRACTION
             }
-        val active =
+        val indexExpression =
             when {
                 name.startsWith("outer-upper_left") -> "clamp(floor(abs([COMPLICATION.RANGED_VALUE_VALUE]) * 0.6), 0, 6)"
                 name.startsWith("outer-upper_right") -> "clamp(floor(12 * $fraction + 0.5), 0, 12)"
                 cgm -> "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] * 2), 0, 10)"
                 else -> "floor(10 * $fraction)"
             }
+        val active = art.shareTickIndex("orbitTickIndex_${gate}_${art.attr("type")}", indexExpression)
         for (marker in group.all("PartDraw[Line and not(contains(@name,'-local-gradient'))]")) {
             val id = marker.attr("name")
             val index = id.substringAfterLast('-').toInt()
@@ -112,6 +118,9 @@ internal fun alignOrbitProgressTicks(face: Element) {
                 } else {
                     "$active > 0 && abs($active - $position) <= 1"
                 }
+            val line = marker.need("Line")
+            val angle = Math.toDegrees(atan2(line.attr("endX").toDouble() - 256, 256 - line.attr("endY").toDouble()))
+            labels.getOrPut(art) { mutableListOf() }.add(OrbitTick(angle, visibleTicks, selected, nearby))
             if (delta) {
                 val value = if (cgm) ROUNDED_DELTA else "[COMPLICATION.RANGED_VALUE_VALUE]"
                 val previous = if (index < 6) index + 1 else index - 1
@@ -131,18 +140,67 @@ internal fun alignOrbitProgressTicks(face: Element) {
                 }
             }
             for (tick in listOfNotNull(marker, overlay)) {
-                val line = tick.need("Line")
-                line.all("Transform[@target='endX' or @target='endY']").forEach(Element::remove)
-                line.setMovingLength(selected, nearby, ORBIT_SHORT_TICK, ORBIT_LONG_TICK)
-                line.need("Stroke").set("thickness" to "5.69")
+                val tickLine = tick.need("Line")
+                tickLine.all("Transform[@target='endX' or @target='endY']").forEach(Element::remove)
+                tickLine.setMovingLength(selected, nearby, ORBIT_SHORT_TICK, ORBIT_LONG_TICK)
+                tickLine.need("Stroke").set("thickness" to "5.69")
             }
             val border = outlines.add("PartDraw", "width" to 512, "height" to 512, "x" to 0, "y" to 0)
             border.add("Transform", "target" to "alpha", "value" to "($selected) || ($nearby) ? 255 : 0")
-            val line = marker.need("Line").copy()
-            border.appendChild(line)
-            val stroke = line.need("Stroke")
+            val outline = line.copy()
+            border.appendChild(outline)
+            val stroke = outline.need("Stroke")
             stroke.clear()
             stroke.set("cap" to "ROUND", "color" to "#FF000000", "thickness" to "8.09")
         }
     }
+    for ((art, ticks) in labels) {
+        positionOrbitLabels(art, ticks)
+    }
+}
+
+private data class OrbitTick(val angle: Double, val visible: String, val selected: String, val nearby: String)
+
+// Measure from the inner edge of the black backing to the round end of the outline.
+internal fun orbitTickInset(length: Double): Double = (length - ORBIT_SHORT_TICK / 2 + 8.09 / 2 - 24.034 / 2).coerceAtLeast(0.0)
+
+private fun positionOrbitLabels(art: Element, ticks: List<OrbitTick>) {
+    val caption = art.need(".//TextCircular")
+    val icon = art.need(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
+    val position = icon.one("ancestor::Group[@name='step-icon-theme-ink']") ?: icon
+    val dx = position.attr("x").toDouble() + 13 - 256
+    val dy = position.attr("y").toDouble() + 13 - 256
+    val iconAngle = Math.toDegrees(atan2(dx, -dy))
+    val start = caption.attr("startAngle").toDouble()
+    val end = caption.attr("endAngle").toDouble()
+    val anchor = maxOf(start, end) - if (iconAngle < 0) 360 else 0
+    val span = abs(end - start)
+    val label = caption.need("Font/Template/Parameter").attr("expression")
+
+    // Only the part of the arc occupied by the current value needs to move.
+    val iconTicks = ticks.filter { abs(it.angle - iconAngle) <= 6 }
+    val textTicks = ticks.filter { it.angle in (anchor - span - 2)..(anchor + 2) }
+    val long = orbitTickInset(ORBIT_LONG_TICK)
+    val medium = orbitTickInset((ORBIT_SHORT_TICK + ORBIT_LONG_TICK) / 2)
+    fun move(element: Element, target: String, distance: Double, candidates: List<OrbitTick>) {
+        val base = element.attr(target).toDouble()
+        val expression = candidates.groupBy { it.visible }.entries.fold(general(base)) { fallback, (visible, marks) ->
+            fun condition(active: (OrbitTick) -> String) = marks.joinToString(" || ") { tick ->
+                val within = if (element == caption) {
+                    val degrees = (anchor - tick.angle - 2).coerceAtLeast(0.0)
+                    "textLength($label) * 5 >= ${fixed(degrees, 2)} && "
+                } else ""
+                "($within(${active(tick)}))"
+            }
+            val far = general(base - distance * long)
+            val near = general(base - distance * medium)
+            "($visible) ? (${condition { it.selected }} ? $far : (${condition { it.nearby }} ? $near : ${general(base)})) : $fallback"
+        }
+        element.one("Transform[@target='$target']")?.remove()
+        element.add("Transform", "target" to target, "value" to expression)
+    }
+    move(position, "x", dx / hypot(dx, dy), iconTicks)
+    move(position, "y", dy / hypot(dx, dy), iconTicks)
+    move(caption, "width", 2.0, textTicks)
+    move(caption, "height", 2.0, textTicks)
 }
