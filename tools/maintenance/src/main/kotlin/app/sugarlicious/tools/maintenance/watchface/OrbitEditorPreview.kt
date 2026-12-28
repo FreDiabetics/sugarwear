@@ -47,6 +47,7 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
     val minuteMarks = ImageIO.read(drawable.resolve("$ORBIT_MINUTE_INDICES.png").toFile())
     val date = listOf(2, 8).map { ImageIO.read(drawable.resolve("orbit_date_$it.png").toFile()) }
     val graph = ImageIO.read(drawable.resolve("orbit_graph_panel.png").toFile())
+    val grid = ImageIO.read(drawable.resolve("$ORBIT_GRAPH_GRID.png").toFile())
     for (motion in listOf("", "_tick")) {
         val template = ImageIO.read(drawable.resolve("orbit_option_secondsweep_2$motion.png").toFile())
         val accent = defaultPreviewInk(configs, "normalAccent")
@@ -93,7 +94,7 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
                 graphics.composite = AlphaComposite.SrcOver
             }
             val indexInk = if (metallic || values.getValue("dialInk") == "0") Color.WHITE else defaultPreviewInk(configs, "tertiary", 2)
-            graphics.drawOrbitDialSample(indices, minuteMarks, date, graph, indexInk, ink, accent, metallic, values.getValue("progressGradient").startsWith("indicator"))
+            graphics.drawOrbitDialSample(indices, minuteMarks, date, graph, grid, indexInk, ink, accent, metallic, values.getValue("progressGradient").startsWith("indicator"))
             for ((key, option) in values) {
                 if (key.startsWith("outer_progress_")) {
                     graphics.drawOuterPreview(face, key, option, bar, ink)
@@ -112,6 +113,7 @@ private fun Graphics2D.drawOrbitDialSample(
     minuteMarks: BufferedImage,
     date: List<BufferedImage>,
     graph: BufferedImage,
+    grid: BufferedImage,
     indexInk: Color,
     ink: Color,
     accent: Color,
@@ -127,6 +129,10 @@ private fun Graphics2D.drawOrbitDialSample(
         drawImage(tintedPreviewImage(digit, ink), 433 + 21 * index, 239, 25, 34, null)
     }
     drawImage(tintedPreviewImage(graph, Color.BLACK), 95, 93, 322, 161, null)
+    val previousComposite = composite
+    composite = AlphaComposite.SrcOver.derive(ORBIT_GRAPH_GRID_ALPHA / 255f)
+    drawImage(grid, 95, 93, 322, 161, null)
+    composite = previousComposite
 
     color = Color.BLACK
     fill(Ellipse2D.Double(189.0, 189.0, 134.0, 134.0))

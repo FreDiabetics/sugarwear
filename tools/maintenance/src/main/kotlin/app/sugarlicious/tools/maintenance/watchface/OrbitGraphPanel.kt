@@ -1,14 +1,22 @@
 package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
+import java.awt.AlphaComposite
+import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.RenderingHints
 import java.awt.geom.Ellipse2D
+import java.awt.geom.Line2D
 import java.awt.image.BufferedImage
 import java.nio.file.Path
 import javax.imageio.ImageIO
+import kotlin.math.cos
+import kotlin.math.sin
 
 internal const val ORBIT_GRAPH_PANEL_DIAMETER = 322
+internal const val ORBIT_GRAPH_GRID = "orbit_graph_grid"
+// Ultra Performance renders its white grid at about 20% opacity.
+internal const val ORBIT_GRAPH_GRID_ALPHA = 26
 private const val ORBIT_GRAPH_PANEL_HEIGHT = ORBIT_GRAPH_PANEL_DIAMETER / 2
 private const val GRAPH_TAP_X = 141
 private const val GRAPH_TAP_Y = 139
@@ -31,6 +39,11 @@ internal fun configureOrbitGraphPanel(face: Element, drawable: Path) {
         chart.set("x" to 95, "width" to panelWidth, "height" to rows * ORBIT_GRAPH_PANEL_HEIGHT, "y" to panelTop - row * ORBIT_GRAPH_PANEL_HEIGHT)
     }
     panel.set("x" to 95, "y" to panelTop, "width" to panelWidth, "height" to ORBIT_GRAPH_PANEL_HEIGHT)
+    val graph = panel.need("..")
+    graph.one("PartImage[@name='graph-grid']")?.remove()
+    val grid = graph.add("PartImage", "name" to "graph-grid", "alpha" to ORBIT_GRAPH_GRID_ALPHA)
+    for (key in listOf("x", "y", "width", "height")) grid.set(key to panel.attr(key))
+    grid.add("Image", "resource" to ORBIT_GRAPH_GRID)
     slot.alignGraphPanel(panel)
     if (dial.nextSibling != slot) scene.insertBefore(slot, dial.nextSibling)
     face.all(".//PartDraw[@name='graph-rounded-corners']").forEach(Element::remove)
@@ -57,4 +70,43 @@ internal fun configureOrbitGraphPanel(face: Element, drawable: Path) {
     }
     val resource = panel.need("Image").attr("resource")
     ImageIO.write(image, "png", drawable.resolve("$resource.png").toFile())
+    writeOrbitGraphGrid(drawable, image)
 }
+
+private fun writeOrbitGraphGrid(drawable: Path, panel: BufferedImage) {
+    // The Samsung asset has a 152 px radius and its baseline sits two pixels
+    // above the bottom. Keep the original inner grid at its native scale.
+    val source = checkNotNull(OrbitGraphResource::class.java.getResourceAsStream("/orbit/ultra_performance_arch_line.png"))
+        .use { ImageIO.read(it) }
+    val grid = BufferedImage(panel.width, panel.height, BufferedImage.TYPE_INT_ARGB)
+    val graphics = grid.createGraphics()
+    try {
+        graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+        val radius = panel.width / 2.0
+        val scale = radius / 151.0
+        graphics.translate(radius, radius)
+        graphics.scale(scale, scale)
+        graphics.drawImage(source, -152, -150, null)
+        graphics.color = Color.WHITE
+        graphics.stroke = BasicStroke(1.25f)
+        // The five original rings end at 113.6 px, spaced 12.8 px apart.
+        for (ring in listOf(126.4, 139.2, 152.0)) {
+            graphics.draw(Ellipse2D.Double(-ring, -ring, 2 * ring, 2 * ring))
+        }
+        for (index in -14..14) {
+            val angle = Math.toRadians(index * 6.15)
+            val x = sin(angle)
+            val y = -cos(angle)
+            graphics.draw(Line2D.Double(113.6 * x, 113.6 * y, 152 * x, 152 * y))
+        }
+        graphics.transform = java.awt.geom.AffineTransform()
+        graphics.composite = AlphaComposite.DstIn
+        graphics.drawImage(panel, 0, 0, null)
+    } finally {
+        graphics.dispose()
+    }
+    ImageIO.write(grid, "png", drawable.resolve("$ORBIT_GRAPH_GRID.png").toFile())
+}
+
+private object OrbitGraphResource

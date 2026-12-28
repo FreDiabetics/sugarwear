@@ -131,6 +131,24 @@ class OrbitPresentationTest {
         assertTrue(scene.all(".//PartDraw[@name='graph-rounded-corners']").isEmpty())
     }
 
+    @Test fun performanceGridIsClippedToThePanelAndBehindTheGraph() {
+        val scene = face.need("Scene")
+        val layer = scene.need("Group[@name='dial']/Group[@name='upper-graph']")
+        val panel = layer.need("PartImage[@name='graph-panel']")
+        val grid = layer.need("PartImage[@name='graph-grid']")
+        assertTrue(layer.all("PartImage").indexOf(panel) < layer.all("PartImage").indexOf(grid))
+        assertTrue(scene.all("*").indexOf(scene.need("Group[@name='dial']")) < scene.all("*").indexOf(scene.need("ComplicationSlot[@slotId='18']")))
+        assertEquals("26", grid.attr("alpha"))
+        for (key in listOf("x", "y", "width", "height")) assertEquals(panel.attr(key), grid.attr(key))
+        val image = ImageIO.read(resources.resolve("drawable-nodpi/${grid.need("Image").attr("resource")}.png").toFile())
+        val mask = ImageIO.read(resources.resolve("drawable-nodpi/${panel.need("Image").attr("resource")}.png").toFile())
+        val middle = image.width / 2
+        assertTrue((0..10).any { image.getRGB(middle, it) ushr 24 > 0 })
+        assertTrue((0 until image.height).all { y ->
+            (0 until image.width).all { x -> mask.getRGB(x, y) ushr 24 != 0 || image.getRGB(x, y) ushr 24 == 0 }
+        })
+    }
+
     @Test fun graphTapClearsDeltaStepsAndTheHandsCenter() {
         val scene = face.need("Scene")
         val dimensions = listOf("x", "y", "width", "height")
