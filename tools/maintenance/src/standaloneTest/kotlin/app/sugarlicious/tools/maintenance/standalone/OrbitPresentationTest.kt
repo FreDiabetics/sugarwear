@@ -651,7 +651,7 @@ class OrbitPresentationTest {
             assertContains(alpha, "255 : 77")
             assertTrue("[CONFIGURATION.orbitDisplayMode]" !in alpha)
             val line = tick.need("Line")
-            assertEquals("3.73", line.need("Stroke").attr("thickness"))
+            assertEquals("5.69", line.need("Stroke").attr("thickness"))
             val paint = line.need("Stroke/Transform[@target='color']").attr("value")
             assertEquals("$metallicMode ? $accentColor : (($alpha) == 255 ? [REFERENCE.orbitSecondary2] : [REFERENCE.orbitSecondary0])", paint)
 

@@ -132,7 +132,7 @@ internal fun alignOrbitProgressTicks(face: Element) {
             for (tick in listOfNotNull(marker, overlay)) {
                 val line = tick.need("Line")
                 line.setMovingLength(selected, nearby, ORBIT_SHORT_TICK, 18.8)
-                line.need("Stroke").set("thickness" to "3.73")
+                line.need("Stroke").set("thickness" to "5.69")
             }
             val border = outlines.add("PartDraw", "width" to 512, "height" to 512, "x" to 0, "y" to 0)
             border.add("Transform", "target" to "alpha", "value" to "($selected) || ($nearby) ? 255 : 0")
@@ -140,7 +140,7 @@ internal fun alignOrbitProgressTicks(face: Element) {
             border.appendChild(line)
             val stroke = line.need("Stroke")
             stroke.clear()
-            stroke.set("cap" to "ROUND", "color" to "#FF000000", "thickness" to "5.86")
+            stroke.set("cap" to "ROUND", "color" to "#FF000000", "thickness" to "8.09")
         }
     }
 }
