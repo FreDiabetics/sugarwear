@@ -30,11 +30,11 @@ object Wff5Editor {
             "apex_solidaccent" to "Farbton",
             "apex_blackaccent" to "Farbton",
             "apex_metallicaccent" to "Farbton",
-            "orbit_normal_accent" to "Farbton",
-            "orbit_metallic_background" to "Hintergrund",
-            "watchface_color_one" to if (apex) "Komplikationen" else "Farbton 1",
-            "watchface_color_two" to if (apex) "Innere Komplikationen" else "Farbton 2",
-            "watchface_color_three" to if (apex) "Indizes und Zeiger" else "Farbton 3",
+            "orbit_normal_accent" to "Akzentfarbe",
+            "orbit_metallic_background" to "Farbe",
+            "watchface_color_one" to if (apex) "Komplikationen" else "Innere Anzeigen",
+            "watchface_color_two" to if (apex) "Innere Komplikationen" else "Äußere Anzeigen",
+            "watchface_color_three" to "Indizes und Zeiger",
         )
         val strings = Regex("""<string name="([^"]+)">([^<]+)</string>""")
         file.writeText(strings.replace(file.readText()) { match ->

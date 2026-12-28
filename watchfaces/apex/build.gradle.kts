@@ -10,7 +10,7 @@ object ApexEditorOptions {
         val children =
             mapOf(
                 "apex_complication_color_custom" to "materialAccent materialSubTheme indexInk progressGradient backgroundPattern",
-                "apex_complication_color_black" to "blackAccent progressGradient backgroundPattern",
+                "apex_complication_color_black" to "blackAccent referenceProgress backgroundPattern",
                 "apex_complication_color_normal" to "solidAccent referenceProgress backgroundPattern",
                 "apex_complication_color_metallic" to "metallicAccent referenceProgress backgroundPattern",
                 "outer_index_ring_colored" to "outerIndexBrightness",
@@ -30,7 +30,7 @@ object ApexEditorOptions {
                 option.value.dropLast(2) + """ childSettingIds="$ids"/>"""
             }
 
-        // Only the AMOLED palette and black support gradients. Other modes offer the two ring shapes.
+        // Only the AMOLED palette uses gradients. The Samsung palettes offer the two ring shapes.
         // The automatic seconds color still permits hiding the second hand.
         fun restrict(setting: String, reference: String, allowed: Set<String>, modes: String) {
             val config = Regex("""<ListConfiguration\b(?=[^>]*\bid="$setting")[^>]*>.*?</ListConfiguration>""").find(result)!!.value
@@ -60,7 +60,7 @@ object ApexEditorOptions {
             "progressGradient",
             "referenceProgress",
             setOf("FALSE", "indicator"),
-            "[CONFIGURATION.complicationColorStyle] == &quot;normal&quot; || [CONFIGURATION.complicationColorStyle] == &quot;metallic&quot;",
+            "[CONFIGURATION.complicationColorStyle] != &quot;custom&quot;",
         )
 
         // All color choices live under AMOLED. In the other modes the same controls choose only geometry.

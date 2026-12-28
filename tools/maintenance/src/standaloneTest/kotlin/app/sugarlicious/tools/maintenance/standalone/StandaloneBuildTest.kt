@@ -299,7 +299,7 @@ class StandaloneBuildTest {
                 assertEquals("255", fullBar.attr("alpha"))
                 assertNull(fullBar.one(".//Transform[@target!='color']"))
                 assertEquals(
-                    listOf("full-progress-bar"),
+                    if (name == "orbit") listOf("orbit-indicator-track", "full-progress-bar") else listOf("full-progress-bar"),
                     indicator.all("PartDraw[not(@renderMode='MASK') and not(contains(@name,'-gradient'))]").map { it.attr("name") },
                 )
                 assertNotNull(indicator.one("PartDraw[@name='full-progress-bar-local-gradient']/Arc/Stroke/SweepGradient"))
@@ -335,7 +335,7 @@ class StandaloneBuildTest {
                     assertEquals(13, marks.size)
                     assertEquals((0..12).map { "delta-tick-$it" }, marks.map { it.attr("name") })
                     val thresholds = listOf(-10, -9, -7, -5, -4, -1, 0, 1, 4, 5, 7, 9, 10)
-                    val inactiveAlpha = if (name == "orbit") "77" else "0"
+                    val inactiveAlpha = if (name == "orbit") """([CONFIGURATION.orbitDisplayMode] == "black" ? 255 : ([CONFIGURATION.orbitDisplayMode] == "normal" ? 102 : 0))""" else "0"
                     marks.forEachIndexed { index, mark ->
                         val comparison =
                             when {
@@ -344,7 +344,14 @@ class StandaloneBuildTest {
                                 name == "orbit" -> "true"
                                 else -> "$stepExpression != 0"
                             }
-                        assertEquals("$comparison ? 255 : $inactiveAlpha", mark.need("Transform[@target='alpha']").attr("value"))
+                        val alpha = mark.need("Transform[@target='alpha']").attr("value")
+                        val expected = "$comparison ? 255 : $inactiveAlpha"
+                        if (name == "orbit") {
+                            assertTrue(alpha.startsWith("${app.sugarlicious.tools.maintenance.watchface.ORBIT_BUNT} ? "))
+                            assertTrue(alpha.endsWith(" : ($expected)"))
+                        } else {
+                            assertEquals(expected, alpha)
+                        }
                     }
                     assertEquals(13, marks.count { it.one("Line") != null })
                     val arc = track.need("PartDraw/Arc")
@@ -387,7 +394,7 @@ class StandaloneBuildTest {
                     val step = (end - start) / ageMarks.size
                     val halfGap = 3.5
                     val halfGapText = "3.5"
-                    val boundary = "(103 + $step * $stepExpression)"
+                    val boundary = "(${rail.attr("startAngle")} + $step * $stepExpression)"
                     val gapGroup = ranged.need(".//Group[@name='outer-$position-cgm-gap']")
                     val remaining = gapGroup.need("PartDraw[@name='remaining-after']")
                     assertEquals(
@@ -565,7 +572,7 @@ class StandaloneBuildTest {
                         "hourMinuteColor",
                     )
                 } else {
-                    listOf("orbitDisplayMode", "apexHands", "secondSweep", "hourMinuteColor", "normalAccent", "metallicBackground", "primary", "secondary", "tertiary", "dialInk")
+                    listOf("orbitDisplayMode", "apexHands", "secondSweep", "hourMinuteColor", "normalAccent", "metallicBackground", "orbitBlack", "primary", "secondary", "tertiary", "dialInk")
                 }
             assertEquals(first, order.take(first.size))
             val gauges = if (apex) listOf("upper_left", "upper_right", "lower_left", "lower_right") else listOf("upper_left", "upper_right", "lower_right")
@@ -582,7 +589,7 @@ class StandaloneBuildTest {
             val slots = if (apex) listOf(10, 1, 3, 11) else listOf(10, 7, 11)
             for (slot in slots) {
                 for (part in face.need("Scene/ComplicationSlot[@slotId='$slot']").all("Complication/PartImage")) {
-                    assertEquals(if (apex) "22" else "32", part.attr("width"))
+                    assertEquals(if (apex) "22" else "26", part.attr("width"))
                     assertEquals(part.attr("width"), part.attr("height"))
                     assertNull(part.one("Transform[@target='width']"))
                 }
@@ -592,7 +599,7 @@ class StandaloneBuildTest {
 
     private fun remainingTrackAlpha(face: String): String =
         when (face) {
-            "orbit" -> """([CONFIGURATION.orbitDisplayMode] == "normal" ? 255 : 77)"""
+            "orbit" -> """([CONFIGURATION.orbitDisplayMode] == "custom" ? 80 : 255)"""
             "apex" -> APEX_OUTER_TRACK_ALPHA
             else -> "77"
         }

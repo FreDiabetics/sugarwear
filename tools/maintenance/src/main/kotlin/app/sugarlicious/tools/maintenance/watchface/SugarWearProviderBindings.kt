@@ -24,8 +24,8 @@ internal fun configureWearProviderBindings(face: Element, module: String) {
         val ranged = slot.one("Complication[@type='RANGED_VALUE']")
         if (id == "10" && ranged != null) {
             fun bind(expression: String): String {
-                if (unit in expression) return expression
-                return expression.replace(delta, unit).replace("floor($value + 0.5)", "floor($normalized + 0.5)")
+                val predicate = if (unit in expression) expression else expression.replace(delta, unit)
+                return predicate.replace("floor($value + 0.5)", "floor($normalized + 0.5)")
             }
             ranged.rewriteAttributes(::bind)
             ranged.rewriteText(::bind)
@@ -48,8 +48,9 @@ internal fun configureWearProviderBindings(face: Element, module: String) {
                 val parent = part.parentNode as Element
                 if (parent.one("PartDraw[@name='glucose-strike']") != null) continue
                 val line = parent.add("PartDraw", "name" to "glucose-strike", "x" to part.attr("x"), "y" to part.attr("y"), "width" to part.attr("width"), "height" to part.attr("height"))
+                if (module == "orbit") line.set("x" to 100, "y" to 341, "height" to 50)
                 line.add("Transform", "target" to "alpha", "value" to "$lost ? 255 : 0")
-                val middle = part.attr("height").toInt() / 2
+                val middle = line.attr("height").toInt() / 2
                 val width = part.attr("width").toInt()
                 line.add("Line", "startX" to width / 2 - 31, "endX" to width / 2 + 31, "startY" to middle, "endY" to middle)
                     .add("Stroke", "color" to "#FF9E9E9E", "thickness" to "3")
@@ -61,14 +62,6 @@ internal fun configureWearProviderBindings(face: Element, module: String) {
                 for (part in ranged.all(".//PartText[.//Parameter[@expression='$title']]")) {
                     if (part.one("Transform[@target='alpha']") == null) part.add("Transform", "target" to "alpha", "value" to "$lost ? 0 : 255")
                 }
-            }
-        }
-        if (id == "4" && module == "apex") {
-            for (font in slot.all("Complication[@type='SHORT_TEXT']//Font[.//Parameter[@expression='$title']]")) {
-                val paint = font.need("Transform[@target='color']")
-                val prior = paint.attr("value")
-
-                if (weekday !in prior) paint.set("value" to "($weekday) ? #FFFF3B30 : ($prior)")
             }
         }
         if (ranged != null && id in setOf("10", "11", glucose)) {

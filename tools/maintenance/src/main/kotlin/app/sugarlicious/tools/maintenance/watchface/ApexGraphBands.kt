@@ -111,7 +111,7 @@ private fun configureGraphFrame(scene: Element, slot: Element, bounds: Array<Pai
         image.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
         if (isOutline) {
             image.set("alpha" to APEX_OUTLINE_ALPHA)
-            image.add("Transform", "target" to "alpha", "value" to "$APEX_METALLIC_STYLE ? 0 : $APEX_OUTLINE_ALPHA")
+            image.add("Transform", "target" to "alpha", "value" to APEX_OUTLINE_VISIBILITY)
         }
         image.add("Transform", "target" to "tintColor", "value" to if (isOutline) GRAPH_OUTLINE else GRAPH_SURFACE)
         image.add("Image", "resource" to if (isOutline) "apex_graph_panel_outline" else "apex_graph_panel")

@@ -20,7 +20,21 @@ internal fun configureIndicatorGradient(root: Element, family: String) {
         }
         configureOuterProgressIndicators(root)
         if (apex) configureApexOuterUnderlays(root.need("Scene"))
-        if (standalone) configureWearProviderBindings(root, family)
+        val orbit = standalone && root.one("UserConfigurations/ColorConfiguration[@id='orbitBlack']") != null
+        if (orbit) {
+            configureOrbitGeometry(root)
+            alignOrbitProgressTicks(root)
+        }
+        if (standalone) {
+            configureWearProviderBindings(root, family)
+            if (apex) {
+                configureAmbientTransition(root)
+            } else if (orbit) {
+                configureOrbitProgress(root)
+                configureOrbitReferencePaint(root)
+                configureOrbitAmbient(root.need("Scene"))
+            }
+        }
         return
     }
 

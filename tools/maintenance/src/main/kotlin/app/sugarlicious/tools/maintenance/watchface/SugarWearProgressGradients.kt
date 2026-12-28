@@ -9,7 +9,8 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 private const val GRADIENT_ENABLED = "[CONFIGURATION.progressGradient] == \"TRUE\""
-private const val APEX_GRADIENT_ENABLED = "($APEX_BLACK_STYLE || $APEX_AMOLED_STYLE) && ($GRADIENT_ENABLED || [CONFIGURATION.progressGradient] == \"indicatorGradient\")"
+private const val APEX_GRADIENT_ENABLED = "$APEX_AMOLED_STYLE && ($GRADIENT_ENABLED || [CONFIGURATION.progressGradient] == \"indicatorGradient\")"
+private const val LEGACY_APEX_GRADIENT = "($APEX_BLACK_STYLE || $APEX_AMOLED_STYLE) && ($GRADIENT_ENABLED || [CONFIGURATION.progressGradient] == \"indicatorGradient\")"
 private const val ORBIT_METALLIC_MODE = "[CONFIGURATION.orbitDisplayMode] == \"normal\""
 private const val OVERLAY_SUFFIX = "-local-gradient"
 private const val METALLIC_SUFFIX = "-metallic-gradient"
@@ -79,7 +80,10 @@ internal fun configureSugarWearProgressGradients(root: Element) {
 }
 
 internal fun configureApexGradientModes(face: Element) {
-    fun gate(value: String) = if (APEX_GRADIENT_ENABLED in value) value else value.replace(GRADIENT_ENABLED, "($APEX_GRADIENT_ENABLED)")
+    fun gate(value: String): String {
+        val current = value.replace(LEGACY_APEX_GRADIENT, APEX_GRADIENT_ENABLED)
+        return if (APEX_GRADIENT_ENABLED in current) current else current.replace(GRADIENT_ENABLED, "($APEX_GRADIENT_ENABLED)")
+    }
     val scene = face.need("Scene")
     scene.rewriteAttributes(::gate)
     scene.all(".//Expression").forEach { it.textContent = gate(it.textContent) }

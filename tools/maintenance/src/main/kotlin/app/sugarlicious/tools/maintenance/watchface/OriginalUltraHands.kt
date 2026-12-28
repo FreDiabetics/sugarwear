@@ -110,7 +110,7 @@ private fun Element.addOriginalHours(
             group.addHandLayer(sourceClock, part, style.resource("${part.asset}_inset"), "#FF000000")
         }
     }
-    val accent = if (apex) "[REFERENCE.apexEditorHandAccent]" else "[REFERENCE.orbitPrimary2]"
+    val accent = if (apex) "[REFERENCE.apexEditorHandAccent]" else "[REFERENCE.orbitTertiary2]"
     group.addHandPaint("blendMode", "MODULATE").add(
         "Transform",
         "target" to "color",

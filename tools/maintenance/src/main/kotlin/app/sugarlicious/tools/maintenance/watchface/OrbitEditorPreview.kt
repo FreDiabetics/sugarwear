@@ -54,16 +54,36 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
         writeThemedOption(template, accent, drawable.resolve("orbit_option_secondsweep_1$motion.png"))
     }
     for ((resource, values) in previews) {
-        val metallic = values.getValue("orbitDisplayMode") == "normal"
-        val accent = if (metallic) defaultPreviewInk(configs, "normalAccent") else defaultPreviewInk(configs, "primary", 2)
-        val ink = if (metallic) Color.WHITE else defaultPreviewInk(configs, "primary")
-        val bar = if (metallic) accent else defaultPreviewInk(configs, "secondary", 2)
+        val mode = values.getValue("orbitDisplayMode")
+        val metallic = mode == "normal"
+        val black = mode == "black"
+        val accent =
+            when (mode) {
+                "normal" -> defaultPreviewInk(configs, "normalAccent")
+                "black" -> defaultPreviewInk(configs, "orbitBlack")
+                else -> defaultPreviewInk(configs, "primary", 2)
+            }
+        val ink = if (mode == "custom") defaultPreviewInk(configs, "primary") else Color.WHITE
+        val surface =
+            when (mode) {
+                "black" -> orbitBlackSurface(configs.need("ColorConfiguration[@id='orbitBlack']").attr("defaultValue"))
+                "custom" -> orbitInsetShade(ink.rgb.toUInt().toString(16))
+                else -> "#FF000000"
+            }
+        val bar = if (mode == "custom") defaultPreviewInk(configs, "secondary", 2) else accent
         val seconds = values.getValue("secondSweep")
         val secondsInk =
             when (seconds) {
                 "0" -> Color.WHITE
                 "2" -> Color(0xFF4040)
-                else -> if (metallic) accent else defaultPreviewInk(configs, "tertiary", 1)
+                else ->
+                    if (black) {
+                        Color(0xFF5F00)
+                    } else if (metallic) {
+                        accent
+                    } else {
+                        defaultPreviewInk(configs, "tertiary", 1)
+                    }
             }
         val size = if (resource == "orbit_catalog_preview") PREVIEW_CATALOG_SIZE else PREVIEW_OPTION_SIZE
         val preview = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
@@ -78,7 +98,7 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
             }
             if (resource.startsWith("orbit_option_dialink_")) {
                 val number = indices.getSubimage(indices.width / 2 - 42, 26, 84, 56)
-                val tint = if (values.getValue("dialInk") == "0") Color.WHITE else defaultPreviewInk(configs, "tertiary", 2)
+                val tint = if (values.getValue("dialInk") == "0") Color.WHITE else defaultPreviewInk(configs, "tertiary")
                 graphics.drawImage(tintedPreviewImage(number, tint), 22, 42, 116, 76, null)
                 continue
             }
@@ -93,11 +113,18 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
                 graphics.drawImage(light, 0, 0, 512, 512, null)
                 graphics.composite = AlphaComposite.SrcOver
             }
-            val indexInk = if (metallic || values.getValue("dialInk") == "0") Color.WHITE else defaultPreviewInk(configs, "tertiary", 2)
-            graphics.drawOrbitDialSample(indices, minuteMarks, date, graph, grid, indexInk, ink, accent, metallic, values.getValue("progressGradient").startsWith("indicator"))
+            val indexInk = if (mode != "custom" || values.getValue("dialInk") == "0") Color.WHITE else defaultPreviewInk(configs, "tertiary")
+            val inset = Color(surface.takeLast(6).toInt(16))
+            graphics.drawOrbitDialSample(indices, minuteMarks, date, graph, grid, indexInk, ink, accent, inset, metallic, values.getValue("progressGradient").startsWith("indicator"))
             for ((key, option) in values) {
                 if (key.startsWith("outer_progress_")) {
-                    graphics.drawOuterPreview(face, key, option, bar, ink)
+                    val track =
+                        when (mode) {
+                            "normal" -> Color.BLACK
+                            "black" -> Color(0x4C2A4A)
+                            else -> defaultPreviewInk(configs, "secondary", 1).let { Color(it.red, it.green, it.blue, 80) }
+                        }
+                    graphics.drawOuterPreview(face, key, option, bar, if (black) bar else ink, backing = track, continuousBacking = mode == "custom")
                 }
             }
             graphics.drawPreviewHands(face, drawable, values.getValue("apexHands"), seconds, secondsInk, accent, metallic)
@@ -117,6 +144,7 @@ private fun Graphics2D.drawOrbitDialSample(
     indexInk: Color,
     ink: Color,
     accent: Color,
+    inset: Color,
     metallic: Boolean,
     indicator: Boolean,
 ) {
@@ -128,13 +156,13 @@ private fun Graphics2D.drawOrbitDialSample(
     for ((index, digit) in date.withIndex()) {
         drawImage(tintedPreviewImage(digit, ink), 433 + 21 * index, 239, 25, 34, null)
     }
-    drawImage(tintedPreviewImage(graph, Color.BLACK), 95, 93, 322, 161, null)
+    drawImage(tintedPreviewImage(graph, inset), 95, 93, 322, 161, null)
     val previousComposite = composite
     composite = AlphaComposite.SrcOver.derive(ORBIT_GRAPH_GRID_ALPHA / 255f)
     drawImage(grid, 95, 93, 322, 161, null)
     composite = previousComposite
 
-    color = Color.BLACK
+    color = inset
     fill(Ellipse2D.Double(189.0, 189.0, 134.0, 134.0))
     val graphClip = clip
     clip(Arc2D.Double(95.0, 93.0, 322.0, 322.0, 0.0, 180.0, Arc2D.CHORD))
@@ -168,7 +196,7 @@ private fun Graphics2D.drawOrbitDialSample(
     color = accent
     drawPreviewTrend(146.0, 420.0, 31.0)
 
-    color = Color.BLACK
+    color = inset
     val previousClip = clip
     clipRect(ORBIT_CURVE_LEFT, ORBIT_CURVE_TOP, 512 - ORBIT_CURVE_LEFT, 512 - ORBIT_CURVE_TOP)
     stroke = BasicStroke(ORBIT_CURVE_WIDTH.toFloat(), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER)

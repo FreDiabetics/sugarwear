@@ -115,8 +115,8 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                 }
             canvas.fill(dial)
             if (mode == "metallic") canvas.drawImage(metallicPreview, 0, 0, DIAL_SIZE, DIAL_SIZE, null)
-            val showOutlines = mode != "metallic"
-            canvas.drawGraphSample(graph, graphBacking, graphOutline.takeIf { showOutlines }, modeAccent)
+            val amoled = mode == "custom"
+            canvas.drawGraphSample(graph, graphBacking, graphOutline.takeIf { amoled }, modeAccent)
             val dialTransform = canvas.transform
             val showOuter = configs.need("ListConfiguration[@id='outerIndexRing']").attr("defaultValue") != "off"
             if (!showOuter) {
@@ -135,16 +135,18 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
             canvas.drawTintedIndices(image("ultra_analog_index_num_dot"), dots)
             canvas.transform = dialTransform
             if (showOuter) {
-                val ink = Color(138, 141, 148)
-                canvas.drawTintedIndices(image("original_outer_indices"), ink)
-                canvas.drawTintedIndices(image("original_outer_hour_markers"), ink)
+                val neutral = Color(138, 141, 148)
+                canvas.drawTintedIndices(image("original_outer_indices"), dialInk?.outerMinor?.let { Color(it.drop(1).toLong(16).toInt(), true) } ?: neutral)
+                canvas.drawTintedIndices(image("original_outer_hour_markers"), dialInk?.outerHour?.previewColor() ?: neutral)
             }
             val foreground = dialInk?.edgeActive?.previewColor() ?: mainInk
-            val amoled = mode == "custom"
             val track = dialInk?.edgeBase?.previewColor() ?: Color(accent.red, accent.green, accent.blue, 55)
             val barInk = if (amoled) defaultPreviewInk(configs, APEX_AMOLED_ACCENT, 2) else foreground
-            val secondary = modeAccent ?: detailRing
-            canvas.drawMiddleSamples(middleBackings, if (mode == "normal") solidBacking else Color.BLACK, foreground, secondary, modeAccent ?: detail, setting == "progressGradient" && id.startsWith("indicator"), showOutlines)
+            val surface = if (mode == "normal") solidBacking else Color.BLACK
+            val circleValue = dialInk?.circleValue?.previewColor() ?: detail
+            val circleIcon = dialInk?.circleIcon?.previewColor() ?: detailRing
+            val progressInk = if (amoled) defaultPreviewInk(configs, APEX_AMOLED_DETAIL, 2) else circleValue
+            canvas.drawMiddleSamples(middleBackings, surface, circleValue, progressInk, circleIcon, setting == "progressGradient" && id.startsWith("indicator"), amoled)
             for (progress in configs.all("ListConfiguration[starts-with(@id,'outer_progress_')]")) {
                 val key = progress.attr("id")
                 val option = if (key == setting) id else progress.attr("defaultValue")
@@ -314,7 +316,7 @@ private fun Graphics2D.drawMiddleSamples(
         if (showOutlines) {
             val inset = APEX_OUTLINE_DIAMETER_INSET / 2.0
             val outlineSize = size - 2 * inset
-            color = Color(accent.red, accent.green, accent.blue, APEX_OUTLINE_ALPHA)
+            color = Color(titleInk.red, titleInk.green, titleInk.blue, APEX_OUTLINE_ALPHA)
             stroke = roundedStroke(APEX_OUTLINE_THICKNESS.toFloat())
             draw(Ellipse2D.Double(x + inset, y + inset, outlineSize, outlineSize))
         }
@@ -330,7 +332,8 @@ private fun Graphics2D.drawMiddleSamples(
                 val left = centerX - ring / 2
                 val top = centerY - ring / 2
                 stroke = roundedStroke(APEX_BOTTOM_RING.stroke.toFloat())
-                color = Color(ringInk.red, ringInk.green, ringInk.blue, 77)
+                val trackInk = if (showOutlines) titleInk else ringInk
+                color = Color(trackInk.red, trackInk.green, trackInk.blue, if (showOutlines) 55 else 112)
                 if (!indicator) draw(Arc2D.Double(left, top, ring, ring, -249.0, -161.0, Arc2D.OPEN))
                 color = ringInk
                 if (indicator) {

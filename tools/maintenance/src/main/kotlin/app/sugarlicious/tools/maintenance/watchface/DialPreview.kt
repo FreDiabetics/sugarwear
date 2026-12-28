@@ -212,7 +212,7 @@ internal fun Graphics2D.drawOuterPreview(
     var textInset = 0.0
     when (option) {
         "indicator" -> {
-            if (apex) arc(start, end, track)
+            arc(start, end, track)
             arc(start, marker - OUTER_INDICATOR_GAP, ink)
             arc(marker + OUTER_INDICATOR_GAP, end, ink)
             val angle = Math.toRadians(marker)
@@ -228,7 +228,7 @@ internal fun Graphics2D.drawOuterPreview(
         }
         "ticks" -> {
             if (continuousBacking) arc(start, end, track)
-            if (!apex) {
+            if (!apex && !continuousBacking) {
                 val frame = face.need("Scene/PartDraw[@name='metallic-outer-progress-frames']/Arc[@startAngle='${bar.attr("startAngle")}']/Stroke")
                 color = Color.BLACK
                 stroke = roundedStroke(frame.attr("thickness").toFloat())
@@ -241,7 +241,14 @@ internal fun Graphics2D.drawOuterPreview(
                 val angle = Math.toRadians(group.attr("angle", "0").toDouble()) + kotlin.math.atan2(line.attr("endX").toDouble() - CENTER, CENTER - line.attr("endY").toDouble())
                 val filled = i <= active && (!delta || i >= 6)
                 if (!filled && continuousBacking) continue
-                color = if (filled) ink else track
+                color =
+                    if (filled) {
+                        ink
+                    } else if (!apex && track == Color.BLACK) {
+                        Color(ink.red, ink.green, ink.blue, 102)
+                    } else {
+                        track
+                    }
                 val length =
                     when (kotlin.math.abs(i - active)) {
                         0 -> if (apex) 19.0 else ORBIT_LONG_TICK

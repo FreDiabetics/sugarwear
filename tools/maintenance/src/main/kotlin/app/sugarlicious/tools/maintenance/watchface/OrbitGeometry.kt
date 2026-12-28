@@ -54,7 +54,7 @@ internal fun configureOrbitAmbient(scene: Element) {
 
     // A stroke cannot own a Variant. Tint the white stroke at its drawing layer so both
     // the solid ring and its gradient use the chosen ink in interactive mode.
-    for (paint in glucose.all(".//Group[@name='round-solid' or @name='round-gradient' or @name='round-goal-solid' or @name='round-goal-gradient']/PartDraw[Arc/Stroke[not(SweepGradient)]]")) {
+    for (paint in glucose.all(".//Group[@name='round-solid' or @name='round-gradient' or @name='round-goal-solid' or @name='round-goal-gradient']/PartDraw[Arc/Stroke[not(SweepGradient)] or @name='progress-fill-local-gradient']")) {
         val stroke = paint.need("Arc/Stroke")
         val color = stroke.one("Transform[@target='color']")
         if (color != null) {
@@ -249,6 +249,10 @@ private fun configureOrbitLowerGeometry(scene: Element) {
     for (arc in circle.all(".//Arc")) {
         arc.set("centerX" to 146, "centerY" to 366, "width" to 131.2, "height" to 131.2)
         arc.need("Stroke").set("thickness" to "13.87")
+        val layer = arc.parentNode as Element
+        if (layer.hasAttribute("pivotX")) {
+            layer.set("pivotX" to 146.0 / 512, "pivotY" to 366.0 / 512)
+        }
     }
     val glucose =
         circle
@@ -277,9 +281,6 @@ private fun configureOrbitLowerGeometry(scene: Element) {
                 size.set("value" to "$single ? (textLength([COMPLICATION.TEXT]) > 3 ? 36 : 49) : 36")
             }
         }
-    }
-    for (strike in circle.all(".//PartDraw[@name='glucose-strike']")) {
-        strike.set("x" to 100, "y" to 341, "height" to 50)
     }
     for (image in circle.all(".//PartImage")) {
         val size = image.attr("width").toInt()

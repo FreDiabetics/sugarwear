@@ -9,7 +9,7 @@ internal const val ORBIT_STOCK_GRAY = "ultra_metal_bg_10"
 
 internal const val ORBIT_DIAL_LIGHT_ALPHA = 90
 
-private val originalMetallicDials =
+internal val originalMetallicDials =
     mapOf(
         "74" to "02",
         "70" to "03",
@@ -23,8 +23,11 @@ private val originalMetallicDials =
         "39" to "01",
         "40" to "01",
         "sage" to "07",
+        "brown" to "04",
+        "taupe" to "05",
+        "bunt" to "10",
     )
-private val customMetallicSwatches = setOf("7", "18", "26", "34", "40", "sage")
+internal val customMetallicSwatches = setOf("7", "18", "26", "34", "40", "sage")
 
 internal fun configureOrbitMetallicBackground(face: Element) {
     val metallic = face.need("Scene/Group[@name='original-metal-background']/Condition/Compare")
@@ -36,7 +39,7 @@ internal fun configureOrbitMetallicBackground(face: Element) {
         val id = option.attr("id")
         val original = originalMetallicDials[id] ?: continue
         val selection = "orbit_metallic_dial_$id"
-        val swatch = option.attr("colors")
+        val swatch = option.attr("colors").substringBefore(" ")
         colors.add("Expression", "name" to selection).textContent = "$ORBIT_BODY_SWATCH == $swatch"
         val selected = dial.add("Compare", "expression" to selection)
         selected.addOrbitStockDial("ultra_metal_bg_$original")

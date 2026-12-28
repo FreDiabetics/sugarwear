@@ -25,8 +25,9 @@ class OrbitPresentationTest {
     private val face = parseXml(resources.resolve("raw/watchface.xml"))
     private val metallicMode = "[CONFIGURATION.orbitDisplayMode] == \"normal\""
     private val accentColor = "[CONFIGURATION.normalAccent.0]"
-    private val metallicRemainder = "#FF191919"
-    private val customMode = "[CONFIGURATION.orbitDisplayMode] != \"normal\""
+    private val amoled = "[CONFIGURATION.orbitDisplayMode] == \"custom\""
+    private val blackMode = "[CONFIGURATION.orbitDisplayMode] == \"black\""
+    private val outerTrack = "[REFERENCE.orbitRailInk]"
     private val gradientEnabled = "(([CONFIGURATION.progressGradient] == \"TRUE\" || [CONFIGURATION.progressGradient] == \"indicatorGradient\"))"
     private val customGradient = "$gradientEnabled && !($metallicMode)"
     private val metallicGradient = "$gradientEnabled && ($metallicMode)"
@@ -58,7 +59,7 @@ class OrbitPresentationTest {
         val rings = glucose.all(".//PartDraw[Arc/Stroke and Transform[@target='tintColor']]")
         val icons = glucose.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
         val dots = scene.all("ComplicationSlot[@slotId='18']//PartImage[contains(@name,'dots')]")
-        assertEquals(4, rings.size)
+        assertEquals(6, rings.size)
         assertTrue(icons.isNotEmpty() && dots.isNotEmpty())
         for (part in rings + icons + dots) {
             val tint = part.need("Variant[@mode='AMBIENT' and @target='tintColor']")
@@ -89,7 +90,7 @@ class OrbitPresentationTest {
         for (arc in scene.all("ComplicationSlot[@slotId='4' or @slotId='5']/BoundingArc")) {
             assertTrue(arc.attr("centerY").toInt() - bottom >= 2)
         }
-        assertEquals("$metallicMode ? #FF000000 : #FF101010", panel.need("Transform[@target='tintColor']").attr("value"))
+        assertEquals("[REFERENCE.orbitInsetSurface]", panel.need("Transform[@target='tintColor']").attr("value"))
         assertEquals(dimensions.map(panel::attr), dimensions.map(graph.need("BoundingBox")::attr))
         val layers = scene.all("*")
         assertTrue(layers.indexOf(graph) < layers.indexOf(scene.need("ComplicationSlot[@slotId='10']")))
@@ -151,7 +152,7 @@ class OrbitPresentationTest {
         assertEquals("#FF313131", layered.need("PartImage[@name='graph-target-range']").attr("tintColor"))
         assertEquals("#FF3E3E3E", graph.need(".//Compare[@expression='orbit_layered_custom']/PartImage[@name='graph-target-range']").attr("tintColor"))
         val guideInk = layered.need("Group[@name='normal-graph-guide-ink']")
-        assertEquals(accentColor, guideInk.need("Transform[@target='tintColor']").attr("value"))
+        assertEquals("${app.sugarlicious.tools.maintenance.watchface.ORBIT_BUNT} ? #FFFFFFFF : $accentColor", guideInk.need("Transform[@target='tintColor']").attr("value"))
         assertEquals("normal-layered-guides", guideInk.need("PartImage").attr("name"))
         assertEquals("", layered.need("PartImage[@name='normal-layered-dots']").attr("tintColor"))
         for (image in packedImages.filter { "layered" in it.attr("name") }) {
@@ -231,22 +232,22 @@ class OrbitPresentationTest {
         assertEquals(8.0, backingStroke.attr("thickness").toDouble() - trackStroke.attr("thickness").toDouble(), 0.001)
     }
 
-    @Test fun editorOffersOnlyMetallicAndNormalWithoutABackgroundSetting() {
+    @Test fun editorOffersMetallicBlackAndAmoled() {
         val settings = face.need("UserConfigurations")
         val mode = settings.need("ListConfiguration[@id='orbitDisplayMode']")
         assertEquals("normal", mode.attr("defaultValue"))
         val options = mode.all("ListOption")
-        assertEquals(listOf("normal", "custom"), options.map { it.attr("id") })
+        assertEquals(listOf("normal", "black", "custom"), options.map { it.attr("id") })
         val strings = parseXml(resources.resolve("values/outer_progress.xml"))
         assertEquals(
-            listOf("Metallic", "Normal"),
+            listOf("Metallic", "Schwarz einfarbig", "AMOLED"),
             options.map { option -> strings.need("string[@name='${option.attr("displayName")}']").textContent },
         )
         assertTrue(settings.all("*[@id='originalMetalBackground']").isEmpty())
         val background = face.need("Scene/Group[@name='original-metal-background']/Condition")
         assertEquals(metallicMode, background.need("Expressions/Expression").textContent)
         val custom = face.need("Scene/PartDraw[@name='custom-color-background']")
-        assertEquals("$customMode ? 24 : 0", custom.need("Transform[@target='alpha']").attr("value"))
+        assertEquals("$amoled ? 24 : 0", custom.need("Transform[@target='alpha']").attr("value"))
         for (id in listOf("primary", "secondary", "tertiary")) {
             val color = settings.need("ColorConfiguration[@id='$id']")
             assertEquals("70", color.attr("defaultValue"))
@@ -265,11 +266,11 @@ class OrbitPresentationTest {
         }
         val primary = settings.need("ColorConfiguration[@id='primary']")
         val accent = settings.need("ColorConfiguration[@id='normalAccent']")
-        assertEquals(primary.attr("defaultValue"), accent.attr("defaultValue"))
+        assertEquals("stock", accent.attr("defaultValue"))
         val strongColors = primary.all("ColorOption").associate { it.attr("id") to it.attr("colors").split(" ").last() }
         val metallicColors = accent.all("ColorOption").associate { it.attr("id") to it.attr("colors") }
-        assertEquals(listOf("74", "70", "7", "72", "18", "26", "58", "34", "36", "39", "40", "sage", "999"), metallicColors.keys.toList())
-        assertEquals(strongColors.filterKeys { it in metallicColors } + ("sage" to "#FFCCE4DF"), metallicColors)
+        assertEquals(listOf("stock", "74", "70", "7", "72", "18", "26", "58", "34", "36", "39", "40", "sage", "999"), metallicColors.keys.toList())
+        assertEquals(strongColors.filterKeys { it in metallicColors } + ("sage" to "#FFCCE4DF") + ("stock" to "#FFFF5F00"), metallicColors)
         assertEquals("#FFB7F297", metallicColors["72"])
         assertEquals("#FFFF5F0D", metallicColors["70"])
         val seconds = face.all("Scene/Group[@name='hands']//Group[starts-with(@name,'seconds-motion-') and AnalogClock/SecondHand]")
@@ -282,7 +283,13 @@ class OrbitPresentationTest {
                     "2" -> "#FFFF4040"
                     else -> error("Unknown seconds color: ${hand.attr("name")}")
                 }
-            assertEquals(secondsColor, hand.need("Transform[@target='tintColor']").attr("value"))
+            val tint = hand.need("Transform[@target='tintColor']").attr("value")
+            if (hand.attr("name").split("-")[4] == "1") {
+                assertContains(tint, "#FFFF1111")
+                assertContains(tint, "[REFERENCE.orbitTertiary1]")
+            } else {
+                assertEquals(secondsColor, tint)
+            }
             val shadow = hand.need("Group[@name='native-second-hand-shadow']")
             val resource = hand.need("AnalogClock/SecondHand").attr("resource")
             assertEquals("${resource}_shadow", shadow.need("AnalogClock/SecondHand").attr("resource"))
@@ -346,7 +353,7 @@ class OrbitPresentationTest {
                 assertEquals(resource, choice.need("Default/AnalogClock/$tag").attr("resource"))
                 val layers = choice.all("Compare/AnalogClock/$tag")
                 assertEquals(listOf(resource, "${resource}_metallic_fill"), layers.map { it.attr("resource") })
-                val fillColor = if (module == "orbit") "[REFERENCE.orbitPrimary2]" else "[REFERENCE.apexHandSetTwoFill]"
+                val fillColor = if (module == "orbit") "[REFERENCE.orbitTertiary2]" else "[REFERENCE.apexHandSetTwoFill]"
                 assertEquals(fillColor, layers.last().attr("tintColor"))
             }
             assertTrue(choice.all(".//SecondHand").isEmpty())
@@ -354,11 +361,8 @@ class OrbitPresentationTest {
     }
 
     @Test fun allOrbitHandSetsFollowTheModeWhenHandColorIsEnabled() {
-        val strongColor = face.need("Scene//PartDraw[Reference[@name='orbitPrimary2']]")
-        assertEquals(
-            "$customMode ? [CONFIGURATION.primary.2] : $accentColor",
-            strongColor.need("Transform[@target='tintColor']").attr("value"),
-        )
+        val strongColor = face.need("Scene//PartDraw[Reference[@name='orbitTertiary2']]")
+        assertContains(strongColor.need("Transform[@target='tintColor']").attr("value"), "[CONFIGURATION.tertiary.2]")
         val layers = face.all("Scene/Group[@name='hands']//Group[@name='hour-minute-color']")
         assertEquals(4, layers.size)
         for (layer in layers) {
@@ -366,7 +370,7 @@ class OrbitPresentationTest {
             val switch = "[CONFIGURATION.hourMinuteColor] == \"TRUE\""
             val condition = if (layer.all("Condition/Expressions/Expression[@name='metallic_hand_fill']").isEmpty()) switch else "$switch && [CONFIGURATION.apexHands] != \"15\""
             assertEquals(
-                "($condition) ? [REFERENCE.orbitPrimary2] : #FFFFFFFF",
+                "($condition) ? [REFERENCE.orbitTertiary2] : #FFFFFFFF",
                 fill.need("Rectangle/Fill/Transform[@target='color']").attr("value"),
             )
             assertEquals("MODULATE", fill.attr("blendMode"))
@@ -381,8 +385,10 @@ class OrbitPresentationTest {
         val accents = accent.all("ColorOption").associate { it.attr("id") to it.attr("colors") }
         val backgrounds = background.all("ColorOption").associate { it.attr("id") to it.attr("colors") }
         assertEquals("gray", background.attr("defaultValue"))
-        assertEquals(mapOf("gray" to "#FF808080", "sage" to "#FF729789") + accents.filterKeys { it != "999" && it != "sage" }, backgrounds)
-        assertEquals("gray", backgrounds.keys.last())
+        assertEquals(mapOf("gray" to "#FF808080", "sage" to "#FF729789") + accents.filterKeys { it !in setOf("999", "sage", "stock") }, backgrounds.filterKeys { it !in setOf("brown", "taupe", "bunt") })
+        assertEquals("bunt", backgrounds.keys.last())
+        assertEquals("bunt", settings.all("ColorConfiguration[@id='orbitBlack']/ColorOption").last().attr("id"))
+        assertEquals(10, settings.all("ColorConfiguration[@id='orbitBlack']/ColorOption").size)
         val dial = face.need("Scene/Group[@name='original-metal-background']/Condition/Compare/Condition")
         val branches = dial.all("Compare")
         val choices =
@@ -399,6 +405,9 @@ class OrbitPresentationTest {
                 "39" to "01",
                 "40" to "01",
                 "sage" to "07",
+                "brown" to "04",
+                "taupe" to "05",
+                "bunt" to "10",
             )
         val custom = setOf("7", "18", "26", "34", "40", "sage")
         assertEquals(choices.size, branches.size)
@@ -431,7 +440,13 @@ class OrbitPresentationTest {
         assertTrue(scene.all(".//Group[@name='metallic-graph-light' or @name='metallic-complication-light']").isEmpty())
 
         val graph = scene.need("Group[@name='dial']/Group[@name='upper-graph']/PartImage[@name='graph-panel']")
-        assertEquals("$metallicMode ? #FF000000 : #FF101010", graph.need("Transform[@target='tintColor']").attr("value"))
+        val surface = "[REFERENCE.orbitInsetSurface]"
+        assertEquals(surface, graph.need("Transform[@target='tintColor']").attr("value"))
+        val disc = scene.need("Group[@name='dial']/Group[@name='center-disc']")
+        assertEquals(surface, disc.need("Transform[@target='tintColor']").attr("value"))
+        assertEquals("#FFFFFFFF", disc.need("PartDraw[@name='center-backing']/Ellipse/Fill").attr("color"))
+        val palette = scene.need("PartDraw[@name='orbitInsetSurface']/Transform[@target='tintColor']").attr("value")
+        assertContains(palette, "[CONFIGURATION.primary.0] == #FFD4DAB6 ? #FF2D2E27")
         val slots = scene.all("ComplicationSlot[@slotId='3' or @slotId='4' or @slotId='5']")
         for (complication in slots.flatMap { it.all("Complication[@type!='EMPTY']") }) {
             val paint = complication.need("*[1]").need(".//Ellipse/Fill | .//Arc/Stroke")
@@ -439,8 +454,10 @@ class OrbitPresentationTest {
             val transform = paint.one("Transform[@target='color']")
             if (transform == null) {
                 assertEquals("#FF000000", base)
+            } else if (complication.need("*[1]").attr("name").startsWith("inner-")) {
+                assertEquals("#FFFFFFFF", transform.attr("value"))
             } else {
-                assertTrue(transform.attr("value").startsWith("$metallicMode ? #FF000000 : "))
+                assertTrue(transform.attr("value").startsWith("$amoled ? "))
             }
         }
     }
@@ -483,27 +500,24 @@ class OrbitPresentationTest {
         for (backing in backings) {
             assertEquals(1, backing.all("PartDraw/Arc").size)
             assertTrue(backing.all(".//Line").isEmpty(), backing.attr("name"))
-            assertContains(backing.need("Transform[@target='tintColor']").attr("value"), "#FF000000")
+            assertEquals("[REFERENCE.orbitInsetSurface]", backing.need("Transform[@target='tintColor']").attr("value"))
         }
     }
 
     @Test fun metallicProgressUsesOpaqueBlackTracksAndOneSolidAccent() {
         val scene = face.need("Scene")
         val track = scene.need("Group[@name='outer-upper_left-available-track']/PartDraw[@name='progress-track']")
-        assertContains(track.need("Transform[@target='alpha']").attr("value"), "? 255 : 77")
-        assertContains(track.need("Arc/Stroke/Transform[@target='color']").attr("value"), "#FF000000")
+        assertContains(track.need("Transform[@target='alpha']").attr("value"), "? 80 : 255")
+        assertEquals(outerTrack, track.need("Arc/Stroke/Transform[@target='color']").attr("value"))
         val gap = scene.need("ComplicationSlot[@slotId='7']/Complication[@type='RANGED_VALUE']//Group[@name='outer-upper_right-gap']")
-        assertContains(gap.need("PartDraw[@name='filled-progress']/Arc/Stroke/Transform[@target='color']").attr("value"), accentColor)
+        assertContains(gap.need("PartDraw[@name='filled-progress']/Arc/Stroke/Transform[@target='color']").attr("value"), "[REFERENCE.orbitActiveInk]")
         assertContains(gap.need("PartDraw[@name='filled-progress-local-gradient']/Transform[@target='alpha']").attr("value"), customGradient)
         val steps = gap.need("ancestor::Complication")
         assertEquals("#FF000000", scene.need("PartDraw[@name='metallic-outer-progress-frames']/Arc[@startAngle='16.5']/Stroke").attr("color"))
         val caption = steps.need("PartText//Font")
         assertEquals("[REFERENCE.orbitOuterTextInk]", caption.attr("color"))
-        assertEquals("$metallicMode ? #FFFFFFFF : [REFERENCE.orbitSecondary0]", scene.need("PartDraw[@name='orbitOuterTextInk']/Transform[@target='tintColor']").attr("value"))
-        assertEquals(
-            "$metallicMode ? $accentColor : [REFERENCE.orbitSecondary0]",
-            steps.need("Group[@name='step-icon-theme-ink']//Fill/Transform[@target='color']").attr("value"),
-        )
+        assertContains(scene.need("PartDraw[@name='orbitOuterTextInk']/Transform[@target='tintColor']").attr("value"), "[REFERENCE.orbitSecondary0]")
+        assertContains(steps.need("Group[@name='step-icon-theme-ink']//Fill/Transform[@target='color']").attr("value"), "[REFERENCE.orbitSecondary0]")
     }
 
     @Test fun grayMetallicUsesBrightOrangeWhiteTextAndAGrayLowerLeftTrack() {
@@ -513,23 +527,23 @@ class OrbitPresentationTest {
             assertTrue(scene.need(path).attr("value").startsWith("$metallicMode ? $value :"), path)
         }
 
-        assertEquals("$metallicMode ? $accentColor : [REFERENCE.orbitSecondary0]", scene.need("PartDraw[@name='orbitMetalInk']/Transform[@target='tintColor']").attr("value"))
+        assertEquals("$amoled ? [REFERENCE.orbitPrimary1] : [REFERENCE.orbitActiveInk]", scene.need("PartDraw[@name='orbitMetalInk']/Transform[@target='tintColor']").attr("value"))
         for (reference in listOf("orbitMinuteInk", "orbitOuterTextInk")) {
-            assertTrue(scene.need("PartDraw[@name='$reference']/Transform[@target='tintColor']").attr("value").startsWith("$metallicMode ? #FFFFFFFF :"))
+            assertContains(scene.need("PartDraw[@name='$reference']/Transform[@target='tintColor']").attr("value"), "$metallicMode ? #FFFFFFFF :")
         }
         val battery = "Group[@name='dial']/Group[@name='battery']//Group[@name='battery-progress-fill']/PartDraw[1]"
-        assertTrue(scene.need("$battery/Arc/Stroke/Transform[@target='color']").attr("value").startsWith("$metallicMode ? $accentColor : [REFERENCE.orbitSecondary2]"))
+        assertEquals("$amoled ? [REFERENCE.orbitPrimary1] : [REFERENCE.orbitActiveInk]", scene.need("$battery/Arc/Stroke/Transform[@target='color']").attr("value"))
         val steps = "ComplicationSlot[@slotId='7']/Complication[@type='RANGED_VALUE']"
-        assertGrayValue("$steps/Group[@name='step-icon-theme-ink']//Fill/Transform[@target='color']", accentColor)
-        assertGrayValue("$steps//Group[@name='outer-upper_right-ticks']/PartDraw[@name='tick-0']//Stroke/Transform[@target='color']", accentColor)
+        assertContains(scene.need("$steps/Group[@name='step-icon-theme-ink']//Fill/Transform[@target='color']").attr("value"), "[REFERENCE.orbitActiveInk]")
+        assertContains(scene.need("$steps//Group[@name='outer-upper_right-ticks']/PartDraw[@name='tick-0']//Stroke/Transform[@target='color']").attr("value"), "[REFERENCE.orbitActiveInk]")
         val dial = scene.need("Group[@name='dial']")
         assertTrue(dial.all("Group[@name='minute-markers']//Stroke").all { it.attr("color") == "[REFERENCE.orbitMinuteInk]" })
         for (index in dial.all("Group[@name='indices']//PartImage[@name='hour-indices']")) {
-            assertTrue(index.need("Transform[@target='tintColor']").attr("value").startsWith("$metallicMode ? #FFFFFFFF :"))
+            assertContains(index.need("Transform[@target='tintColor']").attr("value"), "#FFFFFFFF")
         }
         for (font in scene.all(".//Font[not(ancestor::Group[@name='date-capsule'])]")) {
             if (font.attr("color") != "[REFERENCE.orbitOuterTextInk]") {
-                assertContains(font.need("Transform[@target='color']").attr("value"), "$metallicMode ? #FFFFFFFF :")
+                assertContains(font.need("Transform[@target='color']").attr("value"), "#FFFFFFFF")
             }
         }
         for ((slotId, textCount) in mapOf("3" to 7, "4" to 4, "5" to 4)) {
@@ -537,16 +551,22 @@ class OrbitPresentationTest {
             val texts = slot.all("Complication//PartText//Font")
             assertEquals(textCount, texts.size)
             for (text in texts) {
-                assertContains(text.need("Transform[@target='color']").attr("value"), "$metallicMode ? #FFFFFFFF :")
+                assertContains(text.need("Transform[@target='color']").attr("value"), "#FFFFFFFF")
             }
         }
         for (track in listOf("round-track", "round-goal-track")) {
             val base = "ComplicationSlot[@slotId='3']/Complication/Group[@name='$track']"
-            assertEquals("$metallicMode ? #FFFFFFFF : [REFERENCE.orbitPrimary1]", scene.need("$base/Transform[@target='tintColor']").attr("value"))
+            assertEquals("$amoled ? [REFERENCE.orbitPrimary1] : #FFFFFFFF", scene.need("$base/Transform[@target='tintColor']").attr("value"))
             assertEquals(
-                "$metallicMode ? $metallicRemainder : #FF505050",
+                "[REFERENCE.orbitCircleTrack]",
                 scene.need("$base/PartDraw/Arc/Stroke/Transform[@target='color']").attr("value"),
             )
+        }
+        val glucose = scene.need("ComplicationSlot[@slotId='3']/Complication[@type='RANGED_VALUE']")
+        val ring = glucose.need(".//Group[@name='round-solid']/PartDraw/Transform[@target='tintColor']")
+        val icon = glucose.need(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']/Transform[@target='tintColor']")
+        for (paint in listOf(ring, icon)) {
+            assertContains(paint.attr("value"), "? (#FF26DF66) :")
         }
     }
 
@@ -610,6 +630,12 @@ class OrbitPresentationTest {
         }
         for (id in listOf("3", "4", "5")) {
             val art = scene.need("ComplicationSlot[@slotId='$id']/Complication[@type='RANGED_VALUE']")
+            val arcs = art.all(".//Group[contains(@name,'-fill')]/Group/PartDraw/Arc")
+            assertTrue(arcs.isNotEmpty())
+            for (arc in arcs) {
+                assertTrue(arc.attr("startAngle") != arc.attr("endAngle"))
+                assertContains(arc.need("Transform[@target='endAngle']").attr("value"), "[COMPLICATION.RANGED_VALUE_VALUE]")
+            }
             val mask = art.need(".//PartDraw[@renderMode='MASK' and contains(@name,'-indicator')]")
             val dot = mask.need("Ellipse")
             assertEquals(2, mask.all("Arc").size)
@@ -629,7 +655,8 @@ class OrbitPresentationTest {
                 scene.all("ComplicationSlot[@slotId='7']//Group[contains(@name,'-ticks')]/PartDraw[@name='progress-track']")
         assertEquals(4, tickRails.size)
         for (rail in tickRails) {
-            assertTrue(rail.need("Arc/Stroke/Transform[@target='color']").attr("value").startsWith("$metallicMode ? #FF000000 :"))
+            assertContains(rail.need("Arc/Stroke/Transform[@target='color']").attr("value"), outerTrack)
+            assertEquals("($amoled ? 80 : 255)", rail.need("Transform[@target='alpha']").attr("value"))
         }
         val frames = scene.need("PartDraw[@name='metallic-outer-progress-frames']")
         assertEquals("$metallicMode ? 255 : 0", frames.need("Transform[@target='alpha']").attr("value"))
@@ -668,14 +695,13 @@ class OrbitPresentationTest {
                     assertEquals(stroke.attr("cap"), barStroke.attr("cap"))
                     assertEquals(3.482, (stroke.attr("thickness").toDouble() - barStroke.attr("thickness").toDouble()) / 2, 0.001)
                     val color = barStroke.need("Transform[@target='color']").attr("value")
-                    assertContains(color, accentColor)
-                    assertContains(color, "[REFERENCE.orbitSecondary2]")
+                    assertContains(color, "[REFERENCE.orbitActiveInk]")
                 }
                 val remainders = art.all(".//Group[contains(@name,'-gap')]/PartDraw[starts-with(@name,'remain') or @name='zero-track']/Arc/Stroke")
                 assertTrue(remainders.isNotEmpty())
                 for (paint in remainders) {
-                    assertEquals("$metallicMode ? $metallicRemainder : [REFERENCE.orbitSecondary1]", paint.need("Transform[@target='color']").attr("value"))
-                    assertContains(paint.need("ancestor::PartDraw/Transform[@target='alpha']").attr("value"), "$metallicMode ? 255 : 77")
+                    assertContains(paint.need("Transform[@target='color']").attr("value"), outerTrack)
+                    assertContains(paint.need("ancestor::PartDraw/Transform[@target='alpha']").attr("value"), "$amoled ? 80 : 255")
                 }
                 if (id != "7") {
                     val availableTrack = scene.need("Group[@name='outer-$position-available-track']")
@@ -720,8 +746,8 @@ class OrbitPresentationTest {
         val scene = face.need("Scene")
         val dial = scene.need("Group[@name='dial']")
         val batteryTrack = dial.need("Group[@name='battery']/Group[@name='battery-graph']/PartDraw[1]")
-        assertEquals("$metallicMode ? 255 : 60", batteryTrack.need("Transform[@target='alpha']").attr("value"))
-        assertEquals("$metallicMode ? $metallicRemainder : [REFERENCE.orbitSecondary0]", batteryTrack.need("Arc/Stroke/Transform[@target='color']").attr("value"))
+        assertEquals("$amoled ? 54 : 255", batteryTrack.need("Transform[@target='alpha']").attr("value"))
+        assertEquals("$amoled ? [REFERENCE.orbitPrimary0] : [REFERENCE.orbitCircleTrack]", batteryTrack.need("Arc/Stroke/Transform[@target='color']").attr("value"))
         val batteryFill = dial.need("Group[@name='battery']//Group[@name='battery-progress-fill']")
         assertEquals("255", batteryFill.attr("alpha"))
         val date = dial.need("Group[@name='indices']/Group[@name='date-capsule']")
@@ -730,10 +756,10 @@ class OrbitPresentationTest {
         for (part in digits + date.need("PartDraw/RoundRectangle")) {
             assertEquals(256.0, part.attr("y").toDouble() + part.attr("height").toDouble() / 2, .001)
         }
-        assertEquals("$metallicMode ? 255 : 55", date.need("PartDraw/Transform[@target='alpha']").attr("value"))
-        assertEquals("$metallicMode ? #FF000000 : [REFERENCE.orbitSecondary1]", date.need("PartDraw/RoundRectangle/Fill/Transform[@target='color']").attr("value"))
+        assertEquals("$amoled ? 56 : 255", date.need("PartDraw/Transform[@target='alpha']").attr("value"))
+        assertEquals("$amoled ? [REFERENCE.orbitPrimary1] : [REFERENCE.orbitInsetSurface]", date.need("PartDraw/RoundRectangle/Fill/Transform[@target='color']").attr("value"))
         for (digit in digits) {
-            assertEquals("$metallicMode ? #FFFFFFFF : [REFERENCE.orbitTertiary0]", digit.need("Transform[@target='tintColor']").attr("value"))
+            assertEquals("$metallicMode ? #FFFFFFFF : [REFERENCE.orbitSecondary0]", digit.need("Transform[@target='tintColor']").attr("value"))
             assertTrue(Files.exists(resources.resolve("drawable-nodpi/${digit.need("Image").attr("resource")}.png")))
         }
         assertEquals("#FF000000", date.need("PartDraw/RoundRectangle/Fill").attr("color"))
@@ -750,12 +776,11 @@ class OrbitPresentationTest {
         assertTrue(outlines.all { it.attr("thickness") == "10.67" })
         for (tick in ticks) {
             val alpha = tick.need("Transform[@target='alpha']").attr("value")
-            assertContains(alpha, "255 : 77")
-            assertTrue("[CONFIGURATION.orbitDisplayMode]" !in alpha)
+            assertContains(alpha, "255 : ($blackMode ? 255 : ($metallicMode ? 102 : 0))")
             val line = tick.need("Line")
             assertEquals("5.69", line.need("Stroke").attr("thickness"))
             val paint = line.need("Stroke/Transform[@target='color']").attr("value")
-            assertEquals("$metallicMode ? $accentColor : (($alpha) == 255 ? [REFERENCE.orbitSecondary2] : [REFERENCE.orbitSecondary0])", paint)
+            assertContains(paint, "[REFERENCE.orbitActiveInk]")
 
             fun lengths(axis: String): List<Double> {
                 val value = line.need("Transform[@target='start$axis']").attr("value")

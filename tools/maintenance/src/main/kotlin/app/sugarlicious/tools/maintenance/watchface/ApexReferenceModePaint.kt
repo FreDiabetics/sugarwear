@@ -2,8 +2,9 @@ package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
 
-private const val REFERENCE_DIAL_CONDITION = "($APEX_REFERENCE_COLORS && !($APEX_SOLID_OR_METALLIC_BUNT))"
-internal const val APEX_REFERENCE_DIAL = "[REFERENCE.apexReferencePaintMode] == #FFFFFFFF"
+internal const val APEX_REFERENCE_DIAL =
+    "($APEX_BLACK_STYLE || ($APEX_NORMAL_STYLE && [CONFIGURATION.$APEX_SOLID_ACCENT.0] != $SOLID_BUNT_SWATCH) || " +
+        "($APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] != $METALLIC_BUNT_SWATCH))"
 internal const val APEX_OUTER_REFERENCE_INK = "[REFERENCE.apexOuterReferenceInk]"
 private const val INNER_VALUE_INK = "#FFFAFAFA"
 private const val INNER_ICON_INK = "[REFERENCE.apexInnerReferenceIcon]"
@@ -18,8 +19,6 @@ private const val NON_PROVIDER = "not(ancestor::Group[@name='apex-provider-palet
 private const val SOLID_PAINT = "not(SweepGradient) and not(ancestor::PartDraw[@renderMode='MASK' or @name='apex-inner-outline' or contains(@name,'-local-gradient')])"
 
 internal fun configureApexReferenceModePaint(scene: Element) {
-    scene.setApexColorReference("apexReferencePaintMode", "$REFERENCE_DIAL_CONDITION ? #FFFFFFFF : #FF000000")
-
     // The outer scale follows the dial foreground. The inner readouts sit on their own dark or saturated backings.
     for (slot in scene.all("$OUTER_SLOT | $INNER_SLOT")) {
         val inner = slot.attr("slotId") in setOf("4", "5", "6")
@@ -55,7 +54,7 @@ internal fun configureApexReferenceModePaint(scene: Element) {
         val icons = shortText.all(".//PartImage[$NON_PROVIDER and Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
         for (element in titles + icons) {
             val attribute = if (element.tagName == "Font") "color" else "tintColor"
-            val ink = "($APEX_REFERENCE_DIAL ? $INNER_ICON_INK : [REFERENCE.apexAmoledDetailAccent])"
+            val ink = "($APEX_NORMAL_STYLE && [REFERENCE.apexAmbientProgress] == 0 ? #FFFAFAFA : ($APEX_REFERENCE_DIAL ? $INNER_ICON_INK : [REFERENCE.apexAmoledDetailAccent]))"
             element.set(attribute to "[REFERENCE.apexAmoledDetailAccent]")
             element.need("Transform[@target='$attribute']").set("value" to ink)
         }
@@ -106,13 +105,11 @@ private fun configureApexAmoledPaint(slot: Element, inner: Boolean) {
         val tint = draw.one("Transform[@target='tintColor']") ?: draw.add("Transform", "target" to "tintColor").also { draw.insertBefore(it, draw.firstChild) }
         tint.set("value" to "$APEX_AMOLED_STYLE ? ${tone(0)} : #B2FFFFFF")
     }
-    for (outline in slot.all("$normal//PartDraw[@name='apex-inner-outline']")) {
-        val alpha = outline.need("Transform[@target='alpha']")
-        alpha.set("value" to "$APEX_AMOLED_STYLE ? 55 : ($APEX_METALLIC_STYLE ? 0 : $APEX_OUTLINE_ALPHA)")
-    }
 }
 
 internal fun clearApexReferenceModePaint(scene: Element) {
+    val old = "($APEX_REFERENCE_COLORS && !($APEX_SOLID_OR_METALLIC_BUNT))"
+    scene.rewriteAttributes { it.replace("[REFERENCE.apexReferencePaintMode] == #FFFFFFFF", APEX_REFERENCE_DIAL).replace(old, APEX_REFERENCE_DIAL) }
     scene.all(".//Group[@name='$OUTER_UNDERLAY']").forEach(Element::remove)
     scene.all(".//Transform[@target='thickness' and contains(@value,'$APEX_AMOLED_STYLE')]").forEach(Element::remove)
     val carriers = "PartDraw[@name='apexReferencePaintMode' or @name='apexMinorReferenceInk']"
@@ -198,6 +195,14 @@ internal fun configureApexOuterUnderlays(scene: Element) {
             val provider = group.one("ancestor::Group[@name='apex-provider-palette']") != null
             val cgm = name.endsWith("-cgm-ticks")
             if (ticks && provider && cgm) continue
+            // Samsung's UV scale displays the entire spectrum, including when a single mark grows.
+            if (name == "apex-uv-ticks") {
+                for (tick in group.all(".//PartDraw[Line]")) {
+                    val alpha = tick.need("Transform[@target='alpha']")
+                    val selected = alpha.attr("value").substringBefore(" ? 255")
+                    alpha.set("value" to "$APEX_AMOLED_STYLE ? ($selected ? 255 : 0) : 255")
+                }
+            }
             val track =
                 if (indicator) {
                     group.need(".//PartDraw[@name='full-progress-bar']/Arc")

@@ -11,18 +11,34 @@ val generateOrbitWff5Resources =
     tasks.register<Sync>("generateOrbitWff5Resources") {
         val modeSettings =
             mapOf(
-                "orbit_style_normal" to "normalAccent metallicBackground progressGradient",
-                "orbit_style_custom" to "primary secondary tertiary progressGradient",
+                "orbit_style_normal" to "metallicBackground progressGradient",
+                "orbit_style_custom" to "primary secondary tertiary dialInk progressGradient",
+                "orbit_style_black" to "orbitBlack referenceProgress",
             )
-        val modeOption = Regex("""<ListOption\b(?=[^>]*\bdisplayName="(orbit_style_(?:normal|custom))")[^>]*?\s*/>""")
+        val modeOption = Regex("""<ListOption\b(?=[^>]*\bdisplayName="(orbit_style_(?:normal|custom|black))")[^>]*?\s*/>""")
+        val progress = Regex("""<ListConfiguration\b(?=[^>]*\bid="progressGradient")[^>]*>.*?</ListConfiguration>""")
+        val gradients = Regex("""<ListOption\b(?=[^>]*\bid="(?:TRUE|indicatorGradient)")[^>]*/>""")
+        val backgrounds = Regex("""<ColorConfiguration\b(?=[^>]*\bid="metallicBackground")[^>]*>.*?</ColorConfiguration>""")
+        val backgroundOption = Regex("""<ColorOption\b(?![^>]*\bid="bunt")[^>]*/>""")
         inputs.property("modeSettings", modeSettings)
         into(wff5Resources)
         from("src/main/res") {
             filesMatching("raw/watchface.xml") {
                 filter { line: String ->
-                    line.replace(modeOption) {
-                        it.value.dropLast(2).trimEnd() + """ childSettingIds="${modeSettings.getValue(it.groupValues[1])}"/>"""
-                    }
+                    val options =
+                        line.replace(modeOption) {
+                            it.value.dropLast(2).trimEnd() + """ childSettingIds="${modeSettings.getValue(it.groupValues[1])}"/>"""
+                        }
+                    val withAccent =
+                        backgrounds.replace(options) { palette ->
+                            backgroundOption.replace(palette.value) { option ->
+                                option.value.dropLast(2).trimEnd() + """ childSettingIds="normalAccent"/>"""
+                            }
+                        }
+                    val reference = progress.find(withAccent)?.value ?: return@filter withAccent
+                    val simple = gradients.replace(reference, "").replace("""id="progressGradient"""", """id="referenceProgress"""")
+                    val selector = """([CONFIGURATION.orbitDisplayMode] == &quot;black&quot; ? [CONFIGURATION.referenceProgress] : [CONFIGURATION.progressGradient])"""
+                    withAccent.replace("[CONFIGURATION.progressGradient]", selector).replace(reference, reference + simple)
                 }
             }
         }

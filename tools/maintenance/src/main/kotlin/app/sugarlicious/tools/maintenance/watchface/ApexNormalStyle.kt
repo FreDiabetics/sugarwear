@@ -36,7 +36,10 @@ internal const val APEX_MIDDLE_WHITE_TEXT = "$APEX_NORMAL_STYLE || ($APEX_METALL
 internal const val EDITOR_ACCENT = "[REFERENCE.apexEditorAccent]"
 internal const val ACCENT_ENABLED = "$EDITOR_ACCENT != #FF000000"
 internal const val APEX_OUTLINE_THICKNESS = 1.5
-internal const val APEX_OUTLINE_ALPHA = 90
+
+// Ultra draws the inner rim with #373737 tinted by the middle sub-theme color.
+internal const val APEX_OUTLINE_ALPHA = 55
+internal const val APEX_OUTLINE_VISIBILITY = "$APEX_AMOLED_STYLE ? $APEX_OUTLINE_ALPHA : 0"
 
 // An arc is measured at its stroke center. Its outside edge reaches the backing diameter.
 internal const val APEX_OUTLINE_DIAMETER_INSET = APEX_OUTLINE_THICKNESS
@@ -176,7 +179,7 @@ private fun configureApexEditorAccent(face: Element) {
         val color =
             when (variant.attr("name").substringAfterLast('-')) {
                 "0" -> "#FFFFFFFF"
-                "1" -> "[CONFIGURATION.handStyle] == \"15\" ? [REFERENCE.apexHandSetTwoSeconds] : $APEX_REFERENCE_SECONDS"
+                "1" -> "[CONFIGURATION.handStyle] == \"15\" || ([CONFIGURATION.handStyle] == \"ultra_analog\" && $APEX_BLACK_STYLE) ? [REFERENCE.apexHandSetTwoSeconds] : $APEX_REFERENCE_SECONDS"
                 else -> "#FFFF4040"
             }
         variant.one("Transform[@target='tintColor']")?.set("value" to color)
@@ -329,7 +332,7 @@ private fun applyOutlineColor(artwork: Element, slotId: String, color: String) {
     val center = size / 2.0
     val outline = artwork.add("PartDraw", "name" to "apex-inner-outline", "x" to 0, "y" to 0, "width" to artwork.attr("width"), "height" to artwork.attr("height"), "alpha" to APEX_OUTLINE_ALPHA)
     outline.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
-    outline.add("Transform", "target" to "alpha", "value" to "$APEX_METALLIC_STYLE ? 0 : $APEX_OUTLINE_ALPHA")
+    outline.add("Transform", "target" to "alpha", "value" to APEX_OUTLINE_VISIBILITY)
     val arc = outline.add("Arc", "centerX" to center, "centerY" to center, "width" to size - 2, "height" to size - 2, "startAngle" to 0, "endAngle" to 360)
     val stroke = arc.add("Stroke", "color" to WHITE, "thickness" to 2)
     stroke.add("Transform", "target" to "color", "value" to color)
@@ -503,15 +506,6 @@ private fun configureApexWeatherIcons(scene: Element) {
 }
 
 private fun configureApexSlotText(scene: Element) {
-    val date = scene.need("ComplicationSlot[@slotId='4']/Complication[@type='SHORT_TEXT']//Compare/Group[@name='$NORMAL_ARTWORK']")
-    val weekday = APEX_WEEKDAY_TITLE
-    val weekdayCase = "($weekday) ? "
-    val titleFont = ".//PartText//Font[.//Parameter[contains(@expression,'$TITLE')]]"
-    for (font in date.all(titleFont)) {
-        val color = font.need("Transform[@target='color']")
-        val prior = color.attr("value")
-        if (weekdayCase !in prior) color.set("value" to "$weekdayCase$RED : ($prior)")
-    }
     configureApexWeatherValueFallback(scene)
 
     val glucose = scene.need("ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']")

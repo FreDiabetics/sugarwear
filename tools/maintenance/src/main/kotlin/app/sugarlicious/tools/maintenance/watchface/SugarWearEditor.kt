@@ -53,10 +53,11 @@ internal fun generateSugarWearEditor(root: Path) {
             } else {
                 configureOrbitGeometry(face)
                 alignOrbitProgressTicks(face)
+                configureSugarWearProgressGradients(face)
             }
             if (module == "orbit") {
+                configureOrbitStyleOptions(face)
                 configureOrbitMetallicBackground(face)
-                // Orbit has no Bunt option. Its value text follows the selected palette.
                 for (paint in face.all("Scene/ComplicationSlot[@slotId='3']//Font/Transform[@target='color']")) {
                     val value = paint.attr("value")
                     if ("[COMPLICATION.RANGED_VALUE_COLORS]" in value) {
@@ -74,6 +75,7 @@ internal fun generateSugarWearEditor(root: Path) {
             } else {
                 configureOuterProgressIndicators(face)
                 configureOrbitProgress(face)
+                configureOrbitReferencePaint(face)
                 configureOrbitAmbient(face.need("Scene"))
             }
         }
@@ -121,7 +123,7 @@ internal fun generateSugarWearEditor(root: Path) {
     }
 }
 
-private fun configureAmbientTransition(face: Element) {
+internal fun configureAmbientTransition(face: Element) {
     val scene = face.need("Scene")
     // Apply the fade once to the finished composition, including live provider colors.
     scene
@@ -338,6 +340,7 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
                 "orbitDisplayMode" to accent,
                 "normalAccent" to accent,
                 "metallicBackground" to accent,
+                "orbitBlack" to accent,
                 "secondary" to EditorArea("progress_color", slots.take(4) + listOf(graph, battery)),
                 "tertiary" to EditorArea("indices_seconds", listOf(indices, secondSweep, slots[3], box(424.0, 230.0, 62.0, 42.0))),
                 "outer_progress_upper_left" to EditorArea("upper_left", listOf(slots[0])),

@@ -102,7 +102,7 @@ private fun configureApexDialPaint(scene: Element) {
             "#FFE1ECE9",
             "#FFFAFAFA",
         )
-    val bunt = colors.getValue(APEX_DEFAULT_METALLIC)
+    val bunt = colors.getValue(APEX_DEFAULT_METALLIC).copy(circleBase = "#FF191919")
     val selections =
         palettes.mapValues { (config, options) ->
             options.associateWith { option ->

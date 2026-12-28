@@ -12,11 +12,12 @@ class SugarWearProgressGradientTest {
     private val customOnly = "not(ancestor::Compare[@expression='$APEX_PALETTE_EXPRESSION' or @expression='apex_provider_palette'])"
 
     @Test
-    fun apexProgressGradientIsGatedByTheTwoSupportedColorModes() {
+    fun apexProgressGradientIsGatedByTheAmoledMode() {
         val apex = parseXml(root.resolve("watchfaces/apex/src/main/res/raw/watchface.xml"))
         val gated = apex.all("Scene//Transform[contains(@value, '[CONFIGURATION.progressGradient]') and contains(@value, 'TRUE')]")
         assertTrue(gated.isNotEmpty())
-        assertTrue(gated.all { "$APEX_BLACK_STYLE || $APEX_AMOLED_STYLE" in it.attr("value") })
+        assertTrue(gated.all { "$APEX_AMOLED_STYLE &&" in it.attr("value") })
+        assertTrue(gated.none { "$APEX_BLACK_STYLE || $APEX_AMOLED_STYLE" in it.attr("value") })
     }
 
     @Test
@@ -50,7 +51,7 @@ class SugarWearProgressGradientTest {
             val metallicSweep = overlay.need("Arc/Stroke/SweepGradient")
             assertEquals(standardSweep.attr("positions"), metallicSweep.attr("positions"), name)
             val shades = standardSweep.attr("colors").split(' ').map(::shade)
-            assertEquals(shades.map { 178 - it }, metallicSweep.attr("colors").split(' ').map(::shade), name)
+            assertEquals(shades.map { if (it == 0) 178 else 0 }, metallicSweep.attr("colors").split(' ').map(::shade), name)
             assertTrue("!([CONFIGURATION.orbitDisplayMode]" in standard.need("Transform[@target='alpha']").attr("value"), name)
             assertFalse("!([CONFIGURATION.orbitDisplayMode]" in overlay.need("Transform[@target='alpha']").attr("value"), name)
         }
@@ -196,13 +197,23 @@ class SugarWearProgressGradientTest {
                     assertEquals(original.need("Line").attrs(), overlay.need("Line").attrs())
                     val baseColor = original.need("Line/Stroke/Transform[@target='color']").attr("value")
                     val darkShade = if (face == "apex") "[REFERENCE.apexComplicationInk2]" else "[REFERENCE.orbitSecondary2]"
-                    if (!apexNormal) assertTrue(darkShade in baseColor && "== 255" in baseColor)
+                    if (!apexNormal && face == "apex") assertTrue(darkShade in baseColor)
                     if (face == "orbit") {
-                        assertTrue("[CONFIGURATION.normalAccent.0]" in baseColor)
+                        assertTrue("[REFERENCE.orbitActiveInk]" in baseColor)
+                        assertTrue("102 : 0" in original.need("Transform[@target='alpha']").attr("value"))
                         assertEquals(original.all("Line/Transform").map { it.attrs() }, overlay.all("Line/Transform").map { it.attrs() })
                     }
                     val tickAlpha = original.need("Transform[@target='alpha']").attr("value")
-                    assertTrue("($tickAlpha) == 255" in overlay.need("Transform[@target='alpha']").attr("value"))
+                    val activeAlpha =
+                        if (face == "orbit") {
+                            tickAlpha
+                                .substringAfter(") == 255 ? 255 : 102) : (")
+                                .dropLast(1)
+                                .replace("""([CONFIGURATION.orbitDisplayMode] == "black" ? 255 : ([CONFIGURATION.orbitDisplayMode] == "normal" ? 102 : 0))""", "77")
+                        } else {
+                            tickAlpha
+                        }
+                    assertTrue("($activeAlpha) == 255" in overlay.need("Transform[@target='alpha']").attr("value"))
                 }
             }
             val centers =

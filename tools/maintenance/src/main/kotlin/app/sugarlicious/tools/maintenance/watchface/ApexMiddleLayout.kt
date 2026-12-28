@@ -63,6 +63,9 @@ internal fun layoutApexMiddleSlots(face: Element) {
             for (part in origin.all(".//Group | .//PartDraw")) {
                 if (part.attr("width") == oldWidth || part.one("Arc") != null) {
                     part.set("width" to ring.box, "height" to ring.box)
+                    if (part.one("Arc") != null && part.hasAttribute("pivotX")) {
+                        part.set("pivotX" to 0.5, "pivotY" to 0.5)
+                    }
                 }
             }
             for (arc in origin.all(".//Arc[@startAngle!='0']")) {
@@ -84,6 +87,12 @@ internal fun layoutApexMiddleSlots(face: Element) {
                             .replace(" * 280)", " * 276)").replace(", 220, 500)", ", 222, 498)").replace("? 500 :", "? 498 :"))
                     }
                 }
+            }
+            // A zero-length source arc can be discarded before the live end-angle transform runs.
+            // Start with the entire sweep, including for the gradient's rotated drawing layer.
+            for (arc in origin.all(".//Arc[@startAngle=@endAngle and Transform[@target='endAngle']]")) {
+                val sweep = if (bottom) 280 else 276
+                arc.set("endAngle" to arc.attr("startAngle").toInt() + sweep)
             }
             val ranged = (inset.parentNode as Element).attr("type") == "RANGED_VALUE"
             if (ranged) {

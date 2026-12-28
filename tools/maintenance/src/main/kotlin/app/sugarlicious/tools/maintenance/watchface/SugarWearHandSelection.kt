@@ -55,7 +55,8 @@ private fun restoreHandCenterArtwork(styles: Element, styleName: String) {
 internal fun configureApexHandColors(scene: Element) {
     val handPaint = "($APEX_REFERENCE_COLORS || [CONFIGURATION.hourMinuteColor] == \"TRUE\")"
     val setTwo = "[CONFIGURATION.handStyle] == \"15\""
-    val ink = "$handPaint ? ($setTwo ? [REFERENCE.apexHandSetTwoInk] : [REFERENCE.apexEditorHandAccent]) : #FFFFFFFF"
+    val analog = "[CONFIGURATION.handStyle] == \"ultra_analog\" && $APEX_SOLID_STYLE"
+    val ink = "$handPaint ? ($setTwo || ($analog) ? [REFERENCE.apexHandSetTwoInk] : [REFERENCE.apexEditorHandAccent]) : #FFFFFFFF"
     scene.setApexColorReference("apexHandInk", ink)
     // Resolve the hand colors before the clock reads the selected ink.
     val selectedInk = scene.need("PartDraw[@name='apexHandInk']")
@@ -72,12 +73,15 @@ internal fun configureApexHandColors(scene: Element) {
         val tint =
             when {
                 resource.endsWith("_metallic_fill") -> "[REFERENCE.apexHandSetTwoFill]"
+                resource.startsWith("ultra_analog_") && resource.endsWith("_inset") -> "[REFERENCE.apexAnalogInset]"
                 resource.endsWith("_inset") -> "[REFERENCE.apexHandInset]"
                 hand.one("ancestor::Compare[@expression='metallic_hand_fill']") != null -> "[REFERENCE.apexHandSetTwoInk]"
                 else -> "[REFERENCE.apexHandInk]"
             }
         hand.set("tintColor" to tint)
     }
+    scene.setApexColorReference("apexAnalogInset", "$APEX_SOLID_STYLE ? [REFERENCE.apexHandSetTwoFill] : [REFERENCE.apexHandInset]")
+    scene.insertBefore(scene.need("PartDraw[@name='apexAnalogInset']"), selectedInk.nextSibling)
     for (expression in hands.all(".//Expression[contains(text(),'[CONFIGURATION.secondStyle]')]")) {
         val selected = expression.textContent
         if (APEX_REFERENCE_COLORS !in selected && selected.contains("[CONFIGURATION.secondStyle] == \"1\"")) {

@@ -10,8 +10,8 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 internal const val APEX_SOLID_BUNT_ID = "apex_solid_bunt"
-private const val SOLID_BUNT_SWATCH = "#FF46DF7A"
-private const val METALLIC_BUNT_SWATCH = "#FFB6C620"
+internal const val SOLID_BUNT_SWATCH = "#FF46DF7A"
+internal const val METALLIC_BUNT_SWATCH = "#FFB6C620"
 private const val SPECTRUM = "#FFFF4747 #FFFFBA36 #FF27ADFF #FFB64EFF"
 internal const val APEX_SOLID_ACCENT = "solidAccent"
 internal const val APEX_BLACK_ACCENT = "blackAccent"
@@ -191,9 +191,16 @@ internal fun configureApexModeColors(face: Element) {
             "$APEX_AMOLED_DETAIL_ENABLED ? [CONFIGURATION.$APEX_AMOLED_DETAIL.$role] : [REFERENCE.apexComplicationInk$role]",
         )
     }
+    // The watch uses this base tint for some title and icon layers before their transforms resolve.
+    // In the black style the inner icons can have a different color from the outer scales.
+    val dial = apexDialColors()
+    val blackIcons = palettes.getValue(APEX_BLACK_ACCENT).foldRight("#FFE1ECE9") { option, fallback ->
+        val color = dial[option.id]?.circleIcon ?: SAGE_ACCENT
+        "${option.selectedBy(APEX_BLACK_ACCENT)} ? $color : ($fallback)"
+    }
     scene.setApexColorReference(
         "apexAmoledDetailAccent",
-        "$APEX_AMOLED_DETAIL_ENABLED ? [CONFIGURATION.$APEX_AMOLED_DETAIL.1] : $EDITOR_ACCENT",
+        "$APEX_AMOLED_DETAIL_ENABLED ? [CONFIGURATION.$APEX_AMOLED_DETAIL.1] : ($APEX_BLACK_STYLE ? ($blackIcons) : $EDITOR_ACCENT)",
     )
 }
 
@@ -273,11 +280,9 @@ private fun applyApexAmoledMiddleDetail(slot: Element) {
         for (font in artwork.all(".//Font[@color and .//Parameter]")) {
             if (bottom && ranged) continue
             val title = font.one(".//Parameter[contains(@expression,'[COMPLICATION.TITLE]')]") != null
-            val weekday = slot.attr("slotId") == "4" && title
-            val condition = if (weekday) "$APEX_AMOLED_DETAIL_ENABLED && !($APEX_WEEKDAY_TITLE)" else APEX_AMOLED_DETAIL_ENABLED
             val role = if (bottom && !title) 0 else 1
             val ink = if (role == 0) "[REFERENCE.apexAmoledDetailInk0]" else "[REFERENCE.apexAmoledDetailAccent]"
-            font.setApexPaint("color", condition, ink)
+            font.setApexPaint("color", APEX_AMOLED_DETAIL_ENABLED, ink)
         }
         for (icon in artwork.all(".//PartImage[@tintColor and Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
             icon.setApexPaint("tintColor", APEX_AMOLED_DETAIL_ENABLED, "[REFERENCE.apexAmoledDetailInk1]")

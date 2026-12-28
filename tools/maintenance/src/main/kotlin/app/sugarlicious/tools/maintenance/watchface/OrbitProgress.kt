@@ -74,8 +74,10 @@ internal fun configureOrbitProgress(face: Element) {
                 val rotation = if (part.attr("startAngle").toInt() < 150) {
                     if (id == "3") -212 else if (id == "4") -79 else -75
                 } else 0
-                part.set("startAngle" to (if (id == "3") start else end) + rotation)
                 val full = if (id == "3") end else start
+                // Keep the source arc drawable even before Wear OS resolves the live end angle.
+                // An arc of zero length can be dropped when the watch face is first loaded.
+                part.set("startAngle" to (if (id == "3") start else end) + rotation, "endAngle" to full + rotation)
                 part.need("Transform[@target='endAngle']").set("value" to "($ORBIT_INDICATOR ? $full : $angle) + ($rotation)")
             }
             art.one("Group[@name='$prefix-marker']")?.remove()
