@@ -123,6 +123,8 @@ class TherapyComplicationsTest {
         val rangedIobData = rangedIob.getPreviewData(ComplicationType.RANGED_VALUE) as RangedValueComplicationData
         val shortCobData = cob.getPreviewData(ComplicationType.SHORT_TEXT) as ShortTextComplicationData
         val rangedCobData = rangedCob.getPreviewData(ComplicationType.RANGED_VALUE) as RangedValueComplicationData
+        assertEquals(5f, rangedIobData.max)
+        assertEquals(60f, rangedCobData.max)
         val now = Instant.now()
         assertEquals("1.20U", shortIobData.text.getTextAt(iob.resources, now).toString())
         assertEquals("1.20U", rangedIobData.text!!.getTextAt(rangedIob.resources, now).toString())

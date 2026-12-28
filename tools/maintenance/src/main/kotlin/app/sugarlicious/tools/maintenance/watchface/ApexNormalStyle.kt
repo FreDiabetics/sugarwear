@@ -400,8 +400,8 @@ internal fun normalColor(slotId: String, type: String, prior: String, nativeGluc
     conditions += titleIs("UV", "UV-Index", "UV index") to YELLOW
     if (slotId == "1" && type == "RANGED_VALUE") conditions += APEX_UV_SOURCE to YELLOW
     if (type == "RANGED_VALUE") {
-        conditions += "$MIN == 0 && $MAX == 10 && $TITLE == \"\"" to if (nativeGlucose) "#FF68BFFF" else BLUE
-        conditions += "$MIN == 0 && $MAX == 150 && $TITLE == \"\"" to if (nativeGlucose) "#FFFC8C06" else ORANGE
+        conditions += "$MIN == 0 && ($MAX == 10 || ($MAX == 5 && $lastCharacter == \"U\")) && $TITLE == \"\"" to if (nativeGlucose) "#FF68BFFF" else BLUE
+        conditions += "$MIN == 0 && ($MAX == 150 || ($MAX == 60 && $lastCharacter == \"g\")) && $TITLE == \"\"" to if (nativeGlucose) "#FFFC8C06" else ORANGE
     }
     if (slotId == "1" && type == "RANGED_VALUE") {
         conditions += "$MIN == 0 && $MAX > 100 && $TITLE == \"\"" to GREEN
