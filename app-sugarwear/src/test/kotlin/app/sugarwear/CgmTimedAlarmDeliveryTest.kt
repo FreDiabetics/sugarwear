@@ -12,6 +12,7 @@ import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import app.sugarlicious.sensor.protocol.CgmSensor
 import app.sugarlicious.sensor.protocol.CgmSensorState
+import app.sugarlicious.sensor.protocol.CgmSessionManager
 import app.sugarlicious.sensor.protocol.CollectorAlarmKind
 import org.junit.Assert.*
 import org.junit.Before
@@ -140,6 +141,28 @@ class CgmTimedAlarmDeliveryTest {
                 shadowOf(it.operation).savedIntent.component?.className == CgmSensorWindowWatchdogReceiver::class.java.name
             },
         )
+    }
+
+    @Test fun `fresh live packet corrects a safety window that is 46 seconds early`() {
+        val store = CgmSensorStateStore(app)
+        val state = store.read()
+        val expected = start - 46_061L
+        val current = CgmReconnectAlarmScheduler.scheduleRequested(app, expected - 18_000L, expected)
+        val safety = requireNotNull(CgmReconnectAlarmScheduler.scheduleSafetyForCycle(app, current, state, expected))
+        val live = sample(0).copy(timestampEpochMs = expected + 41_061L, receivedAtEpochMs = expected + 46_061L)
+        val updated = CgmSessionManager(state).readingReceived(live)
+        store.save(updated)
+
+        val next = requireNotNull(CgmReconnectAlarmScheduler.scheduleForState(app, updated))
+        val ledger = CgmExpectedWindowLedger(app)
+        assertEquals(live.receivedAtEpochMs + 300_000L, next.expectedReadingEpoch)
+        assertEquals(live.receivedAtEpochMs + 282_000L, next.requestedReconnectEpoch)
+        assertEquals(next, CgmCollectorDiagnosticStore(app).pendingScheduledCycle())
+        assertEquals(next.expectedReadingEpoch, ledger.window(next.expectedWindowId)?.expectedAt)
+        assertNull(ledger.window(safety.expectedWindowId))
+        assertNotNull(ledger.window(current.expectedWindowId))
+        assertEquals(2, ledger.snapshot().size)
+        assertEquals(next, CgmReconnectAlarmScheduler.confirmFollowUp(app, updated, live.receivedAtEpochMs))
     }
 
     @Test fun `finishing a cycle restores a missing system alarm without shifting the next window`() {

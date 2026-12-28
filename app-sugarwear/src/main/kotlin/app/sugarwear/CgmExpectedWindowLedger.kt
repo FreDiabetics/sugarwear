@@ -11,6 +11,7 @@ import app.sugarlicious.sensor.protocol.CgmGapRecoveryState
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingOrigin
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
+import app.sugarlicious.sensor.protocol.CgmReconnectScheduler
 import app.sugarlicious.sensor.protocol.CollectorAlarmKind
 import app.sugarlicious.sensor.protocol.CollectorCaptureResult
 import app.sugarlicious.sensor.protocol.CollectorCycleClassification
@@ -55,17 +56,29 @@ internal class CgmExpectedWindowLedger(
         expectedElapsedMs: Long? = null,
     ): CollectorExpectedWindow =
         synchronized(lock) {
-            val sensor = CgmSensorStateStore(app).read().sensor
+            val state = CgmSensorStateStore(app).read()
+            val sensor = state.sensor
             val sessionId = sensor?.sessionId ?: sensor?.sensorId
             val windows = load()
             val activeBoot = bootId()
-            val current =
+            val matching =
                 windows.firstOrNull {
                     it.sensorId == sensor?.sensorId &&
                         it.sessionId == sessionId &&
                         kotlin.math.abs(it.expectedAt - expectedAt) <= WINDOW_CANONICAL_TOLERANCE_MS &&
                         samePhysicalWindow(it, expectedElapsedMs, activeBoot)
                 }
+            // A safety alarm is staged before BLE starts. A newly stored LIVE reading can
+            // correct its prediction by more than the time available for a GATT attempt.
+            val replaceSafety =
+                matching != null &&
+                    matching.finalResult == null &&
+                    matching.cycleStartedAt == null &&
+                    matching.receiverReachedAt == null &&
+                    matching.bootId == activeBoot &&
+                    kotlin.math.abs(matching.expectedAt - expectedAt) >= CGM_DIRECT_CONNECT_CALLBACK_TIMEOUT_MS &&
+                    state.liveCadenceAnchor(System.currentTimeMillis())?.plus(CgmReconnectScheduler.EXPECTED_READING_INTERVAL_MS) == expectedAt
+            val current = if (replaceSafety) null else matching
             val canonicalExpectedAt = current?.expectedAt ?: expectedAt
             val baseId = expectedWindowId(sensor?.sensorId, sessionId, canonicalExpectedAt)
             val id = current?.expectedWindowId ?: if (windows.any { it.expectedWindowId == baseId }) "$baseId@$activeBoot-$expectedElapsedMs" else baseId
@@ -80,7 +93,11 @@ internal class CgmExpectedWindowLedger(
                     alarmKind = alarmKind,
                     bootId = current?.bootId ?: activeBoot,
                 )
-            saveUpsert(window)
+            if (replaceSafety) {
+                saveAll(retainExpectedWindows(windows - requireNotNull(matching) + window))
+            } else {
+                saveUpsert(window)
+            }
             window
         }
 
