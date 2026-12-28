@@ -506,6 +506,7 @@ class OrbitPresentationTest {
     @Test fun orbitKeepsTheOriginalSweepAndUsesTheApexIndicatorOnAllThreeInnerSlots() {
         val scene = face.need("Scene")
         val arcs = scene.all("PartDraw[@name='metallic-outer-progress-frames']/Arc")
+        assertEquals(setOf("443.73"), arcs.map { it.attr("width") }.toSet())
         assertEquals(listOf(57, 57, 63), arcs.map { it.attr("endAngle").toInt() - it.attr("startAngle").toInt() })
         for (id in listOf("4", "5")) {
             val slot = scene.need("ComplicationSlot[@slotId='$id']")
@@ -565,6 +566,9 @@ class OrbitPresentationTest {
                 val stroke = track.need("Stroke")
                 assertEquals("#FF000000", stroke.attr("color"))
                 assertEquals(art.need(".//PartDraw[@name='full-progress-bar']/Arc/Stroke").attr("thickness"), indicator.attr("width"))
+                for (coordinate in indicator.all("Transform[@target='x' or @target='y']")) {
+                    assertContains(coordinate.attr("value"), "221.865 *")
+                }
                 for (paint in art.all(".//Group[contains(@name,'-gap') or contains(@name,'-indicator')]/PartDraw[@name='filled-progress' or @name='full-progress-bar']/Arc")) {
                     assertEquals(track.attrs(), paint.attrs())
                     val barStroke = paint.need("Stroke")

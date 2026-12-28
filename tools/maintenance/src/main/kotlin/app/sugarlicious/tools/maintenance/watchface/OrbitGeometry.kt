@@ -50,17 +50,18 @@ private fun configureOrbitDate(date: Element) {
 
 private data class OrbitTrack(
     val slot: String,
-    val radius: Double,
     val iconX: Int,
     val iconY: Int,
     val rotation: Int,
     val captionLimit: Int,
 )
 
+private const val ORBIT_TRACK_RADIUS = 221.865
+
 private val orbitTracks = listOf(
-    OrbitTrack("10", 224.0, 74, 204, -14, 298),
-    OrbitTrack("7", 221.865, 324, 80, 19, 32),
-    OrbitTrack("11", 221.865, 436, 308, -13, 119),
+    OrbitTrack("10", 74, 204, -14, 298),
+    OrbitTrack("7", 324, 80, 19, 32),
+    OrbitTrack("11", 436, 308, -13, 119),
 )
 
 private fun configureOrbitOuterGeometry(scene: Element) {
@@ -69,7 +70,7 @@ private fun configureOrbitOuterGeometry(scene: Element) {
         val slot = scene.need("ComplicationSlot[@slotId='${layout.slot}']")
         val track = slot.need(".//PartDraw[@name='full-progress-bar']/Arc")
         val start = track.attr("startAngle")
-        val diameter = general(layout.radius * 2)
+        val diameter = general(ORBIT_TRACK_RADIUS * 2)
         val external = scene.all("Group[contains(@name,'-available-track')]//Arc[@startAngle='$start']")
         for (arc in slot.all(".//Arc") + external + frames.all("Arc")[index]) {
             arc.set("width" to diameter, "height" to diameter)
@@ -79,13 +80,16 @@ private fun configureOrbitOuterGeometry(scene: Element) {
         // Preserve the inner touch boundary while including the outer edge of the relocated frame.
         val bounds = slot.need("BoundingArc")
         val inner = bounds.attr("width").toDouble() / 2 - bounds.attr("thickness").toDouble()
-        val outer = layout.radius + frame.attr("thickness").toDouble() / 2
+        val outer = ORBIT_TRACK_RADIUS + frame.attr("thickness").toDouble() / 2
         bounds.set("width" to general(outer * 2), "height" to general(outer * 2), "thickness" to general(outer - inner))
         val key = listOf("upper_left", "upper_right", "lower_right")[index]
         val paint = frame.one("Transform[@target='color']") ?: frame.add("Transform", "target" to "color")
         paint.set("value" to "[CONFIGURATION.outer_progress_$key] == \"indicator\" ? #00000000 : #FF000000")
         for (position in slot.all(".//Ellipse/Transform[@target='x' or @target='y']")) {
-            position.set("value" to position.attr("value").replace("218.45 *", "${layout.radius} *"))
+            val expression = position.attr("value").replace(Regex("""(256 [+-] )\d+(?:\.\d+)? \*""")) {
+                "${it.groupValues[1]}$ORBIT_TRACK_RADIUS *"
+            }
+            position.set("value" to expression)
         }
         val left = layout.iconX - 13
         val top = layout.iconY - 13
