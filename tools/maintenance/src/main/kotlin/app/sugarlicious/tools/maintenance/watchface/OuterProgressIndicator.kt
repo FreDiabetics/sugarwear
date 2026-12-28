@@ -36,6 +36,24 @@ internal fun configureOuterProgressIndicators(face: Element) {
         mask.appendChild(dot)
     }
 
+    if (face.one("UserConfigurations/ListConfiguration[@id='$APEX_COLOR_STYLE']") != null) {
+        // Only individual marks are visible in tick mode, including Bunt and empty slots.
+        val ticks = ".//Group[contains(@name,'-ticks')]"
+        scene.all("$ticks/Condition[Compare/PartDraw[@name='progress-track']]").forEach(Element::remove)
+        scene.all("$ticks/PartDraw[@name='progress-track']").forEach(Element::remove)
+        for (track in scene.all(".//Group[contains(@name,'-available-track') and not(starts-with(@name,'inset-'))]")) {
+            val name = track.attr("name")
+            val alpha = track.need("Transform[@target='alpha']")
+            if (name.endsWith("-available-track-art")) {
+                val position = name.substringAfter("outer-").substringBefore("-available-track")
+                alpha.set("value" to "[CONFIGURATION.outer_progress_$position] == \"indicator\" ? 255 : 0")
+            } else if (!name.contains("-empty-track-")) {
+                alpha.set("value" to "0")
+            }
+        }
+        return
+    }
+
     // The full-length fallback track would otherwise show through the two gaps.
     for (alpha in scene.all(".//Group[contains(@name,'-available-track') and not(contains(@name,'-empty-track-'))]/Transform[@target='alpha']")) {
         alpha.set("value" to alpha.attr("value").replace(Regex("""\[CONFIGURATION\.outer_progress_\w+] == "indicator" \|\| """), ""))

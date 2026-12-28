@@ -37,6 +37,8 @@ internal const val EDITOR_ACCENT = "[REFERENCE.apexEditorAccent]"
 internal const val ACCENT_ENABLED = "$EDITOR_ACCENT != #FF000000"
 internal const val APEX_OUTLINE_THICKNESS = 1.5
 internal const val APEX_PATTERN_ALPHA = 60
+// The original raster reaches 180 px on a 480 px dial with outer indices enabled.
+internal const val APEX_PATTERN_SCALE = 1.0 / 0.91
 internal const val APEX_OUTLINE_ALPHA = 90
 
 // An arc is measured at its stroke center. Its outside edge reaches the backing diameter.
@@ -321,13 +323,14 @@ private fun configureApexBackgroundPatterns(scene: Element) {
     // The circles-only option follows the six rings in the original 480 px image.
     val circles = scene.need(".//Group[@name='background-target']/PartDraw")
     circles.all("Ellipse").forEach(Element::remove)
-    for (radiusPx in listOf(37.5, 65.5, 94.5, 120.0, 150.5, 178.5)) {
+    for (radiusPx in listOf(37.5, 65.5, 94.5, 120.0, 150.5, 180.0)) {
         val radius = radiusPx * 512 / 480
         circles.add("Ellipse", "x" to 256 - radius, "y" to 256 - radius, "width" to 2 * radius, "height" to 2 * radius)
             .add("Stroke", "color" to "#FFFFFFFF", "thickness" to 1.5)
     }
     for ((name, option) in listOf("background-web" to "1", "background-target" to "2")) {
         val pattern = scene.need(".//Group[@name='$name']")
+        pattern.set("pivotX" to 0.5, "pivotY" to 0.5, "scaleX" to APEX_PATTERN_SCALE, "scaleY" to APEX_PATTERN_SCALE)
         pattern.need("Transform[@target='alpha']").set(
             "value" to "[CONFIGURATION.backgroundPattern] == \"$option\" ? $APEX_PATTERN_ALPHA : 0",
         )

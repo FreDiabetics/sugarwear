@@ -42,7 +42,8 @@ class ApeXOrbitPresentationTest {
                 assertTrue(groups.isNotEmpty(), "$face $quadrant")
                 val arc =
                     scene.one(".//Group[@name='outer-$quadrant-available-track']/PartDraw/Arc")
-                        ?: scene.need(".//Group[@name='outer-$quadrant-ticks']/PartDraw[@name='progress-track']/Arc")
+                        ?: scene.one(".//Group[@name='outer-$quadrant-ticks']/PartDraw[@name='progress-track']/Arc")
+                        ?: scene.need(".//Group[@name='outer-$quadrant-indicator']//PartDraw[@name='full-progress-bar']/Arc")
                 val cx = arc.attr("centerX").toDouble()
                 val cy = arc.attr("centerY").toDouble()
                 val radius = arc.attr("width").toDouble() / 2

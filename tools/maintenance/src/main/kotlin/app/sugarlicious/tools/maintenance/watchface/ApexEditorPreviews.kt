@@ -99,14 +99,20 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
             canvas.fill(dial)
             if (mode == "metallic") canvas.drawImage(metallicPreview, 0, 0, DIAL_SIZE, DIAL_SIZE, null)
             if (setting == "backgroundPattern" && id != "0") {
+                val beforePattern = canvas.transform
+                canvas.translate(DIAL_CENTER, DIAL_CENTER)
+                canvas.scale(APEX_PATTERN_SCALE, APEX_PATTERN_SCALE)
+                canvas.translate(-DIAL_CENTER, -DIAL_CENTER)
                 if (id == "1") {
                     val resource = face.need("Scene//Group[@name='background-web']/PartImage/Image").attr("resource")
                     canvas.drawImage(tintedPreviewImage(image(resource), Color(APEX_PATTERN_ALPHA, APEX_PATTERN_ALPHA, APEX_PATTERN_ALPHA)), 0, 0, DIAL_SIZE, DIAL_SIZE, null)
                 } else {
                     canvas.drawBackgroundSample(face.need("Scene//Group[@name='background-target']/PartDraw"))
                 }
+                canvas.transform = beforePattern
             }
-            canvas.drawGraphSample(graph, graphBacking, graphOutline, modeAccent)
+            val showOutlines = mode != "metallic"
+            canvas.drawGraphSample(graph, graphBacking, graphOutline.takeIf { showOutlines }, modeAccent)
             val dialTransform = canvas.transform
             val showOuter = (setting == "outerIndexRing" && id != "off") || setting == APEX_OUTER_BRIGHTNESS
             if (!showOuter) {
@@ -143,7 +149,7 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
             }
             val foreground = if (mode == "normal") solidIndex else modeAccent ?: mainInk
             val secondary = modeAccent ?: detailRing
-            canvas.drawMiddleSamples(middleBackings, if (mode == "normal") solidBacking else Color.BLACK, foreground, secondary, modeAccent ?: detail, setting == "progressGradient" && id.startsWith("indicator"))
+            canvas.drawMiddleSamples(middleBackings, if (mode == "normal") solidBacking else Color.BLACK, foreground, secondary, modeAccent ?: detail, setting == "progressGradient" && id.startsWith("indicator"), showOutlines)
             for (progress in configs.all("ListConfiguration[starts-with(@id,'outer_progress_')]")) {
                 val key = progress.attr("id")
                 val option = if (key == setting) id else progress.attr("defaultValue")
@@ -249,7 +255,7 @@ private fun renderMetallicPreview(gradient: Element): BufferedImage {
 private fun Graphics2D.drawGraphSample(
     graph: Element,
     backing: BufferedImage,
-    outline: BufferedImage,
+    outline: BufferedImage?,
     accent: Color?,
 ) {
     val x = graph.attr("x").toInt()
@@ -266,8 +272,10 @@ private fun Graphics2D.drawGraphSample(
         accent ?: Color(0xFF4137),
         Color.WHITE,
     )
-    val edge = accent ?: Color.WHITE
-    drawImage(tintedPreviewImage(outline, Color(edge.red, edge.green, edge.blue, APEX_OUTLINE_ALPHA)), x, y, width, height, null)
+    if (outline != null) {
+        val edge = accent ?: Color.WHITE
+        drawImage(tintedPreviewImage(outline, Color(edge.red, edge.green, edge.blue, APEX_OUTLINE_ALPHA)), x, y, width, height, null)
+    }
 }
 
 private fun Graphics2D.drawMiddleSamples(
@@ -277,6 +285,7 @@ private fun Graphics2D.drawMiddleSamples(
     ringInk: Color,
     titleInk: Color,
     indicator: Boolean,
+    showOutlines: Boolean,
 ) {
     for ((index, backing) in backings.withIndex()) {
         val x = backing.attr("x").toDouble()
@@ -286,11 +295,13 @@ private fun Graphics2D.drawMiddleSamples(
         val centerY = y + size / 2
         color = surface
         fill(Ellipse2D.Double(x, y, size, size))
-        val inset = APEX_OUTLINE_DIAMETER_INSET / 2.0
-        val outlineSize = size - 2 * inset
-        color = Color(accent.red, accent.green, accent.blue, APEX_OUTLINE_ALPHA)
-        stroke = roundedStroke(APEX_OUTLINE_THICKNESS.toFloat())
-        draw(Ellipse2D.Double(x + inset, y + inset, outlineSize, outlineSize))
+        if (showOutlines) {
+            val inset = APEX_OUTLINE_DIAMETER_INSET / 2.0
+            val outlineSize = size - 2 * inset
+            color = Color(accent.red, accent.green, accent.blue, APEX_OUTLINE_ALPHA)
+            stroke = roundedStroke(APEX_OUTLINE_THICKNESS.toFloat())
+            draw(Ellipse2D.Double(x + inset, y + inset, outlineSize, outlineSize))
+        }
         when (index) {
             0, 1 -> {
                 color = titleInk

@@ -18,7 +18,8 @@ internal fun alignOuterProgressTicks(face: Element, shortLength: Double) {
 
         val track =
             scene.one(".//Group[@name='outer-$quadrant-available-track']/PartDraw/Arc")
-                ?: scene.need(".//Group[@name='outer-$quadrant-ticks']/PartDraw[@name='progress-track']/Arc")
+                ?: scene.one(".//Group[@name='outer-$quadrant-ticks']/PartDraw[@name='progress-track']/Arc")
+                ?: scene.need(".//Group[@name='outer-$quadrant-indicator']//PartDraw[@name='full-progress-bar']/Arc")
         val centerX = track.attr("centerX").toDouble()
         val centerY = track.attr("centerY").toDouble()
         val radius = track.attr("width").toDouble() / 2

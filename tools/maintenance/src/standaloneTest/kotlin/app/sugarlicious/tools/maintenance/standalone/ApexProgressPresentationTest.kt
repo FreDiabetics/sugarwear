@@ -42,6 +42,23 @@ class ApexProgressPresentationTest {
     private val resources = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces/apex/src/main/res")
     private val face get() = parseXml(resources.resolve("raw/watchface.xml")).also(::restoreApexComplicationPaint)
 
+    @Test fun `ambient transition desaturates all visible layers before dimming`() {
+        val scene = face.need("Scene")
+        val layers = scene.all("*").takeLast(2)
+        assertEquals(listOf("ambient-desaturate", "ambient-dim"), layers.map { it.attr("name") })
+        assertEquals("SATURATION", layers.first().attr("blendMode"))
+        for (layer in layers) {
+            assertEquals("0", layer.attr("alpha"))
+            assertEquals("#FF000000", layer.need("Rectangle/Fill").attr("color"))
+        }
+        val desaturate = layers.first().need("Variant[@mode='AMBIENT' and @target='alpha']")
+        val dim = layers.last().need("Variant[@mode='AMBIENT' and @target='alpha']")
+        assertEquals("255", desaturate.attr("value"))
+        assertEquals("95", dim.attr("value"))
+        assertEquals(dim.attr("startOffset").toDouble(), desaturate.attr("duration").toDouble(), .001)
+        assertEquals(1.0, dim.attr("startOffset").toDouble() + dim.attr("duration").toDouble(), .001)
+    }
+
     @Test fun `glucose indicator masks only the ring in every palette`() {
         val slot = face.all("Scene/ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']").single()
         val rings = slot.all(".//Group[@name='glucose-ring']")
@@ -341,6 +358,25 @@ class ApexProgressPresentationTest {
     @Test fun `the long delta tick follows the last illuminated threshold in both directions`() {
         val expected = listOf(-10..-10, -9..-9, -8..-7, -6..-5, -4..-4, -3..-1, 0..0, 1..3, 4..4, 5..6, 7..8, 9..9, 10..10)
         assertEquals(expected, (0..12).map(::deltaTickRange))
+    }
+
+    @Test fun `tick modes never draw a continuous fallback track`() {
+        val scene = face.need("Scene")
+        val ticks = scene.all(".//Group[contains(@name,'-ticks')]")
+        assertTrue(ticks.isNotEmpty())
+        assertTrue(ticks.all { it.all(".//PartDraw[@name='progress-track']").isEmpty() })
+        val tracks = scene.all(".//Group[contains(@name,'-available-track') and not(starts-with(@name,'inset-'))]")
+        assertTrue(tracks.isNotEmpty())
+        for (track in tracks) {
+            val name = track.attr("name")
+            val alpha = track.need("Transform[@target='alpha']").attr("value")
+            if (name.endsWith("-available-track-art")) {
+                assertContains(alpha, "indicator")
+                assertTrue("ticks" !in alpha)
+            } else if (!name.contains("-empty-track-")) {
+                assertEquals("0", alpha)
+            }
+        }
     }
 
     @Test fun `missing values keep the age and delta underlays short`() {
@@ -708,6 +744,15 @@ class ApexProgressPresentationTest {
         assertTrue(layers.indexOf(dial) < layers.indexOf(scene.need("Group[@name='inset-graph-panel-backing']")))
         for ((name, option) in listOf("background-web" to "1", "background-target" to "2")) {
             val pattern = dial.need("Group/Group[@name='$name']")
+            val scale = pattern.attr("scaleX").toDouble()
+            assertEquals(scale, pattern.attr("scaleY").toDouble())
+            assertEquals("0.5", pattern.attr("pivotX"))
+            assertEquals("0.5", pattern.attr("pivotY"))
+            val track = scene.need("ComplicationSlot[@slotId='1']//Arc[Stroke and @startAngle='15']")
+            val trackEdge = (track.attr("width").toDouble() + track.need("Stroke").attr("thickness").toDouble()) / 2
+            val radius = if (name == "background-web") 192.0 else pattern.need("PartDraw/Ellipse[last()]").attr("width").toDouble() / 2
+            assertTrue(radius * scale >= trackEdge)
+            assertEquals(180.0, radius * scale * .91 * 480 / 512, 1.5)
             if (name == "background-web") {
                 val image = pattern.need("PartImage")
                 assertEquals("512", image.attr("width"))

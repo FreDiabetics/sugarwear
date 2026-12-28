@@ -66,6 +66,7 @@ internal fun generateSugarWearEditor(root: Path) {
             if (module == "apex") {
                 configureApexReferenceModePaint(face.need("Scene"))
                 configureIndicatorGradient(face, "apex")
+                configureApexAmbientTransition(face)
             } else {
                 configureOuterProgressIndicators(face)
             }
@@ -111,6 +112,23 @@ internal fun generateSugarWearEditor(root: Path) {
         configureSlotOutlines(face, module, resources)
         face.all(".//SecondHand/Sweep").forEach { it.set("frequency" to "SYNC_TO_DEVICE") }
         writeXml(face, resources.resolve("raw/watchface.xml"))
+    }
+}
+
+private fun configureApexAmbientTransition(face: Element) {
+    val scene = face.need("Scene")
+    // Apply the fade once to the finished composition, including live provider colors.
+    scene.all("ComplicationSlot[@slotId='6' or @slotId='7']/Variant[@target='alpha' and @value='160'] | .//Group[@name='graph-clipped-content']/Variant[@target='alpha' and @value='160']")
+        .forEach(Element::remove)
+    scene.all("PartDraw[@name='ambient-desaturate' or @name='ambient-dim']").forEach(Element::remove)
+    val size = face.attr("width")
+    for ((name, opacity) in listOf("ambient-desaturate" to 255, "ambient-dim" to 95)) {
+        val layer = scene.add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to size, "height" to size, "alpha" to 0)
+        val grayscale = name == "ambient-desaturate"
+        if (grayscale) layer.set("blendMode" to "SATURATION")
+        layer.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to opacity,
+            "startOffset" to if (grayscale) 0 else 0.5, "duration" to 0.5)
+        layer.add("Rectangle", "x" to 0, "y" to 0, "width" to size, "height" to size).add("Fill", "color" to "#FF000000")
     }
 }
 

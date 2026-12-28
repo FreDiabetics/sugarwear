@@ -23,7 +23,7 @@ internal fun configureApexUvTicks(face: Element) {
 
     val uv = regular.copy().set("name" to "apex-uv-ticks")
     uv.need("Transform[@target='alpha']").set("value" to "($APEX_UV_SOURCE) ? ($prior) : 0")
-    uv.need("PartDraw[@name='progress-track']").remove()
+    uv.one("PartDraw[@name='progress-track']")?.remove()
     uv.all("PartDraw[contains(@name,'-local-gradient')]").forEach { it.remove() }
     val ticks = uv.all("PartDraw[Line]")
     for ((clockwiseIndex, tick) in ticks.withIndex()) {
