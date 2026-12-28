@@ -101,6 +101,9 @@ class GraphImageDensityTest {
         assertEquals(profile.width, bitmap.width)
         assertEquals(profile.height * 5, bitmap.height)
         assertTrue(bitmap.sameAs(ambient))
+        val target = 4 * profile.height until 5 * profile.height
+        assertTrue(target.any { y -> bitmap.getPixel(bitmap.width / 2, y) == Color.WHITE })
+        assertTrue(target.all { y -> bitmap.getPixel(0, y) == Color.TRANSPARENT })
         val dots = 2 * profile.height until 3 * profile.height
         val guides = 3 * profile.height until 4 * profile.height
         assertTrue(dots.all { y -> Color.alpha(bitmap.getPixel(0, y)) == 0 })

@@ -17,6 +17,8 @@ internal const val ORBIT_GRAPH_PANEL_DIAMETER = 322
 internal const val ORBIT_GRAPH_GRID = "orbit_graph_grid"
 // Ultra Performance renders its white grid at about 20% opacity.
 internal const val ORBIT_GRAPH_GRID_ALPHA = 26
+internal const val ORBIT_TARGET_NORMAL = "#FF313131"
+internal const val ORBIT_TARGET_CUSTOM = "#FF3E3E3E"
 private const val ORBIT_GRAPH_PANEL_HEIGHT = ORBIT_GRAPH_PANEL_DIAMETER / 2
 private const val GRAPH_TAP_X = 141
 private const val GRAPH_TAP_Y = 139
@@ -44,6 +46,10 @@ internal fun configureOrbitGraphPanel(face: Element, drawable: Path) {
     val grid = graph.add("PartImage", "name" to "graph-grid", "alpha" to ORBIT_GRAPH_GRID_ALPHA)
     for (key in listOf("x", "y", "width", "height")) grid.set(key to panel.attr(key))
     grid.add("Image", "resource" to ORBIT_GRAPH_GRID)
+    for (target in slot.all(".//PartImage[@name='graph-target-range']")) {
+        val normal = target.need("ancestor::Compare").attr("expression") == "orbit_layered_normal"
+        target.set("tintColor" to if (normal) ORBIT_TARGET_NORMAL else ORBIT_TARGET_CUSTOM)
+    }
     slot.alignGraphPanel(panel)
     if (dial.nextSibling != slot) scene.insertBefore(slot, dial.nextSibling)
     face.all(".//PartDraw[@name='graph-rounded-corners']").forEach(Element::remove)
@@ -76,8 +82,10 @@ internal fun configureOrbitGraphPanel(face: Element, drawable: Path) {
 private fun writeOrbitGraphGrid(drawable: Path, panel: BufferedImage) {
     // The Samsung asset has a 152 px radius and its baseline sits two pixels
     // above the bottom. Keep the original inner grid at its native scale.
-    val source = checkNotNull(OrbitGraphResource::class.java.getResourceAsStream("/orbit/ultra_performance_arch_line.png"))
+    fun artwork(name: String) = checkNotNull(OrbitGraphResource::class.java.getResourceAsStream("/orbit/ultra_performance_arch_$name.png"))
         .use { ImageIO.read(it) }
+    val lines = artwork("line")
+    val solid = artwork("solid")
     val grid = BufferedImage(panel.width, panel.height, BufferedImage.TYPE_INT_ARGB)
     val graphics = grid.createGraphics()
     try {
@@ -87,8 +95,18 @@ private fun writeOrbitGraphGrid(drawable: Path, panel: BufferedImage) {
         val scale = radius / 151.0
         graphics.translate(radius, radius)
         graphics.scale(scale, scale)
-        graphics.drawImage(source, -152, -150, null)
+        // The original alternating fills have about 11% opacity against 20%
+        // for the lines. Apply the same ratio before halving the whole grid.
+        graphics.composite = AlphaComposite.SrcOver.derive(0.55f)
+        graphics.drawImage(solid, -152, -150, null)
         graphics.color = Color.WHITE
+        graphics.stroke = BasicStroke(12.8f)
+        // Continue the filled rows at the same 25.6 px interval.
+        for (ring in listOf(120.0, 145.6)) {
+            graphics.draw(Ellipse2D.Double(-ring, -ring, 2 * ring, 2 * ring))
+        }
+        graphics.composite = AlphaComposite.SrcOver
+        graphics.drawImage(lines, -152, -150, null)
         graphics.stroke = BasicStroke(1.25f)
         // The five original rings end at 113.6 px, spaced 12.8 px apart.
         for (ring in listOf(126.4, 139.2, 152.0)) {

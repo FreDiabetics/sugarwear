@@ -60,6 +60,7 @@ data class WatchfaceGraphRangeInk(
 
 /** Transparent, monochrome complication artwork. The receiving watchface owns color and framing. */
 object WatchfaceGraphTarget {
+    const val DEFAULT_SHADE = 0x1AFFFFFF
     const val LOW = 70.0
     const val HIGH = 180.0
 
@@ -68,8 +69,8 @@ object WatchfaceGraphTarget {
         highMgDl = maxOf(thresholds.highMgDl, HIGH),
     )
 
-    fun draw(canvas: Canvas, left: Float, right: Float, y: (Double) -> Float) {
-        val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x1AFFFFFF }
+    fun draw(canvas: Canvas, left: Float, right: Float, y: (Double) -> Float, shadeColor: Int = DEFAULT_SHADE) {
+        val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = shadeColor }
         canvas.drawRect(left, y(HIGH), right, y(LOW), shade)
     }
 }
@@ -107,6 +108,7 @@ object WatchfaceCgmGraphRenderer {
         usePopupWindow: Boolean = false,
         showFixedTarget: Boolean = false,
         fixedTargetCanvas: Canvas? = null,
+        fixedTargetColor: Int = WatchfaceGraphTarget.DEFAULT_SHADE,
     ) {
         // Native faces composite the monochrome base with a separate, tintable in-range image.
         require(inRangeCanvas == null || (layer == WatchfaceGraphLayer.ALL && semicircle && !showTimeAxis))
@@ -212,7 +214,7 @@ object WatchfaceCgmGraphRenderer {
         val guideInset = if (semicircle) inset - 5.4f * unit else 0f
         val guideEnd = width - guideInset
         if (showFixedTarget && drawSamples && (layer == WatchfaceGraphLayer.IN_RANGE || layer == WatchfaceGraphLayer.ALL)) {
-            WatchfaceGraphTarget.draw(fixedTargetCanvas ?: canvas, guideInset, guideEnd, ::y)
+            WatchfaceGraphTarget.draw(fixedTargetCanvas ?: canvas, guideInset, guideEnd, ::y, fixedTargetColor)
         }
 
         fun labelBaseline(value: Double, ink: Rect) = labels.baseline(value, y(value), ink)

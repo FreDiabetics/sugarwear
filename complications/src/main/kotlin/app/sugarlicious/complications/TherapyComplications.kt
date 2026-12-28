@@ -56,6 +56,7 @@ import app.sugarlicious.uishared.SharedWearCgmGraphStyle
 import app.sugarlicious.uishared.WatchfaceCgmGraphRenderer
 import app.sugarlicious.uishared.WatchfaceGraphLayer
 import app.sugarlicious.uishared.WatchfaceGraphRangeInk
+import app.sugarlicious.uishared.WatchfaceGraphTarget
 import kotlinx.coroutines.flow.first
 
 enum class ProviderKind {
@@ -1112,6 +1113,9 @@ abstract class TherapyComplicationService(
                         inRangeCanvas = customRange,
                         showFixedTarget = apexBands || fixedTargetCanvas != null || inRangeCanvas == null,
                         fixedTargetCanvas = fixedTargetCanvas,
+                        // Orbit colors its dedicated target row in WFF. An opaque mask
+                        // keeps the dial grid out of the band in either palette.
+                        fixedTargetColor = if (packOrbitGraphInPrimaryImage) Color.WHITE else WatchfaceGraphTarget.DEFAULT_SHADE,
                         activeIdentity = identity,
                         layer = layer,
                         showThresholdLabels = !apexBands && inRangeCanvas == null,

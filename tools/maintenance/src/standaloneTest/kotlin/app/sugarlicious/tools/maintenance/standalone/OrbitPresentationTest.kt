@@ -118,6 +118,8 @@ class OrbitPresentationTest {
             assertEquals(panel.attr("y").toInt() - selectedRow * packedHeight, image.attr("y").toInt())
         }
         val layered = graph.need(".//Compare[@expression='orbit_layered_normal']")
+        assertEquals("#FF313131", layered.need("PartImage[@name='graph-target-range']").attr("tintColor"))
+        assertEquals("#FF3E3E3E", graph.need(".//Compare[@expression='orbit_layered_custom']/PartImage[@name='graph-target-range']").attr("tintColor"))
         val guideInk = layered.need("Group[@name='normal-graph-guide-ink']")
         assertEquals(accentColor, guideInk.need("Transform[@target='tintColor']").attr("value"))
         assertEquals("normal-layered-guides", guideInk.need("PartImage").attr("name"))
@@ -143,6 +145,14 @@ class OrbitPresentationTest {
         val image = ImageIO.read(resources.resolve("drawable-nodpi/${grid.need("Image").attr("resource")}.png").toFile())
         val mask = ImageIO.read(resources.resolve("drawable-nodpi/${panel.need("Image").attr("resource")}.png").toFile())
         val middle = image.width / 2
+        // Sample halfway between two radial lines, at the center of each row.
+        val angle = Math.toRadians(3.075)
+        for (row in 0..6) {
+            val radius = (68.8 + row * 12.8) * middle / 151
+            val x = (middle + radius * kotlin.math.sin(angle)).toInt()
+            val y = (middle - radius * kotlin.math.cos(angle)).toInt()
+            assertEquals(row % 2 == 0, image.getRGB(x, y) ushr 24 > 0, "Incorrect grid fill in row $row")
+        }
         assertTrue((0..10).any { image.getRGB(middle, it) ushr 24 > 0 })
         assertTrue((0 until image.height).all { y ->
             (0 until image.width).all { x -> mask.getRGB(x, y) ushr 24 != 0 || image.getRGB(x, y) ushr 24 == 0 }
