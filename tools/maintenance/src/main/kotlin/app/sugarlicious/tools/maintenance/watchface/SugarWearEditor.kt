@@ -307,7 +307,7 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
                 "outer_progress_lower_right" to EditorArea("lower_right", listOf(slots[3])),
                 "progressGradient" to EditorArea("progress", slots),
                 "indexStyle" to EditorArea("indices", listOf(indices)),
-                "backgroundPattern" to EditorArea("background", listOf(background)),
+                "backgroundPattern" to EditorArea("background", listOf(circle(APEX_PATTERN_RADIUS))),
                 APEX_OUTER_BRIGHTNESS to EditorArea("outer_indices", listOf(band(213.0, 250.0), handSweep, graph) + slots),
                 "outerIndexRing" to EditorArea("outer_indices", listOf(band(213.0, 250.0), handSweep, graph) + slots),
                 APEX_COLOR_STYLE to EditorArea("color_mode", slots + graph),

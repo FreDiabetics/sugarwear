@@ -6,6 +6,7 @@ import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Font
 import java.awt.Graphics2D
+import java.awt.Image
 import java.awt.RenderingHints
 import java.awt.geom.Arc2D
 import java.awt.geom.Ellipse2D
@@ -60,6 +61,7 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
     val solidDial = solidColors?.first()?.previewColor() ?: solidAccent
     val solidBacking = solidColors?.get(2)?.previewColor() ?: Color(0x465147)
     val blackDial = Color.BLACK
+    writeApexPatternPreviews(drawable, image("ultra_analog_index_bg_01"))
     writeThemedOption(image("apex_option_secondstyle_3"), accent, drawable.resolve("apex_option_secondstyle_1.png"))
     for ((resource, setting, id, previewSize) in previews) {
         if (setting == "indexStyle" || setting == "outerIndexRing" || setting == APEX_OUTER_BRIGHTNESS) {
@@ -186,6 +188,31 @@ private fun apexPreviewOptions(configs: Element): List<ApexPreview> {
         }
     }
     return previews
+}
+
+private fun writeApexPatternPreviews(drawable: Path, web: BufferedImage) {
+    val circles = BufferedImage(web.width, web.height, BufferedImage.TYPE_INT_ARGB)
+    val canvas = circles.createGraphics()
+    try {
+        canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        canvas.color = Color.WHITE
+        canvas.stroke = BasicStroke(1.5f)
+        for (radius in apexPatternRadii) {
+            canvas.draw(Ellipse2D.Double(240 - radius, 240 - radius, radius * 2, radius * 2))
+        }
+    } finally {
+        canvas.dispose()
+    }
+    for ((id, mask) in listOf("1" to web, "2" to circles)) {
+        val preview = BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB)
+        val graphics = preview.createGraphics()
+        try {
+            graphics.drawImage(mask.getScaledInstance(128, 128, Image.SCALE_AREA_AVERAGING), 0, 0, null)
+        } finally {
+            graphics.dispose()
+        }
+        ImageIO.write(preview, "png", drawable.resolve("apex_option_backgroundpattern_$id.png").toFile())
+    }
 }
 
 private fun Graphics2D.drawTintedIndices(source: BufferedImage, ink: Color) {

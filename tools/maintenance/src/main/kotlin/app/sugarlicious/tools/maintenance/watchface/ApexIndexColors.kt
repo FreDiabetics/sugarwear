@@ -18,7 +18,9 @@ private const val HOUR_COLORED = "($HOURS == \"numbers_colored\" || $HOURS == \"
 
 private const val AMBIENT_DIAL = "[REFERENCE.apexAmbientDial] == #FFFFFFFF"
 private const val NEUTRAL_INDEX = "#FF8A8D94"
-private const val APEX_PATTERN_SCALE = 1.0 / 0.91
+// The Samsung masks cover x/y 60..419 on a 480 px dial. The WFF canvas is 512 units wide.
+internal const val APEX_PATTERN_RADIUS = 192.0
+internal val apexPatternRadii = listOf(37.4, 65.4, 94.55, 120.0, 150.6, 178.6)
 private const val WHITE_INDEX = "#FFFFFFFF"
 
 // The palette contains the source ARGB values, including the independent opacities of the two outer scales.
@@ -256,7 +258,10 @@ internal fun configureApexIndexColors(face: Element) {
     hour.setIndexAlpha("255")
     minor.setIndexAlpha("255")
 
-    val background = scene.need("Group[@name='inset-dial-background']/Group[@name='dial-background']")
+    val backdrop = scene.need("Group[@name='inset-dial-background']")
+    // The full-size pattern is independent of the optional outer index ring.
+    backdrop.all("Transform[@target='scaleX' or @target='scaleY']").forEach(Element::remove)
+    val background = backdrop.need("Group[@name='dial-background']")
     configureApexBackgroundPatterns(background)
     // Keep the AMOLED always-on display sparse. The three Ultra Analog modes use their own ambient palette.
     for (layer in listOf(outer, decoration, background)) layer.one("Variant[@target='alpha']")?.remove()
@@ -274,7 +279,9 @@ private fun configureApexBackgroundPatterns(background: Element) {
     val pattern = "[CONFIGURATION.backgroundPattern]"
     for ((layer, condition) in listOf(base to "$pattern != \"0\"", web to "$pattern == \"1\"", circles to "$pattern == \"2\"")) {
         val ink = if (layer == base) "apexDialBase" else "apexDialWeb"
-        layer.set("pivotX" to 0.5, "pivotY" to 0.5, "scaleX" to APEX_PATTERN_SCALE, "scaleY" to APEX_PATTERN_SCALE, "alpha" to 255)
+        layer.removeAttribute("scaleX")
+        layer.removeAttribute("scaleY")
+        layer.set("alpha" to 255)
         layer.setIndexTint(WHITE_INDEX, "[REFERENCE.$ink]")
         layer.setIndexAlpha("$condition ? 255 : 0")
     }
@@ -287,11 +294,11 @@ private fun configureApexBackgroundPatterns(background: Element) {
     // The original web includes the rings. The circles option draws only those six lines over the same base.
     val rings = circles.need("PartDraw")
     rings.all("Ellipse").forEach(Element::remove)
-    for (radiusPx in listOf(37.5, 65.5, 94.5, 120.0, 150.5, 180.0)) {
+    for (radiusPx in apexPatternRadii) {
         val radius = radiusPx * 512 / 480
         rings
             .add("Ellipse", "x" to 256 - radius, "y" to 256 - radius, "width" to 2 * radius, "height" to 2 * radius)
-            .add("Stroke", "color" to WHITE_INDEX, "thickness" to 1.5)
+            .add("Stroke", "color" to WHITE_INDEX, "thickness" to 1.5 * 512 / 480)
     }
 }
 

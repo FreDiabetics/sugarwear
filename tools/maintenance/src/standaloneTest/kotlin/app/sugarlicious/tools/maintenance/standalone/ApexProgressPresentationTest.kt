@@ -751,20 +751,13 @@ class ApexProgressPresentationTest {
         assertTrue(layers.indexOf(scene.need("Group[@name='apex-metallic-background']")) < layers.indexOf(dial))
         assertTrue(layers.indexOf(dial) < layers.indexOf(scene.need("Group[@name='inset-graph-panel-backing']")))
         val base = dial.need("Group/Group[@name='background-base']")
+        assertTrue(dial.all(".//Transform[@target='scaleX' or @target='scaleY']").isEmpty())
+        assertTrue(dial.all("descendant-or-self::*[@scaleX or @scaleY]").isEmpty())
         assertEquals("ultra_analog_index_bg_02", base.need("PartImage/Image").attr("resource"))
         assertEquals("[REFERENCE.apexDialBase]", base.need("Transform[@target='tintColor']").attr("value"))
         assertContains(base.need("Transform[@target='alpha']").attr("value"), "[CONFIGURATION.backgroundPattern] != \"0\"")
         for ((name, option) in listOf("background-web" to "1", "background-target" to "2")) {
             val pattern = dial.need("Group/Group[@name='$name']")
-            val scale = pattern.attr("scaleX").toDouble()
-            assertEquals(scale, pattern.attr("scaleY").toDouble())
-            assertEquals("0.5", pattern.attr("pivotX"))
-            assertEquals("0.5", pattern.attr("pivotY"))
-            val track = scene.need("ComplicationSlot[@slotId='1']//Arc[Stroke and @startAngle='15']")
-            val trackEdge = (track.attr("width").toDouble() + track.need("Stroke").attr("thickness").toDouble()) / 2
-            val radius = if (name == "background-web") 192.0 else pattern.need("PartDraw/Ellipse[last()]").attr("width").toDouble() / 2
-            assertTrue(radius * scale >= trackEdge)
-            assertEquals(180.0, radius * scale * .91 * 480 / 512, 1.5)
             if (name == "background-web") {
                 val image = pattern.need("PartImage")
                 assertEquals("512", image.attr("width"))
@@ -775,11 +768,25 @@ class ApexProgressPresentationTest {
                 val circles = pattern.all("PartDraw/Ellipse")
                 assertEquals(6, circles.size)
                 assertTrue(circles.all { it.need("Stroke").attr("color") == "#FFFFFFFF" })
+                val radii = circles.map { it.attr("width").toDouble() * 480 / 1024 }
+                for ((index, expected) in listOf(37.4, 65.4, 94.55, 120.0, 150.6, 178.6).withIndex()) {
+                    assertEquals(expected, radii[index], .01)
+                }
+                val outerStroke = circles.last().need("Stroke").attr("thickness").toDouble() * 480 / 512
+                assertEquals(179.35, radii.last() + outerStroke / 2, .01)
             }
             val visibility = pattern.need("Transform[@target='alpha']").attr("value")
             assertContains(visibility, "[CONFIGURATION.backgroundPattern] == \"$option\"")
             assertContains(visibility, "? 255 : 0")
             assertEquals("[REFERENCE.apexDialWeb]", pattern.need("Transform[@target='tintColor']").attr("value"))
+        }
+        for (resource in listOf("ultra_analog_index_bg_01", "ultra_analog_index_bg_02")) {
+            val image = ImageIO.read(resources.resolve("drawable-nodpi/$resource.png").toFile())
+            assertEquals(480, image.width)
+            assertEquals(480, image.height)
+            val visible = (0 until image.width).filter { image.getRGB(it, 240) ushr 24 != 0 }
+            assertEquals(60, visible.first())
+            assertEquals(419, visible.last())
         }
     }
 
