@@ -6,9 +6,8 @@ internal const val APEX_REFERENCE_DIAL =
     "($APEX_BLACK_STYLE || ($APEX_NORMAL_STYLE && [CONFIGURATION.$APEX_SOLID_ACCENT.0] != $SOLID_BUNT_SWATCH) || " +
         "($APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] != $METALLIC_BUNT_SWATCH))"
 internal const val APEX_OUTER_REFERENCE_INK = "[REFERENCE.apexOuterReferenceInk]"
-private const val INNER_VALUE_INK = "#FFFAFAFA"
 private const val INNER_ICON_INK = "[REFERENCE.apexInnerReferenceIcon]"
-private const val INNER_TREND_INK = "(($APEX_METALLIC_STYLE || $APEX_BLACK_STYLE) && !($APEX_METALLIC_SAGE) && !$APEX_GLUCOSE_RANGE ? $APEX_REFERENCE_ICON : $INNER_VALUE_INK)"
+private const val INNER_TREND_INK = "($APEX_NORMAL_STYLE && [REFERENCE.apexAmbientProgress] == 0 ? #FFFAFAFA : $INNER_ICON_INK)"
 private const val WHILE_OTHER_PROVIDER = "($APEX_REFERENCE_DIAL && !($GLUCOSE_STATUS))"
 private const val OUTER_SLOT = "ComplicationSlot[@slotId='1' or @slotId='3' or @slotId='10' or @slotId='11']"
 
@@ -229,7 +228,8 @@ internal fun configureApexOuterUnderlays(scene: Element) {
             }
 
             val backing = layer.add("PartDraw", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
-            val alpha = if (ticks) "$APEX_AMOLED_STYLE ? 55 : 0" else paint.alpha
+            // Ultra Analog keeps the entire rail behind the individual marks in the black style.
+            val alpha = if (ticks) "$APEX_AMOLED_STYLE ? 55 : ($APEX_BLACK_STYLE ? 255 : 0)" else paint.alpha
             backing.add("Transform", "target" to "alpha", "value" to alpha)
             val arc = backing.add("Arc", *track.attrs().map { it.key to it.value }.toTypedArray())
             arc.addBackingStroke(track.need("Stroke | WeightedStroke").attr("thickness"))

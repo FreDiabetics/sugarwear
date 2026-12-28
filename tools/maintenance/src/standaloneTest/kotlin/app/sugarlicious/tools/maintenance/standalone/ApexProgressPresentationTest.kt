@@ -728,6 +728,7 @@ class ApexProgressPresentationTest {
                 val alpha = layer.need("PartDraw/Transform[@target='alpha']").attr("value")
                 assertContains(alpha, "$APEX_AMOLED_STYLE ? 55")
                 val ticks = layer.one("Group[@name='apex-track-marks']") ?: continue
+                assertContains(alpha, "[CONFIGURATION.complicationColorStyle] == \"black\" ? 255 : 0")
                 assertContains(ticks.need("Transform[@target='alpha']").attr("value"), "$APEX_AMOLED_STYLE ? 0")
                 val strokes = ticks.all("PartDraw/Line/Stroke")
                 assertTrue(strokes.isNotEmpty())
