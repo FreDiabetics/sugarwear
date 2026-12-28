@@ -8,7 +8,7 @@ import java.awt.image.BufferedImage
 import java.nio.file.Path
 import javax.imageio.ImageIO
 
-private const val ORBIT_GRAPH_PANEL_HEIGHT = 143
+private const val ORBIT_GRAPH_PANEL_HEIGHT = 161
 private const val GRAPH_TAP_X = 141
 private const val GRAPH_TAP_Y = 139
 private const val GRAPH_TAP_WIDTH = 230
@@ -19,16 +19,17 @@ internal fun configureOrbitGraphPanel(face: Element, drawable: Path) {
     val dial = scene.need("Group[@name='dial']")
     val panel = dial.need("Group[@name='upper-graph']/PartImage[@name='graph-panel']")
     val slot = scene.need("ComplicationSlot[@slotId='18']")
-    val panelWidth = panel.attr("width").toInt()
+    val panelWidth = 322
     val previousHeight = panel.attr("height").toInt()
-    val panelTop = panel.attr("y").toInt()
+    val previousTop = panel.attr("y").toInt()
+    val panelTop = 93
     for (chart in slot.all(".//PartImage[Image[starts-with(@resource,'[COMPLICATION.')]]")) {
         // Keep each atlas image on its existing row when resizing the visible plot.
         val rows = chart.attr("height").toInt() / previousHeight
-        val row = (panelTop - chart.attr("y").toInt()) / previousHeight
-        chart.set("height" to rows * ORBIT_GRAPH_PANEL_HEIGHT, "y" to panelTop - row * ORBIT_GRAPH_PANEL_HEIGHT)
+        val row = (previousTop - chart.attr("y").toInt()) / previousHeight
+        chart.set("x" to 95, "width" to panelWidth, "height" to rows * ORBIT_GRAPH_PANEL_HEIGHT, "y" to panelTop - row * ORBIT_GRAPH_PANEL_HEIGHT)
     }
-    panel.set("height" to ORBIT_GRAPH_PANEL_HEIGHT)
+    panel.set("x" to 95, "y" to panelTop, "width" to panelWidth, "height" to ORBIT_GRAPH_PANEL_HEIGHT)
     slot.alignGraphPanel(panel)
     if (dial.nextSibling != slot) scene.insertBefore(slot, dial.nextSibling)
     face.all(".//PartDraw[@name='graph-rounded-corners']").forEach(Element::remove)
@@ -47,9 +48,9 @@ internal fun configureOrbitGraphPanel(face: Element, drawable: Path) {
     try {
         graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
         graphics.color = Color.WHITE
-        // The image bounds end the curved shoulders at the existing baseline.
-        val shoulderOutset = width / 55.0
-        graphics.fill(Ellipse2D.Double(-shoulderOutset, 0.0, width + 2 * shoulderOutset, height * 2.12))
+        // End the semicircle at the baseline. The last row stays solid across both square corners.
+        graphics.fill(Ellipse2D.Double(0.0, 0.0, width.toDouble(), height * 2.0))
+        graphics.fillRect(0, height - 1, width, 1)
     } finally {
         graphics.dispose()
     }

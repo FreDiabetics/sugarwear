@@ -73,7 +73,7 @@ private fun Element.indicatorAngle(): String {
     return if (angles.size == 1) angles.single() else "${x.substringBefore(" ? ")} ? ${angles.first()} : ${angles.last()}"
 }
 
-private fun Element.addIndicatorSegment(bar: Element, target: String, boundary: String, diameter: String) {
+internal fun Element.addIndicatorSegment(bar: Element, target: String, boundary: String, diameter: String) {
     val start = bar.attr("startAngle")
     val end = bar.attr("endAngle")
     val arc = add("Arc")

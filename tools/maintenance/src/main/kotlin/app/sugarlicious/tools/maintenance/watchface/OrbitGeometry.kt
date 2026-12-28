@@ -1,0 +1,186 @@
+package app.sugarlicious.tools.maintenance.watchface
+
+import org.w3c.dom.Element
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+// The Ultra Performance preview is 480 px across. Orbit uses a 512-unit canvas.
+internal const val ORBIT_MINUTE_INDICES = "orbit_minute_indices"
+
+internal fun configureOrbitGeometry(face: Element) {
+    val scene = face.need("Scene")
+    val dial = scene.need("Group[@name='dial']")
+    val markers = dial.need("Group[@name='minute-markers']")
+    markers.children().filter { it.tagName != "Variant" }.forEach(Element::remove)
+    markers.add("PartImage", "x" to 0, "y" to 0, "width" to 512, "height" to 512, "tintColor" to "[REFERENCE.orbitMinuteInk]")
+        .add("Image", "resource" to ORBIT_MINUTE_INDICES)
+
+    val date = dial.need("Group[@name='indices']/Group[@name='date-capsule']")
+    date.need("PartDraw/RoundRectangle").set("x" to 430, "y" to 234, "width" to 52, "height" to 44, "cornerRadiusX" to 7, "cornerRadiusY" to 7)
+    date.need("PartText").set("x" to 426, "y" to 235, "width" to 60, "height" to 42)
+    date.need(".//Font").set("size" to 26)
+
+    val disc = dial.need("Group[@name='center-disc']")
+    if (disc.one("PartDraw[@name='center-backing']") == null) {
+        val backing = disc.add("PartDraw", "name" to "center-backing", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+        backing.add("Ellipse", "x" to 189, "y" to 189, "width" to 134, "height" to 134).add("Fill", "color" to "#FF000000")
+        disc.insertBefore(backing, disc.need("Group[@name='center-disc-graph']"))
+    }
+    configureOrbitOuterGeometry(scene)
+    configureOrbitLowerGeometry(scene)
+}
+
+private data class OrbitTrack(
+    val slot: String,
+    val radius: Double,
+    val iconX: Int,
+    val iconY: Int,
+    val rotation: Int,
+    val captionLimit: Int,
+)
+
+private val orbitTracks = listOf(
+    OrbitTrack("10", 224.0, 74, 204, -14, 298),
+    OrbitTrack("7", 221.865, 324, 80, 19, 32),
+    OrbitTrack("11", 221.865, 436, 308, -13, 119),
+)
+
+private fun configureOrbitOuterGeometry(scene: Element) {
+    val frames = scene.need("PartDraw[@name='metallic-outer-progress-frames']")
+    for ((index, layout) in orbitTracks.withIndex()) {
+        val slot = scene.need("ComplicationSlot[@slotId='${layout.slot}']")
+        val track = slot.need(".//PartDraw[@name='full-progress-bar']/Arc")
+        val start = track.attr("startAngle")
+        val diameter = general(layout.radius * 2)
+        val external = scene.all("Group[contains(@name,'-available-track')]//Arc[@startAngle='$start']")
+        for (arc in slot.all(".//Arc") + external + frames.all("Arc")[index]) {
+            arc.set("width" to diameter, "height" to diameter)
+        }
+        val frame = frames.all("Arc")[index].need("Stroke")
+        frame.set("thickness" to "24.034")
+        val key = listOf("upper_left", "upper_right", "lower_right")[index]
+        val paint = frame.one("Transform[@target='color']") ?: frame.add("Transform", "target" to "color")
+        paint.set("value" to "[CONFIGURATION.outer_progress_$key] == \"indicator\" ? #00000000 : #FF000000")
+        for (position in slot.all(".//Ellipse/Transform[@target='x' or @target='y']")) {
+            position.set("value" to position.attr("value").replace("218.45 *", "${layout.radius} *"))
+        }
+        val left = layout.iconX - 13
+        val top = layout.iconY - 13
+        for (icon in slot.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
+            val wrapper = icon.one("ancestor::Group[@name='step-icon-theme-ink']")
+            if (wrapper != null) {
+                wrapper.set("x" to left, "y" to top, "width" to 26, "height" to 26)
+                wrapper.all("PartDraw | PartDraw/Rectangle").forEach { it.set("width" to 26, "height" to 26) }
+            } else {
+                icon.set("x" to left, "y" to top)
+            }
+            icon.set("width" to 26, "height" to 26, "angle" to layout.rotation)
+        }
+        for (caption in slot.all(".//TextCircular")) {
+            caption.set("width" to 383, "height" to 383, "ellipsis" to "FALSE")
+            caption.need("Font").set("size" to 23)
+            val text = caption.need("ancestor::PartText")
+            text.one("Transform[@target='angle']")?.remove()
+            val anchor = track.attr("endAngle").toInt() + 2
+            if (caption.attr("direction") == "CLOCKWISE") {
+                caption.set("startAngle" to layout.captionLimit, "endAngle" to anchor, "align" to "END")
+            } else {
+                caption.set("startAngle" to anchor, "endAngle" to layout.captionLimit, "align" to "START")
+            }
+        }
+    }
+}
+
+private fun configureOrbitLowerGeometry(scene: Element) {
+    val circle = scene.need("ComplicationSlot[@slotId='3']")
+    // 149 px backing and 55..68 px ring radii, measured on the 480 px screen.
+    circle.need("BoundingOval").set("x" to 66, "y" to 286, "width" to 160, "height" to 160)
+    circle.all(".//Ellipse[@width='162' or @width='166' or @width='160']").forEach { it.set("x" to 66, "y" to 286, "width" to 160, "height" to 160) }
+    for (arc in circle.all(".//Arc")) {
+        arc.set("centerX" to 146, "centerY" to 366, "width" to 131.2, "height" to 131.2)
+        arc.need("Stroke").set("thickness" to "13.87")
+    }
+    val glucose = circle.need("Complication[@type='RANGED_VALUE']//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']/Transform[@target='width']")
+        .attr("value").substringBefore(" ? ")
+    for (part in circle.all(".//PartText")) {
+        val width = part.attr("width").toInt()
+        part.set("x" to 146 - width / 2)
+        val font = part.need(".//Font")
+        val title = part.one(".//Parameter[@expression='[COMPLICATION.TITLE]']") != null
+        font.set("size" to if (title) 22 else 36)
+        if (part.need("ancestor::Complication").attr("type") == "RANGED_VALUE") {
+            part.set("y" to if (title) 366 else 324)
+            if (title) {
+                part.need("Transform[@target='alpha']").set("value" to "$glucose || [COMPLICATION.TITLE] == \"Signalverlust\" ? 0 : 255")
+            } else {
+                val single = "($glucose || [COMPLICATION.TITLE] == \"\")"
+                part.set("height" to 64)
+                part.need("Text").set("isAutoSize" to "FALSE", "maxLines" to 1)
+                font.set("size" to 49)
+                for ((key, value) in mapOf("x" to "90 : 100", "y" to "334 : 317", "width" to "112 : 92")) {
+                    part.need("Transform[@target='$key']").set("value" to "$single ? $value")
+                }
+                val size = font.one("Transform[@target='size']") ?: font.add("Transform", "target" to "size")
+                size.set("value" to "$single ? (textLength([COMPLICATION.TEXT]) > 3 ? 36 : 49) : 36")
+            }
+        }
+    }
+    for (strike in circle.all(".//PartDraw[@name='glucose-strike']")) {
+        strike.set("x" to 100, "y" to 341, "height" to 50)
+    }
+    for (image in circle.all(".//PartImage")) {
+        val size = image.attr("width").toInt()
+        when (size) {
+            162, 166, 160 -> image.set("x" to 66, "y" to 286, "width" to 160, "height" to 160)
+            91 -> image.set("x" to 101, "y" to 321)
+            25 -> image.set("x" to 134, "y" to 311)
+            26, 30, 34 -> {
+                image.set("x" to 129, "y" to 403, "width" to 34, "height" to 34)
+                for ((key, value) in mapOf("x" to 109, "y" to 383, "width" to 74, "height" to 74)) {
+                    val transform = image.one("Transform[@target='$key']") ?: continue
+                    transform.set("value" to "${transform.attr("value").substringBefore(" ? ")} ? $value : ${image.attr(key)}")
+                }
+            }
+        }
+    }
+    for (id in listOf("4", "5")) {
+        val slot = scene.need("ComplicationSlot[@slotId='$id']")
+        val outer = id == "4"
+        val diameter = if (outer) 286 else 192
+        val radius = diameter / 2
+        val thickness = 40.96
+        val size = if (outer) 23 else 22
+        val font = if (outer) 25 else 24
+        val start = if (outer) 150 else 144
+        val iconAngle = if (outer) 158 else 156
+        slot.need("BoundingArc").set("width" to diameter + thickness, "height" to diameter + thickness, "thickness" to thickness)
+        for (arc in slot.all(".//Arc")) {
+            arc.set("width" to diameter, "height" to diameter)
+            val backing = arc.need("Stroke").attr("cap") == "BUTT"
+            arc.need("Stroke").set("thickness" to if (backing) thickness else 17.07)
+            if (backing) arc.set("startAngle" to 93, "endAngle" to 179)
+        }
+        for (caption in slot.all(".//TextCircular")) {
+            caption.set("width" to diameter, "height" to diameter, "endAngle" to 94)
+            caption.need("Font").set("size" to font)
+            if (caption.attr("align") == "START") caption.set("startAngle" to start)
+            if (caption.attr("align") == "CENTER") caption.set("startAngle" to 176)
+        }
+        for (image in slot.all(".//PartImage")) {
+            val icon = image.attr("name") == "curved-complication-icon"
+            val angle = if (icon) iconAngle else 135
+            val radians = Math.toRadians(angle.toDouble())
+            val width = if (icon) size else 32
+            image.set(
+                "width" to width, "height" to width, "angle" to angle - 180,
+                "x" to (256 + radius * sin(radians) - width / 2.0).roundToInt(),
+                "y" to (256 - radius * cos(radians) - width / 2.0).roundToInt(),
+            )
+        }
+        val centered = slot.need(".//Group[@name='centered-curved-complication-content']/Transform[@target='angle']")
+        val length = "(textLength([COMPLICATION.TEXT]) + ([COMPLICATION.TITLE] != null && textLength([COMPLICATION.TITLE]) > 0 ? 1 + textLength([COMPLICATION.TITLE]) : 0))"
+        val advance = fixed(Math.toDegrees(font * 0.5 / radius), 2)
+        centered.set("value" to "${135 - (start + iconAngle) / 2.0} + clamp($length * $advance, 0, ${start - 94}) / 2")
+    }
+}

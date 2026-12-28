@@ -49,7 +49,12 @@ internal fun generateSugarWearEditor(root: Path) {
         }
         if (module == "vigil") writeXml(face, source)
         if (module == "apex" || module == "orbit") {
-            if (module == "apex") alignOuterProgressTicks(face, APEX_SHORT_TICK) else alignOrbitProgressTicks(face)
+            if (module == "apex") {
+                alignOuterProgressTicks(face, APEX_SHORT_TICK)
+            } else {
+                configureOrbitGeometry(face)
+                alignOrbitProgressTicks(face)
+            }
             if (module == "orbit") {
                 configureOrbitMetallicBackground(face)
                 // Orbit has no Bunt option. Its value text follows the selected palette.
@@ -69,18 +74,19 @@ internal fun generateSugarWearEditor(root: Path) {
                 configureApexAmbientTransition(face)
             } else {
                 configureOuterProgressIndicators(face)
+                configureOrbitProgress(face)
             }
         }
         val resources = if (module == "vigil") root.resolve("watchfaces/vigil/src/wff4/res") else source.parent.parent
-        val masks = editorMasks(face, module)
         val configs = face.all("UserConfigurations/*[@id]")
-        require(configs.map { it.attr("id") }.toSet() == masks.keys) { "Missing editor geometry for $module" }
         val drawable = Files.createDirectories(resources.resolve("drawable-nodpi"))
         if (module == "apex") writeApexBrushedMetal(drawable)
         if (module == "orbit") {
             configureOrbitGraphPanel(face, drawable)
             generateOrbitEditorPreview(face, drawable)
         }
+        val masks = editorMasks(face, module)
+        require(configs.map { it.attr("id") }.toSet() == masks.keys) { "Missing editor geometry for $module" }
         val width = face.attr("width").toInt()
         val height = face.attr("height").toInt()
         for (config in configs) {

@@ -25,7 +25,7 @@ class OrbitPresentationTest {
     private val accentColor = "[CONFIGURATION.normalAccent.0]"
     private val metallicRemainder = "#FF191919"
     private val customMode = "[CONFIGURATION.orbitDisplayMode] != \"normal\""
-    private val gradientEnabled = "([CONFIGURATION.progressGradient] == \"TRUE\")"
+    private val gradientEnabled = "(([CONFIGURATION.progressGradient] == \"TRUE\" || [CONFIGURATION.progressGradient] == \"indicatorGradient\"))"
     private val customGradient = "$gradientEnabled && !($metallicMode)"
     private val metallicGradient = "$gradientEnabled && ($metallicMode)"
 
@@ -37,10 +37,10 @@ class OrbitPresentationTest {
         assertTrue(policy.attr("secondaryProvider").endsWith(".NativeOrbitGraphComplication"))
         val panel = scene.need("Group[@name='dial']/Group[@name='upper-graph']/PartImage[@name='graph-panel']")
         val dimensions = listOf("x", "y", "width", "height")
-        assertEquals(listOf("91", "91", "330", "143"), dimensions.map(panel::attr))
+        assertEquals(listOf("95", "93", "322", "161"), dimensions.map(panel::attr))
         val bottom = panel.attr("y").toInt() + panel.attr("height").toInt()
         for (arc in scene.all("ComplicationSlot[@slotId='4' or @slotId='5']/BoundingArc")) {
-            assertTrue(arc.attr("centerY").toInt() - bottom >= 8)
+            assertTrue(arc.attr("centerY").toInt() - bottom >= 2)
         }
         assertEquals("$metallicMode ? #FF000000 : #FF101010", panel.need("Transform[@target='tintColor']").attr("value"))
         assertEquals(dimensions.map(panel::attr), dimensions.map(graph.need("BoundingBox")::attr))
@@ -57,6 +57,8 @@ class OrbitPresentationTest {
 
         assertEquals(panel.attr("height").toInt() * 2, image.height)
         assertTrue((0 until image.width).all { x -> alpha(x, bottomRow) == 255 }, "The flat base reaches both square corners")
+        assertEquals(0, alpha(0, bottomRow - 30))
+        assertEquals(0, alpha(image.width - 1, bottomRow - 30))
         for (x in listOf(shoulder, image.width - 1 - shoulder)) {
             assertEquals(0, alpha(x, 0), "The upper arc still leaves the shoulders transparent")
         }
@@ -82,13 +84,14 @@ class OrbitPresentationTest {
                 "normal-accent-guides" to (3 to 2),
                 "normal-accent-dots" to (3 to 1),
                 "custom-accent-range-image" to (3 to 0),
-                "normal-layered-guides" to (4 to 3),
-                "normal-layered-dots" to (4 to 2),
-                "custom-layered-base" to (4 to 0),
-                "custom-layered-range" to (4 to 1),
+                "normal-layered-guides" to (5 to 3),
+                "normal-layered-dots" to (5 to 2),
+                "custom-layered-base" to (5 to 0),
+                "custom-layered-range" to (5 to 1),
+                "graph-target-range" to (5 to 4),
             )
         val packedImages = chartImages.filter { it.attr("name") in layouts }
-        assertEquals(layouts.size, packedImages.size)
+        assertEquals(layouts.keys, packedImages.map { it.attr("name") }.toSet())
         val packedHeight = panel.attr("height").toInt()
         for (image in packedImages) {
             assertEquals(panel.attr("x"), image.attr("x"))
@@ -483,6 +486,31 @@ class OrbitPresentationTest {
         }
     }
 
+    @Test fun orbitKeepsTheOriginalSweepAndUsesTheApexIndicatorOnAllThreeInnerSlots() {
+        val scene = face.need("Scene")
+        val arcs = scene.all("PartDraw[@name='metallic-outer-progress-frames']/Arc")
+        assertEquals(listOf(57, 57, 63), arcs.map { it.attr("endAngle").toInt() - it.attr("startAngle").toInt() })
+        for (id in listOf("4", "5")) {
+            val slot = scene.need("ComplicationSlot[@slotId='$id']")
+            for (type in listOf("SHORT_TEXT", "RANGED_VALUE", "MONOCHROMATIC_IMAGE")) {
+                val background = slot.need("Complication[@type='$type']//Arc/Stroke[@cap='BUTT']")
+                assertEquals("40.96", background.attr("thickness"))
+            }
+        }
+        for (id in listOf("3", "4", "5")) {
+            val art = scene.need("ComplicationSlot[@slotId='$id']/Complication[@type='RANGED_VALUE']")
+            val mask = art.need(".//PartDraw[@renderMode='MASK' and contains(@name,'-indicator')]")
+            val dot = mask.need("Ellipse")
+            assertEquals(2, mask.all("Arc").size)
+            for (cap in mask.all("Arc/Stroke")) {
+                assertEquals(dot.attr("width"), cap.attr("thickness"))
+                assertEquals("ROUND", cap.attr("cap"))
+            }
+            assertTrue(mask.all("ancestor::Group[1]//PartText").isEmpty())
+            assertTrue(mask.all("ancestor::Group[1]//PartImage").isEmpty())
+        }
+    }
+
     @Test fun outerProgressStylesUseTheSameFrameAndContrastingNormalColors() {
         val scene = face.need("Scene")
         val tickRails =
@@ -603,6 +631,7 @@ class OrbitPresentationTest {
             assertContains(alpha, "255 : 77")
             assertTrue("[CONFIGURATION.orbitDisplayMode]" !in alpha)
             val line = tick.need("Line")
+            assertEquals("3.73", line.need("Stroke").attr("thickness"))
             val paint = line.need("Stroke/Transform[@target='color']").attr("value")
             assertEquals("$metallicMode ? $accentColor : (($alpha) == 255 ? [REFERENCE.orbitSecondary2] : [REFERENCE.orbitSecondary0])", paint)
 

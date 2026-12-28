@@ -360,6 +360,9 @@ class SugarWearEditorIntegrationTest {
                         } else {
                             listOf(
                                 "hour_indices",
+                                "orbit_minute_indices",
+                                "orbit_option_secondsweep_2",
+                                "orbit_option_secondsweep_2_tick",
                                 "orbit_custom_hour_4",
                                 "orbit_custom_hub_4",
                                 "ultra_metal_bg_10",
@@ -397,7 +400,7 @@ class SugarWearEditorIntegrationTest {
         }
     }
 
-    @Test fun `catalogue and editor previews use the same complete dial`() {
+    @Test fun `catalogue renders a full dial and editor previews focus on the selected element`() {
         for (module in listOf("apex", "orbit")) {
             val resources = watchfaces.resolve("$module/src/main/res")
             val metadata = parseXml(resources.resolve("xml/watch_face_info.xml"))
@@ -411,9 +414,23 @@ class SugarWearEditorIntegrationTest {
             assertEquals(480, master.height)
             for (resource in previews) {
                 val image = ImageIO.read(resources.resolve("drawable-nodpi/$resource.png").toFile())
+                if (resource.startsWith("orbit_option_secondsweep_")) {
+                    assertEquals(128, image.width, resource)
+                    assertEquals(128, image.height, resource)
+                    if (!resource.endsWith("_3")) {
+                        assertTrue(image.getRGB(64, 32) ushr 24 > 0, resource)
+                        val trailing = image.getRGB(35, 36) and 0xFFFFFF
+                        assertEquals(!resource.endsWith("_tick"), trailing > 0, resource)
+                    }
+                    continue
+                }
                 assertEquals(160, image.width, resource)
                 assertEquals(160, image.height, resource)
                 assertEquals(0, image.getRGB(0, 0) ushr 24, resource)
+                if (resource.startsWith("orbit_option_apexhands_") || resource.startsWith("orbit_option_dialink_")) {
+                    assertTrue((20..140).any { x -> (40..145).any { y -> image.getRGB(x, y) ushr 24 > 0 } }, resource)
+                    continue
+                }
                 assertTrue((20..60).any { x -> (39..63).any { y -> image.getRGB(x, y) and 0xFFFFFF > 0xB0B0B0 } }, resource)
             }
         }

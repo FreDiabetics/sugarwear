@@ -182,6 +182,12 @@ internal fun Graphics2D.drawOuterPreview(
             arc(marker + offset, end, track)
         }
         "ticks" -> {
+            if (!apex) {
+                val frame = face.need("Scene/PartDraw[@name='metallic-outer-progress-frames']/Arc[@startAngle='${bar.attr("startAngle")}']/Stroke")
+                color = Color.BLACK
+                stroke = roundedStroke(frame.attr("thickness").toFloat())
+                draw(Arc2D.Double(CENTER - radius, CENTER - radius, radius * 2, radius * 2, 90 - start, start - end, Arc2D.OPEN))
+            }
             val marks = face.need("Scene//Group[@name='$name-ticks']").all("PartDraw[Line and not(contains(@name,'-gradient')) and not(@name='delta-zero-highlight')]")
             val active = if (delta) deltaThresholds.indexOf(WatchfacePreview.DELTA.toInt()) else (fraction * marks.size).roundToInt() - 1
             for ((i, mark) in marks.withIndex()) {
@@ -190,7 +196,7 @@ internal fun Graphics2D.drawOuterPreview(
                 color = if (i <= active && (!delta || i >= 6)) ink else track
                 val length =
                     when (kotlin.math.abs(i - active)) {
-                        0 -> 19.0
+                        0 -> if (apex) 19.0 else 18.8
                         1 -> 14.0
                         else -> 10.0
                     }
@@ -239,11 +245,19 @@ private fun Graphics2D.drawOuterPreviewIcon(quadrant: String, apex: Boolean, ink
     val (x, y) =
         when (quadrant) {
             "upper_left" -> if (apex) 57 to 226 else 74 to 204
-            "upper_right" -> if (apex) 303 to 60 else 319 to 83
+            "upper_right" -> if (apex) 303 to 60 else 324 to 80
             "lower_right" -> if (apex) 455 to 289 else 436 to 308
             else -> if (apex) 216 to 454 else 211 to 453
         }
     translate(x, y)
+    if (!apex) {
+        val angle = when (quadrant) {
+            "upper_left" -> -14
+            "upper_right" -> 19
+            else -> -13
+        }
+        rotate(Math.toRadians(angle.toDouble()))
+    }
     color = ink
     stroke = roundedStroke(3f)
     when (quadrant) {

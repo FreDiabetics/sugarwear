@@ -4,7 +4,7 @@ import org.w3c.dom.Element
 
 internal const val GLUCOSE_INDICATOR_GAP = 16.3851
 
-internal fun configureApexGlucoseProgress(face: Element) {
+internal fun configureProgressOptions(face: Element) {
     val settings = face.need("UserConfigurations")
     val gradient = settings.need("*[@id='progressGradient']")
     if (gradient.tagName == "BooleanConfiguration") {
@@ -19,6 +19,10 @@ internal fun configureApexGlucoseProgress(face: Element) {
             config.add("ListOption", "id" to id, "displayName" to label)
         }
     }
+}
+
+internal fun configureApexGlucoseProgress(face: Element) {
+    configureProgressOptions(face)
     val content = face.need("Scene/ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']")
     // Account for both rounded caps on the smaller radius to preserve the visible outer-ring gap.
     val indicator = "([CONFIGURATION.progressGradient] == \"indicator\" || [CONFIGURATION.progressGradient] == \"indicatorGradient\")"

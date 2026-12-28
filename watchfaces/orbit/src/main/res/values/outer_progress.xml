@@ -23,4 +23,7 @@
     <string name="seconds_1_tick">Theme · Tickend</string>
     <string name="seconds_2_smooth">Rot · Gleitend</string>
     <string name="seconds_2_tick">Rot · Tickend</string>
+    <string name="glucose_progress">Progressbalken</string>
+    <string name="glucose_gap_gradient">Füllung mit Abstand und Verlauf</string>
+    <string name="glucose_indicator_gradient">Anzeiger mit Verlauf</string>
 </resources>

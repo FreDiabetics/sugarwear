@@ -8,12 +8,11 @@ import java.awt.Graphics2D
 import java.awt.RenderingHints
 import java.awt.geom.Arc2D
 import java.awt.geom.Ellipse2D
-import java.awt.geom.Line2D
+import java.awt.geom.RoundRectangle2D
 import java.awt.image.BufferedImage
 import java.nio.file.Path
 import javax.imageio.ImageIO
-import kotlin.math.cos
-import kotlin.math.sin
+
 
 private const val ORBIT_PREVIEW_SIDE = 512
 private const val ORBIT_PREVIEW_CENTER = ORBIT_PREVIEW_SIDE / 2
@@ -27,13 +26,16 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
     for (setting in options) {
         val key = setting.attr("id")
         for (option in setting.all("ListOption")) {
-            // A still preview shows the same hand for sweep and tick motion.
-            val value = option.attr("id").removeSuffix("_tick")
+            val value = option.attr("id")
+            if (key == "secondSweep") {
+                option.set("icon" to "orbit_option_secondsweep_$value")
+                continue
+            }
             val resource =
-                if (value == defaults.getValue(key)) {
+                if (key == "orbitDisplayMode" && value == defaults.getValue(key)) {
                     defaultDial
                 } else {
-                    "orbit_option_${key.lowercase()}_$value"
+                    "orbit_option_${key.lowercase()}_${value.lowercase()}"
                 }
             option.set("icon" to resource)
             previews.putIfAbsent(resource, defaults + (key to value))
@@ -42,7 +44,22 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
     val metallicDial = ImageIO.read(drawable.resolve("$ORBIT_STOCK_GRAY.png").toFile())
     val light = ImageIO.read(drawable.resolve("$ULTRA_METALLIC_LIGHT.png").toFile())
     val indices = ImageIO.read(drawable.resolve("hour_indices.png").toFile())
+    val minuteMarks = ImageIO.read(drawable.resolve("$ORBIT_MINUTE_INDICES.png").toFile())
     val graph = ImageIO.read(drawable.resolve("orbit_graph_panel.png").toFile())
+    for (motion in listOf("", "_tick")) {
+        val template = ImageIO.read(drawable.resolve("orbit_option_secondsweep_2$motion.png").toFile())
+        val accent = defaultPreviewInk(configs, "normalAccent")
+        val themed = BufferedImage(template.width, template.height, BufferedImage.TYPE_INT_ARGB)
+        for (y in 0 until template.height) {
+            for (x in 0 until template.width) {
+                val source = Color(template.getRGB(x, y), true)
+                val intensity = source.red / 255.0
+                val color = Color(source.red, (accent.green * intensity).toInt(), source.blue, source.alpha)
+                themed.setRGB(x, y, color.rgb)
+            }
+        }
+        ImageIO.write(themed, "png", drawable.resolve("orbit_option_secondsweep_1$motion.png").toFile())
+    }
     for ((resource, values) in previews) {
         val metallic = values.getValue("orbitDisplayMode") == "normal"
         val accent = if (metallic) defaultPreviewInk(configs, "normalAccent") else defaultPreviewInk(configs, "primary", 2)
@@ -62,6 +79,19 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
             graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
             graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
             graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+            if (resource.startsWith("orbit_option_apexhands_")) {
+                graphics.translate(size * .45, size * .8)
+                graphics.scale(size / 350.0, size / 350.0)
+                graphics.translate(-256, -256)
+                graphics.drawPreviewHands(face, drawable, values.getValue("apexHands"), "3", secondsInk, accent, metallic)
+                continue
+            }
+            if (resource.startsWith("orbit_option_dialink_")) {
+                val number = indices.getSubimage(indices.width / 2 - 42, 26, 84, 56)
+                val tint = if (values.getValue("dialInk") == "0") Color.WHITE else defaultPreviewInk(configs, "tertiary", 2)
+                graphics.drawImage(tintedPreviewImage(number, tint), 22, 42, 116, 76, null)
+                continue
+            }
             val scale = size.toDouble() / ORBIT_PREVIEW_SIDE
             graphics.scale(scale, scale)
             graphics.clip = Ellipse2D.Double(0.0, 0.0, 512.0, 512.0)
@@ -73,8 +103,8 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
                 graphics.drawImage(light, 0, 0, 512, 512, null)
                 graphics.composite = AlphaComposite.SrcOver
             }
-            val indexInk = if (values.getValue("dialInk") == "0") accent else ink
-            graphics.drawOrbitDialSample(indices, graph, indexInk, ink, accent, metallic)
+            val indexInk = if (metallic || values.getValue("dialInk") == "0") Color.WHITE else defaultPreviewInk(configs, "tertiary", 2)
+            graphics.drawOrbitDialSample(indices, minuteMarks, graph, indexInk, ink, accent, metallic, values.getValue("progressGradient").startsWith("indicator"))
             for ((key, option) in values) {
                 if (key.startsWith("outer_progress_")) {
                     graphics.drawOuterPreview(face, key, option, bar, ink)
@@ -83,55 +113,69 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
             graphics.drawPreviewHands(face, drawable, values.getValue("apexHands"), seconds, secondsInk, accent, metallic)
         } finally {
             graphics.dispose()
+            ImageIO.write(preview, "png", drawable.resolve("$resource.png").toFile())
         }
-        ImageIO.write(preview, "png", drawable.resolve("$resource.png").toFile())
     }
 }
 
 private fun Graphics2D.drawOrbitDialSample(
     indices: BufferedImage,
+    minuteMarks: BufferedImage,
     graph: BufferedImage,
     indexInk: Color,
     ink: Color,
     accent: Color,
     metallic: Boolean,
+    indicator: Boolean,
 ) {
     val center = ORBIT_PREVIEW_CENTER
-    color = indexInk
-    for (tick in 0 until 60) {
-        val angle = Math.toRadians(tick * 6.0)
-        val inside = if (tick % 5 == 0) 239 else 247
-        stroke = roundedStroke(if (tick % 5 == 0) 4f else 2f)
-        draw(Line2D.Double(center + sin(angle) * inside, center - cos(angle) * inside, center + sin(angle) * 251, center - cos(angle) * 251))
-    }
+    drawImage(tintedPreviewImage(minuteMarks, indexInk), 0, 0, 512, 512, null)
     drawImage(tintedPreviewImage(indices, indexInk), 0, 0, 512, 512, null)
-    drawImage(tintedPreviewImage(graph, Color.BLACK), 91, 91, 330, 143, null)
-    drawPreviewHistory(135.0, 135.0, 242.0, 83.0, accent, accent, if (metallic) Color.WHITE else ink)
+    color = Color.BLACK
+    fill(RoundRectangle2D.Double(430.0, 234.0, 52.0, 44.0, 14.0, 14.0))
+    color = ink
+    drawCenteredSample("28", 456.0, 265.0, 26)
+    drawImage(tintedPreviewImage(graph, Color.BLACK), 95, 93, 322, 161, null)
 
     color = Color.BLACK
-    fill(Ellipse2D.Double(67.0, 287.0, 162.0, 162.0))
-    color = Color(0x292929)
-    stroke = roundedStroke(13.6533f)
-    draw(Arc2D.Double(80.87, 300.87, 134.26, 134.26, -130.0, -280.0, Arc2D.OPEN))
+    fill(Ellipse2D.Double(189.0, 189.0, 134.0, 134.0))
+    drawPreviewHistory(135.0, 138.0, 242.0, 87.0, accent, accent, if (metallic) Color.WHITE else ink)
+    color = Color(0x202020)
+    stroke = roundedStroke(14.82f)
+    draw(Arc2D.Double(200.25, 200.25, 111.5, 111.5, -4.0, -172.0, Arc2D.OPEN))
     color = accent
-    draw(Arc2D.Double(80.87, 300.87, 134.26, 134.26, -130.0, -100.0, Arc2D.OPEN))
+    stroke = roundedStroke(6.82f)
+    draw(Arc2D.Double(200.25, 200.25, 111.5, 111.5, -4.0, -87.0, Arc2D.OPEN))
+
+    color = Color.BLACK
+    fill(Ellipse2D.Double(66.0, 286.0, 160.0, 160.0))
+    val proportion = (sampleGlucose.toDouble() - 40) / 360
+    val position = 280 * proportion
+    val gap = orbitIndicatorGap(65.6, 13.87)
+    stroke = roundedStroke(13.87f)
+    color = if (indicator) accent else Color(0x292929)
+    draw(Arc2D.Double(80.4, 300.4, 131.2, 131.2, -130.0 - position - gap, position + gap - 280, Arc2D.OPEN))
+    color = accent
+    draw(Arc2D.Double(80.4, 300.4, 131.2, 131.2, -130.0, -position + if (indicator) gap else 0.0, Arc2D.OPEN))
+    if (indicator) {
+        val angle = Math.toRadians(220 + position)
+        fill(Ellipse2D.Double(146 + 65.6 * kotlin.math.sin(angle) - 6.935, 366 - 65.6 * kotlin.math.cos(angle) - 6.935, 13.87, 13.87))
+    }
     color = ink
-    drawCenteredSample(sampleGlucose, 148.0, 374.0, 44)
+    drawCenteredSample(sampleGlucose, 146.0, 382.0, 49)
     color = accent
-    drawPreviewTrend(148.0, 419.0, 18.0)
+    drawPreviewTrend(146.0, 420.0, 31.0)
 
     color = Color.BLACK
     stroke = BasicStroke(40.96f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER)
-    for (diameter in listOf(191.14, 289.0)) {
+    for (diameter in listOf(192.0, 286.0)) {
         val start = center - diameter / 2
-        draw(Arc2D.Double(start, start, diameter, diameter, 0.0, -90.0, Arc2D.OPEN))
+        draw(Arc2D.Double(start, start, diameter, diameter, -3.0, -86.0, Arc2D.OPEN))
     }
     color = ink
     val original = transform
-    rotate(Math.toRadians(-32.0), 336.0, 307.0)
-    drawCenteredSample("$sampleDelta $sampleAge", 336.0, 316.0, 25)
-    transform = original
-    rotate(Math.toRadians(-44.0), 361.0, 355.0)
-    drawCenteredSample("11:00", 361.0, 364.0, 27)
+    rotate(Math.toRadians(-45.0), 256.0, 256.0)
+    drawCenteredSample("$sampleDelta $sampleAge", 256.0, 360.0, 24)
+    drawCenteredSample("11:00", 256.0, 407.0, 25)
     transform = original
 }
