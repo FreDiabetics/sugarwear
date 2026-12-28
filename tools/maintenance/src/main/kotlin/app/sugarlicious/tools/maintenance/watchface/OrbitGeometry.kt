@@ -1,6 +1,7 @@
 package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -50,10 +51,17 @@ private fun configureOrbitDate(date: Element) {
 
 internal data class OrbitTrack(
     val slot: String,
-    val iconX: Int,
-    val iconY: Int,
-    val captionLimit: Int,
-)
+    val axis: Double,
+    val rotation: Double,
+    private val sourceX: Int,
+    private val sourceY: Int,
+    private val sourceLimit: Int,
+) {
+    private val radians = Math.toRadians(rotation)
+    val iconX = 256 + (sourceX - 256) * cos(radians) - (sourceY - 256) * sin(radians)
+    val iconY = 256 + (sourceX - 256) * sin(radians) + (sourceY - 256) * cos(radians)
+    val captionLimit = sourceLimit + rotation
+}
 
 private const val ORBIT_TRACK_RADIUS = 221.865
 internal const val ORBIT_FRAME_WIDTH = 24.034
@@ -64,9 +72,9 @@ internal const val ORBIT_CURVE_WIDTH = 37.333
 internal const val ORBIT_OUTER_CURVE = ORBIT_GRAPH_PANEL_DIAMETER - ORBIT_CURVE_WIDTH
 
 internal val orbitTracks = listOf(
-    OrbitTrack("10", 71, 203, 298),
-    OrbitTrack("7", 325, 76, 32),
-    OrbitTrack("11", 441, 309, 119),
+    OrbitTrack("10", 315.0, 2.5, 71, 203, 298),
+    OrbitTrack("7", 45.0, -2.5, 325, 76, 32),
+    OrbitTrack("11", 135.0, 0.5, 441, 309, 119),
 )
 
 private fun configureOrbitOuterGeometry(scene: Element) {
@@ -75,9 +83,14 @@ private fun configureOrbitOuterGeometry(scene: Element) {
         val slot = scene.need("ComplicationSlot[@slotId='${layout.slot}']")
         val track = slot.need(".//PartDraw[@name='full-progress-bar']/Arc")
         val start = track.attr("startAngle")
+        val end = track.attr("endAngle")
+        val center = (start.toDouble() + end.toDouble()) / 2
+        val shift = layout.axis - center
         val diameter = general(ORBIT_TRACK_RADIUS * 2)
         val external = scene.all("Group[contains(@name,'-available-track')]//Arc[@startAngle='$start']")
-        for (arc in slot.all(".//Arc") + external + frames.all("Arc")[index]) {
+        val arcs = slot.all(".//Arc") + external + frames.all("Arc")[index]
+        if (shift != 0.0) rotateOrbitTrack(slot, arcs, center, shift)
+        for (arc in arcs) {
             arc.set("width" to diameter, "height" to diameter)
         }
         val frame = frames.all("Arc")[index].need("Stroke")
@@ -104,26 +117,69 @@ private fun configureOrbitOuterGeometry(scene: Element) {
                 // Keep the entire moving icon inside the tint mask.
                 val padding = 7
                 val side = 26 + padding * 2
-                wrapper.set("x" to left - padding, "y" to top - padding, "width" to side, "height" to side)
+                wrapper.set("x" to (left - padding).roundToInt(), "y" to (top - padding).roundToInt(), "width" to side, "height" to side)
                 wrapper.all("PartDraw | PartDraw/Rectangle").forEach { it.set("width" to side, "height" to side) }
                 icon.set("x" to padding, "y" to padding)
             } else {
-                icon.set("x" to left, "y" to top)
+                icon.set("x" to left.roundToInt(), "y" to top.roundToInt())
             }
             icon.set("width" to 26, "height" to 26, "angle" to 0)
+            val position = wrapper ?: icon
+            val halfSide = position.attr("width").toDouble() / 2
+            for ((axis, value) in listOf("x" to layout.iconX, "y" to layout.iconY)) {
+                val transform = position.one("Transform[@target='$axis']") ?: position.add("Transform", "target" to axis)
+                transform.set("value" to fixed(value - halfSide, 6))
+            }
         }
         for (caption in slot.all(".//TextCircular")) {
             caption.set("width" to 391, "height" to 391, "ellipsis" to "FALSE")
             caption.need("Font").set("size" to 23)
             val text = caption.need("ancestor::PartText")
             text.one("Transform[@target='angle']")?.remove()
-            val anchor = track.attr("endAngle").toInt() + 2
+            val anchor = track.attr("endAngle").toDouble() + 2
             if (caption.attr("direction") == "CLOCKWISE") {
                 caption.set("startAngle" to layout.captionLimit, "endAngle" to anchor, "align" to "END")
             } else {
                 caption.set("startAngle" to anchor, "endAngle" to layout.captionLimit, "align" to "START")
             }
         }
+    }
+}
+
+// Rotate the full scale, including the angular constants used by the live
+// progress, indicator and gradient expressions. Leave fractions and lengths intact.
+private fun rotateOrbitTrack(slot: Element, arcs: List<Element>, center: Double, shift: Double) {
+    val first = arcs.first().attr("startAngle").toDouble()
+    val last = arcs.first().attr("endAngle").toDouble()
+    val angles = mutableSetOf(first, center, last, first + OUTER_SEGMENT_GAP, last - OUTER_SEGMENT_GAP)
+    val radians = Math.toRadians(shift)
+    val lines = slot.all(".//Group[contains(@name,'-ticks')]/PartDraw/Line")
+    for (line in lines) {
+        val x = line.attr("endX").toDouble() - 256
+        val y = line.attr("endY").toDouble() - 256
+        val angle = Math.toDegrees(atan2(x, -y))
+        angles.add(fixed(if (angle < 0) angle + 360 else angle, 3).toDouble())
+        for (endpoint in listOf("start", "end")) {
+            val dx = line.attr("${endpoint}X").toDouble() - 256
+            val dy = line.attr("${endpoint}Y").toDouble() - 256
+            line.set(
+                "${endpoint}X" to fixed(256 + dx * cos(radians) - dy * sin(radians), 6),
+                "${endpoint}Y" to fixed(256 + dx * sin(radians) + dy * cos(radians), 6),
+            )
+        }
+    }
+    for (arc in arcs + slot.all("BoundingArc | .//SweepGradient")) {
+        for (key in listOf("startAngle", "endAngle")) {
+            arc.set(key to general(arc.attr(key).toDouble() + shift))
+        }
+    }
+    val numbers = Regex("""(?<![.\d])\d+(?:\.\d+)?(?![.\d])""")
+    for (transform in slot.all(".//Arc/Transform | .//Ellipse/Transform | .//PartDraw/Transform[@target='alpha'] | .//Stroke/Transform[@target='color']")) {
+        val adjusted = numbers.replace(transform.attr("value")) { match ->
+            val number = match.value.toDouble()
+            if (number in angles) general(number + shift) else match.value
+        }
+        transform.set("value" to adjusted)
     }
 }
 

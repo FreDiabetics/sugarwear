@@ -294,10 +294,10 @@ private fun Graphics2D.drawOuterPreviewIcon(quadrant: String, apex: Boolean, ink
     }
     val (x, y) =
         when (quadrant) {
-            "upper_left" -> if (apex) 57 to 226 else layout.iconX to layout.iconY
-            "upper_right" -> if (apex) 303 to 60 else layout.iconX to layout.iconY
-            "lower_right" -> if (apex) 455 to 289 else layout.iconX to layout.iconY
-            else -> if (apex) 216 to 454 else 211 to 453
+            "upper_left" -> if (apex) 57.0 to 226.0 else layout.iconX to layout.iconY
+            "upper_right" -> if (apex) 303.0 to 60.0 else layout.iconX to layout.iconY
+            "lower_right" -> if (apex) 455.0 to 289.0 else layout.iconX to layout.iconY
+            else -> if (apex) 216.0 to 454.0 else 211.0 to 453.0
         }
     val direction = kotlin.math.atan2(x - CENTER, CENTER - y)
     translate(x - inset * sin(direction), y + inset * cos(direction))

@@ -437,7 +437,7 @@ class OrbitPresentationTest {
         assertContains(gap.need("PartDraw[@name='filled-progress']/Arc/Stroke/Transform[@target='color']").attr("value"), accentColor)
         assertContains(gap.need("PartDraw[@name='filled-progress-local-gradient']/Transform[@target='alpha']").attr("value"), customGradient)
         val steps = gap.need("ancestor::Complication")
-        assertEquals("#FF000000", scene.need("PartDraw[@name='metallic-outer-progress-frames']/Arc[@startAngle='19']/Stroke").attr("color"))
+        assertEquals("#FF000000", scene.need("PartDraw[@name='metallic-outer-progress-frames']/Arc[@startAngle='16.5']/Stroke").attr("color"))
         val caption = steps.need("PartText//Font")
         assertEquals("[REFERENCE.orbitOuterTextInk]", caption.attr("color"))
         assertEquals("$metallicMode ? #FFFFFFFF : [REFERENCE.orbitSecondary0]", scene.need("PartDraw[@name='orbitOuterTextInk']/Transform[@target='tintColor']").attr("value"))
@@ -532,7 +532,8 @@ class OrbitPresentationTest {
         val scene = face.need("Scene")
         val arcs = scene.all("PartDraw[@name='metallic-outer-progress-frames']/Arc")
         assertEquals(setOf("443.73"), arcs.map { it.attr("width") }.toSet())
-        assertEquals(listOf(57, 57, 63), arcs.map { it.attr("endAngle").toInt() - it.attr("startAngle").toInt() })
+        assertEquals(listOf(57.0, 57.0, 63.0), arcs.map { it.attr("endAngle").toDouble() - it.attr("startAngle").toDouble() })
+        assertEquals(listOf(315.0, 45.0, 135.0), arcs.map { (it.attr("startAngle").toDouble() + it.attr("endAngle").toDouble()) / 2 })
         for (id in listOf("4", "5")) {
             val slot = scene.need("ComplicationSlot[@slotId='$id']")
             for (type in listOf("SHORT_TEXT", "RANGED_VALUE", "MONOCHROMATIC_IMAGE")) {

@@ -180,8 +180,9 @@ private fun positionOrbitLabels(art: Element, ticks: List<OrbitTick>) {
     val text = caption.need("ancestor::PartText")
     val icon = art.need(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
     val position = icon.one("ancestor::Group[@name='step-icon-theme-ink']") ?: icon
-    val dx = position.attr("x").toDouble() + position.attr("width").toDouble() / 2 - 256
-    val dy = position.attr("y").toDouble() + position.attr("height").toDouble() / 2 - 256
+    val layout = orbitTracks.first { it.slot == art.need("ancestor::ComplicationSlot").attr("slotId") }
+    val dx = layout.iconX - 256
+    val dy = layout.iconY - 256
     val iconAngle = Math.toDegrees(atan2(dx, -dy))
     val start = caption.attr("startAngle").toDouble()
     val end = caption.attr("endAngle").toDouble()
@@ -195,7 +196,7 @@ private fun positionOrbitLabels(art: Element, ticks: List<OrbitTick>) {
     val long = orbitTickInset(ORBIT_LONG_TICK)
     val medium = orbitTickInset((ORBIT_SHORT_TICK + ORBIT_LONG_TICK) / 2)
     fun move(element: Element, target: String, distance: Double) {
-        val base = element.attr(target).toDouble()
+        val base = element.need("Transform[@target='$target']").attr("value").toDouble()
         val expression = iconTicks.groupBy { it.visible }.entries.fold(general(base)) { fallback, (visible, marks) ->
             val selected = marks.joinToString(" || ") { "(${it.selected})" }
             val nearby = marks.joinToString(" || ") { "(${it.nearby})" }
