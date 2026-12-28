@@ -4,7 +4,8 @@ import org.w3c.dom.Element
 import kotlin.math.abs
 import kotlin.math.hypot
 
-private const val ORBIT_SHORT_TICK = 10.0
+internal const val ORBIT_SHORT_TICK = 10.0
+internal const val ORBIT_LONG_TICK = 24.0
 private const val INACTIVE_TICK_BRANCH = ") == 77 ? "
 private val tickCoordinate = Regex("""(?:^|(?<= \? )|(?<= : ))-?\d+(?:\.\d+)?(?= : |\)?$)""")
 
@@ -131,7 +132,8 @@ internal fun alignOrbitProgressTicks(face: Element) {
             }
             for (tick in listOfNotNull(marker, overlay)) {
                 val line = tick.need("Line")
-                line.setMovingLength(selected, nearby, ORBIT_SHORT_TICK, 18.8)
+                line.all("Transform[@target='endX' or @target='endY']").forEach(Element::remove)
+                line.setMovingLength(selected, nearby, ORBIT_SHORT_TICK, ORBIT_LONG_TICK)
                 line.need("Stroke").set("thickness" to "5.69")
             }
             val border = outlines.add("PartDraw", "width" to 512, "height" to 512, "x" to 0, "y" to 0)

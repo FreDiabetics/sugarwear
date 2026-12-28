@@ -16,10 +16,7 @@ internal fun configureOrbitGeometry(face: Element) {
     markers.add("PartImage", "x" to 0, "y" to 0, "width" to 512, "height" to 512, "tintColor" to "[REFERENCE.orbitMinuteInk]")
         .add("Image", "resource" to ORBIT_MINUTE_INDICES)
 
-    val date = dial.need("Group[@name='indices']/Group[@name='date-capsule']")
-    date.need("PartDraw/RoundRectangle").set("x" to 430, "y" to 234, "width" to 52, "height" to 44, "cornerRadiusX" to 7, "cornerRadiusY" to 7)
-    date.need("PartText").set("x" to 426, "y" to 235, "width" to 60, "height" to 42)
-    date.need(".//Font").set("size" to 26)
+    configureOrbitDate(dial.need("Group[@name='indices']/Group[@name='date-capsule']"))
 
     val disc = dial.need("Group[@name='center-disc']")
     if (disc.one("PartDraw[@name='center-backing']") == null) {
@@ -29,6 +26,26 @@ internal fun configureOrbitGeometry(face: Element) {
     }
     configureOrbitOuterGeometry(scene)
     configureOrbitLowerGeometry(scene)
+}
+
+private fun configureOrbitDate(date: Element) {
+    date.need("PartDraw/RoundRectangle").set("x" to 431, "y" to 234, "width" to 50, "height" to 44, "cornerRadiusX" to 5, "cornerRadiusY" to 5)
+    date.all("PartText | Condition").forEach(Element::remove)
+    // The original uses a separate 25 × 33 image for each digit, including the leading zero.
+    for ((place, offset) in listOf("tens" to 433, "ones" to 454)) {
+        val condition = date.add("Condition")
+        val expressions = condition.add("Expressions")
+        val digits = if (place == "tens") 0..3 else 0..9
+        val day = if (place == "tens") "floor([DAY] / 10)" else "([DAY] - 10 * floor([DAY] / 10))"
+        for (digit in digits) {
+            val name = "date_${place}_$digit"
+            expressions.add("Expression", "name" to name).textContent = "$day == $digit"
+            val image = condition.add("Compare", "expression" to name)
+                .add("PartImage", "x" to offset, "y" to 239, "width" to 25, "height" to 34, "tintColor" to "#FFFFFFFF")
+            image.add("Transform", "target" to "tintColor", "value" to "[CONFIGURATION.orbitDisplayMode] == \"normal\" ? #FFFFFFFF : [REFERENCE.orbitTertiary0]")
+            image.add("Image", "resource" to "orbit_date_$digit")
+        }
+    }
 }
 
 private data class OrbitTrack(
@@ -59,6 +76,11 @@ private fun configureOrbitOuterGeometry(scene: Element) {
         }
         val frame = frames.all("Arc")[index].need("Stroke")
         frame.set("thickness" to "24.034")
+        // Preserve the inner touch boundary while including the outer edge of the relocated frame.
+        val bounds = slot.need("BoundingArc")
+        val inner = bounds.attr("width").toDouble() / 2 - bounds.attr("thickness").toDouble()
+        val outer = layout.radius + frame.attr("thickness").toDouble() / 2
+        bounds.set("width" to general(outer * 2), "height" to general(outer * 2), "thickness" to general(outer - inner))
         val key = listOf("upper_left", "upper_right", "lower_right")[index]
         val paint = frame.one("Transform[@target='color']") ?: frame.add("Transform", "target" to "color")
         paint.set("value" to "[CONFIGURATION.outer_progress_$key] == \"indicator\" ? #00000000 : #FF000000")

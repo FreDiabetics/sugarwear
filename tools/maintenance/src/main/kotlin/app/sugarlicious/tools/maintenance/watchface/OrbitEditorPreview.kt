@@ -45,20 +45,12 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
     val light = ImageIO.read(drawable.resolve("$ULTRA_METALLIC_LIGHT.png").toFile())
     val indices = ImageIO.read(drawable.resolve("hour_indices.png").toFile())
     val minuteMarks = ImageIO.read(drawable.resolve("$ORBIT_MINUTE_INDICES.png").toFile())
+    val date = listOf(2, 8).map { ImageIO.read(drawable.resolve("orbit_date_$it.png").toFile()) }
     val graph = ImageIO.read(drawable.resolve("orbit_graph_panel.png").toFile())
     for (motion in listOf("", "_tick")) {
         val template = ImageIO.read(drawable.resolve("orbit_option_secondsweep_2$motion.png").toFile())
         val accent = defaultPreviewInk(configs, "normalAccent")
-        val themed = BufferedImage(template.width, template.height, BufferedImage.TYPE_INT_ARGB)
-        for (y in 0 until template.height) {
-            for (x in 0 until template.width) {
-                val source = Color(template.getRGB(x, y), true)
-                val intensity = source.red / 255.0
-                val color = Color(source.red, (accent.green * intensity).toInt(), source.blue, source.alpha)
-                themed.setRGB(x, y, color.rgb)
-            }
-        }
-        ImageIO.write(themed, "png", drawable.resolve("orbit_option_secondsweep_1$motion.png").toFile())
+        writeThemedOption(template, accent, drawable.resolve("orbit_option_secondsweep_1$motion.png"))
     }
     for ((resource, values) in previews) {
         val metallic = values.getValue("orbitDisplayMode") == "normal"
@@ -80,10 +72,7 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
             graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
             graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
             if (resource.startsWith("orbit_option_apexhands_")) {
-                graphics.translate(size * .45, size * .8)
-                graphics.scale(size / 350.0, size / 350.0)
-                graphics.translate(-256, -256)
-                graphics.drawPreviewHands(face, drawable, values.getValue("apexHands"), "3", secondsInk, accent, metallic)
+                graphics.drawHandOption(face, drawable, values.getValue("apexHands"), size, accent, metallic)
                 continue
             }
             if (resource.startsWith("orbit_option_dialink_")) {
@@ -104,7 +93,7 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
                 graphics.composite = AlphaComposite.SrcOver
             }
             val indexInk = if (metallic || values.getValue("dialInk") == "0") Color.WHITE else defaultPreviewInk(configs, "tertiary", 2)
-            graphics.drawOrbitDialSample(indices, minuteMarks, graph, indexInk, ink, accent, metallic, values.getValue("progressGradient").startsWith("indicator"))
+            graphics.drawOrbitDialSample(indices, minuteMarks, date, graph, indexInk, ink, accent, metallic, values.getValue("progressGradient").startsWith("indicator"))
             for ((key, option) in values) {
                 if (key.startsWith("outer_progress_")) {
                     graphics.drawOuterPreview(face, key, option, bar, ink)
@@ -121,6 +110,7 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
 private fun Graphics2D.drawOrbitDialSample(
     indices: BufferedImage,
     minuteMarks: BufferedImage,
+    date: List<BufferedImage>,
     graph: BufferedImage,
     indexInk: Color,
     ink: Color,
@@ -132,9 +122,10 @@ private fun Graphics2D.drawOrbitDialSample(
     drawImage(tintedPreviewImage(minuteMarks, indexInk), 0, 0, 512, 512, null)
     drawImage(tintedPreviewImage(indices, indexInk), 0, 0, 512, 512, null)
     color = Color.BLACK
-    fill(RoundRectangle2D.Double(430.0, 234.0, 52.0, 44.0, 14.0, 14.0))
-    color = ink
-    drawCenteredSample("28", 456.0, 265.0, 26)
+    fill(RoundRectangle2D.Double(431.0, 234.0, 50.0, 44.0, 10.0, 10.0))
+    for ((index, digit) in date.withIndex()) {
+        drawImage(tintedPreviewImage(digit, ink), 433 + 21 * index, 239, 25, 34, null)
+    }
     drawImage(tintedPreviewImage(graph, Color.BLACK), 95, 93, 322, 161, null)
 
     color = Color.BLACK

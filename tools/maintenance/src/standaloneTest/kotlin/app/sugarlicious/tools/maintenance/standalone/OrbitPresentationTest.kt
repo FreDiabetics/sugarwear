@@ -10,6 +10,7 @@ import app.sugarlicious.tools.maintenance.watchface.attrs
 import app.sugarlicious.tools.maintenance.watchface.need
 import app.sugarlicious.tools.maintenance.watchface.one
 import app.sugarlicious.tools.maintenance.watchface.parseXml
+import java.nio.file.Files
 import java.nio.file.Path
 import javax.imageio.ImageIO
 import kotlin.math.hypot
@@ -32,10 +33,11 @@ class OrbitPresentationTest {
     @Test fun ambientTransitionDesaturatesThenDimsBeforeSwitchingArtwork() {
         val scene = face.need("Scene")
         val layers = scene.all("*").takeLast(2)
-        assertEquals(listOf("ambient-desaturate", "ambient-dim"), layers.map { it.attr("name") })
+        assertEquals(listOf("ambient-desaturate", "ambient-dim-transition"), layers.map { it.attr("name") })
         assertEquals("SATURATION", layers.first().attr("blendMode"))
         val gray = layers.first().need("Variant[@mode='AMBIENT']")
-        val dim = layers.last().need("Variant[@mode='AMBIENT']")
+        val dim = layers.last().need("PartDraw[@name='ambient-dim']/Variant[@mode='AMBIENT']")
+        assertEquals("0", layers.last().need("Variant[@mode='AMBIENT']").attr("value"))
         assertEquals("255", gray.attr("value"))
         assertEquals("95", dim.attr("value"))
         assertEquals("0", gray.attr("startOffset"))
@@ -631,14 +633,19 @@ class OrbitPresentationTest {
         val batteryFill = dial.need("Group[@name='battery']//Group[@name='battery-progress-fill']")
         assertEquals("255", batteryFill.attr("alpha"))
         val date = dial.need("Group[@name='indices']/Group[@name='date-capsule']")
-        for (part in listOf(date.need("PartDraw/RoundRectangle"), date.need("PartText"))) {
+        val digits = date.all("Condition/Compare/PartImage")
+        assertEquals(14, digits.size)
+        for (part in digits + date.need("PartDraw/RoundRectangle")) {
             assertEquals(256.0, part.attr("y").toDouble() + part.attr("height").toDouble() / 2, .001)
         }
         assertEquals("$metallicMode ? 255 : 55", date.need("PartDraw/Transform[@target='alpha']").attr("value"))
         assertEquals("$metallicMode ? #FF000000 : [REFERENCE.orbitSecondary1]", date.need("PartDraw/RoundRectangle/Fill/Transform[@target='color']").attr("value"))
-        assertEquals("$metallicMode ? #FFFFFFFF : [REFERENCE.orbitTertiary0]", date.need("PartText//Font/Transform[@target='color']").attr("value"))
+        for (digit in digits) {
+            assertEquals("$metallicMode ? #FFFFFFFF : [REFERENCE.orbitTertiary0]", digit.need("Transform[@target='tintColor']").attr("value"))
+            assertTrue(Files.exists(resources.resolve("drawable-nodpi/${digit.need("Image").attr("resource")}.png")))
+        }
         assertEquals("#FF000000", date.need("PartDraw/RoundRectangle/Fill").attr("color"))
-        assertEquals("#FFFFFFFF", date.need("PartText//Font").attr("color"))
+        assertTrue(digits.all { it.attr("tintColor") == "#FFFFFFFF" })
         assertTrue(date.all("PartDraw/RoundRectangle/Stroke").isEmpty())
     }
 
@@ -663,8 +670,8 @@ class OrbitPresentationTest {
                 return starts.map { line.attr("end$axis").toDouble() - it }
             }
             val lengths = lengths("X").zip(lengths("Y")) { x, y -> kotlin.math.hypot(x, y) }
-            assertEquals(18.8, lengths[0], 0.001)
-            assertEquals(14.4, lengths[1], 0.001)
+            assertEquals(24.0, lengths[0], 0.001)
+            assertEquals(17.0, lengths[1], 0.001)
             assertEquals(10.0, lengths[2], 0.001)
             val overlay = (tick.parentNode as org.w3c.dom.Element).need("PartDraw[@name='${tick.attr("name")}-local-gradient']")
             for (axis in listOf("X", "Y")) {

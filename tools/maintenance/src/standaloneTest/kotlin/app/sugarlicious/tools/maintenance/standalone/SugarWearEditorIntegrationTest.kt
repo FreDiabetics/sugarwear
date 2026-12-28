@@ -350,6 +350,10 @@ class SugarWearEditorIntegrationTest {
                         if (module == "apex") {
                             listOf(
                                 "hour_indices",
+                                "apex_option_secondstyle_3",
+                                "apex_option_indexstyle_0",
+                                "apex_option_indexstyle_1",
+                                "apex_option_outerindexring_fixed",
                                 "original_outer_indices",
                                 "original_outer_hour_markers",
                                 "ultra_analog_metal_comp_13",
@@ -360,6 +364,8 @@ class SugarWearEditorIntegrationTest {
                         } else {
                             listOf(
                                 "hour_indices",
+                                "orbit_date_2",
+                                "orbit_date_8",
                                 "orbit_minute_indices",
                                 "orbit_option_secondsweep_2",
                                 "orbit_option_secondsweep_2_tick",
@@ -414,6 +420,12 @@ class SugarWearEditorIntegrationTest {
             assertEquals(480, master.height)
             for (resource in previews) {
                 val image = ImageIO.read(resources.resolve("drawable-nodpi/$resource.png").toFile())
+                if (resource.startsWith("apex_option_secondstyle_") || resource.startsWith("apex_option_indexstyle_") ||
+                    resource.startsWith("apex_option_backgroundpattern_") || resource.startsWith("apex_option_outerindex")) {
+                    assertEquals(128, image.width, resource)
+                    assertEquals(128, image.height, resource)
+                    continue
+                }
                 if (resource.startsWith("orbit_option_secondsweep_")) {
                     assertEquals(128, image.width, resource)
                     assertEquals(128, image.height, resource)
@@ -427,7 +439,7 @@ class SugarWearEditorIntegrationTest {
                 assertEquals(160, image.width, resource)
                 assertEquals(160, image.height, resource)
                 assertEquals(0, image.getRGB(0, 0) ushr 24, resource)
-                if (resource.startsWith("orbit_option_apexhands_") || resource.startsWith("orbit_option_dialink_")) {
+                if (resource.startsWith("apex_option_handstyle_") || resource.startsWith("orbit_option_apexhands_") || resource.startsWith("orbit_option_dialink_")) {
                     assertTrue((20..140).any { x -> (40..145).any { y -> image.getRGB(x, y) ushr 24 > 0 } }, resource)
                     continue
                 }

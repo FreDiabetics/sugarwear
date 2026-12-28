@@ -8,6 +8,7 @@ import java.awt.Graphics2D
 import java.awt.geom.Arc2D
 import java.awt.geom.Ellipse2D
 import java.awt.geom.Line2D
+import java.awt.image.BufferedImage
 import java.nio.file.Path
 import java.time.LocalTime
 import javax.imageio.ImageIO
@@ -62,6 +63,32 @@ internal fun Graphics2D.drawPreviewTrend(x: Double, y: Double, size: Double) {
     draw(Line2D.Double(x - half, y + half, x + half, y - half))
     draw(Line2D.Double(x - half / 2, y - half, x + half, y - half))
     draw(Line2D.Double(x + half, y - half, x + half, y + half / 2))
+}
+
+internal fun writeThemedOption(template: BufferedImage, accent: Color, output: Path) {
+    val themed = BufferedImage(template.width, template.height, BufferedImage.TYPE_INT_ARGB)
+    for (y in 0 until template.height) {
+        for (x in 0 until template.width) {
+            val source = Color(template.getRGB(x, y), true)
+            val intensity = source.red / 255.0
+            val color = Color(
+                (accent.red * intensity).roundToInt(),
+                (accent.green * intensity).roundToInt(),
+                (accent.blue * intensity).roundToInt(),
+                source.alpha,
+            )
+            themed.setRGB(x, y, color.rgb)
+        }
+    }
+    ImageIO.write(themed, "png", output.toFile())
+}
+
+internal fun Graphics2D.drawHandOption(face: Element, drawable: Path, style: String, size: Int, ink: Color, metallic: Boolean) {
+    translate(size * .45, size * .8)
+    scale(size / 350.0, size / 350.0)
+    translate(-256, -256)
+    val off = if (face.one("UserConfigurations/ListConfiguration[@id='handStyle']") != null) "2" else "3"
+    drawPreviewHands(face, drawable, style, off, ink, ink, metallic)
 }
 
 internal fun Graphics2D.drawPreviewHands(
@@ -196,9 +223,9 @@ internal fun Graphics2D.drawOuterPreview(
                 color = if (i <= active && (!delta || i >= 6)) ink else track
                 val length =
                     when (kotlin.math.abs(i - active)) {
-                        0 -> if (apex) 19.0 else 18.8
-                        1 -> 14.0
-                        else -> 10.0
+                        0 -> if (apex) 19.0 else ORBIT_LONG_TICK
+                        1 -> if (apex) 14.0 else (ORBIT_LONG_TICK + ORBIT_SHORT_TICK) / 2
+                        else -> ORBIT_SHORT_TICK
                     }
                 stroke = roundedStroke(line.need("Stroke").attr("thickness").toFloat())
                 val outer = radius + 5

@@ -34,7 +34,6 @@ private data class ApexPreview(
 internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
     val configs = face.need("UserConfigurations")
     val defaultHands = configs.need("ListConfiguration[@id='$APEX_HOUR_STYLE']").attr("defaultValue")
-    val hourLines = face.all("Scene//Group[@name='hour-lines']//Line")
     val minuteDots = face.need("Scene//Group[@name='minute-dots']")
     val graph = face.need("Scene/Group[@name='inset-graph-panel-backing']/PartImage")
     val middleBackings = face.all("Scene//PartDraw[@name='erase-baked-circles']/Ellipse")
@@ -52,7 +51,7 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
     val solidAccent = defaultPreviewInk(configs, APEX_SOLID_ACCENT)
     val blackAccent = defaultPreviewInk(configs, APEX_BLACK_ACCENT)
     val metallicAccent = defaultPreviewInk(configs, APEX_METALLIC_ACCENT)
-    val previews = apexPreviewOptions(configs, defaultHands)
+    val previews = apexPreviewOptions(configs)
     val mainInk = defaultPreviewInk(configs, APEX_AMOLED_ACCENT)
     val detail = defaultPreviewInk(configs, APEX_AMOLED_DETAIL)
     val detailRing = defaultPreviewInk(configs, APEX_AMOLED_DETAIL, 1)
@@ -63,7 +62,19 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
     val solidBacking = solidColors?.get(2)?.previewColor() ?: Color(0x465147)
     val solidIndex = solidColors?.get(1)?.previewColor() ?: Color.WHITE
     val blackDial = renderedColors[configs.need("ColorConfiguration[@id='$APEX_BLACK_ACCENT']").attr("defaultValue")]?.first()?.previewColor() ?: Color(0x162520)
+    writeThemedOption(image("apex_option_secondstyle_3"), accent, drawable.resolve("apex_option_secondstyle_1.png"))
     for ((resource, setting, id, previewSize) in previews) {
+        if (setting == "indexStyle" || setting == "outerIndexRing" || setting == APEX_OUTER_BRIGHTNESS) {
+            val source = when {
+                setting == "indexStyle" && id == "numbers_colored" -> "apex_option_indexstyle_0"
+                setting == "indexStyle" -> "apex_option_indexstyle_1"
+                else -> "apex_option_outerindexring_fixed"
+            }
+            val level = if (setting == APEX_OUTER_BRIGHTNESS) id.toInt() * 255 / 100 else 255
+            val ink = if (setting == APEX_OUTER_BRIGHTNESS) Color(level, level, level) else previewIndexStrong
+            writeThemedOption(image(source), ink, drawable.resolve("$resource.png"))
+            continue
+        }
         val mode = if (setting == APEX_COLOR_STYLE) id else configs.need("ListConfiguration[@id='$APEX_COLOR_STYLE']").attr("defaultValue")
         val modeAccent =
             when (mode) {
@@ -73,19 +84,17 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                 else -> null
             }
         val preview = BufferedImage(previewSize, previewSize, BufferedImage.TYPE_INT_ARGB)
-        val coloredHours = setting == "indexStyle" && id in setOf("numbers_colored", "lines_colored")
-        val lineHours = setting == "indexStyle" && id in setOf("1", "lines_colored")
-        val hourInk =
-            when {
-                coloredHours -> previewIndexStrong
-                mode == "normal" -> solidIndex
-                else -> Color.WHITE
-            }
+        val hourInk = if (mode == "normal") solidIndex else Color.WHITE
         val canvas = preview.createGraphics()
         try {
             canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
             canvas.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
             canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+            if (setting == APEX_HOUR_STYLE) {
+                canvas.drawHandOption(face, drawable, id, previewSize, previewIndexStrong, false)
+                ImageIO.write(preview, "png", drawable.resolve("$resource.png").toFile())
+                continue
+            }
             val scale = previewSize.toDouble() / DIAL_SIZE
             canvas.scale(scale, scale)
             val dial = Ellipse2D.Double(0.0, 0.0, DIAL_SIZE.toDouble(), DIAL_SIZE.toDouble())
@@ -98,52 +107,25 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                 }
             canvas.fill(dial)
             if (mode == "metallic") canvas.drawImage(metallicPreview, 0, 0, DIAL_SIZE, DIAL_SIZE, null)
-            if (setting == "backgroundPattern" && id != "0") {
-                val beforePattern = canvas.transform
-                canvas.translate(DIAL_CENTER, DIAL_CENTER)
-                canvas.scale(APEX_PATTERN_SCALE, APEX_PATTERN_SCALE)
-                canvas.translate(-DIAL_CENTER, -DIAL_CENTER)
-                if (id == "1") {
-                    val resource = face.need("Scene//Group[@name='background-web']/PartImage/Image").attr("resource")
-                    canvas.drawImage(tintedPreviewImage(image(resource), Color(APEX_PATTERN_ALPHA, APEX_PATTERN_ALPHA, APEX_PATTERN_ALPHA)), 0, 0, DIAL_SIZE, DIAL_SIZE, null)
-                } else {
-                    canvas.drawBackgroundSample(face.need("Scene//Group[@name='background-target']/PartDraw"))
-                }
-                canvas.transform = beforePattern
-            }
             val showOutlines = mode != "metallic"
             canvas.drawGraphSample(graph, graphBacking, graphOutline.takeIf { showOutlines }, modeAccent)
             val dialTransform = canvas.transform
-            val showOuter = (setting == "outerIndexRing" && id != "off") || setting == APEX_OUTER_BRIGHTNESS
+            val showOuter = configs.need("ListConfiguration[@id='outerIndexRing']").attr("defaultValue") != "off"
             if (!showOuter) {
                 val scaleUp = face.need("Scene//Group[@name='dial-decoration']/Transform[@target='scaleX']").attr("value").toDouble()
                 canvas.translate(DIAL_CENTER, DIAL_CENTER)
                 canvas.scale(scaleUp, scaleUp)
                 canvas.translate(-DIAL_CENTER, -DIAL_CENTER)
             }
-            if (lineHours) {
-                canvas.color = hourInk
-                canvas.stroke = roundedStroke(7f)
-                for (line in hourLines) {
-                    canvas.draw(Line2D.Double(line.attr("startX").toDouble(), line.attr("startY").toDouble(), line.attr("endX").toDouble(), line.attr("endY").toDouble()))
-                }
-            } else {
-                val numerals = image("hour_indices")
-                if (hourInk != Color.WHITE) {
-                    canvas.drawTintedIndices(numerals, hourInk)
-                } else {
-                    canvas.drawImage(numerals, 0, 0, DIAL_SIZE, DIAL_SIZE, null)
-                }
-            }
-            val dotPath = if (lineHours) "PartDraw/Ellipse" else "PartDraw[not(@name)]/Ellipse"
+            canvas.drawTintedIndices(image("hour_indices"), hourInk)
+            val dotPath = "PartDraw[not(@name)]/Ellipse"
             canvas.color = Color(APEX_MINUTE_DOT_TINT.takeLast(6).toInt(16))
             for (dot in minuteDots.all(dotPath)) {
                 canvas.fill(Ellipse2D.Double(dot.attr("x").toDouble(), dot.attr("y").toDouble(), dot.attr("width").toDouble(), dot.attr("height").toDouble()))
             }
             canvas.transform = dialTransform
             if (showOuter) {
-                val alpha = if (setting == APEX_OUTER_BRIGHTNESS) id.toInt() * 255 / 100 else 255
-                val ink = if (id == "colored") previewIndexStrong else Color(138, 141, 148, alpha)
+                val ink = Color(138, 141, 148)
                 canvas.drawTintedIndices(image("original_outer_indices"), ink)
                 canvas.drawTintedIndices(image("original_outer_hour_markers"), ink)
             }
@@ -155,23 +137,22 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                 val option = if (key == setting) id else progress.attr("defaultValue")
                 canvas.drawOuterPreview(face, key, option, foreground, foreground, showOuter)
             }
-            val hands = if (setting == APEX_HOUR_STYLE) id else defaultHands
-            val seconds = if (setting == "secondStyle") id else configs.need("ListConfiguration[@id='secondStyle']").attr("defaultValue")
+            val seconds = configs.need("ListConfiguration[@id='secondStyle']").attr("defaultValue")
             val secondInk =
                 when (seconds) {
                     "0" -> Color.WHITE
                     "3" -> Color(255, 64, 64)
                     else -> modeAccent ?: accent
                 }
-            canvas.drawPreviewHands(face, drawable, hands, seconds, secondInk, modeAccent ?: previewIndexStrong, mode == "metallic")
+            canvas.drawPreviewHands(face, drawable, defaultHands, seconds, secondInk, modeAccent ?: previewIndexStrong, mode == "metallic")
         } finally {
             canvas.dispose()
+            ImageIO.write(preview, "png", drawable.resolve("$resource.png").toFile())
         }
-        ImageIO.write(preview, "png", drawable.resolve("$resource.png").toFile())
     }
 }
 
-private fun apexPreviewOptions(configs: Element, defaultHands: String): List<ApexPreview> {
+private fun apexPreviewOptions(configs: Element): List<ApexPreview> {
     val previews = mutableListOf(ApexPreview(CATALOG_PREVIEW, "catalog", "", CATALOG_SIZE))
     val written = mutableSetOf<String>()
     for (config in configs.all("ListConfiguration")) {
@@ -180,23 +161,18 @@ private fun apexPreviewOptions(configs: Element, defaultHands: String): List<Ape
         for (option in config.all("ListOption")) {
             val individual = "apex_option_${setting.lowercase()}_${option.attr("id")}".lowercase()
             val id = option.attr("id")
-            val isDefaultDial =
-                when (setting) {
-                    "backgroundPattern", "indexStyle" -> id == "0"
-                    "outerIndexRing" -> id == "off"
-                    APEX_HOUR_STYLE -> id == defaultHands
-                    "secondStyle", APEX_COLOR_STYLE -> id == config.attr("defaultValue")
-                    else -> setting.startsWith("outer_progress_") && id == config.attr("defaultValue")
-                }
             val resource =
                 when {
-                    setting == "outerIndexBrightness" && id == "0" -> shared
+                    setting == "outerIndexBrightness" && id == "0" -> "apex_option_outerindexring_off"
                     setting == "outerIndexBrightness" && id == "100" -> "apex_option_outerindexring_fixed"
-                    isDefaultDial -> shared
+                    setting == APEX_COLOR_STYLE && id == config.attr("defaultValue") -> shared
                     else -> individual
                 }
             option.set("icon" to resource)
-            if (written.add(resource)) previews += ApexPreview(resource, setting, id)
+            val original = setting == "secondStyle" || setting == "backgroundPattern" ||
+                (setting == "indexStyle" && id in setOf("0", "1")) ||
+                (setting == "outerIndexRing" && id in setOf("off", "fixed"))
+            if (!original && written.add(resource)) previews += ApexPreview(resource, setting, id)
         }
     }
     return previews
@@ -338,18 +314,6 @@ private fun Graphics2D.drawMiddleSamples(
 internal fun Graphics2D.drawCenteredSample(label: String, x: Double, baseline: Double, size: Int) {
     font = Font(Font.SANS_SERIF, Font.BOLD, size)
     drawString(label, (x - fontMetrics.stringWidth(label) / 2.0).toFloat(), baseline.toFloat())
-}
-
-private fun Graphics2D.drawBackgroundSample(pattern: Element) {
-    color = Color(APEX_PATTERN_ALPHA, APEX_PATTERN_ALPHA, APEX_PATTERN_ALPHA)
-    stroke = roundedStroke(1.5f)
-    for (shape in pattern.children()) {
-        if (shape.tagName == "Ellipse") {
-            draw(Ellipse2D.Double(shape.attr("x").toDouble(), shape.attr("y").toDouble(), shape.attr("width").toDouble(), shape.attr("height").toDouble()))
-        } else {
-            draw(Line2D.Double(shape.attr("startX").toDouble(), shape.attr("startY").toDouble(), shape.attr("endX").toDouble(), shape.attr("endY").toDouble()))
-        }
-    }
 }
 
 internal fun roundedStroke(width: Float): BasicStroke = BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
