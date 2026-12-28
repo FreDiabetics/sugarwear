@@ -491,6 +491,31 @@ class OrbitPresentationTest {
         }
     }
 
+    @Test fun outerIconsStayUprightAndInsideTheTintMask() {
+        for (id in listOf("10", "7", "11")) {
+            val slot = face.need("Scene/ComplicationSlot[@slotId='$id']")
+            for (art in slot.all("Complication[@type!='EMPTY']")) {
+                val icon = art.need(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
+                assertEquals("0", icon.attr("angle"))
+                assertEquals("26", icon.attr("width"))
+                assertEquals("26", icon.attr("height"))
+                val mask = icon.one("ancestor::Group[@name='step-icon-theme-ink']")
+                if (mask != null) {
+                    assertEquals("40", mask.attr("width"))
+                    assertEquals("40", mask.attr("height"))
+                    assertEquals("7", icon.attr("x"))
+                    assertEquals("7", icon.attr("y"))
+                }
+                if (art.attr("type") == "SHORT_TEXT") continue
+                val caption = art.need(".//PartText[TextCircular]")
+                for (axis in listOf("x", "y")) {
+                    assertContains((mask ?: icon).need("Transform[@target='$axis']").attr("value"), "ticks")
+                    assertContains(caption.need("Transform[@target='$axis']").attr("value"), "textLength(")
+                }
+            }
+        }
+    }
+
     @Test fun outerCaptionsUseTheSameRadiusAndTextPalette() {
         val outerSlots = "Scene/ComplicationSlot[@slotId='10' or @slotId='7' or @slotId='11']/Complication"
         val allOuterCaptions = face.all("$outerSlots/PartText/TextCircular | $outerSlots/Condition/Default/PartText/TextCircular")

@@ -301,9 +301,6 @@ private fun Graphics2D.drawOuterPreviewIcon(quadrant: String, apex: Boolean, ink
         }
     val direction = kotlin.math.atan2(x - CENTER, CENTER - y)
     translate(x - inset * sin(direction), y + inset * cos(direction))
-    if (!apex) {
-        rotate(Math.toRadians(layout.rotation.toDouble()))
-    }
     color = ink
     stroke = roundedStroke(3f)
     when (quadrant) {

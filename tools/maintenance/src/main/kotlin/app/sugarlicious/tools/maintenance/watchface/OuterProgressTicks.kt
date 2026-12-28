@@ -91,6 +91,16 @@ internal fun alignOrbitProgressTicks(face: Element) {
                 else -> "floor(10 * $fraction)"
             }
         val active = art.shareTickIndex("orbitTickIndex_${gate}_${art.attr("type")}", indexExpression)
+        val selectedIndex = when {
+            name.startsWith("outer-upper_left") && cgm -> {
+                val index = deltaThresholds.indices.toList().dropLast(1).foldRight("12") { i, next ->
+                    "$ROUNDED_DELTA <= ${deltaTickRange(i).last} ? $i : ($next)"
+                }
+                art.shareTickIndex("orbitDeltaIndex", index)
+            }
+            name.startsWith("outer-upper_left") -> "(6 + ([COMPLICATION.RANGED_VALUE_VALUE] < 0 ? 0 - $active : $active))"
+            else -> "($active - 1)"
+        }
         for (marker in group.all("PartDraw[Line and not(contains(@name,'-local-gradient'))]")) {
             val id = marker.attr("name")
             val index = id.substringAfterLast('-').toInt()
@@ -121,7 +131,7 @@ internal fun alignOrbitProgressTicks(face: Element) {
                 }
             val line = marker.need("Line")
             val angle = Math.toDegrees(atan2(line.attr("endX").toDouble() - 256, 256 - line.attr("endY").toDouble()))
-            labels.getOrPut(art) { mutableListOf() }.add(OrbitTick(angle, visibleTicks, selected, nearby))
+            labels.getOrPut(art) { mutableListOf() }.add(OrbitTick(angle, visibleTicks, selected, nearby, selectedIndex))
             if (delta) {
                 val value = if (cgm) ROUNDED_DELTA else "[COMPLICATION.RANGED_VALUE_VALUE]"
                 val previous = if (index < 6) index + 1 else index - 1
@@ -160,7 +170,7 @@ internal fun alignOrbitProgressTicks(face: Element) {
     }
 }
 
-private data class OrbitTick(val angle: Double, val visible: String, val selected: String, val nearby: String)
+private data class OrbitTick(val angle: Double, val visible: String, val selected: String, val nearby: String, val index: String)
 
 // Measure from the inner edge of the black backing to the round end of the outline.
 internal fun orbitTickInset(length: Double): Double = (length - ORBIT_SHORT_TICK / 2 + ORBIT_TICK_OUTLINE / 2 - ORBIT_FRAME_WIDTH / 2).coerceAtLeast(0.0)
@@ -170,8 +180,8 @@ private fun positionOrbitLabels(art: Element, ticks: List<OrbitTick>) {
     val text = caption.need("ancestor::PartText")
     val icon = art.need(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
     val position = icon.one("ancestor::Group[@name='step-icon-theme-ink']") ?: icon
-    val dx = position.attr("x").toDouble() + 13 - 256
-    val dy = position.attr("y").toDouble() + 13 - 256
+    val dx = position.attr("x").toDouble() + position.attr("width").toDouble() / 2 - 256
+    val dy = position.attr("y").toDouble() + position.attr("height").toDouble() / 2 - 256
     val iconAngle = Math.toDegrees(atan2(dx, -dy))
     val start = caption.attr("startAngle").toDouble()
     val end = caption.attr("endAngle").toDouble()
@@ -181,36 +191,36 @@ private fun positionOrbitLabels(art: Element, ticks: List<OrbitTick>) {
 
     // Only the part of the arc occupied by the current value needs to move.
     val iconTicks = ticks.filter { abs(it.angle - iconAngle) <= 6 }
-    val textTicks = ticks.filter { it.angle in (anchor - span - 2)..(anchor + 2) }
+
     val long = orbitTickInset(ORBIT_LONG_TICK)
     val medium = orbitTickInset((ORBIT_SHORT_TICK + ORBIT_LONG_TICK) / 2)
-    fun move(element: Element, target: String, distance: Double, candidates: List<OrbitTick>) {
+    fun move(element: Element, target: String, distance: Double) {
         val base = element.attr(target).toDouble()
-        val expression = candidates.groupBy { it.visible }.entries.fold(general(base)) { fallback, (visible, marks) ->
-            fun condition(active: (OrbitTick) -> String) = marks.joinToString(" || ") { tick ->
-                val within = if (element == text) {
-                    val degrees = (anchor - tick.angle - 2).coerceAtLeast(0.0)
-                    "textLength($label) * 5 >= ${fixed(degrees, 2)} && "
-                } else ""
-                "($within(${active(tick)}))"
-            }
+        val expression = iconTicks.groupBy { it.visible }.entries.fold(general(base)) { fallback, (visible, marks) ->
+            val selected = marks.joinToString(" || ") { "(${it.selected})" }
+            val nearby = marks.joinToString(" || ") { "(${it.nearby})" }
             val far = general(base - distance * long)
             val near = general(base - distance * medium)
-            "($visible) ? (${condition { it.selected }} ? $far : (${condition { it.nearby }} ? $near : ${general(base)})) : $fallback"
+            "($visible) ? ($selected ? $far : ($nearby ? $near : ${general(base)})) : $fallback"
         }
         element.one("Transform[@target='$target']")?.remove()
         element.add("Transform", "target" to target, "value" to expression)
     }
-    move(position, "x", dx / hypot(dx, dy), iconTicks)
-    move(position, "y", dy / hypot(dx, dy), iconTicks)
-    // Wear OS can cache the circular text layout. Translate its parent along the
-    // radius through the visible value, keeping the font and arc length intact.
-    val middle = "($anchor - min($span, textLength($label) * 4) / 2) * ${Math.PI / 180}"
-    caption.all("Transform[@target='width' or @target='height']").forEach(Element::remove)
-    for (axis in listOf("x", "y")) {
-        val direction = if (axis == "x") "-sin($middle)" else "cos($middle)"
-        move(text, axis, -1.0, textTicks)
-        val transform = text.need("Transform[@target='$axis']")
-        transform.set("value" to "$direction * (${transform.attr("value")})")
+    move(position, "x", dx / hypot(dx, dy))
+    move(position, "y", dy / hypot(dx, dy))
+
+    // Each scale has evenly spaced marks. Calculate the angular distance from
+    // the active mark to the end of the value, including its rounded outline.
+    val inset = ticks.groupBy { it.visible }.entries.fold("0") { fallback, (visible, marks) ->
+        val step = (marks.last().angle - marks.first().angle) / (marks.size - 1)
+        val index = marks.first().index
+        val distance = "${fixed(anchor - marks.first().angle - 2, 2)} - ${fixed(step, 3)} * $index"
+        val limit = "textLength($label) * 5"
+        "($visible) && $index >= 0 ? ($distance <= $limit ? ${general(long)} : ($distance <= $limit + ${fixed(step, 3)} ? ${general(medium)} : 0)) : $fallback"
+    }
+    val middle = "($anchor - clamp(textLength($label) * 4, 0, $span) / 2) * ${Math.PI / 180}"
+    for ((axis, direction) in listOf("x" to "(0 - sin($middle))", "y" to "cos($middle)")) {
+        text.one("Transform[@target='$axis']")?.remove()
+        text.add("Transform", "target" to axis, "value" to "$direction * ($inset)")
     }
 }

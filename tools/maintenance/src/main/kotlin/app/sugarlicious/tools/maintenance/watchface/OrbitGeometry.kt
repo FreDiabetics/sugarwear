@@ -52,7 +52,6 @@ internal data class OrbitTrack(
     val slot: String,
     val iconX: Int,
     val iconY: Int,
-    val rotation: Int,
     val captionLimit: Int,
 )
 
@@ -65,9 +64,9 @@ internal const val ORBIT_CURVE_WIDTH = 37.333
 internal const val ORBIT_OUTER_CURVE = ORBIT_GRAPH_PANEL_DIAMETER - ORBIT_CURVE_WIDTH
 
 internal val orbitTracks = listOf(
-    OrbitTrack("10", 71, 203, -14, 298),
-    OrbitTrack("7", 325, 76, 19, 32),
-    OrbitTrack("11", 441, 309, -13, 119),
+    OrbitTrack("10", 71, 203, 298),
+    OrbitTrack("7", 325, 76, 32),
+    OrbitTrack("11", 441, 309, 119),
 )
 
 private fun configureOrbitOuterGeometry(scene: Element) {
@@ -102,12 +101,16 @@ private fun configureOrbitOuterGeometry(scene: Element) {
         for (icon in slot.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
             val wrapper = icon.one("ancestor::Group[@name='step-icon-theme-ink']")
             if (wrapper != null) {
-                wrapper.set("x" to left, "y" to top, "width" to 26, "height" to 26)
-                wrapper.all("PartDraw | PartDraw/Rectangle").forEach { it.set("width" to 26, "height" to 26) }
+                // Keep the entire moving icon inside the tint mask.
+                val padding = 7
+                val side = 26 + padding * 2
+                wrapper.set("x" to left - padding, "y" to top - padding, "width" to side, "height" to side)
+                wrapper.all("PartDraw | PartDraw/Rectangle").forEach { it.set("width" to side, "height" to side) }
+                icon.set("x" to padding, "y" to padding)
             } else {
                 icon.set("x" to left, "y" to top)
             }
-            icon.set("width" to 26, "height" to 26, "angle" to layout.rotation)
+            icon.set("width" to 26, "height" to 26, "angle" to 0)
         }
         for (caption in slot.all(".//TextCircular")) {
             caption.set("width" to 391, "height" to 391, "ellipsis" to "FALSE")
