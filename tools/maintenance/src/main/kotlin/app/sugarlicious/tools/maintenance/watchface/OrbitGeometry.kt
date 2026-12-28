@@ -58,6 +58,11 @@ internal data class OrbitTrack(
 
 private const val ORBIT_TRACK_RADIUS = 221.865
 internal const val ORBIT_FRAME_WIDTH = 24.034
+// The two quarter rings share straight cuts at x=242 and y=247 on the 480 px dial.
+internal const val ORBIT_CURVE_LEFT = 258
+internal const val ORBIT_CURVE_TOP = 263
+internal const val ORBIT_CURVE_WIDTH = 37.333
+internal const val ORBIT_OUTER_CURVE = ORBIT_GRAPH_PANEL_DIAMETER - ORBIT_CURVE_WIDTH
 
 internal val orbitTracks = listOf(
     OrbitTrack("10", 71, 203, -14, 298),
@@ -174,9 +179,9 @@ private fun configureOrbitLowerGeometry(scene: Element) {
     for (id in listOf("4", "5")) {
         val slot = scene.need("ComplicationSlot[@slotId='$id']")
         val outer = id == "4"
-        val diameter = if (outer) 286 else 192
+        val diameter = if (outer) ORBIT_OUTER_CURVE else 192.0
         val radius = diameter / 2
-        val thickness = 40.96
+        val thickness = ORBIT_CURVE_WIDTH
         val size = if (outer) 23 else 22
         val font = if (outer) 25 else 24
         val start = if (outer) 150 else 144
@@ -186,7 +191,21 @@ private fun configureOrbitLowerGeometry(scene: Element) {
             arc.set("width" to diameter, "height" to diameter)
             val backing = arc.need("Stroke").attr("cap") == "BUTT"
             arc.need("Stroke").set("thickness" to if (backing) thickness else 17.07)
-            if (backing) arc.set("startAngle" to 93, "endAngle" to 179)
+            if (backing) {
+                arc.set("startAngle" to 90, "endAngle" to 180)
+                val draw = arc.need("ancestor::PartDraw")
+                val parent = draw.need("..")
+                val group = if (parent.tagName == "Group") parent else {
+                    val wrapper = parent.add("Group", "name" to "curved-image-backing", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+                    parent.insertBefore(wrapper, draw)
+                    wrapper.appendChild(draw)
+                    wrapper
+                }
+                group.one("PartDraw[@name='curved-edge-mask']")?.remove()
+                val mask = group.add("PartDraw", "name" to "curved-edge-mask", "renderMode" to "MASK", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+                mask.add("Rectangle", "x" to ORBIT_CURVE_LEFT, "y" to ORBIT_CURVE_TOP, "width" to 512 - ORBIT_CURVE_LEFT, "height" to 512 - ORBIT_CURVE_TOP)
+                    .add("Fill", "color" to "#FFFFFFFF")
+            }
         }
         for (caption in slot.all(".//TextCircular")) {
             caption.set("width" to diameter, "height" to diameter, "endAngle" to 94)

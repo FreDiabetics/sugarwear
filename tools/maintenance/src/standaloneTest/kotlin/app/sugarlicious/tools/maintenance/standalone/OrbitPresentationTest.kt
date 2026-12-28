@@ -512,7 +512,15 @@ class OrbitPresentationTest {
             val slot = scene.need("ComplicationSlot[@slotId='$id']")
             for (type in listOf("SHORT_TEXT", "RANGED_VALUE", "MONOCHROMATIC_IMAGE")) {
                 val background = slot.need("Complication[@type='$type']//Arc/Stroke[@cap='BUTT']")
-                assertEquals("40.96", background.attr("thickness"))
+                assertEquals("37.333", background.attr("thickness"))
+                if (id == "4") {
+                    val panel = scene.need(".//PartImage[@name='graph-panel']")
+                    val diameter = background.need("..").attr("width").toDouble() + background.attr("thickness").toDouble()
+                    assertEquals(panel.attr("width").toDouble(), diameter, 0.001)
+                }
+                val mask = background.need("../../../PartDraw[@renderMode='MASK']/Rectangle")
+                assertEquals("258", mask.attr("x"))
+                assertEquals("263", mask.attr("y"))
             }
         }
         for (id in listOf("3", "4", "5")) {
@@ -652,6 +660,9 @@ class OrbitPresentationTest {
         val scene = face.need("Scene")
         val ticks = scene.all("ComplicationSlot/Complication//Group[contains(@name,'-ticks')]/PartDraw[Line and not(contains(@name,'-gradient'))]")
         assertEquals(70, ticks.size)
+        val outlines = scene.all(".//Group[@name='orbit-tick-outlines']/PartDraw/Line/Stroke")
+        assertEquals(ticks.size, outlines.size)
+        assertTrue(outlines.all { it.attr("thickness") == "10.67" })
         for (tick in ticks) {
             val alpha = tick.need("Transform[@target='alpha']").attr("value")
             assertContains(alpha, "255 : 77")

@@ -7,7 +7,7 @@ import kotlin.math.hypot
 
 internal const val ORBIT_SHORT_TICK = 10.0
 internal const val ORBIT_LONG_TICK = 24.0
-internal const val ORBIT_TICK_OUTLINE = 9.37
+internal const val ORBIT_TICK_OUTLINE = 10.67
 private const val INACTIVE_TICK_BRANCH = ") == 77 ? "
 private val tickCoordinate = Regex("""(?:^|(?<= \? )|(?<= : ))-?\d+(?:\.\d+)?(?= : |\)?$)""")
 

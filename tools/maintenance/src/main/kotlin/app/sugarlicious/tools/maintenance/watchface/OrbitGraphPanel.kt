@@ -8,7 +8,8 @@ import java.awt.image.BufferedImage
 import java.nio.file.Path
 import javax.imageio.ImageIO
 
-private const val ORBIT_GRAPH_PANEL_HEIGHT = 161
+internal const val ORBIT_GRAPH_PANEL_DIAMETER = 322
+private const val ORBIT_GRAPH_PANEL_HEIGHT = ORBIT_GRAPH_PANEL_DIAMETER / 2
 private const val GRAPH_TAP_X = 141
 private const val GRAPH_TAP_Y = 139
 private const val GRAPH_TAP_WIDTH = 230
@@ -19,7 +20,7 @@ internal fun configureOrbitGraphPanel(face: Element, drawable: Path) {
     val dial = scene.need("Group[@name='dial']")
     val panel = dial.need("Group[@name='upper-graph']/PartImage[@name='graph-panel']")
     val slot = scene.need("ComplicationSlot[@slotId='18']")
-    val panelWidth = 322
+    val panelWidth = ORBIT_GRAPH_PANEL_DIAMETER
     val previousHeight = panel.attr("height").toInt()
     val previousTop = panel.attr("y").toInt()
     val panelTop = 93

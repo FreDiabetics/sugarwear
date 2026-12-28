@@ -158,11 +158,14 @@ private fun Graphics2D.drawOrbitDialSample(
     drawPreviewTrend(146.0, 420.0, 31.0)
 
     color = Color.BLACK
-    stroke = BasicStroke(40.96f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER)
-    for (diameter in listOf(192.0, 286.0)) {
+    val previousClip = clip
+    clipRect(ORBIT_CURVE_LEFT, ORBIT_CURVE_TOP, 512 - ORBIT_CURVE_LEFT, 512 - ORBIT_CURVE_TOP)
+    stroke = BasicStroke(ORBIT_CURVE_WIDTH.toFloat(), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER)
+    for (diameter in listOf(192.0, ORBIT_OUTER_CURVE)) {
         val start = center - diameter / 2
-        draw(Arc2D.Double(start, start, diameter, diameter, -3.0, -86.0, Arc2D.OPEN))
+        draw(Arc2D.Double(start, start, diameter, diameter, 0.0, -90.0, Arc2D.OPEN))
     }
+    clip = previousClip
     color = ink
     val original = transform
     rotate(Math.toRadians(-45.0), 256.0, 256.0)
