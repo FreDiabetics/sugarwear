@@ -105,6 +105,9 @@ private data class ApexOuterLayout(
     val captionLimit: Int,
 )
 
+internal fun apexQuadrantRotation(quadrant: String): Int =
+    if (quadrant == "upper_left" || quadrant == "lower_right") 3 else 0
+
 // Measure from the fixed track, since the indicator can move away from either end.
 // The gap is from the icon center to the track centerline, in degrees.
 private val apexOuterLayouts =
@@ -120,6 +123,12 @@ internal fun configureApexOuterLabelsAndAngles(face: Element) {
     val radius = PROGRESS_RADIUS + PROGRESS_OUTSET
     for (layout in apexOuterLayouts) {
         val slot = scene.need("ComplicationSlot[@slotId='${layout.slot}']")
+        // Rotate the complete quadrant, including icon, text path and all progress styles.
+        val inset = slot.all("Complication/Group[@name='inset-complication' or @name='apex-missing-label']")
+        val tracks = scene.all("Group[starts-with(@name,'inset-outer-${layout.quadrant}-')]")
+        for (group in inset + tracks) {
+            group.set("angle" to apexQuadrantRotation(layout.quadrant))
+        }
         val progress = "Group[starts-with(@name,'outer-${layout.quadrant}-') or @name='apex-uv-ticks']"
         for (group in slot.all(".//$progress") + scene.all("Group/$progress")) {
             group.set("angle" to layout.barRotation, "pivotX" to 0.5, "pivotY" to 0.5)

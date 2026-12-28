@@ -140,12 +140,15 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                 canvas.drawTintedIndices(image("original_outer_hour_markers"), ink)
             }
             val foreground = dialInk?.edgeActive?.previewColor() ?: mainInk
+            val amoled = mode == "custom"
+            val track = dialInk?.edgeBase?.previewColor() ?: Color(accent.red, accent.green, accent.blue, 55)
+            val barInk = if (amoled) defaultPreviewInk(configs, APEX_AMOLED_ACCENT, 2) else foreground
             val secondary = modeAccent ?: detailRing
             canvas.drawMiddleSamples(middleBackings, if (mode == "normal") solidBacking else Color.BLACK, foreground, secondary, modeAccent ?: detail, setting == "progressGradient" && id.startsWith("indicator"), showOutlines)
             for (progress in configs.all("ListConfiguration[starts-with(@id,'outer_progress_')]")) {
                 val key = progress.attr("id")
                 val option = if (key == setting) id else progress.attr("defaultValue")
-                canvas.drawOuterPreview(face, key, option, foreground, foreground, showOuter)
+                canvas.drawOuterPreview(face, key, option, barInk, foreground, showOuter, track, amoled)
             }
             val seconds = configs.need("ListConfiguration[@id='secondStyle']").attr("defaultValue")
             val secondInk =

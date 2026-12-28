@@ -71,12 +71,13 @@ internal fun writeThemedOption(template: BufferedImage, accent: Color, output: P
         for (x in 0 until template.width) {
             val source = Color(template.getRGB(x, y), true)
             val intensity = source.red / 255.0
-            val color = Color(
-                (accent.red * intensity).roundToInt(),
-                (accent.green * intensity).roundToInt(),
-                (accent.blue * intensity).roundToInt(),
-                source.alpha,
-            )
+            val color =
+                Color(
+                    (accent.red * intensity).roundToInt(),
+                    (accent.green * intensity).roundToInt(),
+                    (accent.blue * intensity).roundToInt(),
+                    source.alpha,
+                )
             themed.setRGB(x, y, color.rgb)
         }
     }
@@ -158,6 +159,8 @@ internal fun Graphics2D.drawOuterPreview(
     ink: Color,
     textInk: Color,
     inset: Boolean = false,
+    backing: Color = Color(ink.red, ink.green, ink.blue, 77),
+    continuousBacking: Boolean = false,
 ) {
     val original = transform
     if (inset) {
@@ -167,6 +170,7 @@ internal fun Graphics2D.drawOuterPreview(
     }
     val apex = face.one("UserConfigurations/ListConfiguration[@id='handStyle']") != null
     val quadrant = setting.removePrefix("outer_progress_")
+    if (apex) rotate(Math.toRadians(apexQuadrantRotation(quadrant).toDouble()), CENTER, CENTER)
     val delta = quadrant == "upper_left"
     val age = quadrant == "lower_right"
     val name = "outer-$quadrant" + if (delta || age) "-cgm" else ""
@@ -185,7 +189,7 @@ internal fun Graphics2D.drawOuterPreview(
             else -> SAMPLE_STEP_FRACTION
         }
     val marker = start + (end - start) * fraction
-    val track = Color(ink.red, ink.green, ink.blue, 77)
+    val track = backing
 
     fun arc(from: Double, to: Double, paint: Color) {
         if (to <= from) return
@@ -208,6 +212,7 @@ internal fun Graphics2D.drawOuterPreview(
     var textInset = 0.0
     when (option) {
         "indicator" -> {
+            if (apex) arc(start, end, track)
             arc(start, marker - OUTER_INDICATOR_GAP, ink)
             arc(marker + OUTER_INDICATOR_GAP, end, ink)
             val angle = Math.toRadians(marker)
@@ -222,6 +227,7 @@ internal fun Graphics2D.drawOuterPreview(
             arc(marker + offset, end, track)
         }
         "ticks" -> {
+            if (continuousBacking) arc(start, end, track)
             if (!apex) {
                 val frame = face.need("Scene/PartDraw[@name='metallic-outer-progress-frames']/Arc[@startAngle='${bar.attr("startAngle")}']/Stroke")
                 color = Color.BLACK
@@ -233,7 +239,9 @@ internal fun Graphics2D.drawOuterPreview(
             for ((i, mark) in marks.withIndex()) {
                 val line = mark.need("Line")
                 val angle = Math.toRadians(group.attr("angle", "0").toDouble()) + kotlin.math.atan2(line.attr("endX").toDouble() - CENTER, CENTER - line.attr("endY").toDouble())
-                color = if (i <= active && (!delta || i >= 6)) ink else track
+                val filled = i <= active && (!delta || i >= 6)
+                if (!filled && continuousBacking) continue
+                color = if (filled) ink else track
                 val length =
                     when (kotlin.math.abs(i - active)) {
                         0 -> if (apex) 19.0 else ORBIT_LONG_TICK
@@ -257,7 +265,8 @@ internal fun Graphics2D.drawOuterPreview(
                     draw(tick)
                     color = paint
                 }
-                stroke = roundedStroke(line.need("Stroke").attr("thickness").toFloat())
+                val thickness = if (continuousBacking) 6.2519f else line.need("Stroke").attr("thickness").toFloat()
+                stroke = roundedStroke(thickness)
                 draw(tick)
             }
         }
@@ -287,11 +296,12 @@ internal fun Graphics2D.drawOuterPreview(
 
 private fun Graphics2D.drawOuterPreviewIcon(quadrant: String, apex: Boolean, ink: Color, inset: Double) {
     val previous = transform
-    val layout = when (quadrant) {
-        "upper_left" -> orbitTracks[0]
-        "upper_right" -> orbitTracks[1]
-        else -> orbitTracks[2]
-    }
+    val layout =
+        when (quadrant) {
+            "upper_left" -> orbitTracks[0]
+            "upper_right" -> orbitTracks[1]
+            else -> orbitTracks[2]
+        }
     val (x, y) =
         when (quadrant) {
             "upper_left" -> if (apex) 57.0 to 226.0 else layout.iconX to layout.iconY

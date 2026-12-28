@@ -18,6 +18,7 @@ private const val HOUR_COLORED = "($HOURS == \"numbers_colored\" || $HOURS == \"
 
 private const val AMBIENT_DIAL = "[REFERENCE.apexAmbientDial] == #FFFFFFFF"
 private const val NEUTRAL_INDEX = "#FF8A8D94"
+
 // The Samsung masks cover x/y 60..419 on a 480 px dial. The WFF canvas is 512 units wide.
 internal const val APEX_PATTERN_RADIUS = 192.0
 internal val apexPatternRadii = listOf(37.4, 65.4, 94.55, 120.0, 150.6, 178.6)
@@ -161,7 +162,7 @@ private fun configureApexDialPaint(scene: Element) {
     paint("apexReferenceSeconds", "[REFERENCE.apexComplicationInk1]", ApexDialColors::seconds)
     paint("apexHandSetTwoSeconds", "[REFERENCE.apexComplicationInk1]", ApexDialColors::secondsTwo)
     paint("apexOuterReferenceInk", EDITOR_ACCENT, ApexDialColors::edgeActive)
-    paint("apexOuterTrackInk", EDITOR_ACCENT, ApexDialColors::edgeBase)
+    paint("apexOuterTrackInk", "[REFERENCE.apexComplicationInk1]", ApexDialColors::edgeBase)
     paint("apexInnerReferenceIcon", "[REFERENCE.apexAmoledDetailInk1]", ApexDialColors::circleIcon)
     paint("apexInnerReferenceValue", "[REFERENCE.apexAmoledDetailInk0]", ApexDialColors::circleValue)
     paint("apexCircleBase", "#FF000000", ApexDialColors::circleBase)

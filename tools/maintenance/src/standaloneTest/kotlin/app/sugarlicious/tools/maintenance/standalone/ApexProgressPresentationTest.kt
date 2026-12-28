@@ -665,6 +665,9 @@ class ApexProgressPresentationTest {
         val scene = face.need("Scene")
         for ((slot, layout) in sections) {
             val ranged = scene.need("ComplicationSlot[@slotId='$slot']/Complication[@type='RANGED_VALUE']")
+            val inset = ranged.need("Group[@name='inset-complication']")
+            val correction = if (slot == "10" || slot == "11") 3 else 0
+            assertEquals(correction, inset.attr("angle").toInt())
             val artwork = ranged.need(".//Group[@name='apex-user-palette']")
             val bar = artwork.need("Group[starts-with(@name,'outer-') and contains(@name,'-indicator')]")
             assertEquals(layout[0], bar.attr("angle"))
@@ -676,6 +679,8 @@ class ApexProgressPresentationTest {
             val start = track.attr("startAngle").toInt()
             val end = track.attr("endAngle").toInt()
             assertEquals(48, end - start)
+            val axis = mapOf("1" to 45, "11" to 135, "3" to 225, "10" to 315).getValue(slot)
+            assertEquals(axis, (start + end) / 2 + bar.attr("angle").toInt() + correction)
             val iconAngle = Math.toDegrees(kotlin.math.atan2(icon.attr("x").toDouble() - 243, 243 - icon.attr("y").toDouble()))
             val gap = (start + bar.attr("angle").toInt() - iconAngle + 360) % 360
             assertEquals(layout[2].toDouble(), gap, 0.2, "slot $slot")
@@ -689,6 +694,32 @@ class ApexProgressPresentationTest {
                 assertEquals(4, anchor - trackEnd, "slot $slot")
                 assertEquals(layout[1], text.attr(if (clockwise) "endAngle" else "startAngle"))
                 assertTrue(text.all(".//Font").all { it.attr("size") == "22" })
+            }
+        }
+    }
+
+    @Test fun `indicator and tick backgrounds use the current palette without masking the track`() {
+        val scene = face.need("Scene")
+        for (slot in listOf("1", "3", "10", "11")) {
+            val artwork = scene.need("ComplicationSlot[@slotId='$slot']/Complication[@type='RANGED_VALUE']//Group[@name='apex-normal-palette']")
+            val layers = artwork.all("Group[@name='apex-outer-underlay']")
+            assertTrue(layers.isNotEmpty())
+            for (layer in layers) {
+                val stroke = layer.need("PartDraw/Arc/Stroke")
+                assertEquals("[REFERENCE.apexOuterTrackInk]", stroke.attr("color"))
+                val alpha = layer.need("PartDraw/Transform[@target='alpha']").attr("value")
+                assertContains(alpha, "$APEX_AMOLED_STYLE ? 55")
+                val ticks = layer.one("Group[@name='apex-track-marks']") ?: continue
+                assertContains(ticks.need("Transform[@target='alpha']").attr("value"), "$APEX_AMOLED_STYLE ? 0")
+                val strokes = ticks.all("PartDraw/Line/Stroke")
+                assertTrue(strokes.isNotEmpty())
+                assertTrue(strokes.all { it.attr("color") == "[REFERENCE.apexOuterTrackInk]" })
+            }
+            val provider = scene.need("ComplicationSlot[@slotId='$slot']/Complication[@type='RANGED_VALUE']//Group[@name='apex-provider-palette']")
+            val marks = provider.all("Group[@name='apex-outer-underlay']/Group[@name='apex-track-marks']")
+            assertTrue(marks.isNotEmpty())
+            for (scale in marks) {
+                assertTrue(scale.all("PartDraw/Line/Stroke").isNotEmpty())
             }
         }
     }
@@ -772,7 +803,12 @@ class ApexProgressPresentationTest {
                 for ((index, expected) in listOf(37.4, 65.4, 94.55, 120.0, 150.6, 178.6).withIndex()) {
                     assertEquals(expected, radii[index], .01)
                 }
-                val outerStroke = circles.last().need("Stroke").attr("thickness").toDouble() * 480 / 512
+                val outerStroke =
+                    circles
+                        .last()
+                        .need("Stroke")
+                        .attr("thickness")
+                        .toDouble() * 480 / 512
                 assertEquals(179.35, radii.last() + outerStroke / 2, .01)
             }
             val visibility = pattern.need("Transform[@target='alpha']").attr("value")

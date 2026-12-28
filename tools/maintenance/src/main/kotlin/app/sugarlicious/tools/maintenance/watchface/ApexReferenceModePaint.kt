@@ -113,6 +113,8 @@ private fun configureApexAmoledPaint(slot: Element, inner: Boolean) {
 }
 
 internal fun clearApexReferenceModePaint(scene: Element) {
+    scene.all(".//Group[@name='$OUTER_UNDERLAY']").forEach(Element::remove)
+    scene.all(".//Transform[@target='thickness' and contains(@value,'$APEX_AMOLED_STYLE')]").forEach(Element::remove)
     val carriers = "PartDraw[@name='apexReferencePaintMode' or @name='apexMinorReferenceInk']"
     scene.all(carriers).forEach(Element::remove)
     for (alpha in scene.all(".//PartDraw/Transform[@target='alpha' and contains(@value,'$APEX_REFERENCE_DIAL ? 255 :')]")) {
@@ -143,4 +145,105 @@ private fun Element.applyReferenceModeInk(attribute: String, ink: String) {
     val condition = if (prior.startsWith("($GLUCOSE_STATUS) ? ")) WHILE_OTHER_PROVIDER else APEX_REFERENCE_DIAL
     val transform = existing ?: add("Transform", "target" to attribute).also { insertBefore(it, firstChild) }
     transform.set("value" to "$condition ? $ink : (${prior.ifBlank { "#FFFFFFFF" }})")
+}
+
+private const val OUTER_UNDERLAY = "apex-outer-underlay"
+private const val OUTER_TRACK_COLOR = "[REFERENCE.apexOuterTrackInk]"
+private const val OUTER_TICK_WIDTH = 6.08
+private const val AMOLED_TICK_WIDTH = 6.2519
+
+private data class TrackPaint(
+    val ink: String,
+    val alpha: String,
+)
+
+// Ultra Analog's multicolor dial uses provider-specific base colors instead of a common dial ink.
+private fun providerTrackPaint(slotId: String, type: String): TrackPaint {
+    val title = "[COMPLICATION.TITLE]"
+    val steps = "$title == \"Schritte\" || $title == \"Steps\""
+    val battery = "$title == \"Akku\" || $title == \"Battery\""
+    val sources = mutableListOf(steps to "#FF064222", battery to "#FF09181D")
+    if (slotId == "1" && type == "GOAL_PROGRESS") sources += "true" to "#FF064222"
+    if (slotId == "1" && type == "RANGED_VALUE") {
+        val untitled = "$title == \"\" && [COMPLICATION.RANGED_VALUE_MIN] == 0"
+        sources += APEX_UV_SOURCE to "#FF282949"
+        sources += "$untitled && [COMPLICATION.RANGED_VALUE_MAX] > 100" to "#FF064222"
+        sources += "$untitled && [COMPLICATION.RANGED_VALUE_MAX] == 100" to "#FF09181D"
+    }
+    val fallback = normalColor(slotId, type, "#FF606060", nativeGlucose = true)
+    val ink = sources.foldRight(fallback) { (test, color), other -> "($test) ? $color : ($other)" }
+    val known = sources.joinToString(" || ") { "(${it.first})" }
+    return TrackPaint(ink, "($known) ? 255 : 77")
+}
+
+// Each visible scale owns its backing. An indicator mask must only cut the foreground, not the backing.
+internal fun configureApexOuterUnderlays(scene: Element) {
+    val slots = scene.all(OUTER_SLOT)
+    for (slot in slots) {
+        for (complication in slot.all("Complication[@type='RANGED_VALUE' or @type='GOAL_PROGRESS']")) {
+            val provider = complication.need(".//Group[@name='apex-provider-palette']")
+            val paint = providerTrackPaint(slot.attr("slotId"), complication.attr("type"))
+            for (draw in provider.all("Group[contains(@name,'-gap')]/Condition/Default/PartDraw[starts-with(@name,'remainder-')]")) {
+                val alpha = draw.need("Transform[@target='alpha']")
+                alpha.set("value" to alpha.attr("value").replace(" ? 77 : 0", " ? (${paint.alpha}) : 0"))
+                val color = draw.need("Arc/Stroke/Transform[@target='color']")
+                color.set("value" to "$APEX_NATIVE_PALETTE ? (${paint.ink}) : #FF606060")
+            }
+        }
+        for (group in slot.all(".//Group[starts-with(@name,'outer-') or @name='apex-uv-ticks']")) {
+            val name = group.attr("name")
+            val indicator = name.endsWith("-indicator")
+            val ticks = name.endsWith("-ticks")
+            if (!indicator && !ticks) continue
+            val provider = group.one("ancestor::Group[@name='apex-provider-palette']") != null
+            val cgm = name.endsWith("-cgm-ticks")
+            if (ticks && provider && cgm) continue
+            val track =
+                if (indicator) {
+                    group.need(".//PartDraw[@name='full-progress-bar']/Arc")
+                } else {
+                    val bar = if (name == "apex-uv-ticks") "outer-upper_right-indicator" else name.removeSuffix("-ticks") + "-indicator"
+                    group.need("../Group[@name='$bar']//PartDraw[@name='full-progress-bar']/Arc")
+                }
+            val layer = group.copy().set("name" to OUTER_UNDERLAY)
+            layer.all("*[not(self::Transform or self::Variant)]").forEach(Element::remove)
+            group.parentNode.insertBefore(layer, group)
+            val paint =
+                if (provider) {
+                    providerTrackPaint(slot.attr("slotId"), group.need("ancestor::Complication").attr("type"))
+                } else {
+                    TrackPaint(OUTER_TRACK_COLOR, APEX_OUTER_TRACK_ALPHA)
+                }
+
+            fun Element.addBackingStroke(thickness: String) {
+                val stroke = add("Stroke", "cap" to "ROUND", "thickness" to thickness, "color" to OUTER_TRACK_COLOR)
+                if (provider) {
+                    stroke.set("color" to "#FF606060")
+                    stroke.add("Transform", "target" to "color", "value" to paint.ink)
+                }
+            }
+
+            val backing = layer.add("PartDraw", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+            val alpha = if (ticks) "$APEX_AMOLED_STYLE ? 55 : 0" else paint.alpha
+            backing.add("Transform", "target" to "alpha", "value" to alpha)
+            val arc = backing.add("Arc", *track.attrs().map { it.key to it.value }.toTypedArray())
+            arc.addBackingStroke(track.need("Stroke | WeightedStroke").attr("thickness"))
+            if (ticks) {
+                val marks = layer.add("Group", "name" to "apex-track-marks", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+                marks.add("Transform", "target" to "alpha", "value" to "$APEX_AMOLED_STYLE ? 0 : (${paint.alpha})")
+                val source = if (provider) "Condition/Default/PartDraw" else "PartDraw"
+                for (line in group.all("$source[not(contains(@name,'-gradient')) and @name!='delta-zero-highlight']/Line")) {
+                    val mark = marks.add("PartDraw", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+                    val shape = line.copy()
+                    shape.all("Stroke | WeightedStroke").forEach(Element::remove)
+                    shape.addBackingStroke(OUTER_TICK_WIDTH.toString())
+                    mark.appendChild(shape)
+                }
+            }
+        }
+        for (stroke in slot.all(".//Line/Stroke | .//Line/WeightedStroke")) {
+            stroke.set("thickness" to OUTER_TICK_WIDTH)
+            stroke.add("Transform", "target" to "thickness", "value" to "$APEX_AMOLED_STYLE ? $AMOLED_TICK_WIDTH : $OUTER_TICK_WIDTH")
+        }
+    }
 }
