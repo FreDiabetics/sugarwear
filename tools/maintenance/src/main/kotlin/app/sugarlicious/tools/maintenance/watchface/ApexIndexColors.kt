@@ -45,6 +45,7 @@ internal data class ApexDialColors(
     val circleBase: String,
     val circleIcon: String,
     val circleValue: String,
+    val secondTrail: String,
 )
 
 internal fun apexDialColors(): Map<String, ApexDialColors> =
@@ -53,7 +54,7 @@ internal fun apexDialColors(): Map<String, ApexDialColors> =
         .drop(1)
         .associate { row ->
             val fields = row.split(',')
-            require(fields.size == 19 && fields.drop(1).all { it.matches(Regex("#[0-9A-F]{8}")) }) { row }
+            require(fields.size == 20 && fields.drop(1).all { it.matches(Regex("#[0-9A-F]{8}")) }) { row }
             fields[0] to
                 ApexDialColors(
                     fields[1],
@@ -74,6 +75,7 @@ internal fun apexDialColors(): Map<String, ApexDialColors> =
                     fields[16],
                     fields[17],
                     fields[18],
+                    fields[19],
                 )
         }
 
@@ -101,6 +103,7 @@ private fun configureApexDialPaint(scene: Element) {
             "#FF456557",
             "#FFE1ECE9",
             "#FFFAFAFA",
+            "#5ACCE4DF",
         )
     val bunt = colors.getValue(APEX_DEFAULT_METALLIC).copy(circleBase = "#FF191919")
     val selections =
@@ -184,6 +187,7 @@ private fun configureApexDialPaint(scene: Element) {
     paint("apexInnerReferenceIcon", "[REFERENCE.apexAmoledDetailInk1]", ApexDialColors::circleIcon)
     paint("apexInnerReferenceValue", "[REFERENCE.apexAmoledDetailInk0]", ApexDialColors::circleValue)
     paint("apexCircleBase", "#FF000000", ApexDialColors::circleBase)
+    paint("apexSecondTrail", "#00000000", ApexDialColors::secondTrail)
 }
 
 private fun ambientInk(active: String, ambient: String): String {
@@ -294,9 +298,22 @@ internal fun configureApexIndexColors(face: Element) {
     backdrop.all("Transform[@target='scaleX' or @target='scaleY']").forEach(Element::remove)
     val background = backdrop.need("Group[@name='dial-background']")
     configureApexBackgroundPatterns(background)
+    configureApexSecondTrail(backdrop)
     // Keep the AMOLED always-on display sparse. The three Ultra Analog modes use their own ambient palette.
     for (layer in listOf(outer, decoration, background)) layer.one("Variant[@target='alpha']")?.remove()
     for (layer in listOf(decoration, background)) layer.setIndexAlpha("$APEX_AMOLED_STYLE && $AMBIENT_DIAL ? 0 : 255")
+}
+
+private fun configureApexSecondTrail(backdrop: Element) {
+    backdrop.one("PartImage[@name='second-trail']")?.remove()
+    val trail = backdrop.add("PartImage", "name" to "second-trail", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+    // The mask fades from 9 to 12 o'clock. Its bright edge follows the sweeping hand.
+    trail.set("pivotX" to 0.5, "pivotY" to 0.5)
+    trail.setIndexTint(WHITE_INDEX, "[REFERENCE.apexSecondTrail]")
+    trail.setIndexAlpha("$APEX_SOLID_STYLE && [CONFIGURATION.secondStyle] != \"2\" ? 255 : 0")
+    trail.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0, "duration" to 0.5)
+    trail.add("Transform", "target" to "angle", "value" to "[SECOND_MILLISECOND] * 6")
+    trail.add("Image", "resource" to "ultra_analog_sec_vi")
 }
 
 private fun configureApexBackgroundPatterns(background: Element) {
