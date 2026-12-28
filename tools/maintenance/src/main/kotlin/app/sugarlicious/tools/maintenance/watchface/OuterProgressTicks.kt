@@ -7,6 +7,7 @@ import kotlin.math.hypot
 
 internal const val ORBIT_SHORT_TICK = 10.0
 internal const val ORBIT_LONG_TICK = 24.0
+internal const val ORBIT_TICK_OUTLINE = 9.37
 private const val INACTIVE_TICK_BRANCH = ") == 77 ? "
 private val tickCoordinate = Regex("""(?:^|(?<= \? )|(?<= : ))-?\d+(?:\.\d+)?(?= : |\)?$)""")
 
@@ -151,7 +152,7 @@ internal fun alignOrbitProgressTicks(face: Element) {
             border.appendChild(outline)
             val stroke = outline.need("Stroke")
             stroke.clear()
-            stroke.set("cap" to "ROUND", "color" to "#FF000000", "thickness" to "8.09")
+            stroke.set("cap" to "ROUND", "color" to "#FF000000", "thickness" to ORBIT_TICK_OUTLINE)
         }
     }
     for ((art, ticks) in labels) {
@@ -162,7 +163,7 @@ internal fun alignOrbitProgressTicks(face: Element) {
 private data class OrbitTick(val angle: Double, val visible: String, val selected: String, val nearby: String)
 
 // Measure from the inner edge of the black backing to the round end of the outline.
-internal fun orbitTickInset(length: Double): Double = (length - ORBIT_SHORT_TICK / 2 + 8.09 / 2 - 24.034 / 2).coerceAtLeast(0.0)
+internal fun orbitTickInset(length: Double): Double = (length - ORBIT_SHORT_TICK / 2 + ORBIT_TICK_OUTLINE / 2 - ORBIT_FRAME_WIDTH / 2).coerceAtLeast(0.0)
 
 private fun positionOrbitLabels(art: Element, ticks: List<OrbitTick>) {
     val caption = art.need(".//TextCircular")

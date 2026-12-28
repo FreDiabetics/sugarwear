@@ -57,6 +57,7 @@ internal data class OrbitTrack(
 )
 
 private const val ORBIT_TRACK_RADIUS = 221.865
+internal const val ORBIT_FRAME_WIDTH = 24.034
 
 internal val orbitTracks = listOf(
     OrbitTrack("10", 71, 203, -14, 298),
@@ -76,7 +77,7 @@ private fun configureOrbitOuterGeometry(scene: Element) {
             arc.set("width" to diameter, "height" to diameter)
         }
         val frame = frames.all("Arc")[index].need("Stroke")
-        frame.set("thickness" to "24.034")
+        frame.set("thickness" to ORBIT_FRAME_WIDTH)
         // Preserve the inner touch boundary while including the outer edge of the relocated frame.
         val bounds = slot.need("BoundingArc")
         val inner = bounds.attr("width").toDouble() / 2 - bounds.attr("thickness").toDouble()

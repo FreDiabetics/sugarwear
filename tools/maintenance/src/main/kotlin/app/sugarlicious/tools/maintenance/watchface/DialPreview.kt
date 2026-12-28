@@ -248,9 +248,17 @@ internal fun Graphics2D.drawOuterPreview(
                     if (kotlin.math.abs(Math.toDegrees(angle - iconAngle)) <= 6) iconInset = maxOf(iconInset, inset)
                     if (maxOf(startAngle, endAngle) - markAngle <= label.length * 5 + 2) textInset = maxOf(textInset, inset)
                 }
-                stroke = roundedStroke(line.need("Stroke").attr("thickness").toFloat())
                 val outer = radius + 5
-                draw(Line2D.Double(CENTER + (outer - length) * sin(angle), CENTER - (outer - length) * cos(angle), CENTER + outer * sin(angle), CENTER - outer * cos(angle)))
+                val tick = Line2D.Double(CENTER + (outer - length) * sin(angle), CENTER - (outer - length) * cos(angle), CENTER + outer * sin(angle), CENTER - outer * cos(angle))
+                if (!apex && length > ORBIT_SHORT_TICK) {
+                    val paint = color
+                    color = Color.BLACK
+                    stroke = roundedStroke(ORBIT_TICK_OUTLINE.toFloat())
+                    draw(tick)
+                    color = paint
+                }
+                stroke = roundedStroke(line.need("Stroke").attr("thickness").toFloat())
+                draw(tick)
             }
         }
     }
