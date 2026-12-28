@@ -38,8 +38,6 @@ internal fun configureApexIndexGeometry(face: Element) {
     }
 
     val dots = dial.need("Group[@name='minute-dots']")
-    dots.one("PartImage[@name='inner-minute-markers']")?.remove()
-    dots.need("PartDraw[not(@name)]").one("Transform[@target='alpha']")?.remove()
     for (dot in dots.all("PartDraw/Ellipse")) {
         val half = dot.attr("width").toDouble() / 2
         val x = dot.attr("x").toDouble() + half - DIAL_CENTER
@@ -95,8 +93,6 @@ internal fun configureApexOuterProgressPlacement(face: Element) {
 
 internal const val APEX_OUTER_ICON_SIZE = 26
 internal const val APEX_OUTER_LABEL_SIZE = 22
-internal const val APEX_OUTER_MINOR_ALPHA = 92
-internal const val APEX_OUTER_HOUR_ALPHA = 166
 
 // Measured from the track centerline endpoint, including the rounded cap.
 private const val APEX_CAPTION_GAP_DEGREES = 4

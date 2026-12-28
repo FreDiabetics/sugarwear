@@ -1,22 +1,17 @@
 package app.sugarlicious.tools.maintenance.standalone
 
 import app.sugarlicious.tools.maintenance.watchface.ACCENT_ENABLED
-import app.sugarlicious.tools.maintenance.watchface.APEX_AMOLED_MULTICOLOR
-import app.sugarlicious.tools.maintenance.watchface.APEX_AMOLED_SAGE
 import app.sugarlicious.tools.maintenance.watchface.APEX_AMOLED_STYLE
 import app.sugarlicious.tools.maintenance.watchface.APEX_BUILT_IN_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_LIGHT_SURFACE
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_MULTICOLOR
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_SAGE
-import app.sugarlicious.tools.maintenance.watchface.APEX_MINOR_INDEX_INK
 import app.sugarlicious.tools.maintenance.watchface.APEX_NATIVE_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTER_REFERENCE_INK
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_ALPHA
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_THICKNESS
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_TINT
 import app.sugarlicious.tools.maintenance.watchface.APEX_REFERENCE_DIAL
-import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_MULTICOLOR
-import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_STYLE
 import app.sugarlicious.tools.maintenance.watchface.EDITOR_ACCENT
 import app.sugarlicious.tools.maintenance.watchface.GRAPH_ARC_RADIUS
 import app.sugarlicious.tools.maintenance.watchface.all
@@ -42,9 +37,11 @@ class ApexProgressPresentationTest {
     private val resources = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces/apex/src/main/res")
     private val face get() = parseXml(resources.resolve("raw/watchface.xml")).also(::restoreApexComplicationPaint)
 
-    @Test fun `ambient transition desaturates all visible layers before dimming`() {
+    @Test fun `ambient transition desaturates AMOLED and keeps the reference palettes colored`() {
         val scene = face.need("Scene")
-        val layers = scene.all("*").takeLast(2)
+        val filter = scene.need("Group[@name='apex-ambient-filter']")
+        assertEquals("$APEX_AMOLED_STYLE ? 255 : 0", filter.need("Transform[@target='alpha']").attr("value"))
+        val layers = filter.all("PartDraw")
         assertEquals(listOf("ambient-desaturate", "ambient-dim"), layers.map { it.attr("name") })
         assertEquals("SATURATION", layers.first().attr("blendMode"))
         for (layer in layers) {
@@ -96,7 +93,7 @@ class ApexProgressPresentationTest {
             assertTrue(weatherIcon.attr("tintColor").isEmpty() || weatherIcon.attr("tintColor") == "[REFERENCE.apexAmoledDetailAccent]")
             val middle = palette.need("ancestor::ComplicationSlot").attr("slotId") in setOf("4", "5", "6")
             val expected = if (middle) "[REFERENCE.apexAmoledDetailAccent]" else "#FFFFFFFF"
-            assertEquals(expected, weatherIcon.need("Transform[@target='tintColor']").attr("value").outsideReferenceDial())
+            assertContains(weatherIcon.need("Transform[@target='tintColor']").attr("value").outsideReferenceDial(), expected)
             assertTrue("WEATHER.CONDITION" !in regularIcon.need("Transform[@target='tintColor']").attr("value"))
         }
         val custom = face.all("Scene/ComplicationSlot/Complication[@type='SHORT_TEXT']//Group[@name='apex-user-palette']")
@@ -119,7 +116,13 @@ class ApexProgressPresentationTest {
         val icons = face.all("Scene/ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']//PartImage")
         assertTrue(icons.isNotEmpty())
         for (icon in icons) {
-            fun trend(key: String) = icon.need("Transform[@target='$key']").attr("value").substringAfterLast(" ? ").substringBefore(" : ").toInt()
+            fun trend(key: String) =
+                icon
+                    .need("Transform[@target='$key']")
+                    .attr("value")
+                    .substringAfterLast(" ? ")
+                    .substringBefore(" : ")
+                    .toInt()
             val origin = icon.need("ancestor::Group[@name='complication-origin']")
             assertEquals(64, trend("height"))
             assertEquals(50, trend("y") + trend("height") / 2 - origin.attr("width").toInt() / 2)
@@ -268,7 +271,7 @@ class ApexProgressPresentationTest {
                 if (arc.one("ancestor::Group[@name='apex-provider-palette']") != null) {
                     assertEquals("#FFFFFFFF", stroke.attr("color"))
                 } else {
-                    assertEquals(APEX_OUTLINE_TINT, stroke.need("Transform").attr("value"))
+                    assertContains(stroke.need("Transform").attr("value"), APEX_OUTLINE_TINT)
                 }
             }
         }
@@ -297,7 +300,13 @@ class ApexProgressPresentationTest {
         val expectedAlpha = "[CONFIGURATION.complicationColorStyle] == \"metallic\" ? 0 : $APEX_OUTLINE_ALPHA"
         assertEquals(expectedAlpha, outline.need("Transform[@target='alpha']").attr("value"))
         for (frame in face.all("Scene//PartDraw[@name='apex-inner-outline']")) {
-            assertEquals(expectedAlpha, frame.need("Transform[@target='alpha']").attr("value"))
+            val alpha =
+                if (frame.one("ancestor::Group[@name='apex-normal-palette']") != null) {
+                    "$APEX_AMOLED_STYLE ? 55 : ($expectedAlpha)"
+                } else {
+                    expectedAlpha
+                }
+            assertEquals(alpha, frame.need("Transform[@target='alpha']").attr("value"))
         }
         val image = ImageIO.read(resources.resolve("drawable-nodpi/apex_graph_panel_outline.png").toFile())
         val mask = ImageIO.read(resources.resolve("drawable-nodpi/apex_graph_panel.png").toFile())
@@ -496,7 +505,8 @@ class ApexProgressPresentationTest {
         assertTrue("#FF9E9E9E" in curve)
         val normal = ranged.need(".//Compare/Group[@name='apex-normal-palette']")
         val normalOutline = normal.need("PartDraw[@name='apex-inner-outline']/Arc/Stroke/Transform")
-        assertEquals(APEX_OUTLINE_TINT, normalOutline.attr("value"))
+        assertContains(normalOutline.attr("value"), "[REFERENCE.apexAmoledDetailInk1]")
+        assertContains(normalOutline.attr("value"), APEX_OUTLINE_TINT)
         val customOutline = ranged.need(".//Group[@name='apex-user-palette']/PartDraw[@name='apex-inner-outline']/Arc/Stroke/Transform")
         assertEquals(APEX_OUTLINE_TINT, customOutline.attr("value"))
         val valueFonts = ".//PartText//Font[.//Parameter[contains(@expression,'[COMPLICATION.TEXT]')]]"
@@ -510,7 +520,7 @@ class ApexProgressPresentationTest {
     }
 
     @Test fun `middle titles and icons share the detail accent outside Bunt`() {
-        val detail = "[REFERENCE.apexAmoledDetailAccent]"
+        val detail = "($APEX_REFERENCE_DIAL ? [REFERENCE.apexInnerReferenceIcon] : [REFERENCE.apexAmoledDetailAccent])"
         for (slot in listOf("4", "5", "6")) {
             val short = face.need("Scene/ComplicationSlot[@slotId='$slot']/Complication[@type='SHORT_TEXT']")
             assertEquals(APEX_NATIVE_PALETTE, short.need(".//Expression[@name='apex_provider_palette']").textContent)
@@ -527,7 +537,7 @@ class ApexProgressPresentationTest {
                         continue
                     }
                     assertEquals(palette != "apex-provider-palette", tint == detail)
-                    if (palette != "apex-provider-palette") assertEquals(detail, element.attr(target))
+                    if (palette != "apex-provider-palette") assertEquals("[REFERENCE.apexAmoledDetailAccent]", element.attr(target))
                 }
                 if (slot == "4") {
                     assertTrue(titles.all { it.attr("size") == "30" && it.attr("weight") == "BOLD" })
@@ -564,15 +574,13 @@ class ApexProgressPresentationTest {
                         listOf("color", "tintColor", "value").any {
                             node
                                 .attr(it)
-                                .replace(APEX_AMOLED_SAGE, "")
-                                .replace(APEX_AMOLED_MULTICOLOR, "")
                                 .contains("[CONFIGURATION.$id")
                         }
                     }
                 },
             )
             for (outline in normal.all(".//PartDraw[@name='apex-inner-outline']//Stroke/Transform[@target='color']")) {
-                assertEquals(APEX_OUTLINE_TINT, outline.attr("value"))
+                assertContains(outline.attr("value"), APEX_OUTLINE_TINT)
             }
             if (content.need("ancestor::ComplicationSlot").attr("slotId") != "6") {
                 assertTrue(custom.all(".//Transform[contains(@value, 'ApexGlucoseHigh') and @target='color']").isEmpty())
@@ -692,7 +700,7 @@ class ApexProgressPresentationTest {
             assertTrue(
                 slot.all(".//*[@color or @tintColor or @value]").none { node ->
                     listOf("color", "tintColor", "value").any {
-                        "[CONFIGURATION.materialAccent." in node.attr(it).replace(APEX_AMOLED_SAGE, "").replace(APEX_AMOLED_MULTICOLOR, "")
+                        "[CONFIGURATION.materialAccent." in node.attr(it)
                     }
                 },
             )
@@ -704,20 +712,20 @@ class ApexProgressPresentationTest {
                 ink,
             )
         }
-        for (role in 0..1) {
+        for (role in 0..2) {
             assertEquals(
-                "($APEX_AMOLED_STYLE && !($APEX_AMOLED_MULTICOLOR)) ? [CONFIGURATION.materialSubTheme.$role] : [REFERENCE.apexComplicationInk$role]",
+                "$APEX_AMOLED_STYLE ? [CONFIGURATION.materialSubTheme.$role] : [REFERENCE.apexComplicationInk$role]",
                 scene.need("PartDraw[@name='apexAmoledDetailInk$role']/Transform").attr("value"),
             )
         }
         assertEquals(
-            "($APEX_AMOLED_STYLE && !($APEX_AMOLED_MULTICOLOR)) ? [CONFIGURATION.materialSubTheme.1] : $EDITOR_ACCENT",
+            "$APEX_AMOLED_STYLE ? [CONFIGURATION.materialSubTheme.1] : $EDITOR_ACCENT",
             scene.need("PartDraw[@name='apexAmoledDetailAccent']/Transform").attr("value"),
         )
-        val outerIndices = scene.need("Group[@name='fixed-outer-indices']/Transform[@target='tintColor']")
-        val hourLines = scene.need("Group[@name='inset-dial-decoration']//Group[@name='hour-lines']/Transform[@target='tintColor']")
-        assertTrue("$APEX_AMOLED_STYLE ? [CONFIGURATION.indexInk.1]" in outerIndices.attr("value"))
-        assertTrue("$APEX_AMOLED_STYLE ? [CONFIGURATION.indexInk.2]" in hourLines.attr("value"))
+        val outerIndices = scene.need("PartDraw[@name='apexOuterMinor']/Transform[@target='tintColor']")
+        val hourLines = scene.need("PartDraw[@name='apexEvenHour']/Transform[@target='tintColor']")
+        assertContains(outerIndices.attr("value"), "#FF61646A")
+        assertContains(hourLines.attr("value"), "[CONFIGURATION.indexInk.0]")
         for (slot in listOf("4", "5")) {
             val middle = scene.need("ComplicationSlot[@slotId='$slot']/Complication[@type='SHORT_TEXT']")
             assertTrue(
@@ -742,6 +750,10 @@ class ApexProgressPresentationTest {
         val layers = scene.all("*")
         assertTrue(layers.indexOf(scene.need("Group[@name='apex-metallic-background']")) < layers.indexOf(dial))
         assertTrue(layers.indexOf(dial) < layers.indexOf(scene.need("Group[@name='inset-graph-panel-backing']")))
+        val base = dial.need("Group/Group[@name='background-base']")
+        assertEquals("ultra_analog_index_bg_02", base.need("PartImage/Image").attr("resource"))
+        assertEquals("[REFERENCE.apexDialBase]", base.need("Transform[@target='tintColor']").attr("value"))
+        assertContains(base.need("Transform[@target='alpha']").attr("value"), "[CONFIGURATION.backgroundPattern] != \"0\"")
         for ((name, option) in listOf("background-web" to "1", "background-target" to "2")) {
             val pattern = dial.need("Group/Group[@name='$name']")
             val scale = pattern.attr("scaleX").toDouble()
@@ -764,11 +776,10 @@ class ApexProgressPresentationTest {
                 assertEquals(6, circles.size)
                 assertTrue(circles.all { it.need("Stroke").attr("color") == "#FFFFFFFF" })
             }
-            assertEquals("[CONFIGURATION.backgroundPattern] == \"$option\" ? 60 : 0", pattern.need("Transform[@target='alpha']").attr("value"))
-            assertEquals(
-                "$APEX_REFERENCE_DIAL ? $APEX_OUTER_REFERENCE_INK : ($APEX_SOLID_STYLE && !($APEX_SOLID_MULTICOLOR) ? $EDITOR_ACCENT : #FFFFFFFF)",
-                pattern.need("Transform[@target='tintColor']").attr("value"),
-            )
+            val visibility = pattern.need("Transform[@target='alpha']").attr("value")
+            assertContains(visibility, "[CONFIGURATION.backgroundPattern] == \"$option\"")
+            assertContains(visibility, "? 255 : 0")
+            assertEquals("[REFERENCE.apexDialWeb]", pattern.need("Transform[@target='tintColor']").attr("value"))
         }
     }
 
@@ -784,14 +795,12 @@ class ApexProgressPresentationTest {
         assertTrue(fonts.isNotEmpty())
         val values = fonts.filter { it.one(".//Parameter[contains(@expression,'[COMPLICATION.TITLE]')]") == null }
         assertTrue(values.isNotEmpty())
-        assertTrue(values.all { it.need("Transform[@target='color']").attr("value").startsWith("$APEX_REFERENCE_DIAL ? #FFFAFAFA :") })
+        assertTrue(values.all { it.need("Transform[@target='color']").attr("value").startsWith("$APEX_REFERENCE_DIAL ? [REFERENCE.apexInnerReferenceValue] :") })
         val icons = inner.all(".//Group[@name='apex-normal-palette']//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
         assertTrue(icons.isNotEmpty())
-        assertTrue(icons.all { it.need("Transform[@target='tintColor']").attr("value") == "[REFERENCE.apexAmoledDetailAccent]" })
-        for (name in listOf("minute-dots")) {
-            val tint = scene.need(".//Group[@name='$name']/Transform[@target='tintColor']").attr("value")
-            assertTrue(tint.startsWith("$APEX_REFERENCE_DIAL ? $APEX_MINOR_INDEX_INK :"), name)
-        }
+        assertTrue(icons.all { it.need("Transform[@target='tintColor']").attr("value").contains("[REFERENCE.apexInnerReferenceIcon]") })
+        val tint = scene.need(".//Group[@name='minute-dots']/Transform[@target='tintColor']").attr("value")
+        assertEquals("[REFERENCE.apexMinuteDot]", tint)
     }
 
     @Test fun `bottom glucose uses the range ink only in Bunt and the selected theme otherwise`() {
@@ -803,7 +812,7 @@ class ApexProgressPresentationTest {
             assertContains(tint, "[REFERENCE.apexInnerReferenceIcon]")
             assertTrue("ApexGlucoseTarget" !in tint, role)
             val arc = glucose.need(".//Group[@name='$role']//Group[@name='progress-solid-6']//Stroke/Transform[@target='color']").attr("value")
-            assertContains(arc, "[REFERENCE.apexAmoledDetailInk1]")
+            assertContains(arc, if (role == "apex-normal-palette") "[REFERENCE.apexAmoledDetailInk2]" else "[REFERENCE.apexAmoledDetailInk1]")
             assertTrue("ApexGlucoseLow" !in arc && "ApexGlucoseTarget" !in arc && "ApexGlucoseHigh" !in arc, role)
         }
         val native = glucose.need(".//Group[@name='apex-provider-palette']/$icon")
@@ -824,7 +833,7 @@ class ApexProgressPresentationTest {
         assertContains(mode, APEX_METALLIC_MULTICOLOR)
         assertTrue(APEX_METALLIC_SAGE !in mode)
         val label = scene.need("ComplicationSlot[@slotId='5']//Group[@name='apex-user-palette']//Font/Transform[@target='color']")
-        assertTrue(label.attr("value").startsWith("$APEX_REFERENCE_DIAL ? #FFFAFAFA"))
+        assertTrue(label.attr("value").startsWith("$APEX_REFERENCE_DIAL ? [REFERENCE.apexInnerReferenceValue]"))
     }
 
     private fun String.outsideReferenceDial(): String =
@@ -900,7 +909,7 @@ class ApexProgressPresentationTest {
             assertEquals("$url&low=FFFF4137&high=FFFEBA18&outline=FFFFFFFF&background=FF252525$suffix", palette.need("Default/PartDraw/Launch").attr("target"))
             val targets = palette.all("Compare").associate { it.attr("expression") to it.need("PartDraw/Launch").attr("target") }
             val themed = targets.filterKeys { !it.endsWith("_individual") }
-            assertEquals(147, themed.size)
+            assertEquals(139, themed.size)
             for ((name, target) in themed) {
                 val expression = palette.need("Expressions/Expression[@name='$name']").textContent
                 assertTrue("complicationColorStyle" in expression, name)
@@ -912,7 +921,7 @@ class ApexProgressPresentationTest {
                         .associate { it.substringBefore('=') to it.substringAfter('=') }
                 assertTrue(listOf("color", "low", "high", "outline", "background").all { values[it]?.matches(Regex("FF[0-9A-F]{6}")) == true }, name)
                 assertEquals("FFFFFFFF", values["color"], name)
-                if (name in setOf("graph_metallic_ultra_analog_metallic_15", "graph_amoled_apex_amoled_bunt", "graph_normal_apex_solid_bunt")) {
+                if (name in setOf("graph_metallic_ultra_analog_metallic_15", "graph_normal_apex_solid_bunt")) {
                     assertEquals("FFFF4137", values["low"])
                     assertEquals("FFFEBA18", values["high"])
                 } else {

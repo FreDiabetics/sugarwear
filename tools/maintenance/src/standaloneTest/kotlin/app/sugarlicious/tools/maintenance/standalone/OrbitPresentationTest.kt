@@ -1,5 +1,6 @@
 package app.sugarlicious.tools.maintenance.standalone
 
+import app.sugarlicious.tools.maintenance.watchface.APEX_REFERENCE_COLORS
 import app.sugarlicious.tools.maintenance.watchface.ORBIT_DIAL_LIGHT_ALPHA
 import app.sugarlicious.tools.maintenance.watchface.ORBIT_STOCK_GRAY
 import app.sugarlicious.tools.maintenance.watchface.ULTRA_METALLIC_LIGHT
@@ -36,7 +37,7 @@ class OrbitPresentationTest {
         val layers = scene.all("*").takeLast(2)
         assertEquals(listOf("ambient-desaturate", "ambient-dim"), layers.map { it.attr("name") })
         for ((index, layer) in layers.withIndex()) {
-            val reference = apex.all("*").takeLast(2)[index]
+            val reference = apex.need("Group[@name='apex-ambient-filter']").all("PartDraw")[index]
             assertEquals(reference.attrs(), layer.attrs())
             assertEquals(reference.need("Variant").attrs(), layer.need("Variant").attrs())
             assertEquals(reference.need("Rectangle/Fill").attrs(), layer.need("Rectangle/Fill").attrs())
@@ -300,18 +301,16 @@ class OrbitPresentationTest {
             assertEquals("TRUE", settings.need("BooleanConfiguration[@id='hourMinuteColor']").attr("defaultValue"))
             if (module == "apex") {
                 val accent = document.need("Scene/PartDraw[@name='apexHandSetTwoFill']/Transform").attr("value")
-                assertEquals(
-                    true,
-                    accent.contains("? [CONFIGURATION.indexInk.2]") && accent.contains("[REFERENCE.apexSolidSurface]"),
-                )
+                assertTrue("[CONFIGURATION.indexInk.1]" in accent)
+                assertTrue("[CONFIGURATION.indexInk.2]" !in accent)
+                assertTrue("[CONFIGURATION.metallicAccent.0]" in accent)
             } else {
                 assertEquals(palette, settings.all("ColorConfiguration[@id='normalAccent']/ColorOption").map { it.attr("colors") })
             }
             val choice = document.need(".//Condition[Expressions/Expression[@name='metallic_hand_fill']]")
-            assertEquals(
-                "[CONFIGURATION.$handSetting] == \"15\" && [CONFIGURATION.hourMinuteColor] == \"TRUE\"",
-                choice.need("Expressions/Expression").textContent,
-            )
+            val switch = "[CONFIGURATION.hourMinuteColor] == \"TRUE\""
+            val enabled = if (module == "apex") "($APEX_REFERENCE_COLORS || $switch)" else switch
+            assertEquals("[CONFIGURATION.$handSetting] == \"15\" && $enabled", choice.need("Expressions/Expression").textContent)
             for ((tag, resource) in mapOf("HourHand" to "hour_hand_transparent", "MinuteHand" to "minute_hand_transparent")) {
                 assertEquals(resource, choice.need("Default/AnalogClock/$tag").attr("resource"))
                 val layers = choice.all("Compare/AnalogClock/$tag")

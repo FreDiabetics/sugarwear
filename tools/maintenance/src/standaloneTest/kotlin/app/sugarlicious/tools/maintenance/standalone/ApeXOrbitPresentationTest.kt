@@ -360,7 +360,7 @@ class ApeXOrbitPresentationTest {
     @Test fun `fixed ApeX outer indices include a stroke at every hour`() {
         val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
         val indices = face.need("Scene/Group[@name='fixed-outer-indices']")
-        assertEquals("0", indices.need("Variant[@mode='AMBIENT']").attr("value"))
+        assertEquals("#FFFFFFFF", face.need("Scene/PartDraw[@name='apexAmbientDial']/Variant[@mode='AMBIENT']").attr("value"))
         val hours = indices.need("PartImage[@name='outer-hour-markers']")
         assertEquals("original_outer_hour_markers", hours.need("Image").attr("resource"))
         assertEquals("512", hours.attr("width"))
@@ -370,8 +370,8 @@ class ApeXOrbitPresentationTest {
         val alpha = indices.need("Transform[@target='alpha']").attr("value")
         assertContains(alpha, "[CONFIGURATION.outerIndexBrightness] == \"50\" ? 128")
         assertContains(alpha, "[CONFIGURATION.outerIndexBrightness] == \"0\" ? 0")
-        assertContains(hours.need("Transform[@target='alpha']").attr("value"), "? 166 : 255")
-        assertContains(indices.need("PartImage[Image/@resource='original_outer_indices']/Transform[@target='alpha']").attr("value"), "? 92 : 255")
+        assertEquals("255", hours.need("Transform[@target='alpha']").attr("value"))
+        assertEquals("255", indices.need("PartImage[Image/@resource='original_outer_indices']/Transform[@target='alpha']").attr("value"))
     }
 
     @Test fun `ApeX brightness labels are safe for the Samsung editor formatter`() {
@@ -396,8 +396,8 @@ class ApeXOrbitPresentationTest {
         val shared = dots.need("PartDraw[not(@name)]")
         val additional = dots.need("PartDraw[@name='minute-dots-between-hour-lines']")
         assertEquals(26, shared.all("Ellipse").size)
-        assertNull(shared.one("Transform[@target='alpha']"))
-        assertNull(dots.one("PartImage[@name='inner-minute-markers']"))
+        assertEquals(additional.need("Transform[@target='alpha']").attr("value"), shared.need("Transform[@target='alpha']").attr("value"))
+        assertEquals("ultra_analog_index_num_dot", dots.need("PartImage[@name='inner-minute-markers']/Image").attr("resource"))
         for (dot in dots.all("PartDraw/Ellipse")) {
             val diameter = dot.attr("width").toDouble()
             assertEquals(diameter, dot.attr("height").toDouble())
@@ -418,16 +418,13 @@ class ApeXOrbitPresentationTest {
         val numberInk = scene.need(".//PartImage[@name='numeric-dial']/Transform[@target='tintColor']").attr("value")
         val lineInk = scene.need(".//Group[@name='hour-lines']/Transform[@target='tintColor']").attr("value")
         assertEquals(numberInk, lineInk)
-        assertTrue(listOf("numbers_colored", "lines_colored", "[REFERENCE.apexEditorAccent]", "[CONFIGURATION.indexInk.2]").all { it in numberInk })
-        val outer = scene.need("Group[@name='fixed-outer-indices']/Transform[@target='tintColor']").attr("value")
-        assertTrue(listOf("outerIndexRing] == \"colored\"", "[REFERENCE.apexEditorAccent]", "[CONFIGURATION.indexInk.1]").all { it in outer })
-        assertTrue(outer.endsWith(": #FF8A8D94)"))
-
+        assertContains(numberInk, "[REFERENCE.apexEvenHour]")
+        assertContains(scene.need(".//PartImage[@name='numeric-dial-odd']/Transform[@target='tintColor']").attr("value"), "[REFERENCE.apexOddHour]")
+        val outer = scene.need("Group[@name='fixed-outer-indices']")
+        assertContains(outer.need("PartImage[@name='outer-hour-markers']/Transform[@target='tintColor']").attr("value"), "[REFERENCE.apexOuterHour]")
+        assertContains(outer.need("PartImage[Image/@resource='original_outer_indices']/Transform[@target='tintColor']").attr("value"), "[REFERENCE.apexOuterMinor]")
         val dots = scene.need(".//Group[@name='minute-dots']")
-        assertEquals("#FF404040", dots.attr("tintColor"))
-        val dotInk = dots.need("Transform[@target='tintColor']").attr("value")
-        assertTrue("[REFERENCE.apexReferenceIndex]" in dotInk)
-        assertTrue("[CONFIGURATION.materialAccent.0] == #FFE1ECE9" in dotInk)
+        assertEquals("[REFERENCE.apexMinuteDot]", dots.need("Transform[@target='tintColor']").attr("value"))
         assertTrue(dots.all("PartDraw/Ellipse/Fill").all { it.attr("color") == "#FFFFFFFF" })
     }
 }

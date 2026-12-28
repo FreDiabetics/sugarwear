@@ -25,7 +25,6 @@ internal const val RED = "#FFFF4137"
 internal const val PINK = "#FFFF3174"
 private const val WHITE = "#FFFAFAFA"
 internal val APEX_WEEKDAY_TITLE = titleIs("MON", "DIE", "MIT", "DON", "FRE", "SAM", "SON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
-private const val APEX_BUNT_SET_TWO = "$APEX_SOLID_OR_METALLIC_BUNT && [CONFIGURATION.handStyle] == \"15\" && [CONFIGURATION.hourMinuteColor] == \"TRUE\""
 private const val GLUCOSE_HIGH_COLOR = "#FFFFD040"
 private const val UNAVAILABLE_COLOR = "#FF9E9E9E"
 internal const val APEX_METALLIC_LIGHT_SURFACE = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == #FFE3E3E3"
@@ -36,9 +35,6 @@ internal const val APEX_MIDDLE_WHITE_TEXT = "$APEX_NORMAL_STYLE || ($APEX_METALL
 internal const val EDITOR_ACCENT = "[REFERENCE.apexEditorAccent]"
 internal const val ACCENT_ENABLED = "$EDITOR_ACCENT != #FF000000"
 internal const val APEX_OUTLINE_THICKNESS = 1.5
-internal const val APEX_PATTERN_ALPHA = 60
-// The original raster reaches 180 px on a 480 px dial with outer indices enabled.
-internal const val APEX_PATTERN_SCALE = 1.0 / 0.91
 internal const val APEX_OUTLINE_ALPHA = 90
 
 // An arc is measured at its stroke center. Its outside edge reaches the backing diameter.
@@ -80,7 +76,6 @@ internal fun configureApexNormalStyle(face: Element) {
         configureApexDialColors(scene)
         expandApexInnerArtworkBounds(scene)
     }
-    configureApexBackgroundPatterns(scene)
     layoutApexMiddleSlots(face)
     configureApexWeatherIcons(scene)
     configureApexSlotText(scene)
@@ -140,9 +135,16 @@ internal fun rebuildApexCustomProgress(face: Element, rebuild: () -> Unit) {
 private fun configureApexEditorAccent(face: Element) {
     configureApexModeColors(face)
     val scene = face.need("Scene")
-    val previousNativePalette = "(($APEX_METALLIC_MULTICOLOR) || ($APEX_AMOLED_MULTICOLOR))"
-    scene.rewriteAttributes { it.replace(previousNativePalette, APEX_NATIVE_PALETTE) }
-    scene.all(".//Expression").forEach { it.textContent = it.textContent.replace(previousNativePalette, APEX_NATIVE_PALETTE) }
+    val oldBunt = "$APEX_AMOLED_STYLE && [CONFIGURATION.materialAccent.0] == #FF000000 && [CONFIGURATION.materialAccent.1] == #FFFF4137"
+    val oldSage = "$APEX_AMOLED_STYLE && [CONFIGURATION.materialAccent.0] == #FFE1ECE9 && [CONFIGURATION.materialAccent.2] == #FF78A597"
+
+    fun migrate(value: String) =
+        value
+            .replace("($APEX_REFERENCE_COLORS || ($oldSage))", APEX_REFERENCE_COLORS)
+            .replace("($APEX_SOLID_OR_METALLIC_BUNT || ($oldBunt))", APEX_NATIVE_PALETTE)
+            .replace("($APEX_AMOLED_STYLE && !($oldBunt))", APEX_AMOLED_STYLE)
+    scene.rewriteAttributes(::migrate)
+    scene.all(".//Expression").forEach { it.textContent = migrate(it.textContent) }
     scene.all(".//Compare[@expression='apex_provider_palette']").forEach(Element::remove)
     scene.all(".//Transform[@target='color' or @target='tintColor']").forEach(Element::removeLegacyMetallicOverride)
     scene.all(".//Expression[@name='$APEX_PALETTE_EXPRESSION']").forEach { it.textContent = APEX_BUILT_IN_PALETTE }
@@ -173,8 +175,8 @@ private fun configureApexEditorAccent(face: Element) {
         val color =
             when (variant.attr("name").substringAfterLast('-')) {
                 "0" -> "#FFFFFFFF"
-                "1" -> "($APEX_BUNT_SET_TWO) ? $APEX_BUNT_HAND_INK : ($APEX_NATIVE_PALETTE ? #FFFFFFFF : ($APEX_REFERENCE_COLORS ? $APEX_REFERENCE_SECONDS : ($ACCENT_ENABLED ? $EDITOR_ACCENT : $RED)))"
-                else -> "$APEX_REFERENCE_DIAL ? #FFFF4040 : ($APEX_REFERENCE_COLORS ? $APEX_REFERENCE_SECONDS : #FFFF4040)"
+                "1" -> "[CONFIGURATION.handStyle] == \"15\" ? [REFERENCE.apexHandSetTwoSeconds] : $APEX_REFERENCE_SECONDS"
+                else -> "#FFFF4040"
             }
         variant.one("Transform[@target='tintColor']")?.set("value" to color)
     }
@@ -220,7 +222,13 @@ internal fun alignApexMiddleOutlines(face: Element) {
                 "height" to diameter - APEX_OUTLINE_DIAMETER_INSET,
             )
             val stroke = arc.need("Stroke").set("thickness" to APEX_OUTLINE_THICKNESS)
-            stroke.one("Transform[@target='color']")?.set("value" to APEX_OUTLINE_TINT)
+            val color =
+                if (stroke.one("ancestor::Group[@name='$NORMAL_ARTWORK']") != null) {
+                    "$APEX_AMOLED_STYLE ? [REFERENCE.apexAmoledDetailInk1] : ($APEX_OUTLINE_TINT)"
+                } else {
+                    APEX_OUTLINE_TINT
+                }
+            stroke.one("Transform[@target='color']")?.set("value" to color)
         }
     }
 }
@@ -311,34 +319,6 @@ private fun configureApexDialColors(scene: Element) {
         val transform = group.add("Transform", "target" to "tintColor", "value" to "$APEX_BUILT_IN_PALETTE ? $RED : ${node.attr("tintColor")}")
         group.insertBefore(transform, group.firstChild)
         node.set("tintColor" to "#FFFFFFFF")
-    }
-}
-
-private fun configureApexBackgroundPatterns(scene: Element) {
-    val web = scene.need(".//Group[@name='background-web']")
-    web.all("PartDraw | PartImage").forEach(Element::remove)
-    web.add("PartImage", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
-        .add("Image", "resource" to "ultra_analog_index_bg_01")
-
-    // The circles-only option follows the six rings in the original 480 px image.
-    val circles = scene.need(".//Group[@name='background-target']/PartDraw")
-    circles.all("Ellipse").forEach(Element::remove)
-    for (radiusPx in listOf(37.5, 65.5, 94.5, 120.0, 150.5, 180.0)) {
-        val radius = radiusPx * 512 / 480
-        circles.add("Ellipse", "x" to 256 - radius, "y" to 256 - radius, "width" to 2 * radius, "height" to 2 * radius)
-            .add("Stroke", "color" to "#FFFFFFFF", "thickness" to 1.5)
-    }
-    for ((name, option) in listOf("background-web" to "1", "background-target" to "2")) {
-        val pattern = scene.need(".//Group[@name='$name']")
-        pattern.set("pivotX" to 0.5, "pivotY" to 0.5, "scaleX" to APEX_PATTERN_SCALE, "scaleY" to APEX_PATTERN_SCALE)
-        pattern.need("Transform[@target='alpha']").set(
-            "value" to "[CONFIGURATION.backgroundPattern] == \"$option\" ? $APEX_PATTERN_ALPHA : 0",
-        )
-        pattern.set("tintColor" to "#FFFFFFFF")
-        val tint =
-            pattern.one("Transform[@target='tintColor']")
-                ?: pattern.add("Transform", "target" to "tintColor").also { pattern.insertBefore(it, pattern.need("PartDraw | PartImage")) }
-        tint.set("value" to "$APEX_SOLID_STYLE && !($APEX_SOLID_MULTICOLOR) ? $EDITOR_ACCENT : #FFFFFFFF")
     }
 }
 
@@ -435,7 +415,9 @@ private fun configureApexCenterProgressContrast(scene: Element) {
         val trackDraws = complication.all(".//Group[@name='$NORMAL_ARTWORK' or @name='$APEX_CUSTOM_ARTWORK']/PartDraw[Arc/Stroke[@cap='ROUND']] | .//Group[starts-with(@name,'progress-gap-')]")
         for (track in trackDraws) {
             val alpha = track.one("Transform[@target='alpha']") ?: continue
-            alpha.set("value" to alpha.attr("value").replace(Regex("\\b55\\b"), "112"))
+            val opacity = if (track.one("ancestor::Group[@name='$NORMAL_ARTWORK']") != null) "($APEX_AMOLED_STYLE ? 55 : 112)" else "112"
+            val prior = alpha.attr("value").replace("($APEX_AMOLED_STYLE ? 55 : 112)", "112")
+            alpha.set("value" to prior.replace(Regex("\\b(55|112)\\b"), opacity))
         }
         val paint = complication.all(".//PartDraw[not(@name='apex-inner-outline')]/Arc/Stroke[not(SweepGradient)]")
         for (stroke in paint) {

@@ -35,7 +35,7 @@ class SugarWearEditorIntegrationTest {
         }
     }
 
-    @Test fun `ApeX includes sage in the solid palettes metallic dial and AMOLED settings`() {
+    @Test fun `ApeX keeps sage in the solid and metallic modes and uses the Ultra AMOLED palettes`() {
         val source = Files.readAllLines(watchfaces.parent.resolve("tools/watchface-assets/ultra_analog_palette.csv")).drop(1)
         val originals = source.associate { it.substringBefore(',') to it.substringAfter(',') }
         assertEquals(63, originals.size)
@@ -100,43 +100,22 @@ class SugarWearEditorIntegrationTest {
         assertEquals(APEX_DEFAULT_METALLIC, settings.need("ColorConfiguration[@id='metallicAccent']").attr("defaultValue"))
         val labels = parseXml(watchfaces.resolve("apex/src/main/res/values/ultra_analog_colors.xml"))
         assertEquals("Bunt", labels.need("string[@name='$APEX_DEFAULT_METALLIC']").textContent)
-        assertEquals("#FFE1ECE9", settings.need("ColorConfiguration[@id='materialAccent']/ColorOption[@id='apex_salbei']").attr("colors").substringBefore(' '))
         assertEquals(19, settings.all("*[@id]").size)
         assertTrue(settings.all("ColorConfiguration[@id='normalAccent']").isEmpty())
         val amoled = settings.all("ColorConfiguration[@id='materialAccent']/ColorOption")
-        assertEquals(80, amoled.size)
-        assertEquals("apex_amoled_bunt", amoled.last().attr("id"))
+        assertEquals(72, amoled.size)
         assertEquals(APEX_DEFAULT_METALLIC, settings.all("ColorConfiguration[@id='metallicAccent']/ColorOption").last().attr("id"))
-        assertEquals(listOf("999", "89"), amoled.take(2).map { it.attr("id") })
-        assertTrue(
-            amoled.take(2).all {
-                it
-                    .attr("colors")
-                    .split(' ')
-                    .distinct()
-                    .size == 1
-            },
-        )
+        assertEquals(listOf("48", "49", "50"), amoled.take(3).map { it.attr("id") })
         val ids = amoled.map { it.attr("id") }
-        assertTrue(settings.all("Flavors/Flavor/Configuration[@id='materialAccent']").all { it.attr("optionId") in ids })
-        for ((id, expectedDefault) in listOf("materialSubTheme" to "61", "indexInk" to "999")) {
+        val choices = amoled.map { it.attr("colors").split(' ') }
+        for ((id, expectedDefault) in listOf("materialAccent" to "37", "materialSubTheme" to "83", "indexInk" to "48")) {
             val color = settings.need("ColorConfiguration[@id='$id']")
             assertEquals(expectedDefault, color.attr("defaultValue"))
-            val ordinary = amoled.filter { it.attr("id").toIntOrNull() != null }
-            assertEquals(78, ordinary.size)
-            assertEquals(
-                ordinary.map { it.attr("id") to it.attr("colors") },
-                color.all("ColorOption").map { it.attr("id") to it.attr("colors") },
-            )
-            for (flavor in settings.all("Flavors/Flavor")) {
-                val expected =
-                    if (id == "materialSubTheme" && flavor.attr("id") != "profile_standard") {
-                        flavor.need("Configuration[@id='materialAccent']").attr("optionId")
-                    } else {
-                        expectedDefault
-                    }
-                assertEquals(expected, flavor.need("Configuration[@id='$id']").attr("optionId"))
-            }
+            val options = color.all("ColorOption")
+            assertEquals(ids, options.map { it.attr("id") })
+            val tones = if (id == "indexInk") choices.map { listOf(it[0], it[2]) } else choices
+            assertEquals(tones, options.map { it.attr("colors").split(' ') })
+            assertTrue(settings.all("Flavors/Flavor/Configuration[@id='$id']").all { it.attr("optionId") in ids })
         }
         assertTrue(settings.all("*[@id='individualComplicationColors' or @id='indexColorAreas']").isEmpty())
         val scene = face.need("Scene")
@@ -163,7 +142,9 @@ class SugarWearEditorIntegrationTest {
             assertTrue(binding in accent, binding)
         }
         val hand = face.need("Scene/PartDraw[@name='apexEditorHandAccent']/Transform").attr("value")
-        assertTrue("[CONFIGURATION.materialAccent.0] == #FFE1ECE9" in hand)
+        assertTrue("[CONFIGURATION.indexInk.0]" in hand)
+        assertTrue("#FF0C0C0C" in scene.need("PartDraw[@name='apexHandSetTwoInk']/Transform").attr("value"))
+        assertTrue("#FF3A3A3A" in scene.need("PartDraw[@name='apexCircleBase']/Transform").attr("value"))
     }
 
     @Test fun `ApeX and Orbit group dial and index settings between colors and progress`() {
@@ -349,7 +330,9 @@ class SugarWearEditorIntegrationTest {
                     val previewInputs =
                         if (module == "apex") {
                             listOf(
-                                "hour_indices",
+                                "ultra_analog_index_duo_num_01",
+                                "ultra_analog_index_duo_num_02",
+                                "ultra_analog_index_num_dot",
                                 "apex_option_secondstyle_3",
                                 "apex_option_indexstyle_0",
                                 "apex_option_indexstyle_1",
@@ -359,6 +342,7 @@ class SugarWearEditorIntegrationTest {
                                 "ultra_analog_metal_comp_13",
                                 "ultra_analog_metal_comp_13_small",
                                 "ultra_analog_index_bg_01",
+                                "ultra_analog_index_bg_02",
                                 "orbit_custom_hub_4",
                             )
                         } else {
@@ -420,8 +404,11 @@ class SugarWearEditorIntegrationTest {
             assertEquals(480, master.height)
             for (resource in previews) {
                 val image = ImageIO.read(resources.resolve("drawable-nodpi/$resource.png").toFile())
-                if (resource.startsWith("apex_option_secondstyle_") || resource.startsWith("apex_option_indexstyle_") ||
-                    resource.startsWith("apex_option_backgroundpattern_") || resource.startsWith("apex_option_outerindex")) {
+                if (resource.startsWith("apex_option_secondstyle_") ||
+                    resource.startsWith("apex_option_indexstyle_") ||
+                    resource.startsWith("apex_option_backgroundpattern_") ||
+                    resource.startsWith("apex_option_outerindex")
+                ) {
                     assertEquals(128, image.width, resource)
                     assertEquals(128, image.height, resource)
                     continue

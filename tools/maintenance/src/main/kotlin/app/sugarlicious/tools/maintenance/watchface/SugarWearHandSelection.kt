@@ -52,20 +52,39 @@ private fun restoreHandCenterArtwork(styles: Element, styleName: String) {
         .forEach { it.set("resource" to MINIMAL_ANALOG_SECONDS) }
 }
 
-internal fun configureApexHandSetTwoFill(face: Element) {
-    val scene = face.need("Scene")
-    val tint =
-        "$APEX_SOLID_OR_METALLIC_BUNT ? $APEX_BUNT_HAND_INK : " +
-            "($APEX_METALLIC_STYLE ? [CONFIGURATION.$APEX_METALLIC_ACCENT.0] : " +
-            "($APEX_BLACK_STYLE ? [CONFIGURATION.$APEX_BLACK_ACCENT.0] : " +
-            "($APEX_NORMAL_STYLE ? [REFERENCE.apexSolidSurface] : [CONFIGURATION.$APEX_AMOLED_ACCENT.2])))"
-    scene.setApexColorReference("apexHandSetTwoFill", tint)
-    val solidSurface = scene.need("PartDraw[@name='apexSolidSurface']")
-    val fillColor = scene.need("PartDraw[@name='apexHandSetTwoFill']")
-    if (solidSurface.nextSibling != fillColor) scene.insertBefore(fillColor, solidSurface.nextSibling)
-    val clock = scene.need(".//Group[@name='hand-style-1']/$HAND_FILL_CONDITION/Compare/AnalogClock")
-    for (tag in listOf("HourHand", "MinuteHand")) {
-        clock.need("$tag[contains(@resource,'_metallic_fill')]").set("tintColor" to "[REFERENCE.apexHandSetTwoFill]")
+internal fun configureApexHandColors(scene: Element) {
+    val handPaint = "($APEX_REFERENCE_COLORS || [CONFIGURATION.hourMinuteColor] == \"TRUE\")"
+    val setTwo = "[CONFIGURATION.handStyle] == \"15\""
+    val ink = "$handPaint ? ($setTwo ? [REFERENCE.apexHandSetTwoInk] : [REFERENCE.apexEditorHandAccent]) : #FFFFFFFF"
+    scene.setApexColorReference("apexHandInk", ink)
+    // Resolve the hand colors before the clock reads the selected ink.
+    val selectedInk = scene.need("PartDraw[@name='apexHandInk']")
+    val base = scene.need("PartDraw[@name='apexEditorHandAccent']")
+    scene.insertBefore(selectedInk, base.nextSibling)
+    val choice = scene.need(".//Group[@name='hand-style-1']/$HAND_FILL_CONDITION")
+    choice.need("Expressions/Expression").textContent = "$setTwo && $handPaint"
+    val hands = scene.need(".//Group[@name='hand-variants']")
+    // The original hands have separate face and inset images. A single filter would tint both.
+    hands.all(".//Group[@name='hand-style-ultra_analog' or @name='hand-style-ultra_progress']/PartDraw[@blendMode='MODULATE']").forEach(Element::remove)
+    val layers = ".//AnalogClock[not(ancestor::Group[contains(@name,'shadow')])]"
+    for (hand in scene.all("$layers/HourHand | $layers/MinuteHand")) {
+        val resource = hand.attr("resource")
+        val tint =
+            when {
+                resource.endsWith("_metallic_fill") -> "[REFERENCE.apexHandSetTwoFill]"
+                resource.endsWith("_inset") -> "[REFERENCE.apexHandInset]"
+                hand.one("ancestor::Compare[@expression='metallic_hand_fill']") != null -> "[REFERENCE.apexHandSetTwoInk]"
+                else -> "[REFERENCE.apexHandInk]"
+            }
+        hand.set("tintColor" to tint)
+    }
+    for (expression in hands.all(".//Expression[contains(text(),'[CONFIGURATION.secondStyle]')]")) {
+        val selected = expression.textContent
+        if (APEX_REFERENCE_COLORS !in selected && selected.contains("[CONFIGURATION.secondStyle] == \"1\"")) {
+            expression.textContent = "($APEX_REFERENCE_COLORS && [CONFIGURATION.secondStyle] != \"2\") || ($APEX_AMOLED_STYLE && ($selected))"
+        } else if (APEX_AMOLED_STYLE !in selected && (selected.contains("[CONFIGURATION.secondStyle] == \"0\"") || selected.contains("[CONFIGURATION.secondStyle] == \"3\""))) {
+            expression.textContent = "$APEX_AMOLED_STYLE && ($selected)"
+        }
     }
 }
 

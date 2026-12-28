@@ -25,15 +25,16 @@ object Wff5Editor {
 
     fun labelNestedColors(resources: File) {
         val file = resources.resolve("values/outer_progress.xml")
+        val apex = resources.resolve("raw/watchface.xml").readText().contains("""id="complicationColorStyle"""")
         val labels = mapOf(
             "apex_solidaccent" to "Farbton",
             "apex_blackaccent" to "Farbton",
             "apex_metallicaccent" to "Farbton",
             "orbit_normal_accent" to "Farbton",
             "orbit_metallic_background" to "Hintergrund",
-            "watchface_color_one" to "Farbton 1",
-            "watchface_color_two" to "Farbton 2",
-            "watchface_color_three" to "Farbton 3",
+            "watchface_color_one" to if (apex) "Komplikationen" else "Farbton 1",
+            "watchface_color_two" to if (apex) "Innere Komplikationen" else "Farbton 2",
+            "watchface_color_three" to if (apex) "Indizes und Zeiger" else "Farbton 3",
         )
         val strings = Regex("""<string name="([^"]+)">([^<]+)</string>""")
         file.writeText(strings.replace(file.readText()) { match ->

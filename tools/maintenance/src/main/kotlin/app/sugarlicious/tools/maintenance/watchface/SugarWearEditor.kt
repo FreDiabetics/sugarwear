@@ -41,7 +41,6 @@ internal fun generateSugarWearEditor(root: Path) {
             configureApexUvTicks(face)
             configureApexOuterLabelsAndAngles(face)
             configureApexNormalStyle(face)
-            configureApexHandSetTwoFill(face)
             configureApexIndexColors(face)
             configureApexGradientModes(face)
             configureApexGraphBands(face, source.parent.parent.resolve("drawable-nodpi"))
@@ -71,11 +70,12 @@ internal fun generateSugarWearEditor(root: Path) {
             if (module == "apex") {
                 configureApexReferenceModePaint(face.need("Scene"))
                 configureIndicatorGradient(face, "apex")
+                configureAmbientTransition(face)
             } else {
                 configureOuterProgressIndicators(face)
                 configureOrbitProgress(face)
+                configureOrbitAmbient(face.need("Scene"))
             }
-            configureAmbientTransition(face)
         }
         val resources = if (module == "vigil") root.resolve("watchfaces/vigil/src/wff4/res") else source.parent.parent
         val configs = face.all("UserConfigurations/*[@id]")
@@ -124,16 +124,32 @@ internal fun generateSugarWearEditor(root: Path) {
 private fun configureAmbientTransition(face: Element) {
     val scene = face.need("Scene")
     // Apply the fade once to the finished composition, including live provider colors.
-    scene.all("ComplicationSlot[@slotId='6' or @slotId='7']/Variant[@target='alpha' and @value='160'] | .//Group[@name='graph-clipped-content']/Variant[@target='alpha' and @value='160']")
+    scene
+        .all("ComplicationSlot[@slotId='6' or @slotId='7']/Variant[@target='alpha' and @value='160'] | .//Group[@name='graph-clipped-content']/Variant[@target='alpha' and @value='160']")
         .forEach(Element::remove)
-    scene.all("PartDraw[@name='ambient-desaturate' or @name='ambient-dim']").forEach(Element::remove)
+    scene.all("PartDraw[@name='ambient-desaturate' or @name='ambient-dim'] | Group[@name='apex-ambient-filter']").forEach(Element::remove)
     val size = face.attr("width")
+    val transition =
+        if (scene.one("PartDraw[@name='apexAmbientDial']") != null) {
+            // The Ultra Analog modes already switch to their own black palette in ambient mode.
+            scene.add("Group", "name" to "apex-ambient-filter", "x" to 0, "y" to 0, "width" to size, "height" to size).also {
+                it.add("Transform", "target" to "alpha", "value" to "$APEX_AMOLED_STYLE ? 255 : 0")
+            }
+        } else {
+            scene
+        }
     for ((name, opacity) in listOf("ambient-desaturate" to 255, "ambient-dim" to 95)) {
-        val layer = scene.add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to size, "height" to size, "alpha" to 0)
+        val layer = transition.add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to size, "height" to size, "alpha" to 0)
         val grayscale = name == "ambient-desaturate"
         if (grayscale) layer.set("blendMode" to "SATURATION")
-        layer.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to opacity,
-            "startOffset" to if (grayscale) 0 else 0.5, "duration" to 0.5)
+        layer.add(
+            "Variant",
+            "mode" to "AMBIENT",
+            "target" to "alpha",
+            "value" to opacity,
+            "startOffset" to if (grayscale) 0 else 0.5,
+            "duration" to 0.5,
+        )
         layer.add("Rectangle", "x" to 0, "y" to 0, "width" to size, "height" to size).add("Fill", "color" to "#FF000000")
     }
 }

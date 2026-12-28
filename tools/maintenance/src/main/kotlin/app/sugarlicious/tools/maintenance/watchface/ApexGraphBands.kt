@@ -29,7 +29,7 @@ internal const val GRAPH_ARC_RADIUS = 177.0
 private const val GRAPH_RASTER_PADDING = 2
 private const val GRAPH_METALLIC_TEXTURE_SIZE = 392
 internal const val GRAPH_OUTLINE = "[REFERENCE.apexGraphOutline]"
-internal const val GRAPH_USES_PALETTE = "($APEX_REFERENCE_COLORS || ($APEX_AMOLED_SAGE))"
+internal const val GRAPH_USES_PALETTE = APEX_REFERENCE_COLORS
 private const val GRAPH_SURFACE = "[REFERENCE.apexGraphSurface]"
 private const val GRAPH_OUT_OF_RANGE = "[REFERENCE.apexGraphRangeInk]"
 private const val BLACK = "#FF000000"
@@ -189,7 +189,7 @@ private fun apexGraphPalette(face: Element): List<ApexGraphColor> {
             val texture = if (mode == "metallic") apexMetallicInsetTexture(name) else null
             val background =
                 when (mode) {
-                    "normal" -> colors[2]
+                    "normal" -> samples[name]?.get(3) ?: colors[2]
                     "metallic" -> {
                         val number = apexMetallicTexture(name.substringAfterLast('_'))
                         samples["ultra_analog_metallic_$number"]?.get(3) ?: BLACK
@@ -225,19 +225,17 @@ private fun apexGraphPalette(face: Element): List<ApexGraphColor> {
         face.all("UserConfigurations/ColorConfiguration[@id='$APEX_AMOLED_ACCENT']/ColorOption").map { option ->
             val id = option.attr("id")
             val tones = option.attr("colors").split(' ')
-            val bunt = id == APEX_AMOLED_BUNT_ID
             val selection =
                 tones.withIndex().joinToString(" && ") { (index, color) ->
                     "[CONFIGURATION.$APEX_AMOLED_ACCENT.$index] == $color"
                 }
-            val ink = if (bunt) WHITE else readableApexInk(tones.first(), BLACK, 4.5)
+            val ink = tones.first()
             ApexGraphColor(
                 id = "graph_amoled_$id",
                 selection = "$APEX_AMOLED_STYLE && $selection",
                 background = BLACK,
                 ink = ink,
-                outline = ink,
-                usesCgmRangeColors = bunt,
+                outline = tones[1],
             )
         }
 }

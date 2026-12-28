@@ -65,13 +65,12 @@ class SugarWearProgressGradientTest {
         assertTrue(shade(sweep.attr("colors").substringBefore(' ')) > shade(sweep.attr("colors").substringAfterLast(' ')))
         val background = apex.need("Scene//Compare[@expression='apex_solid_dial_active']")
         assertEquals("[CONFIGURATION.solidAccent.0]", background.need("Condition/Default/PartDraw/Ellipse/Fill").attr("color"))
-        assertTrue(EDITOR_ACCENT in apex.need("Scene//Group[@name='fixed-outer-indices']/Transform[@target='tintColor']").attr("value"))
+        assertTrue("[REFERENCE.apexOuterMinor]" in apex.need("Scene//Group[@name='fixed-outer-indices']/PartImage/Transform[@target='tintColor']").attr("value"))
         val dots = apex.need("Scene//Group[@name='minute-dots']")
-        assertEquals("#FF404040", dots.attr("tintColor"))
+        assertEquals("#FFFFFFFF", dots.attr("tintColor"))
         val dotInk = dots.need("Transform[@target='tintColor']").attr("value")
-        assertTrue(APEX_REFERENCE_INDEX in dotInk)
-        assertTrue("[CONFIGURATION.materialAccent.0] == #FFE1ECE9" in dotInk)
-        assertTrue(APEX_BLACK_SURFACE in dotInk)
+        assertEquals("[REFERENCE.apexMinuteDot]", dotInk)
+        assertTrue("#FF61646A" in apex.need("Scene/PartDraw[@name='apexMinuteDot']/Transform").attr("value"))
         val seconds = apex.all("Scene//Group[@name='seconds-color-1' or @name='orbit-custom-seconds-1']/Transform[@target='tintColor']")
         assertTrue(seconds.isNotEmpty() && seconds.all { "[REFERENCE.apexReferenceSeconds]" in it.attr("value") })
     }
@@ -147,8 +146,8 @@ class SugarWearProgressGradientTest {
     fun independentToggleAndLocalArcBounds() {
         for (face in listOf("apex", "orbit")) {
             val xml = parseXml(root.resolve("watchfaces/$face/src/main/res/raw/watchface.xml"))
-            val setting = xml.need("UserConfigurations/${if (face == "apex") "ListConfiguration" else "BooleanConfiguration"}[@id='progressGradient']")
-            assertEquals("FALSE", setting.attr("defaultValue"))
+            val setting = xml.need("UserConfigurations/ListConfiguration[@id='progressGradient']")
+            assertEquals(if (face == "apex") "TRUE" else "FALSE", setting.attr("defaultValue"))
             val groups = xml.all("Scene//Group[not(ancestor::Group[@name='apex-provider-palette'])]").filter { it.attr("name").startsWith("outer-") }
             val overlays = groups.flatMap { it.all("PartDraw") }.filter { it.attr("name").endsWith("-local-gradient") }
             assertTrue(overlays.size >= if (face == "apex") 81 else 71, face)
@@ -164,9 +163,14 @@ class SugarWearProgressGradientTest {
                 val group = overlay.parentNode as Element
                 val originalName = overlay.attr("name").removeSuffix("-local-gradient").removeSuffix("-signed")
                 val original = group.need("PartDraw[@name='$originalName']")
-                assertEquals("", overlay.attr("tintColor"))
                 val stroke = original.need("Arc/Stroke | Line/Stroke")
                 val apexNormal = face == "apex" && overlay.one("ancestor::Compare[@expression='$APEX_PALETTE_EXPRESSION']") != null
+                if (apexNormal && overlay.one("Arc") != null) {
+                    val tint = overlay.need("Transform[@target='tintColor']").attr("value")
+                    assertEquals("$APEX_AMOLED_STYLE ? [REFERENCE.apexComplicationInk0] : #B2FFFFFF", tint)
+                } else {
+                    assertEquals("", overlay.attr("tintColor"))
+                }
                 if (face == "apex" && !apexNormal) {
                     assertTrue(stroke.attr("color") in setOf("[REFERENCE.apexComplicationInk0]", "[REFERENCE.apexComplicationInk2]"))
                 }

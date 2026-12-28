@@ -9,7 +9,6 @@ import java.awt.Graphics2D
 import java.awt.RenderingHints
 import java.awt.geom.Arc2D
 import java.awt.geom.Ellipse2D
-import java.awt.geom.Line2D
 import java.awt.image.BufferedImage
 import java.nio.file.Path
 import javax.imageio.ImageIO
@@ -34,7 +33,7 @@ private data class ApexPreview(
 internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
     val configs = face.need("UserConfigurations")
     val defaultHands = configs.need("ListConfiguration[@id='$APEX_HOUR_STYLE']").attr("defaultValue")
-    val minuteDots = face.need("Scene//Group[@name='minute-dots']")
+    val dialColors = apexDialColors()
     val graph = face.need("Scene/Group[@name='inset-graph-panel-backing']/PartImage")
     val middleBackings = face.all("Scene//PartDraw[@name='erase-baked-circles']/Ellipse")
     val images = mutableMapOf<String, BufferedImage>()
@@ -60,16 +59,16 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
     val solidColors = renderedColors[configs.need("ColorConfiguration[@id='$APEX_SOLID_ACCENT']").attr("defaultValue")]
     val solidDial = solidColors?.first()?.previewColor() ?: solidAccent
     val solidBacking = solidColors?.get(2)?.previewColor() ?: Color(0x465147)
-    val solidIndex = solidColors?.get(1)?.previewColor() ?: Color.WHITE
-    val blackDial = renderedColors[configs.need("ColorConfiguration[@id='$APEX_BLACK_ACCENT']").attr("defaultValue")]?.first()?.previewColor() ?: Color(0x162520)
+    val blackDial = Color.BLACK
     writeThemedOption(image("apex_option_secondstyle_3"), accent, drawable.resolve("apex_option_secondstyle_1.png"))
     for ((resource, setting, id, previewSize) in previews) {
         if (setting == "indexStyle" || setting == "outerIndexRing" || setting == APEX_OUTER_BRIGHTNESS) {
-            val source = when {
-                setting == "indexStyle" && id == "numbers_colored" -> "apex_option_indexstyle_0"
-                setting == "indexStyle" -> "apex_option_indexstyle_1"
-                else -> "apex_option_outerindexring_fixed"
-            }
+            val source =
+                when {
+                    setting == "indexStyle" && id == "numbers_colored" -> "apex_option_indexstyle_0"
+                    setting == "indexStyle" -> "apex_option_indexstyle_1"
+                    else -> "apex_option_outerindexring_fixed"
+                }
             val level = if (setting == APEX_OUTER_BRIGHTNESS) id.toInt() * 255 / 100 else 255
             val ink = if (setting == APEX_OUTER_BRIGHTNESS) Color(level, level, level) else previewIndexStrong
             writeThemedOption(image(source), ink, drawable.resolve("$resource.png"))
@@ -84,7 +83,14 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                 else -> null
             }
         val preview = BufferedImage(previewSize, previewSize, BufferedImage.TYPE_INT_ARGB)
-        val hourInk = if (mode == "normal") solidIndex else Color.WHITE
+        val palette =
+            when (mode) {
+                "black" -> APEX_BLACK_ACCENT
+                "normal" -> APEX_SOLID_ACCENT
+                "metallic" -> APEX_METALLIC_ACCENT
+                else -> null
+            }
+        val dialInk = palette?.let { dialColors[configs.need("ColorConfiguration[@id='$it']").attr("defaultValue")] }
         val canvas = preview.createGraphics()
         try {
             canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
@@ -117,19 +123,21 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                 canvas.scale(scaleUp, scaleUp)
                 canvas.translate(-DIAL_CENTER, -DIAL_CENTER)
             }
-            canvas.drawTintedIndices(image("hour_indices"), hourInk)
-            val dotPath = "PartDraw[not(@name)]/Ellipse"
-            canvas.color = Color(APEX_MINUTE_DOT_TINT.takeLast(6).toInt(16))
-            for (dot in minuteDots.all(dotPath)) {
-                canvas.fill(Ellipse2D.Double(dot.attr("x").toDouble(), dot.attr("y").toDouble(), dot.attr("width").toDouble(), dot.attr("height").toDouble()))
-            }
+            val odd = dialInk?.odd?.previewColor() ?: defaultPreviewInk(configs, APEX_AMOLED_INDEX, 1)
+            val even = dialInk?.even?.previewColor() ?: defaultPreviewInk(configs, APEX_AMOLED_INDEX, 0)
+            canvas.drawTintedIndices(image("ultra_analog_index_duo_num_01"), odd)
+            canvas.drawTintedIndices(image("ultra_analog_index_duo_num_02"), even)
+            val dots =
+                dialInk?.minuteDot?.let { Color(it.drop(1).toLong(16).toInt(), true) }
+                    ?: Color(0x61646A)
+            canvas.drawTintedIndices(image("ultra_analog_index_num_dot"), dots)
             canvas.transform = dialTransform
             if (showOuter) {
                 val ink = Color(138, 141, 148)
                 canvas.drawTintedIndices(image("original_outer_indices"), ink)
                 canvas.drawTintedIndices(image("original_outer_hour_markers"), ink)
             }
-            val foreground = if (mode == "normal") solidIndex else modeAccent ?: mainInk
+            val foreground = dialInk?.edgeActive?.previewColor() ?: mainInk
             val secondary = modeAccent ?: detailRing
             canvas.drawMiddleSamples(middleBackings, if (mode == "normal") solidBacking else Color.BLACK, foreground, secondary, modeAccent ?: detail, setting == "progressGradient" && id.startsWith("indicator"), showOutlines)
             for (progress in configs.all("ListConfiguration[starts-with(@id,'outer_progress_')]")) {
@@ -169,9 +177,11 @@ private fun apexPreviewOptions(configs: Element): List<ApexPreview> {
                     else -> individual
                 }
             option.set("icon" to resource)
-            val original = setting == "secondStyle" || setting == "backgroundPattern" ||
-                (setting == "indexStyle" && id in setOf("0", "1")) ||
-                (setting == "outerIndexRing" && id in setOf("off", "fixed"))
+            val original =
+                setting == "secondStyle" ||
+                    setting == "backgroundPattern" ||
+                    (setting == "indexStyle" && id in setOf("0", "1")) ||
+                    (setting == "outerIndexRing" && id in setOf("off", "fixed"))
             if (!original && written.add(resource)) previews += ApexPreview(resource, setting, id)
         }
     }
