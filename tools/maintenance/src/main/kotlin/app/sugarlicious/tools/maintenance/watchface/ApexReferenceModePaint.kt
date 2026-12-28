@@ -229,7 +229,12 @@ internal fun configureApexOuterUnderlays(scene: Element) {
 
             val backing = layer.add("PartDraw", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
             // Ultra Analog keeps the entire rail behind the individual marks in the black style.
-            val alpha = if (ticks) "$APEX_AMOLED_STYLE ? 55 : ($APEX_BLACK_STYLE ? 255 : 0)" else paint.alpha
+            val alpha =
+                when {
+                    indicator -> "$APEX_METALLIC_MULTICOLOR ? (${paint.alpha}) : 0"
+                    provider -> "$APEX_AMOLED_STYLE ? 55 : 0"
+                    else -> APEX_OUTER_TRACK_ALPHA
+                }
             backing.add("Transform", "target" to "alpha", "value" to alpha)
             val arc = backing.add("Arc", *track.attrs().map { it.key to it.value }.toTypedArray())
             arc.addBackingStroke(track.need("Stroke | WeightedStroke").attr("thickness"))

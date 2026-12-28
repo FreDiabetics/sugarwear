@@ -174,6 +174,7 @@ private data class ApexGraphColor(
 private fun apexGraphPalette(face: Element): List<ApexGraphColor> {
     val samples = apexRenderedColors()
     val palettes = apexModePalettes()
+    val dial = apexDialColors()
     val modes =
         mapOf(
             APEX_SOLID_ACCENT to ("normal" to APEX_NORMAL_STYLE),
@@ -197,46 +198,39 @@ private fun apexGraphPalette(face: Element): List<ApexGraphColor> {
                     }
                     else -> BLACK
                 }
-            val accent =
-                if (mode == "normal") {
-                    colors[1]
-                } else if (sage && mode == "black") {
-                    colors[0]
-                } else {
-                    colors[2]
-                }
-            val swatch = if (mode == "normal") samples[name]?.first() ?: colors[0] else colors[0]
             val graphInk =
-                when (swatch) {
-                    "#FFFAFAFA", "#FFFFFFFF" -> "#FFB0B0B0"
-                    else -> swatch
+                when {
+                    bunt -> WHITE
+                    sage -> "#FFE1ECE9"
+                    name in setOf("ultra_analog_solid_black_12", "ultra_analog_solid_color_12", "ultra_analog_solid_color_24") -> "#FFFF5F0D"
+                    else -> dial.getValue(name).circleIcon
                 }
             val selection = "$style && ${option.selectedBy(id)}"
             ApexGraphColor(
                 "graph_${mode}_$name",
                 selection,
                 background,
-                readableApexInk(graphInk, background, 4.5),
-                if (bunt) WHITE else readableApexInk(accent, background, 3.0),
+                graphInk,
+                graphInk,
                 texture,
                 bunt,
             )
         }
     } +
-        face.all("UserConfigurations/ColorConfiguration[@id='$APEX_AMOLED_ACCENT']/ColorOption").map { option ->
+        face.all("UserConfigurations/ColorConfiguration[@id='$APEX_AMOLED_DETAIL']/ColorOption").map { option ->
             val id = option.attr("id")
             val tones = option.attr("colors").split(' ')
             val selection =
                 tones.withIndex().joinToString(" && ") { (index, color) ->
-                    "[CONFIGURATION.$APEX_AMOLED_ACCENT.$index] == $color"
+                    "[CONFIGURATION.$APEX_AMOLED_DETAIL.$index] == $color"
                 }
-            val ink = tones.first()
+            val ink = tones[1]
             ApexGraphColor(
                 id = "graph_amoled_$id",
                 selection = "$APEX_AMOLED_STYLE && $selection",
                 background = BLACK,
                 ink = ink,
-                outline = tones[1],
+                outline = ink,
             )
         }
 }

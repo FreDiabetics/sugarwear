@@ -726,9 +726,14 @@ class ApexProgressPresentationTest {
                 val stroke = layer.need("PartDraw/Arc/Stroke")
                 assertEquals("[REFERENCE.apexOuterTrackInk]", stroke.attr("color"))
                 val alpha = layer.need("PartDraw/Transform[@target='alpha']").attr("value")
+                val ticks = layer.one("Group[@name='apex-track-marks']")
+                if (ticks == null) {
+                    assertContains(alpha, "[CONFIGURATION.metallicAccent.0] == #FFB6C620")
+                    assertTrue(alpha.endsWith(": 0"))
+                    continue
+                }
                 assertContains(alpha, "$APEX_AMOLED_STYLE ? 55")
-                val ticks = layer.one("Group[@name='apex-track-marks']") ?: continue
-                assertContains(alpha, "[CONFIGURATION.complicationColorStyle] == \"black\" ? 255 : 0")
+                assertContains(alpha, "[CONFIGURATION.complicationColorStyle] == \"black\"")
                 assertContains(ticks.need("Transform[@target='alpha']").attr("value"), "$APEX_AMOLED_STYLE ? 0")
                 val strokes = ticks.all("PartDraw/Line/Stroke")
                 assertTrue(strokes.isNotEmpty())
@@ -992,6 +997,10 @@ class ApexProgressPresentationTest {
                     assertEquals("FFFEBA18", values["high"])
                 } else {
                     assertEquals(values["low"], values["high"], name)
+                    assertEquals(values["low"], values["outline"], name)
+                    if (name in setOf("graph_black_ultra_analog_solid_black_12", "graph_metallic_ultra_analog_metallic_13", "graph_metallic_ultra_analog_metallic_14")) {
+                        assertEquals("FFFF5F0D", values["low"], name)
+                    }
                 }
                 val texture = face.one("Scene//Group[@name='graph-panel-textures']//Compare[@expression='$name']/PartImage/Image")
                 val expectedTexture = texture?.attr("resource")?.removeSuffix("_small")?.substringAfterLast('_')
