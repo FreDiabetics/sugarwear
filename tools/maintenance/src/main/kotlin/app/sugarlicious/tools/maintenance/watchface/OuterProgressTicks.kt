@@ -167,6 +167,7 @@ internal fun orbitTickInset(length: Double): Double = (length - ORBIT_SHORT_TICK
 
 private fun positionOrbitLabels(art: Element, ticks: List<OrbitTick>) {
     val caption = art.need(".//TextCircular")
+    val text = caption.need("ancestor::PartText")
     val icon = art.need(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
     val position = icon.one("ancestor::Group[@name='step-icon-theme-ink']") ?: icon
     val dx = position.attr("x").toDouble() + 13 - 256
@@ -187,7 +188,7 @@ private fun positionOrbitLabels(art: Element, ticks: List<OrbitTick>) {
         val base = element.attr(target).toDouble()
         val expression = candidates.groupBy { it.visible }.entries.fold(general(base)) { fallback, (visible, marks) ->
             fun condition(active: (OrbitTick) -> String) = marks.joinToString(" || ") { tick ->
-                val within = if (element == caption) {
+                val within = if (element == text) {
                     val degrees = (anchor - tick.angle - 2).coerceAtLeast(0.0)
                     "textLength($label) * 5 >= ${fixed(degrees, 2)} && "
                 } else ""
@@ -202,6 +203,14 @@ private fun positionOrbitLabels(art: Element, ticks: List<OrbitTick>) {
     }
     move(position, "x", dx / hypot(dx, dy), iconTicks)
     move(position, "y", dy / hypot(dx, dy), iconTicks)
-    move(caption, "width", 2.0, textTicks)
-    move(caption, "height", 2.0, textTicks)
+    // Wear OS can cache the circular text layout. Translate its parent along the
+    // radius through the visible value, keeping the font and arc length intact.
+    val middle = "($anchor - min($span, textLength($label) * 4) / 2) * ${Math.PI / 180}"
+    caption.all("Transform[@target='width' or @target='height']").forEach(Element::remove)
+    for (axis in listOf("x", "y")) {
+        val direction = if (axis == "x") "-sin($middle)" else "cos($middle)"
+        move(text, axis, -1.0, textTicks)
+        val transform = text.need("Transform[@target='$axis']")
+        transform.set("value" to "$direction * (${transform.attr("value")})")
+    }
 }
