@@ -2,11 +2,15 @@ package app.sugarlicious.complications
 
 import android.content.Context
 import android.graphics.Canvas
-import app.sugarlicious.uishared.WatchfaceGraphTarget
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
+import androidx.wear.protolayout.expression.DynamicBuilders.DynamicInstant
+import androidx.wear.protolayout.expression.DynamicBuilders.DynamicString
+import androidx.wear.watchface.complications.data.ComplicationText
+import androidx.wear.watchface.complications.data.DynamicComplicationText
+import androidx.wear.watchface.complications.data.PlainComplicationText
 import app.sugarlicious.model.CgmGraphHistoryPresentation
 import app.sugarlicious.model.CgmGraphSensorIdentity
 import app.sugarlicious.model.CgmQuality
@@ -14,10 +18,13 @@ import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.GlucoseSample
 import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.GraphTimeWindow
+import app.sugarlicious.model.TherapyDisplayFormatter
 import app.sugarlicious.model.Trend
 import app.sugarlicious.uishared.WatchfaceGraphDots
 import app.sugarlicious.uishared.WatchfaceGraphLabels
+import app.sugarlicious.uishared.WatchfaceGraphTarget
 import app.sugarlicious.uishared.WearCgmGraphScale
+import java.time.Instant
 import kotlin.math.roundToInt
 
 // Each 306 × 112 row is a transparent mask. The WFF slot clips the selected
@@ -25,6 +32,22 @@ import kotlin.math.roundToInt
 enum class AtlasGraphStyle { BARS, LINE, DOTS }
 
 internal const val ATLAS_HEADER_HEIGHT = 34
+
+private fun atlasAgeLabel(measuredAt: Long?, now: Long): String =
+    if (measuredAt == null || measuredAt !in 1..now) "—" else "vor ${TherapyDisplayFormatter.ageMinutes(measuredAt, now)}"
+
+// Wear OS advances the age independently of the cached chart bitmap.
+internal fun atlasGraphAge(measuredAt: Long?, now: Long): ComplicationText {
+    val label = atlasAgeLabel(measuredAt, now)
+    if (measuredAt == null || measuredAt !in 1..now) return PlainComplicationText.Builder(label).build()
+    val minutes =
+        DynamicInstant
+            .withSecondsPrecision(Instant.ofEpochMilli(measuredAt))
+            .durationUntil(DynamicInstant.platformTimeWithSecondsPrecision())
+            .toIntMinutes()
+    val age = DynamicString.constant("vor ").concat(minutes.format()).concat(DynamicString.constant("m"))
+    return DynamicComplicationText(age, label)
+}
 
 /** Keep the right edge fixed as the trend changes between single and double arrows. */
 fun drawAtlasGlucoseLabel(
@@ -138,9 +161,11 @@ fun drawAtlasGraph(
         }
         val period = if (window.durationMs == 90 * 60_000L) "1,5h" else "${window.durationMs / 3_600_000L}h"
         canvas.drawText(period, 0f, chartHeight - 5f, paint)
-        paint.textAlign = Paint.Align.RIGHT
-        canvas.drawText("jetzt", plotRight, chartHeight - 5f, paint)
-        paint.textAlign = Paint.Align.LEFT
+        if (selectedStyle != null) {
+            paint.textAlign = Paint.Align.RIGHT
+            canvas.drawText(atlasAgeLabel(current?.measuredAtEpochMs, window.liveEdgeEpochMs), plotRight, chartHeight - 5f, paint)
+            paint.textAlign = Paint.Align.LEFT
+        }
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeWidth = if (style == AtlasGraphStyle.LINE) LINE_WIDTH else BAR_WIDTH
         val ring = current?.takeIf { style == AtlasGraphStyle.DOTS }

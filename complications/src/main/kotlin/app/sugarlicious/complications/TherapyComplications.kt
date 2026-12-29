@@ -447,9 +447,14 @@ abstract class TherapyComplicationService(
                         } else {
                             icon
                         }
-                    val value = if (pulse && !displayable) "-" else glucoseText
+                    val value =
+                        when {
+                            graphProfile == WatchfaceGraphProfile.ATLAS -> atlasGraphAge(glucose?.measuredAtEpochMs.takeIf { displayable }, now)
+                            pulse && !displayable -> PlainComplicationText.Builder("-").build()
+                            else -> PlainComplicationText.Builder(glucoseText).build()
+                        }
                     LongTextComplicationData
-                        .Builder(PlainComplicationText.Builder(value).build(), description)
+                        .Builder(value, description)
                         .setTitle(title)
                         .setMonochromaticImage(MonochromaticImage.Builder(monochrome).setAmbientImage(monochrome).build())
                         .apply {

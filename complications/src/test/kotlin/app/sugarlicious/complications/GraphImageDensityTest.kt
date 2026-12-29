@@ -175,6 +175,7 @@ class GraphImageDensityTest {
     fun `atlas delivers three distinct chart rows and a live value`() {
         val service = Robolectric.buildService(NativeAtlasGraphComplication::class.java).create().get()
         val data = service.getPreviewData(ComplicationType.LONG_TEXT) as LongTextComplicationData
+        assertEquals("vor 2m", data.text.getTextAt(service.resources, java.time.Instant.now()).toString())
         val bitmap = (requireNotNull(data.monochromaticImage).image.loadDrawable(service) as BitmapDrawable).bitmap
         assertEquals(306, bitmap.width)
         assertEquals(448 + ATLAS_HEADER_HEIGHT, bitmap.height)
@@ -183,6 +184,21 @@ class GraphImageDensityTest {
         val rows = (0..2).map { Bitmap.createBitmap(bitmap, 0, it * 112, 306, 112) }
         assertTrue(rows.zipWithNext().all { (first, second) -> !first.sameAs(second) })
         assertTrue(rows.all { Color.alpha(it.getPixel(150, 84)) > 0 })
+        assertTrue(rows.all { whitePixels(Bitmap.createBitmap(it, 206, 90, 100, 22)) == 0 })
+    }
+
+    @Test
+    fun `Atlas uses completed minutes and hides missing or future ages`() {
+        val now = 10_000_000L
+        val resources = RuntimeEnvironment.getApplication().resources
+
+        fun age(measuredAt: Long?) = atlasGraphAge(measuredAt, now).getTextAt(resources, java.time.Instant.ofEpochMilli(now)).toString()
+
+        assertEquals("vor 0m", age(now))
+        assertEquals("vor 4m", age(now - 299_999L))
+        assertEquals("vor 5m", age(now - 300_000L))
+        assertEquals("—", age(null))
+        assertEquals("—", age(now + 1))
     }
 
     @Test

@@ -4402,16 +4402,16 @@
                     <PartImage x="413" y="106" width="38" height="38" tintColor="[CONFIGURATION.accent.0]">
                         <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : [CONFIGURATION.accent.0]" />
                         <Image resource="uv_mark" />
-                        <Transform target="alpha" value="[COMPLICATION.RANGED_VALUE_MAX] &lt;= 20 || [COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; ? 255 : 0" />
+                        <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] == &quot;&quot; &amp;&amp; ([COMPLICATION.TITLE] == &quot;UV-Index&quot; || [COMPLICATION.TITLE] == &quot;UV index&quot; || [COMPLICATION.TITLE] == &quot;UV&quot;) ? 255 : 0" />
                     </PartImage>
                     <PartImage x="413" y="106" width="38" height="38" tintColor="#FFFFFFFF">
                         <Transform target="tintColor" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEBA18 : (([CONFIGURATION.bg_color] == &quot;color_15&quot; || [CONFIGURATION.bg_color] == &quot;color_16&quot; || [CONFIGURATION.bg_color] == &quot;color_17&quot; || [CONFIGURATION.bg_color] == &quot;color_18&quot; || [CONFIGURATION.bg_color] == &quot;color_19&quot; || [CONFIGURATION.bg_color] == &quot;color_20&quot; || [CONFIGURATION.bg_color] == &quot;color_21&quot;) ? [CONFIGURATION.accent.0] : ([CONFIGURATION.accent.0] == #FFD03643 ? #FFFF6571 : ([CONFIGURATION.accent.0] == #FF4B5BFF ? #FF7886FF : ([CONFIGURATION.accent.0] == #FF914F35 ? #FFC98564 : ([CONFIGURATION.accent.0] == #FF10704B ? #FF30B983 : ([CONFIGURATION.accent.0] == #FF0054CE ? #FF5C9BFF : ([CONFIGURATION.accent.0] == #FF2B1FC4 ? #FF8C82FF : ([CONFIGURATION.accent.0] == #FF732AD1 ? #FFB48AFF : ([CONFIGURATION.accent.0] == #FF4D4D4D ? #FF9E9E9E : [CONFIGURATION.accent.0])))))))))" />
                         <Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" />
-                        <Transform target="alpha" value="[COMPLICATION.RANGED_VALUE_MAX] &gt; 20 &amp;&amp; [COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
+                        <Transform target="alpha" value="[COMPLICATION.MONOCHROMATIC_IMAGE] != &quot;&quot; ? 255 : 0" />
                     </PartImage>
                     <PartDraw x="0" y="0" width="480" height="480" angle="-22.5">
                         <Line startX="459" startY="240" endX="474" endY="240">
-                            <Transform target="startX" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 9 ? 438 : (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 10 ? 453 : 459)" />
+                            <Transform target="startX" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 9 ? 438 : ((round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 8 &amp;&amp; [COMPLICATION.RANGED_VALUE_MIN] &lt; 0 &amp;&amp; [COMPLICATION.RANGED_VALUE_MAX] == -[COMPLICATION.RANGED_VALUE_MIN]) ? 453 : 459)" />
                             <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5">
                                 <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FF9E46CD : [CONFIGURATION.accent.0]" />
                                 <Transform target="thickness" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 9 ? 8 : 5.5" />
@@ -4420,7 +4420,7 @@
                     </PartDraw>
                     <PartDraw x="0" y="0" width="480" height="480" angle="-18.5">
                         <Line startX="459" startY="240" endX="474" endY="240">
-                            <Transform target="startX" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 8 ? 438 : (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 9 ? 453 : 459)" />
+                            <Transform target="startX" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 8 ? 438 : (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 9 || (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 7 &amp;&amp; [COMPLICATION.RANGED_VALUE_MIN] &lt; 0 &amp;&amp; [COMPLICATION.RANGED_VALUE_MAX] == -[COMPLICATION.RANGED_VALUE_MIN]) ? 453 : 459)" />
                             <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5">
                                 <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFAF47AC : [CONFIGURATION.accent.0]" />
                                 <Transform target="thickness" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 8 ? 8 : 5.5" />
@@ -4429,7 +4429,7 @@
                     </PartDraw>
                     <PartDraw x="0" y="0" width="480" height="480" angle="-14.5">
                         <Line startX="459" startY="240" endX="474" endY="240">
-                            <Transform target="startX" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 7 ? 438 : (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 8 ? 453 : 459)" />
+                            <Transform target="startX" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 7 ? 438 : (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 8 || (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 6 &amp;&amp; [COMPLICATION.RANGED_VALUE_MIN] &lt; 0 &amp;&amp; [COMPLICATION.RANGED_VALUE_MAX] == -[COMPLICATION.RANGED_VALUE_MIN]) ? 453 : 459)" />
                             <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5">
                                 <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFC44981 : [CONFIGURATION.accent.0]" />
                                 <Transform target="thickness" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 7 ? 8 : 5.5" />
@@ -4438,7 +4438,7 @@
                     </PartDraw>
                     <PartDraw x="0" y="0" width="480" height="480" angle="-10.5">
                         <Line startX="459" startY="240" endX="474" endY="240">
-                            <Transform target="startX" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 6 ? 438 : (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 7 ? 453 : 459)" />
+                            <Transform target="startX" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 6 ? 438 : (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 7 || (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 5 &amp;&amp; [COMPLICATION.RANGED_VALUE_MIN] &lt; 0 &amp;&amp; [COMPLICATION.RANGED_VALUE_MAX] == -[COMPLICATION.RANGED_VALUE_MIN]) ? 453 : 459)" />
                             <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5">
                                 <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFE04C4B : [CONFIGURATION.accent.0]" />
                                 <Transform target="thickness" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 6 ? 8 : 5.5" />
@@ -4447,7 +4447,7 @@
                     </PartDraw>
                     <PartDraw x="0" y="0" width="480" height="480" angle="-6.5">
                         <Line startX="459" startY="240" endX="474" endY="240">
-                            <Transform target="startX" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 5 ? 438 : (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 6 ? 453 : 459)" />
+                            <Transform target="startX" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 5 ? 438 : (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 6 || (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 4 &amp;&amp; [COMPLICATION.RANGED_VALUE_MIN] &lt; 0 &amp;&amp; [COMPLICATION.RANGED_VALUE_MAX] == -[COMPLICATION.RANGED_VALUE_MIN]) ? 453 : 459)" />
                             <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5">
                                 <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFF75A1B : [CONFIGURATION.accent.0]" />
                                 <Transform target="thickness" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 5 ? 8 : 5.5" />
@@ -4456,7 +4456,7 @@
                     </PartDraw>
                     <PartDraw x="0" y="0" width="480" height="480" angle="-2.5">
                         <Line startX="459" startY="240" endX="474" endY="240">
-                            <Transform target="startX" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 4 ? 438 : (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 5 ? 453 : 459)" />
+                            <Transform target="startX" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 4 ? 438 : (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 5 || (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 3 &amp;&amp; [COMPLICATION.RANGED_VALUE_MIN] &lt; 0 &amp;&amp; [COMPLICATION.RANGED_VALUE_MAX] == -[COMPLICATION.RANGED_VALUE_MIN]) ? 453 : 459)" />
                             <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5">
                                 <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFB820A : [CONFIGURATION.accent.0]" />
                                 <Transform target="thickness" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 4 ? 8 : 5.5" />
@@ -4465,7 +4465,7 @@
                     </PartDraw>
                     <PartDraw x="0" y="0" width="480" height="480" angle="1.5">
                         <Line startX="459" startY="240" endX="474" endY="240">
-                            <Transform target="startX" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 3 ? 438 : (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 4 ? 453 : 459)" />
+                            <Transform target="startX" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 3 ? 438 : (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 4 || (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 2 &amp;&amp; [COMPLICATION.RANGED_VALUE_MIN] &lt; 0 &amp;&amp; [COMPLICATION.RANGED_VALUE_MAX] == -[COMPLICATION.RANGED_VALUE_MIN]) ? 453 : 459)" />
                             <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5">
                                 <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFEA300 : [CONFIGURATION.accent.0]" />
                                 <Transform target="thickness" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 3 ? 8 : 5.5" />
@@ -4474,7 +4474,7 @@
                     </PartDraw>
                     <PartDraw x="0" y="0" width="480" height="480" angle="5.5">
                         <Line startX="459" startY="240" endX="474" endY="240">
-                            <Transform target="startX" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 2 ? 438 : (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 3 ? 453 : 459)" />
+                            <Transform target="startX" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 2 ? 438 : (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 3 || (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 1 &amp;&amp; [COMPLICATION.RANGED_VALUE_MIN] &lt; 0 &amp;&amp; [COMPLICATION.RANGED_VALUE_MAX] == -[COMPLICATION.RANGED_VALUE_MIN]) ? 453 : 459)" />
                             <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5">
                                 <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFFFB601 : [CONFIGURATION.accent.0]" />
                                 <Transform target="thickness" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 2 ? 8 : 5.5" />
@@ -4483,7 +4483,7 @@
                     </PartDraw>
                     <PartDraw x="0" y="0" width="480" height="480" angle="9.5">
                         <Line startX="459" startY="240" endX="474" endY="240">
-                            <Transform target="startX" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 1 ? 438 : (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 2 ? 453 : 459)" />
+                            <Transform target="startX" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 1 ? 438 : (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 2 || (round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 0 &amp;&amp; [COMPLICATION.RANGED_VALUE_MIN] &lt; 0 &amp;&amp; [COMPLICATION.RANGED_VALUE_MAX] == -[COMPLICATION.RANGED_VALUE_MIN]) ? 453 : 459)" />
                             <Stroke cap="ROUND" color="[CONFIGURATION.accent.0]" thickness="5.5">
                                 <Transform target="color" value="[CONFIGURATION.accent.0] == #FF00E965 ? #FFD4C001 : [CONFIGURATION.accent.0]" />
                                 <Transform target="thickness" value="round(9 * clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000000.0), 0, 1)) == 1 ? 8 : 5.5" />
@@ -4685,6 +4685,14 @@
                                 </PartImage>
                             </Compare>
                         </Condition>
+                        <PartText name="atlas_measurement_age" x="206" y="88" width="100" height="24">
+                            <Transform target="alpha" value="subText([COMPLICATION.TEXT], 0, clamp(textLength([COMPLICATION.TEXT]), 0, 4)) == &quot;vor &quot; || [COMPLICATION.TEXT] == &quot;—&quot; ? 255 : 0" />
+                            <Text align="END" maxLines="1">
+                                <Font family="SYNC_TO_DEVICE" weight="BOLD" size="19" color="[CONFIGURATION.accent.0]">
+                                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
                         <PartDraw x="0" y="0" width="306" height="112" renderMode="MASK">
                             <Rectangle x="0" y="0" width="306" height="112">
                                 <Fill color="#FFFFFFFF" />

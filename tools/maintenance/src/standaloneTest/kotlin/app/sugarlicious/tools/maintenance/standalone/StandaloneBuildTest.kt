@@ -191,6 +191,10 @@ class StandaloneBuildTest {
         val styles = dial.all("UserConfigurations/ListConfiguration[@id='graph_style']/ListOption")
         assertEquals(listOf("bars", "line", "dots"), styles.map { it.attr("id") })
         assertTrue(graph.all(".//Transform[contains(@value,'[REFERENCE.atlasGraph')]").isEmpty())
+        val age = graph.need(".//Group[@name='atlas_plot']/PartText[@name='atlas_measurement_age']")
+        assertEquals("[COMPLICATION.TEXT]", age.need("Text/Font/Template/Parameter").attr("expression"))
+        assertEquals("END", age.need("Text").attr("align"))
+        assertEquals(306, age.attr("x").toInt() + age.attr("width").toInt())
     }
 
     @Test fun atlasDisplaysComplicationTitlesAndKeepsUnitsOnTheRightArc() {
@@ -209,6 +213,24 @@ class StandaloneBuildTest {
         assertContains(label, "[COMPLICATION.RANGED_VALUE_MIN] == 0")
         assertContains(label, "[COMPLICATION.RANGED_VALUE_MAX] == 100")
         assertContains(label, "+ \"%\"")
+        val providerIcon = right.need("Group/PartImage[Image[@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']]")
+        assertEquals("[COMPLICATION.MONOCHROMATIC_IMAGE] != \"\" ? 255 : 0", providerIcon.need("Transform[@target='alpha']").attr("value"))
+        val uvIcon = right.need("Group/PartImage[Image[@resource='uv_mark']]")
+        assertContains(uvIcon.need("Transform[@target='alpha']").attr("value"), "[COMPLICATION.MONOCHROMATIC_IMAGE] == \"\"")
+
+        val ticks = right.all("Group/PartDraw/Line")
+        assertEquals(10, ticks.size)
+        ticks.forEachIndexed { index, tick ->
+            val position = ticks.lastIndex - index
+            val start = tick.need("Transform[@target='startX']").attr("value")
+            assertContains(start, "== $position ? 438")
+            if (position < ticks.lastIndex) assertContains(start, "== ${position + 1}")
+            if (position > 0) {
+                assertContains(start, "[COMPLICATION.RANGED_VALUE_MIN] < 0")
+                assertContains(start, "== ${position - 1}")
+            }
+            assertContains(start, "? 453 : 459")
+        }
     }
 
     @Test fun atlasCentersOuterLabelsAndTintsLeftIcons() {
