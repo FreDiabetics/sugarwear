@@ -16,12 +16,14 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="app.sugarlicious.permission.READ_THERAPY" />
     <uses-permission android:name="app.sugarwear.permission.READ_G7_DATA" />
     <uses-permission android:name="app.sugarwear.permission.CONFIGURE_G7" />
     <permission android:name="app.sugarwear.permission.READ_G7_DATA" android:protectionLevel="signature" />
     <permission android:name="app.sugarwear.permission.CONFIGURE_G7" android:protectionLevel="signature" />
 
     <queries>
+        <package android:name="app.sugarlicious" />
         <package android:name="app.sugarwear.watchfacepush.apex" />
         <package android:name="app.sugarwear" />
         <package android:name="app.aapswear.g7watch" />
@@ -165,6 +167,29 @@
         <activity android:name="app.sugarlicious.complications.WatchfaceHandsOpacityActivity" android:exported="false" android:theme="@android:style/Theme.NoDisplay" android:noHistory="true" android:excludeFromRecents="true" />
         <activity-alias android:name="app.sugarlicious.complications.OrbitHandsOpacityActivity" android:exported="true" android:targetActivity="app.sugarlicious.complications.WatchfaceHandsOpacityActivity" />
         <activity-alias android:name="app.sugarlicious.complications.ApexHandsOpacityActivity" android:exported="true" android:targetActivity="app.sugarlicious.complications.WatchfaceHandsOpacityActivity" />
+        <receiver android:name=".TherapyChangedReceiver" android:exported="true" android:permission="app.sugarlicious.permission.READ_THERAPY">
+            <intent-filter><action android:name="app.sugarlicious.action.THERAPY_CHANGED"/></intent-filter>
+        </receiver>
+        <service android:name="app.sugarlicious.complications.AapsGlucoseComplication" android:label="SugarAPS · Glukose · Trend" android:icon="@drawable/ic_complication_glucose" android:exported="true" android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST"/></intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT"/>
+        </service>
+        <service android:name="app.sugarlicious.complications.IobComplication" android:label="SugarAPS · IOB" android:icon="@drawable/ic_iob" android:exported="true" android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST"/></intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT"/>
+        </service>
+        <service android:name="app.sugarlicious.complications.CobComplication" android:label="SugarAPS · COB" android:icon="@drawable/ic_cob" android:exported="true" android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST"/></intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT"/>
+        </service>
+        <service android:name="app.sugarlicious.complications.BasalComplication" android:label="SugarAPS · Basal" android:icon="@drawable/ic_complication_basal" android:exported="true" android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST"/></intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT"/>
+        </service>
+        <service android:name="app.sugarlicious.complications.LoopComplication" android:label="SugarAPS · Loop" android:icon="@drawable/ic_complication_loop_closed" android:exported="true" android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST"/></intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT"/>
+        </service>
         <service android:name="app.sugarlicious.complications.GlucoseComplication" android:label="Glukose" android:icon="@drawable/ic_complication_glucose" android:exported="true" android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
             <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST"/></intent-filter>
             <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT"/>

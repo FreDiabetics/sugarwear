@@ -226,10 +226,10 @@ abstract class TherapyComplicationService(
             WearCatalog.variants[javaClass]?.let { return wearTimeline(this, it, request).defaultComplicationData }
         }
         val resolved =
-            if (packageName == "app.sugarwear") {
-                DirectSensorReadingResolver.resolveWatchDirect(this)
-            } else {
-                DirectSensorReadingResolver.resolve(this, TherapyStateStore(this).state.first())
+            when {
+                packageName != "app.sugarwear" -> DirectSensorReadingResolver.resolve(this, TherapyStateStore(this).state.first())
+                javaClass in SugarliciousTherapySource.providers -> SugarliciousTherapySource.read(this)
+                else -> DirectSensorReadingResolver.resolveWatchDirect(this)
             }
         return build(if (kind == ProviderKind.GRAPH && request.complicationType == ComplicationType.LONG_TEXT) request.complicationType else declaredType ?: request.complicationType, resolved)
     }
