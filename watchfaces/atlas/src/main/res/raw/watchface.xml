@@ -22112,17 +22112,7 @@
                 </Group>
             </Complication>
         </ComplicationSlot>
-        <PartText x="177" y="16" width="56" height="56">
-            <Variant mode="AMBIENT" target="alpha" value="240" />
-            <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
-                <Font family="SYNC_TO_DEVICE" weight="BOLD" size="33" color="#FFFFFFFF">
-                    <Template>%s<Parameter expression="icuText(&quot;d&quot;)" />
-                    </Template>
-                    <Transform target="color" value="[CONFIGURATION.accent.0] == [CONFIGURATION.accent.1] ? [CONFIGURATION.accent.0] : #FFFFFFFF" />
-                </Font>
-            </Text>
-        </PartText>
-        <PartText x="222" y="16" width="90" height="56">
+        <PartText x="166" y="16" width="90" height="56">
             <Variant mode="AMBIENT" target="alpha" value="240" />
             <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
                 <Font family="SYNC_TO_DEVICE" weight="BOLD" size="33" color="[CONFIGURATION.accent.0]">
@@ -22131,6 +22121,16 @@
                         <Template>%s<Parameter expression="subText(icuText(&quot;EEEE&quot;), 0, 3)" />
                         </Template>
                     </Upper>
+                </Font>
+            </Text>
+        </PartText>
+        <PartText x="245" y="16" width="56" height="56">
+            <Variant mode="AMBIENT" target="alpha" value="240" />
+            <Text align="CENTER" isAutoSize="TRUE" maxLines="1">
+                <Font family="SYNC_TO_DEVICE" weight="BOLD" size="33" color="#FFFFFFFF">
+                    <Template>%s<Parameter expression="icuText(&quot;d&quot;)" />
+                    </Template>
+                    <Transform target="color" value="[CONFIGURATION.accent.0] == [CONFIGURATION.accent.1] ? [CONFIGURATION.accent.0] : #FFFFFFFF" />
                 </Font>
             </Text>
         </PartText>
