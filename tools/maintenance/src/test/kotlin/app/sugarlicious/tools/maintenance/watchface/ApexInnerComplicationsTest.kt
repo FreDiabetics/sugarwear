@@ -20,7 +20,13 @@ class ApexInnerComplicationsTest {
             assertEquals("0.5", dim.attr("duration"))
         }
         val hidden = "Variant[@mode='AMBIENT' and @target='alpha' and @value='0']"
-        assertTrue(scene.all("ComplicationSlot//PartText/$hidden | ComplicationSlot//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']/$hidden").isEmpty())
+        assertTrue(scene.all("ComplicationSlot//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']/$hidden").isEmpty())
+        for (text in scene.all("ComplicationSlot//PartText[$hidden]")) {
+            val ambient = text.need("following-sibling::*[1][self::PartText]")
+            assertEquals("255", ambient.need("Variant[@mode='AMBIENT' and @target='alpha']").attr("value"))
+            assertEquals(text.all(".//Parameter").map { it.attr("expression") }, ambient.all(".//Parameter").map { it.attr("expression") })
+            assertEquals(listOf("x", "y", "width", "height").map(text::attr), listOf("x", "y", "width", "height").map(ambient::attr))
+        }
         assertTrue(scene.all(".//Group[@name='white-weather-mask' or contains(@name,'-delta-scale') or contains(@name,'-age-scale')]/$hidden").isEmpty())
         assertNull(scene.one(".//Group[@name='inner-bottom-title-ambient']"))
         assertEquals("255", scene.need(".//Group[@name='dial-decoration']/Transform[@target='alpha']").attr("value"))
@@ -64,8 +70,7 @@ class ApexInnerComplicationsTest {
                 assertEquals("[REFERENCE.apexAmoledDetailAccent]", icon.attr("tintColor"))
                 assertEquals("TRUE", withIcon.need("Text").attr("isAutoSize"))
                 assertEquals("1", withIcon.need("Text").attr("maxLines"))
-                assertNull(withIcon.one("Variant[@mode='AMBIENT'][@target='alpha']"))
-                assertNull(choice.one("Compare[@expression='hasIcon']//PartText[@alpha='0']"))
+                assertNull(choice.one("Compare[@expression='hasIcon']//PartText[@alpha='0' and not(@name='ambient-glucose-value')]"))
             }
         }
     }
