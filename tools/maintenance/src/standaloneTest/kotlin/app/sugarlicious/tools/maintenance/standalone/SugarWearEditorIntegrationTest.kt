@@ -60,7 +60,7 @@ class SugarWearEditorIntegrationTest {
         assertEquals(originals.keys, rendered.keys)
         val expected =
             mapOf(
-                "solidAccent" to normal.associate { it.toPair() } + ("apex_salbei" to "#FFE1ECE9") + ("apex_solid_bunt" to "#FF46DF7A $spectrum"),
+                "solidAccent" to normal.associate { it.toPair() } + ("apex_salbei" to "#FFE1ECE9"),
                 "blackAccent" to black.associate { it.toPair() } + ("apex_salbei" to "#FFE1ECE9"),
                 "metallicAccent" to metallicColors,
             )
@@ -93,7 +93,9 @@ class SugarWearEditorIntegrationTest {
                     it.attr("id") to colors.first()
                 }
             assertEquals(options.size, options.values.toSet().size, id)
-            assertEquals(choices.keys.sortedBy { it in combinations || it == "apex_solid_bunt" }, options.keys.toList(), id)
+            val order = choices.keys.sortedBy { it in combinations }
+            val expectedOrder = if (id == "metallicAccent") order else order.minus("apex_salbei").toMutableList().apply { add(12, "apex_salbei") }
+            assertEquals(expectedOrder, options.keys.toList(), id)
             assertTrue(config.attr("defaultValue") in options)
         }
         assertTrue(settings.all("*[@id='amoledSage']").isEmpty())
@@ -163,7 +165,6 @@ class SugarWearEditorIntegrationTest {
                 "indexInk",
                 "indexStyle",
                 "outerIndexRing",
-                "outerIndexBrightness",
                 "backgroundPattern",
             ),
             apex.takeWhile { it != "hourMinuteColor" },
@@ -231,6 +232,15 @@ class SugarWearEditorIntegrationTest {
             val sweeps = document.all(".//SecondHand/Sweep")
             assertTrue(sweeps.isNotEmpty(), face)
             assertEquals(setOf("SYNC_TO_DEVICE"), sweeps.map { it.attr("frequency") }.toSet(), face)
+            if (face == "apex") {
+                val options = document.need("UserConfigurations/ListConfiguration[@id='secondStyle']")
+                assertEquals(listOf("1", "0", "1_tick", "0_tick", "2"), options.all("ListOption").map { it.attr("id") })
+                val ticks = document.all("Scene//SecondHand/Tick")
+                assertEquals(sweeps.size, ticks.size)
+                assertTrue(ticks.all { it.attr("duration") == "0.1" && it.attr("strength") == "0.2" })
+                val trail = document.need("Scene//PartImage[@name='second-trail']")
+                assertTrue("floor([SECOND_MILLISECOND])" in trail.need("Transform[@target='angle']").attr("value"))
+            }
             if (face == "orbit") {
                 val config = document.need("UserConfigurations/ListConfiguration[@id='secondSweep']")
                 assertEquals(setOf("0", "1", "2", "3", "0_tick", "1_tick", "2_tick"), config.all("ListOption").map { it.attr("id") }.toSet())
@@ -333,10 +343,12 @@ class SugarWearEditorIntegrationTest {
                                 "ultra_analog_index_duo_num_01",
                                 "ultra_analog_index_duo_num_02",
                                 "ultra_analog_index_num_dot",
-                                "apex_option_secondstyle_3",
-                                "apex_option_indexstyle_0",
-                                "apex_option_indexstyle_1",
-                                "apex_option_outerindexring_fixed",
+                                "ultra_analog_sec_vi",
+                                "ultra_analog_editor_hand_01",
+                                "ultra_analog_editor_hand_02",
+                                "ultra_analog_editor_style_01",
+                                "ultra_analog_editor_style_02",
+                                "ultra_analog_editor_style_03",
                                 "original_outer_indices",
                                 "original_outer_hour_markers",
                                 "ultra_analog_metal_comp_13",
@@ -425,6 +437,10 @@ class SugarWearEditorIntegrationTest {
                 assertEquals(160, image.width, resource)
                 assertEquals(160, image.height, resource)
                 assertEquals(0, image.getRGB(0, 0) ushr 24, resource)
+                if (resource.startsWith("apex_option_complicationcolorstyle_")) {
+                    assertEquals(255, image.getRGB(80, 80) ushr 24, resource)
+                    continue
+                }
                 if (resource.startsWith("apex_option_handstyle_") || resource.startsWith("orbit_option_apexhands_") || resource.startsWith("orbit_option_dialink_")) {
                     assertTrue((20..140).any { x -> (40..145).any { y -> image.getRGB(x, y) ushr 24 > 0 } }, resource)
                     continue

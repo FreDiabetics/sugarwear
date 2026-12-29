@@ -9,8 +9,6 @@ import javax.imageio.ImageIO
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-internal const val APEX_SOLID_BUNT_ID = "apex_solid_bunt"
-internal const val SOLID_BUNT_SWATCH = "#FF46DF7A"
 internal const val METALLIC_BUNT_SWATCH = "#FFB6C620"
 private const val SPECTRUM = "#FFFF4747 #FFFFBA36 #FF27ADFF #FFB64EFF"
 internal const val APEX_SOLID_ACCENT = "solidAccent"
@@ -35,10 +33,8 @@ internal const val APEX_AMOLED_ACCENT = "materialAccent"
 internal const val APEX_AMOLED_DETAIL = "materialSubTheme"
 internal const val APEX_AMOLED_INDEX = "indexInk"
 internal const val APEX_METALLIC_MULTICOLOR = "$APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] == $METALLIC_BUNT_SWATCH"
-internal const val APEX_SOLID_MULTICOLOR = "$APEX_NORMAL_STYLE && [CONFIGURATION.$APEX_SOLID_ACCENT.0] == $SOLID_BUNT_SWATCH"
-internal const val APEX_SOLID_OR_METALLIC_BUNT = "(($APEX_SOLID_MULTICOLOR) || ($APEX_METALLIC_MULTICOLOR))"
 internal const val APEX_AMOLED_DETAIL_ENABLED = APEX_AMOLED_STYLE
-internal const val APEX_NATIVE_PALETTE = APEX_SOLID_OR_METALLIC_BUNT
+internal const val APEX_NATIVE_PALETTE = "($APEX_METALLIC_MULTICOLOR)"
 internal const val APEX_REFERENCE_ICON = "[REFERENCE.apexReferenceIcon]"
 internal const val APEX_REFERENCE_SECONDS = "[REFERENCE.apexReferenceSeconds]"
 internal val apexComplicationPaletteInk = Regex("""\[(?:CONFIGURATION\.material(?:Accent|SubTheme)\.|REFERENCE\.apex(?:ComplicationInk|AmoledDetailInk))([012])\](\s*(?:==|!=))?""")
@@ -60,10 +56,11 @@ internal fun apexModePalettes(): Map<String, List<ApexPaletteChoice>> {
     // Sampled from the watch's editor previews. Preserve the visible swatch separately from the rendered ink.
     val renderedColors = apexRenderedColors()
     val sage = "apex_salbei,$SAGE_ACCENT"
+    fun withSageAfterWhite(colors: List<String>) = colors.take(12) + sage + colors.drop(12)
     val palettes =
         mapOf(
-            APEX_SOLID_ACCENT to solid + sage + "$APEX_SOLID_BUNT_ID,$SOLID_BUNT_SWATCH $SPECTRUM",
-            APEX_BLACK_ACCENT to black + sage,
+            APEX_SOLID_ACCENT to withSageAfterWhite(solid),
+            APEX_BLACK_ACCENT to withSageAfterWhite(black),
             APEX_METALLIC_ACCENT to metallic + "$APEX_SAGE_METALLIC_ID,$APEX_SAGE_METALLIC_SWATCH",
         )
     return palettes.mapValues { (id, palette) ->
@@ -88,8 +85,8 @@ internal fun apexModePalettes(): Map<String, List<ApexPaletteChoice>> {
                 }
             val inks =
                 renderedColors[label]?.let { listOf(it[1], it[2], it[4], it[5]) }
-                    ?: listOf("#FFFAFAFA", if (label == APEX_SOLID_BUNT_ID) "#FF252525" else swatch, "#FFBBF6E6", "#FFBBF6E6")
-            val dial = renderedColors[label]?.first() ?: swatch
+                    ?: listOf("#FFFAFAFA", swatch, "#FFBBF6E6", "#FFBBF6E6")
+            val dial = if (id == APEX_SOLID_ACCENT && label == "apex_salbei") "#FFFFFFFF" else renderedColors[label]?.first() ?: swatch
             val rendering =
                 if (id == APEX_SOLID_ACCENT) {
                     val (index, surface, icon, seconds) = inks
@@ -440,17 +437,15 @@ private fun configureApexReferenceSurfaces(face: Element, scene: Element, palett
     val rendered = apexRenderedColors()
     val solid = background.add("Compare", "expression" to "apex_solid_dial_active").add("Condition")
     val solidColors = solid.add("Expressions")
-    for (option in face.all("UserConfigurations/ColorConfiguration[@id='$APEX_SOLID_ACCENT']/ColorOption[starts-with(@id,'ultra_analog_solid_color_')]")) {
+    for (option in face.all("UserConfigurations/ColorConfiguration[@id='$APEX_SOLID_ACCENT']/ColorOption[starts-with(@id,'ultra_analog_solid_color_') or @id='apex_salbei']")) {
         val id = option.attr("id")
-        val dial = rendered.getValue(id).first()
+        val dial = if (id == "apex_salbei") "#FFFFFFFF" else rendered.getValue(id).first()
         val swatch = option.attr("colors").substringBefore(' ')
         if (dial == swatch) continue
         val name = "apex_solid_dial_$id"
         solidColors.add("Expression", "name" to name).textContent = "[CONFIGURATION.$APEX_SOLID_ACCENT.0] == $swatch"
         solid.add("Compare", "expression" to name).addApexDialFill(dial)
     }
-    solidColors.add("Expression", "name" to "apex_solid_bunt_dial").textContent = APEX_SOLID_MULTICOLOR
-    solid.add("Compare", "expression" to "apex_solid_bunt_dial").addApexDialFill("#FF252525")
     solid.add("Default").addApexDialFill("[CONFIGURATION.$APEX_SOLID_ACCENT.0]")
     val black = background.add("Compare", "expression" to "apex_black_dial_active").add("Condition")
     val blackColors = black.add("Expressions")
@@ -460,7 +455,7 @@ private fun configureApexReferenceSurfaces(face: Element, scene: Element, palett
         val name = "apex_dial_$id"
         val swatch = option.attr("colors").substringBefore(' ')
         blackColors.add("Expression", "name" to name).textContent = "[CONFIGURATION.$APEX_BLACK_ACCENT.0] == $swatch"
-        black.add("Compare", "expression" to name).addApexDialFill(if (id == "apex_salbei") "#FF162520" else "#FF000000")
+        black.add("Compare", "expression" to name).addApexDialFill("#FF000000")
     }
     black.add("Default").addApexDialFill("#FF131313")
     val backing = scene.need(".//PartDraw[@name='erase-baked-circles']")

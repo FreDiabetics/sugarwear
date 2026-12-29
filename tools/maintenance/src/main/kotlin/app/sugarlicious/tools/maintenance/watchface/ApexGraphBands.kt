@@ -186,12 +186,12 @@ private fun apexGraphPalette(face: Element): List<ApexGraphColor> {
         palettes.getValue(id).map { option ->
             val name = option.id
             val colors = option.inks
-            val bunt = name in setOf(APEX_DEFAULT_METALLIC, APEX_SOLID_BUNT_ID)
+            val bunt = name == APEX_DEFAULT_METALLIC
             val sage = name == "apex_salbei"
             val texture = if (mode == "metallic") apexMetallicInsetTexture(name) else null
             val background =
                 when (mode) {
-                    "normal" -> samples[name]?.get(3) ?: colors[2]
+                    "normal" -> if (sage) "#FF729789" else samples[name]?.get(3) ?: colors[2]
                     "metallic" -> {
                         val number = apexMetallicTexture(name.substringAfterLast('_'))
                         samples["ultra_analog_metallic_$number"]?.get(3) ?: BLACK
@@ -201,8 +201,11 @@ private fun apexGraphPalette(face: Element): List<ApexGraphColor> {
             val graphInk =
                 when {
                     bunt -> WHITE
+                    sage && mode == "normal" -> WHITE
                     sage -> "#FFE1ECE9"
-                    name in setOf("ultra_analog_solid_black_12", "ultra_analog_solid_color_12", "ultra_analog_solid_color_24") -> "#FFFF5F0D"
+                    name == "ultra_analog_solid_black_12" -> WHITE
+                    name == "ultra_analog_solid_color_12" -> WHITE
+                    name == "ultra_analog_solid_color_24" -> "#FFFF5F0D"
                     else -> dial.getValue(name).circleIcon
                 }
             val selection = "$style && ${option.selectedBy(id)}"

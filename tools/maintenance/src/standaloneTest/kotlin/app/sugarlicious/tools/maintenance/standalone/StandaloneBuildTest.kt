@@ -589,7 +589,6 @@ class StandaloneBuildTest {
                         "indexInk",
                         "indexStyle",
                         "outerIndexRing",
-                        "outerIndexBrightness",
                         "backgroundPattern",
                         "hourMinuteColor",
                     )
@@ -599,7 +598,8 @@ class StandaloneBuildTest {
             assertEquals(first, order.take(first.size))
             val gauges = if (apex) listOf("upper_left", "upper_right", "lower_left", "lower_right") else listOf("upper_left", "upper_right", "lower_right")
             assertEquals(gauges.map { "outer_progress_$it" }, order.drop(first.size).take(gauges.size))
-            assertEquals("progressGradient", order[first.size + gauges.size])
+            val afterGauges = if (apex) listOf("referenceProgress", "progressGradient") else listOf("progressGradient")
+            assertEquals(afterGauges, order.drop(first.size + gauges.size).take(afterGauges.size))
             val progress = configs.need("ListConfiguration[@id='progressGradient']")
             assertEquals(if (apex) "TRUE" else "FALSE", progress.attr("defaultValue"))
             assertTrue(order.none { it in setOf("arcContent", "weatherLaunch", "progressBars", "glucoseColor", "batteryIndicator", "secondsMotion") })

@@ -7,12 +7,13 @@ private const val MIN_SHARED_PAINT_LENGTH = 500
 private const val MIN_SHARED_PAINT_USES = 2
 
 internal fun shareApexComplicationPaint(face: Element) {
-    // Keep the right-middle slot's expressions inline for Samsung's complication editor.
+    // Keep the right-middle slot and the glucose ring inline. Samsung can render
+    // the masked ring before a complication-local paint reference has resolved.
     for (slot in face.all("Scene/ComplicationSlot[not(@slotId='5')]")) {
         for (complication in slot.all("Complication")) {
             val shared =
                 complication
-                    .all(".//Transform[(@target='color' or @target='tintColor') and not(ancestor::PartDraw[@renderMode='MASK'])]")
+                    .all(".//Transform[(@target='color' or @target='tintColor') and not(ancestor::PartDraw[@renderMode='MASK']) and not(ancestor::Group[@name='progress-fill-6'])]")
                     .filter { it.attr("value").length >= MIN_SHARED_PAINT_LENGTH }
                     .groupBy { it.attr("value") }
                     .filterValues { it.size >= MIN_SHARED_PAINT_USES }

@@ -71,6 +71,7 @@ internal fun generateSugarWearEditor(root: Path) {
             if (module == "apex") {
                 configureApexReferenceModePaint(face.need("Scene"))
                 configureIndicatorGradient(face, "apex")
+                configureApexSecondsMotion(face)
                 configureAmbientTransition(face)
             } else {
                 configureOuterProgressIndicators(face)
@@ -218,7 +219,6 @@ private fun orderDialSettings(
                 APEX_AMOLED_INDEX,
                 "indexStyle",
                 "outerIndexRing",
-                APEX_OUTER_BRIGHTNESS,
                 "backgroundPattern",
             )
         for (id in appearance) settings.insertBefore(settings.need("*[@id='$id']"), afterHands)
@@ -310,10 +310,10 @@ private fun editorMasks(face: Element, module: String): Map<String, EditorArea> 
                 "outer_progress_upper_right" to EditorArea("upper_right", listOf(slots[1])),
                 "outer_progress_lower_left" to EditorArea("lower_left", listOf(slots[2])),
                 "outer_progress_lower_right" to EditorArea("lower_right", listOf(slots[3])),
+                "referenceProgress" to EditorArea("glucose_progress", listOf(slots.last())),
                 "progressGradient" to EditorArea("progress", slots),
                 "indexStyle" to EditorArea("indices", listOf(indices)),
                 "backgroundPattern" to EditorArea("background", listOf(circle(APEX_PATTERN_RADIUS))),
-                APEX_OUTER_BRIGHTNESS to EditorArea("outer_indices", listOf(band(213.0, 250.0), handSweep, graph) + slots),
                 "outerIndexRing" to EditorArea("outer_indices", listOf(band(213.0, 250.0), handSweep, graph) + slots),
                 APEX_COLOR_STYLE to EditorArea("color_mode", slots + graph),
             )

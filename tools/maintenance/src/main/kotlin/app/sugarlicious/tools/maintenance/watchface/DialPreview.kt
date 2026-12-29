@@ -4,6 +4,7 @@ import app.sugarlicious.model.WatchfacePreview
 import org.w3c.dom.Element
 import java.awt.Color
 import java.awt.Font
+import java.awt.GradientPaint
 import java.awt.Graphics2D
 import java.awt.geom.Arc2D
 import java.awt.geom.Ellipse2D
@@ -85,11 +86,38 @@ internal fun writeThemedOption(template: BufferedImage, accent: Color, output: P
 }
 
 internal fun Graphics2D.drawHandOption(face: Element, drawable: Path, style: String, size: Int, ink: Color, metallic: Boolean) {
+    if (face.one("UserConfigurations/ListConfiguration[@id='handStyle']") != null) {
+        val original = when (style) {
+            OriginalUltraHands.PROGRESS.id -> "ultra_analog_editor_hand_01"
+            OriginalUltraHands.ANALOG.id -> "ultra_analog_editor_hand_02"
+            else -> null
+        }
+        if (original != null) {
+            val image = ImageIO.read(drawable.resolve("$original.png").toFile())
+            // Samsung's two masks contain the seconds hand on the vertical center line.
+            val center = image.width / 2
+            for (y in 0 until image.height) {
+                if (y in center - 9..center + 9) continue
+                val halfWidth = if (y < center) 4 else 1
+                for (x in center - halfWidth until center + halfWidth) {
+                    val alpha = image.getRGB(x, y) and 0xFF000000.toInt()
+                    if (alpha != 0) image.setRGB(x, y, alpha or 0xFF1111)
+                }
+            }
+            drawImage(image.getScaledInstance(size, size, java.awt.Image.SCALE_AREA_AVERAGING), 0, 0, null)
+            return
+        }
+        // Match the transparent margin of the Samsung editor artwork around the longest hand.
+        translate(size / 2.0, size / 2.0)
+        scale(size / 576.0, size / 576.0)
+        translate(-CENTER, -CENTER)
+        drawPreviewHands(face, drawable, style, "1", Color(0xFF1111), Color.WHITE, metallic = false, editorOption = true)
+        return
+    }
     translate(size * .45, size * .8)
     scale(size / 350.0, size / 350.0)
     translate(-256, -256)
-    val off = if (face.one("UserConfigurations/ListConfiguration[@id='handStyle']") != null) "2" else "3"
-    drawPreviewHands(face, drawable, style, off, ink, ink, metallic)
+    drawPreviewHands(face, drawable, style, "3", ink, ink, metallic)
 }
 
 internal fun Graphics2D.drawPreviewHands(
@@ -100,11 +128,17 @@ internal fun Graphics2D.drawPreviewHands(
     secondsInk: Color,
     handInk: Color,
     metallic: Boolean,
+    editorOption: Boolean = false,
 ) {
     val apex = face.one("UserConfigurations/ListConfiguration[@id='handStyle']") != null
     val time = LocalTime.parse(face.need("Metadata[@key='PREVIEW_TIME']").attr("value"))
     val minute = time.minute + time.second / 60.0
-    val angles = listOf((time.hour % 12 + minute / 60) * 30, minute * 6, time.second * 6.0)
+    val angles = if (editorOption) {
+        // The three arms on Samsung's static thumbnail are each aligned to a whole dial mark.
+        listOf(300.0, 48.0, 180.0)
+    } else {
+        listOf((time.hour % 12 + minute / 60) * 30, minute * 6, time.second * 6.0)
+    }
     val showSeconds = seconds != if (apex) "2" else "3"
 
     fun image(name: String) = ImageIO.read(drawable.resolve("$name.png").toFile())
@@ -116,7 +150,8 @@ internal fun Graphics2D.drawPreviewHands(
             val original = transform
             rotate(Math.toRadians(angles[i]), CENTER, CENTER)
             val width = (512.0 * hand.width / hand.height).roundToInt()
-            drawImage(hand, (512 - width) / 2, 0, width, 512, null)
+            val painted = if (editorOption && i == 2) tintedPreviewImage(hand, secondsInk) else hand
+            drawImage(painted, (512 - width) / 2, 0, width, 512, null)
             transform = original
         }
         return
@@ -133,7 +168,7 @@ internal fun Graphics2D.drawPreviewHands(
         for ((index, tag) in listOf("HourHand", "MinuteHand").withIndex()) {
             val asset = clock.need(tag).attr("resource")
             val shadow = drawable.resolve("${asset}_shadow.png")
-            if (shadow.toFile().exists()) drawRotatedHand(ImageIO.read(shadow.toFile()), angles[index], HAND_SHADOW_DROP)
+            if (!editorOption && shadow.toFile().exists()) drawRotatedHand(ImageIO.read(shadow.toFile()), angles[index], HAND_SHADOW_DROP)
             val hand = image(asset)
             val tint = style == "0" || (style == "15" && index == 0)
             drawRotatedHand(if (tint) tintedPreviewImage(hand, handInk) else hand, angles[index])
@@ -143,7 +178,14 @@ internal fun Graphics2D.drawPreviewHands(
     if (showSeconds) {
         val asset = if (customHub) MINIMAL_ANALOG_SECONDS else group.need(".//SecondHand[not(contains(@resource,'_shadow'))]").attr("resource")
         drawRotatedHand(tintedPreviewImage(image(asset), secondsInk), angles[2])
-        if (style != "2") drawSecondsPreviewCap()
+        if (editorOption) {
+            color = Color.WHITE
+            fillOval(244, 244, 24, 24)
+            color = Color(0x232323)
+            fillOval(252, 252, 8, 8)
+        } else if (style != "2") {
+            drawSecondsPreviewCap()
+        }
     } else if (!customHub) {
         color = Color.WHITE
         fillOval(244, 244, 24, 24)
@@ -161,6 +203,7 @@ internal fun Graphics2D.drawOuterPreview(
     inset: Boolean = false,
     backing: Color = Color(ink.red, ink.green, ink.blue, 77),
     continuousBacking: Boolean = false,
+    highlight: Color? = null,
 ) {
     val original = transform
     if (inset) {
@@ -193,7 +236,16 @@ internal fun Graphics2D.drawOuterPreview(
 
     fun arc(from: Double, to: Double, paint: Color) {
         if (to <= from) return
-        color = paint
+        val startRadians = Math.toRadians(start)
+        val endRadians = Math.toRadians(end)
+        this.paint = if (highlight != null && paint == ink) {
+            GradientPaint(
+                (CENTER + radius * sin(startRadians)).toFloat(), (CENTER - radius * cos(startRadians)).toFloat(), ink,
+                (CENTER + radius * sin(endRadians)).toFloat(), (CENTER - radius * cos(endRadians)).toFloat(), highlight,
+            )
+        } else {
+            paint
+        }
         stroke = roundedStroke(diameter.toFloat())
         draw(Arc2D.Double(CENTER - radius, CENTER - radius, radius * 2, radius * 2, 90 - from, from - to, Arc2D.OPEN))
     }

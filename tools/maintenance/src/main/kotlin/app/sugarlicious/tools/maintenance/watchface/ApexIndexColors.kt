@@ -2,19 +2,14 @@ package app.sugarlicious.tools.maintenance.watchface
 
 import org.w3c.dom.Element
 import java.nio.file.Files
-import kotlin.math.roundToInt
 
-internal const val APEX_OUTER_BRIGHTNESS = "outerIndexBrightness"
 private const val OUTER_RING = "[CONFIGURATION.outerIndexRing]"
-private const val OUTER_PLAIN = "$OUTER_RING == \"fixed\""
-private const val OUTER_COLORED = "$OUTER_RING == \"colored\""
-internal const val OUTER_VISIBLE = "($OUTER_PLAIN || $OUTER_COLORED)"
+internal const val OUTER_VISIBLE = "$OUTER_RING == \"colored\""
 private const val HOURS = "[CONFIGURATION.indexStyle]"
 private const val HOUR_NUMBERS_PLAIN = "$HOURS == \"0\""
 private const val HOUR_LINES_PLAIN = "$HOURS == \"1\""
-internal const val APEX_HOUR_NUMBERS = "($HOUR_NUMBERS_PLAIN || $HOURS == \"numbers_colored\")"
-internal const val APEX_HOUR_LINES = "($HOUR_LINES_PLAIN || $HOURS == \"lines_colored\")"
-private const val HOUR_COLORED = "($HOURS == \"numbers_colored\" || $HOURS == \"lines_colored\")"
+internal const val APEX_HOUR_NUMBERS = "$HOURS == \"numbers_colored\""
+internal const val APEX_HOUR_LINES = "$HOURS == \"lines_colored\""
 
 private const val AMBIENT_DIAL = "[REFERENCE.apexAmbientDial] == #FFFFFFFF"
 private const val AMBIENT_PROGRESS = "[REFERENCE.apexAmbientProgress]"
@@ -46,6 +41,7 @@ internal data class ApexDialColors(
     val circleIcon: String,
     val circleValue: String,
     val secondTrail: String,
+    val inactiveTick: String,
 )
 
 internal fun apexDialColors(): Map<String, ApexDialColors> =
@@ -54,7 +50,7 @@ internal fun apexDialColors(): Map<String, ApexDialColors> =
         .drop(1)
         .associate { row ->
             val fields = row.split(',')
-            require(fields.size == 20 && fields.drop(1).all { it.matches(Regex("#[0-9A-F]{8}")) }) { row }
+            require(fields.size == 21 && fields.drop(1).all { it.matches(Regex("#[0-9A-F]{8}")) }) { row }
             fields[0] to
                 ApexDialColors(
                     fields[1],
@@ -76,6 +72,7 @@ internal fun apexDialColors(): Map<String, ApexDialColors> =
                     fields[17],
                     fields[18],
                     fields[19],
+                    fields[20],
                 )
         }
 
@@ -85,41 +82,63 @@ private fun configureApexDialPaint(scene: Element) {
     val black = (1..24).map { colors.getValue("ultra_analog_solid_black_%02d".format(it)) }
     val sage =
         ApexDialColors(
-            "#FFE1ECE9",
-            "#FFE1ECE9",
-            "#80CCE4DF",
-            "#FFCCE4DF",
-            "#9ACCE4DF",
-            "#1AE1ECE9",
-            "#1AE1ECE9",
-            "#FFE1ECE9",
-            "#FF78A597",
-            "#FFCCE4DF",
-            "#FFE1ECE9",
-            "#FF78A597",
-            "#FFCCE4DF",
             "#FF729789",
-            "#FFE1ECE9",
-            "#FF456557",
-            "#FFE1ECE9",
-            "#FFFAFAFA",
-            "#5ACCE4DF",
+            "#FF729789",
+            "#FF729789",
+            "#FF729789",
+            "#FF729789",
+            "#1A729789",
+            "#1A729789",
+            "#FF000000",
+            "#FFFFFFFF",
+            "#FF729789",
+            "#FF000000",
+            "#FFFFFFFF",
+            "#FF729789",
+            "#4DFFFFFF",
+            "#FF729789",
+            "#FF729789",
+            "#FFFFFFFF",
+            "#FFFFFFFF",
+            "#5A729789",
+            "#4DFFFFFF",
         )
-    val bunt = colors.getValue(APEX_DEFAULT_METALLIC).copy(circleBase = "#FF191919")
+    // Salbei is an additional swatch. On black it uses the standard white hands and black insets.
+    val blackSage =
+        sage.copy(
+            even = WHITE_INDEX,
+            odd = WHITE_INDEX,
+            minuteDot = "#80E1ECE9",
+            outerHour = "#FFE1ECE9",
+            outerMinor = "#9AE1ECE9",
+            base = "#1AE1ECE9",
+            web = "#1AE1ECE9",
+            hand = WHITE_INDEX,
+            inset = "#FF3A3A3A",
+            seconds = "#FFE1ECE9",
+            handTwo = WHITE_INDEX,
+            circleIcon = "#FFE1ECE9",
+            circleValue = "#FFFAFAFA",
+            insetTwo = "#FF000000",
+            secondsTwo = "#FFFF1111",
+            edgeBase = "#FF6C716F",
+            circleBase = "#FF000000",
+            secondTrail = "#5AE1ECE9",
+            inactiveTick = "#FF262827",
+        )
     val selections =
         palettes.mapValues { (config, options) ->
             options.associateWith { option ->
                 val active =
                     when (option.id) {
-                        "apex_salbei" -> sage
-                        APEX_SOLID_BUNT_ID -> bunt
+                        "apex_salbei" -> if (config == APEX_BLACK_ACCENT) blackSage else sage
                         else -> colors.getValue(option.id)
                     }
                 // Ultra Analog switches to the corresponding black palette in ambient mode.
                 val ambient =
                     when {
-                        config == APEX_BLACK_ACCENT || option.id == "apex_salbei" -> active
-                        option.id == APEX_SOLID_BUNT_ID -> black.last()
+                        config == APEX_BLACK_ACCENT -> active
+                        option.id == "apex_salbei" -> blackSage
                         config == APEX_METALLIC_ACCENT -> black[(option.id.takeLast(2).toInt() - 1).coerceAtMost(11)]
                         else -> black[(option.id.takeLast(2).toInt() - 1) % 12]
                     }
@@ -188,6 +207,7 @@ private fun configureApexDialPaint(scene: Element) {
     paint("apexInnerReferenceValue", "[REFERENCE.apexAmoledDetailInk0]", ApexDialColors::circleValue)
     paint("apexCircleBase", "#FF000000", ApexDialColors::circleBase)
     paint("apexSecondTrail", "#00000000", ApexDialColors::secondTrail)
+    paint("apexInactiveTick", "[REFERENCE.apexComplicationInk0]", ApexDialColors::inactiveTick)
 }
 
 private fun ambientInk(active: String, ambient: String): String {
@@ -203,37 +223,22 @@ private fun ambientInk(active: String, ambient: String): String {
 
 internal fun configureApexIndexColors(face: Element) {
     val settings = face.need("UserConfigurations")
-    val removed = setOf("indexColorAreas", "individualComplicationColors")
+    val removed = setOf("indexColorAreas", "individualComplicationColors", "outerIndexBrightness")
     settings.all("*[@id] | Flavors/Flavor/Configuration[@id]").filter { it.attr("id") in removed }.forEach(Element::remove)
 
     val outerSettings = settings.need("ListConfiguration[@id='outerIndexRing']")
-    outerSettings.one("ListOption[@id='compass']")?.remove()
-    val fixed = outerSettings.need("ListOption[@id='fixed']").set("displayName" to "outer_index_ring_static", "screenReaderText" to "outer_index_ring_static")
+    outerSettings.all("ListOption[@id='compass' or @id='fixed']").forEach(Element::remove)
     val colored = outerSettings.one("ListOption[@id='colored']") ?: outerSettings.add("ListOption", "id" to "colored", "displayName" to "outer_index_ring_colored")
-    outerSettings.insertBefore(colored, fixed.nextSibling)
-    val brightness =
-        settings.one("ListConfiguration[@id='$APEX_OUTER_BRIGHTNESS']") ?: settings.add(
-            "ListConfiguration",
-            "id" to APEX_OUTER_BRIGHTNESS,
-            "displayName" to "outer_index_brightness",
-            "defaultValue" to "100",
-        )
-    val levels = 0..100 step 10
-    for (level in levels) {
-        if (brightness.one("ListOption[@id='$level']") == null) {
-            brightness.add("ListOption", "id" to level, "displayName" to "outer_index_brightness_$level")
-        }
-    }
-    val opacity =
-        levels.toList().dropLast(1).foldRight("255") { level, rest ->
-            "[CONFIGURATION.$APEX_OUTER_BRIGHTNESS] == \"$level\" ? ${((255 * level / 100.0).roundToInt())} : ($rest)"
-        }
+    colored.set("displayName" to "option_on", "screenReaderText" to "option_on")
+    settings.all("Flavors/Flavor/Configuration[@id='outerIndexRing' and @optionId='fixed']").forEach { it.set("optionId" to "colored") }
     val hours = settings.need("ListConfiguration[@id='indexStyle']")
+    hours.all("ListOption[@id='0' or @id='1']").forEach(Element::remove)
     hours.set("defaultValue" to "numbers_colored")
     settings.all("Flavors/Flavor/Configuration[@id='indexStyle' and @optionId='0']").forEach {
         it.set("optionId" to "numbers_colored")
     }
-    for ((id, label) in listOf("0" to "index_numeric", "numbers_colored" to "index_numeric_colored", "1" to "index_lines", "lines_colored" to "index_lines_colored")) {
+    settings.all("Flavors/Flavor/Configuration[@id='indexStyle' and @optionId='1']").forEach { it.set("optionId" to "lines_colored") }
+    for ((id, label) in listOf("numbers_colored" to "index_numeric_colored", "lines_colored" to "index_lines_colored")) {
         val option = hours.one("ListOption[@id='$id']") ?: hours.add("ListOption", "id" to id)
         option.set("displayName" to label, "screenReaderText" to label)
         hours.appendChild(option)
@@ -243,10 +248,13 @@ internal fun configureApexIndexColors(face: Element) {
     scene.one("Group[@name='compass-indices']")?.remove()
 
     fun update(value: String): String {
-        var result = value.replace("$OUTER_PLAIN || $OUTER_RING == \"compass\"", "$OUTER_PLAIN || $OUTER_COLORED")
-        if (APEX_HOUR_NUMBERS !in result) result = result.replace(HOUR_NUMBERS_PLAIN, APEX_HOUR_NUMBERS)
-        if (APEX_HOUR_LINES !in result) result = result.replace(HOUR_LINES_PLAIN, APEX_HOUR_LINES)
-        return result
+        return value
+            .replace("($OUTER_RING == \"fixed\" || $OUTER_VISIBLE)", OUTER_VISIBLE)
+            .replace("$OUTER_RING == \"fixed\" || $OUTER_RING == \"compass\"", OUTER_VISIBLE)
+            .replace("($HOUR_NUMBERS_PLAIN || $APEX_HOUR_NUMBERS)", APEX_HOUR_NUMBERS)
+            .replace("($HOUR_LINES_PLAIN || $APEX_HOUR_LINES)", APEX_HOUR_LINES)
+            .replace(HOUR_NUMBERS_PLAIN, APEX_HOUR_NUMBERS)
+            .replace(HOUR_LINES_PLAIN, APEX_HOUR_LINES)
     }
     scene.rewriteAttributes(::update)
     scene.all(".//Expression").forEach { it.textContent = update(it.textContent) }
@@ -264,10 +272,9 @@ internal fun configureApexIndexColors(face: Element) {
         }
     odd.need("Image").set("resource" to "ultra_analog_index_duo_num_01")
     numeric.need("Image").set("resource" to "ultra_analog_index_duo_num_02")
-    val useHourInk = "($APEX_REFERENCE_COLORS || $HOUR_COLORED)"
-    numeric.setIndexTint(WHITE_INDEX, "$useHourInk ? [REFERENCE.apexEvenHour] : $WHITE_INDEX")
-    odd.setIndexTint(WHITE_INDEX, "$useHourInk ? [REFERENCE.apexOddHour] : $WHITE_INDEX")
-    decoration.need("Group[@name='hour-lines']").setIndexTint(WHITE_INDEX, "$useHourInk ? [REFERENCE.apexEvenHour] : $WHITE_INDEX")
+    numeric.setIndexTint(WHITE_INDEX, "[REFERENCE.apexEvenHour]")
+    odd.setIndexTint(WHITE_INDEX, "[REFERENCE.apexOddHour]")
+    decoration.need("Group[@name='hour-lines']").setIndexTint(WHITE_INDEX, "[REFERENCE.apexEvenHour]")
 
     val dots = decoration.need("Group[@name='minute-dots']")
     dots.setIndexTint(WHITE_INDEX, "[REFERENCE.apexMinuteDot]")
@@ -277,18 +284,18 @@ internal fun configureApexIndexColors(face: Element) {
             ?: dots.add("PartImage", "name" to "inner-minute-markers", "x" to 0, "y" to 0, "width" to 512, "height" to 512).also {
                 it.add("Image", "resource" to "ultra_analog_index_num_dot")
             }
-    numericDots.setIndexAlpha("$APEX_HOUR_NUMBERS ? 255 : 0")
+    numericDots.setIndexAlpha("!($APEX_AMOLED_STYLE) && $APEX_HOUR_NUMBERS ? 255 : 0")
     // The line style has room for 48 dots. The original bitmap leaves gaps for the digits.
     dots.all("PartDraw").forEach { it.setIndexAlpha("$APEX_HOUR_LINES ? 255 : 0") }
 
     val outer = scene.need("Group[@name='fixed-outer-indices']")
     outer.removeAttribute("tintColor")
     outer.one("Transform[@target='tintColor']")?.remove()
-    outer.setIndexAlpha("!($APEX_AMOLED_STYLE && $AMBIENT_DIAL) && $OUTER_VISIBLE ? ($opacity) : 0")
+    outer.setIndexAlpha("!($APEX_AMOLED_STYLE && $AMBIENT_DIAL) && $OUTER_VISIBLE ? 255 : 0")
     val hour = outer.need("PartImage[@name='outer-hour-markers']")
     val minor = outer.need("PartImage[Image/@resource='original_outer_indices']")
     for ((image, ink) in listOf(hour to "apexOuterHour", minor to "apexOuterMinor")) {
-        image.setIndexTint(NEUTRAL_INDEX, "($APEX_REFERENCE_COLORS || $OUTER_COLORED) ? [REFERENCE.$ink] : $NEUTRAL_INDEX")
+        image.setIndexTint(NEUTRAL_INDEX, "[REFERENCE.$ink]")
     }
     hour.setIndexAlpha("255")
     minor.setIndexAlpha("255")
@@ -312,7 +319,7 @@ private fun configureApexSecondTrail(backdrop: Element) {
     trail.setIndexTint(WHITE_INDEX, "[REFERENCE.apexSecondTrail]")
     trail.setIndexAlpha("$APEX_SOLID_STYLE && [CONFIGURATION.secondStyle] != \"2\" ? 255 : 0")
     trail.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0, "duration" to 0.5)
-    trail.add("Transform", "target" to "angle", "value" to "[SECOND_MILLISECOND] * 6")
+    trail.add("Transform", "target" to "angle", "value" to "($APEX_TICK_SECONDS ? floor([SECOND_MILLISECOND]) : [SECOND_MILLISECOND]) * 6")
     trail.add("Image", "resource" to "ultra_analog_sec_vi")
 }
 

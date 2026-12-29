@@ -22,10 +22,12 @@ internal fun configureProgressOptions(face: Element) {
 }
 
 internal fun configureApexGlucoseProgress(face: Element) {
-    configureProgressOptions(face)
+    val settings = face.need("UserConfigurations")
+    val shape = settings.need("ListConfiguration[@id='referenceProgress']")
+    shape.set("defaultValue" to "FALSE")
     val content = face.need("Scene/ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']")
     // Account for both rounded caps on the smaller radius to preserve the visible outer-ring gap.
-    val indicator = "([CONFIGURATION.progressGradient] == \"indicator\" || [CONFIGURATION.progressGradient] == \"indicatorGradient\")"
+    val indicator = "[CONFIGURATION.referenceProgress] == \"indicator\""
     val valid = "[COMPLICATION.RANGED_VALUE_MAX] > [COMPLICATION.RANGED_VALUE_MIN]"
     val fraction = "clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ($valid ? [COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] : 1), 0, 1)"
     val angle = "(220 + 280 * $fraction)"
@@ -47,14 +49,43 @@ internal fun configureApexGlucoseProgress(face: Element) {
             icon.add("Transform", "target" to key, "value" to "$trend ? $size : ${icon.attr(key)}")
         }
         val gap = palette.need("Group[@name='progress-gap-6']")
-        gap.need("Transform[@target='alpha']").set("value" to "!($indicator) && $valid && $fraction < 1 ? 55 : 0")
+        // The remaining arc has its own opacity. Applying it again to the child makes the arc nearly black.
+        val opacity = if (palette.attr("name") == "apex-provider-palette") "55" else "($APEX_AMOLED_STYLE ? 55 : 112)"
+        gap.need("Transform[@target='alpha']").set("value" to "!($indicator) && $valid && $fraction < 1 ? $opacity : 0")
+        gap.all("PartDraw").forEach { it.removeAttribute("alpha") }
         for (arc in gap.all(".//Arc")) {
             arc.need("Transform[@target='endAngle']").set("value" to "clamp($angle + 19 * ($fraction > 0), 220, 500)")
         }
         val fill = palette.need(".//Group[@name='progress-fill-6']")
+        // The active solid dial uses the same white ink for both arcs. Only
+        // the remainder is translucent. Keep the solid paint local to the ring.
+        if (palette.attr("name") != "apex-provider-palette") {
+            for (stroke in fill.all(".//Arc/Stroke[not(SweepGradient)]")) {
+                val color = stroke.need("Transform[@target='color']")
+                val active = "$APEX_NORMAL_STYLE && [REFERENCE.apexAmbientProgress] == 0"
+                val prior = color.attr("value")
+                if (!prior.startsWith("$active ? #FFFAFAFA : ")) {
+                    color.set("value" to "$active ? #FFFAFAFA : ($prior)")
+                }
+            }
+        }
         for (arc in fill.all(".//Arc")) {
             val offset = if (arc.attr("startAngle") == "220") "" else " - ${220 - arc.attr("startAngle").toInt()}"
             arc.need("Transform[@target='endAngle']").set("value" to "($indicator && $valid ? 500 : $angle)$offset")
+        }
+        // Draw the two solid segments outside the indicator mask. A masked
+        // group can lose the foreground when the indicator is disabled.
+        if (palette.attr("name") == "apex-normal-palette") {
+            val segment = "$APEX_NORMAL_STYLE && !($indicator) && $valid && [COMPLICATION.TEXT] != \"-\""
+            val draw = palette.add("PartDraw", "name" to "solid-glucose-segment", "x" to 0, "y" to 0, "width" to ringSize.box, "height" to ringSize.box)
+            draw.add("Transform", "target" to "alpha", "value" to "$segment && $fraction > 0 ? 255 : 0")
+            val arc = draw.add("Arc", "centerX" to center, "centerY" to center, "width" to ringSize.diameter, "height" to ringSize.diameter, "startAngle" to 220, "endAngle" to 500, "direction" to "CLOCKWISE")
+            arc.add("Transform", "target" to "endAngle", "value" to angle)
+            arc.add("Stroke", "cap" to "ROUND", "color" to "#FFFFFFFF", "thickness" to ringSize.stroke)
+            val solid = fill.need("Group[@name='progress-solid-6']/Transform[@target='alpha']")
+            solid.set("value" to "($segment) ? 0 : (${solid.attr("value")})")
+            val remainder = gap.need("PartDraw/Arc/Stroke/Transform[@target='color']")
+            remainder.set("value" to "$APEX_NORMAL_STYLE ? #FFFFFFFF : (${remainder.attr("value")})")
         }
         // The indicator mask clips its parent group. Keep the text and arrow outside it.
         val ring =

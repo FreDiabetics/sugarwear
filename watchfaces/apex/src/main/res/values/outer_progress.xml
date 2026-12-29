@@ -1,6 +1,8 @@
 <resources>
-    <string name="glucose_gap_gradient">Füllung mit Abstand und Farbverlauf</string>
-    <string name="glucose_indicator_gradient">Anzeiger mit Farbverlauf</string>
+    <string name="seconds_sweep_colored">Fließend · Gefärbt</string>
+    <string name="seconds_sweep_white">Fließend · Weiß</string>
+    <string name="seconds_tick_colored">Tickend · Gefärbt</string>
+    <string name="seconds_tick_white">Tickend · Weiß</string>
     <string name="glucose_progress">Glukose · Fortschrittsanzeige</string>
     <string name="outer_progress_style_gap">Füllung mit Abstand</string>
     <string name="outer_progress_style_indicator">Voller Balken mit Anzeiger</string>
@@ -35,20 +37,6 @@
     <string name="hand_metallic_40">Verbena</string>
     <string name="hand_metallic_999">Reinweiß</string>
     <string name="apex_amoled_bunt">Bunt</string>
-    <string name="outer_index_ring_colored">Gefärbt</string>
-    <string name="index_numeric_colored">Zahlen gefärbt</string>
-    <string name="index_lines_colored">Striche gefärbt</string>
-    <string name="apex_solid_bunt">Bunt</string>
-    <string name="outer_index_brightness">Helligkeit Außenindizes</string>
-    <string name="outer_index_brightness_0">0 Prozent</string>
-    <string name="outer_index_brightness_10">10 Prozent</string>
-    <string name="outer_index_brightness_20">20 Prozent</string>
-    <string name="outer_index_brightness_30">30 Prozent</string>
-    <string name="outer_index_brightness_40">40 Prozent</string>
-    <string name="outer_index_brightness_50">50 Prozent</string>
-    <string name="outer_index_brightness_60">60 Prozent</string>
-    <string name="outer_index_brightness_70">70 Prozent</string>
-    <string name="outer_index_brightness_80">80 Prozent</string>
-    <string name="outer_index_brightness_90">90 Prozent</string>
-    <string name="outer_index_brightness_100">100 Prozent</string>
+    <string name="index_numeric_colored">Zahlen</string>
+    <string name="index_lines_colored">Striche</string>
 </resources>

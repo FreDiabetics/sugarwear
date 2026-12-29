@@ -97,8 +97,8 @@ internal const val APEX_OUTER_LABEL_SIZE = 22
 // Measured from the track centerline endpoint, including the rounded cap.
 private const val APEX_CAPTION_GAP_DEGREES = 4
 
-// The syringe has a transparent margin. At 5Â° the visible edge clears the rounded cap at zero.
-private const val APEX_IOB_ICON_GAP_DEGREES = 5.0
+// Keep the tighter placement for insulin providers outside the IOB quadrant.
+private const val APEX_INSULIN_ICON_GAP_DEGREES = 5.0
 
 private data class ApexOuterLayout(
     val slot: String,
@@ -139,18 +139,30 @@ internal fun configureApexOuterLabelsAndAngles(face: Element) {
 
         val track = slot.need(".//$progress/PartDraw[@name='full-progress-bar']/Arc")
         val trackStart = track.attr("startAngle").toInt() + layout.barRotation
-        val angle = Math.toRadians(trackStart - layout.iconGapDegrees)
-        val iconLeft = (DIAL_CENTER + radius * sin(angle) - APEX_OUTER_ICON_SIZE / 2.0).roundToInt()
-        val iconTop = (DIAL_CENTER - radius * cos(angle) - APEX_OUTER_ICON_SIZE / 2.0).roundToInt()
+        fun iconPosition(gap: Double): Pair<Int, Int> {
+            val angle = Math.toRadians(trackStart - gap)
+            val left = (DIAL_CENTER + radius * sin(angle) - APEX_OUTER_ICON_SIZE / 2.0).roundToInt()
+            val top = (DIAL_CENTER - radius * cos(angle) - APEX_OUTER_ICON_SIZE / 2.0).roundToInt()
+            return left to top
+        }
+
+        // Opposite bars have starts 180° apart. Use the same angular distance
+        // from the start of the bar as the corresponding icon across the dial.
+        val (iconLeft, iconTop) = iconPosition(layout.iconGapDegrees)
+        val insulinGap = if (layout.slot == "3") apexOuterLayouts.first { it.slot == "1" }.iconGapDegrees else APEX_INSULIN_ICON_GAP_DEGREES
+        val (insulinLeft, insulinTop) = iconPosition(insulinGap)
+        val ageGap = apexOuterLayouts.first { it.slot == "11" }.iconGapDegrees
+        val (_, deltaTop) = iconPosition(ageGap)
         for (icon in slot.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]' or Image/@resource='[COMPLICATION.SMALL_IMAGE]']")) {
             icon.all("Transform[@target='x' or @target='y']").forEach(Element::remove)
             icon.set("width" to APEX_OUTER_ICON_SIZE, "height" to APEX_OUTER_ICON_SIZE, "x" to iconLeft, "y" to iconTop)
-            if (icon.need("ancestor::Complication").attr("type") == "RANGED_VALUE") {
-                val iob = Math.toRadians(trackStart - APEX_IOB_ICON_GAP_DEGREES)
-                val x = (DIAL_CENTER + radius * sin(iob) - APEX_OUTER_ICON_SIZE / 2.0).roundToInt()
-                val y = (DIAL_CENTER - radius * cos(iob) - APEX_OUTER_ICON_SIZE / 2.0).roundToInt()
-                icon.add("Transform", "target" to "x", "value" to "$APEX_IOB_SOURCE ? $x : $iconLeft")
-                icon.add("Transform", "target" to "y", "value" to "$APEX_IOB_SOURCE ? $y : $iconTop")
+            val ranged = icon.need("ancestor::Complication").attr("type") == "RANGED_VALUE"
+            val fallback = if (layout.slot == "10") "($APEX_DELTA_TITLE ? $deltaTop : $iconTop)" else "$iconTop"
+            if (ranged) {
+                icon.add("Transform", "target" to "x", "value" to "$APEX_IOB_SOURCE ? $insulinLeft : $iconLeft")
+                icon.add("Transform", "target" to "y", "value" to "$APEX_IOB_SOURCE ? $insulinTop : $fallback")
+            } else if (layout.slot == "10") {
+                icon.add("Transform", "target" to "y", "value" to fallback)
             }
         }
         val anchor = track.attr("endAngle").toInt() + layout.barRotation + APEX_CAPTION_GAP_DEGREES

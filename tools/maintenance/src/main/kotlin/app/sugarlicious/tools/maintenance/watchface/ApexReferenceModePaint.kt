@@ -3,9 +3,11 @@ package app.sugarlicious.tools.maintenance.watchface
 import org.w3c.dom.Element
 
 internal const val APEX_REFERENCE_DIAL =
-    "($APEX_BLACK_STYLE || ($APEX_NORMAL_STYLE && [CONFIGURATION.$APEX_SOLID_ACCENT.0] != $SOLID_BUNT_SWATCH) || " +
+    "($APEX_BLACK_STYLE || $APEX_NORMAL_STYLE || " +
         "($APEX_METALLIC_STYLE && [CONFIGURATION.$APEX_METALLIC_ACCENT.0] != $METALLIC_BUNT_SWATCH))"
 internal const val APEX_OUTER_REFERENCE_INK = "[REFERENCE.apexOuterReferenceInk]"
+internal const val APEX_SOLID_SAGE = "($APEX_NORMAL_STYLE && [CONFIGURATION.$APEX_SOLID_ACCENT.0] == #FFE1ECE9)"
+internal const val APEX_SOLID_WHITE = "($APEX_NORMAL_STYLE && [CONFIGURATION.$APEX_SOLID_ACCENT.0] == #FFF5F7F6)"
 private const val INNER_ICON_INK = "[REFERENCE.apexInnerReferenceIcon]"
 private const val INNER_TREND_INK = "($APEX_NORMAL_STYLE && [REFERENCE.apexAmbientProgress] == 0 ? #FFFAFAFA : $INNER_ICON_INK)"
 private const val WHILE_OTHER_PROVIDER = "($APEX_REFERENCE_DIAL && !($GLUCOSE_STATUS))"
@@ -23,11 +25,17 @@ internal fun configureApexReferenceModePaint(scene: Element) {
         val inner = slot.attr("slotId") in setOf("4", "5", "6")
         configureApexAmoledPaint(slot, inner)
         val ink = if (inner) "[REFERENCE.apexInnerReferenceValue]" else APEX_OUTER_REFERENCE_INK
-        val icons = if (inner) INNER_ICON_INK else ink
+        val icons = if (inner) "(($APEX_SOLID_WHITE || $APEX_SOLID_SAGE) ? #FFFFFFFF : $INNER_ICON_INK)" else ink
         slot.all(".//Font[$NON_PROVIDER]").forEach { it.applyReferenceModeInk("color", ink) }
         for (stroke in slot.all(".//Stroke[$NON_PROVIDER and $SOLID_PAINT]")) {
             val track = stroke.one("ancestor::PartDraw[starts-with(@name,'remainder-') or starts-with(@name,'remaining-') or @name='zero-track']")
-            val paint = if (track != null && !inner) "[REFERENCE.apexOuterTrackInk]" else ink
+            val glucoseRing = slot.attr("slotId") == "6" &&
+                stroke.one("ancestor::Group[@name='glucose-ring' or @name='progress-gap-6' or @name='progress-fill-6']") != null
+            val paint = when {
+                glucoseRing -> INNER_TREND_INK
+                track != null && !inner -> "[REFERENCE.apexOuterTrackInk]"
+                else -> ink
+            }
             stroke.applyReferenceModeInk("color", paint)
             if (track != null && !inner) {
                 val alpha = track.need("Transform[@target='alpha']")
@@ -55,7 +63,7 @@ internal fun configureApexReferenceModePaint(scene: Element) {
             val attribute = if (element.tagName == "Font") "color" else "tintColor"
             val ink = "($APEX_NORMAL_STYLE && [REFERENCE.apexAmbientProgress] == 0 ? #FFFAFAFA : ($APEX_REFERENCE_DIAL ? $INNER_ICON_INK : [REFERENCE.apexAmoledDetailAccent]))"
             element.set(attribute to "[REFERENCE.apexAmoledDetailAccent]")
-            element.need("Transform[@target='$attribute']").set("value" to ink)
+            element.need("Transform[@target='$attribute']").set("value" to "($APEX_SOLID_WHITE || $APEX_SOLID_SAGE) ? #FFFFFFFF : ($ink)")
         }
     }
 
@@ -63,6 +71,29 @@ internal fun configureApexReferenceModePaint(scene: Element) {
     scene
         .all(".//$scales//Stroke[not(ancestor::ComplicationSlot) and $SOLID_PAINT]")
         .forEach { it.applyReferenceModeInk("color", APEX_OUTER_REFERENCE_INK) }
+}
+
+// Multicolor weather artwork can retain its original pixels even with a white tint.
+internal fun configureWhiteApexWeatherIcons(scene: Element) {
+    val weather = "$INNER_SLOT/Complication[@type='SHORT_TEXT']//Group[@name='apex-normal-palette']//Condition[Expressions/Expression[@name='apex_weather_provider_icon']]"
+    for (condition in scene.all(weather)) {
+        val icon = condition.need("Default/PartImage")
+        val parent = condition.parentNode as Element
+        val selection = parent.add("Condition")
+        parent.insertBefore(selection, condition)
+        val predicate = condition.need("Expressions/Expression[@name='apex_weather_provider_icon']").textContent
+        selection.add("Expressions").add("Expression", "name" to "white_weather_icon").textContent =
+            "($APEX_SOLID_WHITE || $APEX_SOLID_SAGE) && ($predicate)"
+        val width = icon.attr("width")
+        val height = icon.attr("height")
+        val group = selection.add("Compare", "expression" to "white_weather_icon")
+            .add("Group", "name" to "white-weather-mask", "x" to icon.attr("x"), "y" to icon.attr("y"), "width" to width, "height" to height)
+        group.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
+        val bounds = arrayOf("x" to 0, "y" to 0, "width" to width, "height" to height)
+        group.add("PartDraw", *bounds).add("Rectangle", *bounds).add("Fill", "color" to "#FFFFFFFF")
+        group.add("PartImage", *bounds, "renderMode" to "MASK").add("Image", "resource" to "[COMPLICATION.MONOCHROMATIC_IMAGE]")
+        selection.add("Default").appendChild(condition)
+    }
 }
 
 private fun configureApexAmoledPaint(slot: Element, inner: Boolean) {
@@ -107,9 +138,9 @@ private fun configureApexAmoledPaint(slot: Element, inner: Boolean) {
 }
 
 internal fun clearApexReferenceModePaint(scene: Element) {
-    val old = "($APEX_REFERENCE_COLORS && !($APEX_SOLID_OR_METALLIC_BUNT))"
+    val old = "($APEX_REFERENCE_COLORS && !($APEX_NATIVE_PALETTE))"
     scene.rewriteAttributes { it.replace("[REFERENCE.apexReferencePaintMode] == #FFFFFFFF", APEX_REFERENCE_DIAL).replace(old, APEX_REFERENCE_DIAL) }
-    scene.all(".//Group[@name='$OUTER_UNDERLAY']").forEach(Element::remove)
+    scene.all(".//Group[@name='$OUTER_UNDERLAY' or @name='$AMOLED_UNDERLAY']").forEach(Element::remove)
     scene.all(".//Transform[@target='thickness' and contains(@value,'$APEX_AMOLED_STYLE')]").forEach(Element::remove)
     val carriers = "PartDraw[@name='apexReferencePaintMode' or @name='apexMinorReferenceInk']"
     scene.all(carriers).forEach(Element::remove)
@@ -144,6 +175,7 @@ private fun Element.applyReferenceModeInk(attribute: String, ink: String) {
 }
 
 private const val OUTER_UNDERLAY = "apex-outer-underlay"
+private const val AMOLED_UNDERLAY = "apex-amoled-underlay"
 private const val OUTER_TRACK_COLOR = "[REFERENCE.apexOuterTrackInk]"
 private const val OUTER_TICK_WIDTH = 6.08
 private const val AMOLED_TICK_WIDTH = 6.2519
@@ -172,6 +204,21 @@ private fun providerTrackPaint(slotId: String, type: String): TrackPaint {
     return TrackPaint(ink, "($known) ? 255 : 77")
 }
 
+// Reuse the full indicator arc, including its rounded ends, outside the foreground mask.
+private fun Element.addAmoledUnderlay(track: Element) {
+    val layer = (parentNode as Element).add("Group", *attrs().map { it.key to it.value }.toTypedArray())
+    layer.set("name" to AMOLED_UNDERLAY)
+    parentNode.insertBefore(layer, this)
+    for (transform in all("Transform | Variant")) {
+        layer.appendChild(transform.copy())
+    }
+    val draw = layer.add("PartDraw", "x" to 0, "y" to 0, "width" to 512, "height" to 512, "alpha" to 255)
+    draw.add("Transform", "target" to "alpha", "value" to "$APEX_AMOLED_STYLE ? 255 : 0")
+    val arc = draw.add("Arc", *track.attrs().map { it.key to it.value }.toTypedArray())
+    val stroke = track.need("Stroke | WeightedStroke")
+    arc.add("Stroke", "cap" to stroke.attr("cap"), "thickness" to stroke.attr("thickness"), "color" to "#FF000000")
+}
+
 // Each visible scale owns its backing. An indicator mask must only cut the foreground, not the backing.
 internal fun configureApexOuterUnderlays(scene: Element) {
     val slots = scene.all(OUTER_SLOT)
@@ -190,7 +237,8 @@ internal fun configureApexOuterUnderlays(scene: Element) {
             val name = group.attr("name")
             val indicator = name.endsWith("-indicator")
             val ticks = name.endsWith("-ticks")
-            if (!indicator && !ticks) continue
+            val gap = name.endsWith("-gap")
+            if (!indicator && !ticks && !gap) continue
             val provider = group.one("ancestor::Group[@name='apex-provider-palette']") != null
             val cgm = name.endsWith("-cgm-ticks")
             if (ticks && provider && cgm) continue
@@ -206,9 +254,11 @@ internal fun configureApexOuterUnderlays(scene: Element) {
                 if (indicator) {
                     group.need(".//PartDraw[@name='full-progress-bar']/Arc")
                 } else {
-                    val bar = if (name == "apex-uv-ticks") "outer-upper_right-indicator" else name.removeSuffix("-ticks") + "-indicator"
+                    val bar = if (name == "apex-uv-ticks") "outer-upper_right-indicator" else name.substringBeforeLast("-") + "-indicator"
                     group.need("../Group[@name='$bar']//PartDraw[@name='full-progress-bar']/Arc")
                 }
+            if (group.one("ancestor::Group[@name='apex-normal-palette']") != null) group.addAmoledUnderlay(track)
+            if (gap) continue
             val layer = group.copy().set("name" to OUTER_UNDERLAY)
             layer.all("*[not(self::Transform or self::Variant)]").forEach(Element::remove)
             group.parentNode.insertBefore(layer, group)
@@ -228,25 +278,33 @@ internal fun configureApexOuterUnderlays(scene: Element) {
             }
 
             val backing = layer.add("PartDraw", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
-            // Ultra Analog keeps the entire rail behind the individual marks in the black style.
+            // Keep the rail below the opacity of the unfilled marks.
             val alpha =
                 when {
                     indicator -> "$APEX_METALLIC_MULTICOLOR ? (${paint.alpha}) : 0"
                     provider -> "$APEX_AMOLED_STYLE ? 55 : 0"
-                    else -> APEX_OUTER_TRACK_ALPHA
+                    else -> "55"
                 }
             backing.add("Transform", "target" to "alpha", "value" to alpha)
             val arc = backing.add("Arc", *track.attrs().map { it.key to it.value }.toTypedArray())
             arc.addBackingStroke(track.need("Stroke | WeightedStroke").attr("thickness"))
+            if (ticks && !provider) {
+                arc.need("Stroke").add("Transform", "target" to "color", "value" to "$APEX_BLACK_STYLE ? #FF000000 : $OUTER_TRACK_COLOR")
+            }
             if (ticks) {
                 val marks = layer.add("Group", "name" to "apex-track-marks", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
-                marks.add("Transform", "target" to "alpha", "value" to "$APEX_AMOLED_STYLE ? 0 : (${paint.alpha})")
+                // The solid palettes store the sampled on-screen RGB, including the original transparency.
+                val markAlpha = if (provider) "$APEX_AMOLED_STYLE ? 0 : (${paint.alpha})" else "$APEX_SOLID_STYLE ? 255 : ($APEX_AMOLED_STYLE ? 55 : 77)"
+                marks.add("Transform", "target" to "alpha", "value" to markAlpha)
                 val source = if (provider) "Condition/Default/PartDraw" else "PartDraw"
                 for (line in group.all("$source[not(contains(@name,'-gradient')) and @name!='delta-zero-highlight']/Line")) {
                     val mark = marks.add("PartDraw", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
                     val shape = line.copy()
                     shape.all("Stroke | WeightedStroke").forEach(Element::remove)
                     shape.addBackingStroke(OUTER_TICK_WIDTH.toString())
+                    if (!provider) {
+                        shape.need("Stroke").add("Transform", "target" to "color", "value" to "[REFERENCE.apexInactiveTick]")
+                    }
                     mark.appendChild(shape)
                 }
             }

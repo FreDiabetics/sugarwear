@@ -9,7 +9,7 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 private const val GRADIENT_ENABLED = "[CONFIGURATION.progressGradient] == \"TRUE\""
-private const val APEX_GRADIENT_ENABLED = "$APEX_AMOLED_STYLE && ($GRADIENT_ENABLED || [CONFIGURATION.progressGradient] == \"indicatorGradient\")"
+private const val APEX_GRADIENT_ENABLED = "$APEX_AMOLED_STYLE && $GRADIENT_ENABLED"
 private const val LEGACY_APEX_GRADIENT = "($APEX_BLACK_STYLE || $APEX_AMOLED_STYLE) && ($GRADIENT_ENABLED || [CONFIGURATION.progressGradient] == \"indicatorGradient\")"
 private const val ORBIT_METALLIC_MODE = "[CONFIGURATION.orbitDisplayMode] == \"normal\""
 private const val OVERLAY_SUFFIX = "-local-gradient"
@@ -80,8 +80,30 @@ internal fun configureSugarWearProgressGradients(root: Element) {
 }
 
 internal fun configureApexGradientModes(face: Element) {
+    val settings = face.need("UserConfigurations")
+    val gradient = settings.need("ListConfiguration[@id='progressGradient']")
+    val shape = settings.one("ListConfiguration[@id='referenceProgress']") ?: gradient.copy().also {
+        it.set("id" to "referenceProgress", "defaultValue" to "FALSE")
+        settings.insertBefore(it, gradient)
+    }
+    shape.all("ListOption[@id='TRUE' or @id='indicatorGradient']").forEach(Element::remove)
+    gradient.set("displayName" to "progress_gradient", "screenReaderText" to "progress_gradient", "defaultValue" to "TRUE")
+    gradient.all("ListOption[@id='indicator' or @id='indicatorGradient']").forEach(Element::remove)
+    for ((id, label) in listOf("FALSE" to "option_off", "TRUE" to "option_on")) {
+        gradient.need("ListOption[@id='$id']").set("displayName" to label, "screenReaderText" to label)
+    }
+    for (preset in settings.all("Flavors/Flavor/Configuration[@id='progressGradient']")) {
+        val selected = preset.attr("optionId")
+        if (selected == "indicator" || selected == "indicatorGradient") {
+            val flavor = preset.parentNode as Element
+            val option = flavor.one("Configuration[@id='referenceProgress']") ?: flavor.add("Configuration", "id" to "referenceProgress")
+            option.set("optionId" to "indicator")
+            preset.set("optionId" to if (selected == "indicatorGradient") "TRUE" else "FALSE")
+        }
+    }
+    val combined = "$APEX_AMOLED_STYLE && ($GRADIENT_ENABLED || [CONFIGURATION.progressGradient] == \"indicatorGradient\")"
     fun gate(value: String): String {
-        val current = value.replace(LEGACY_APEX_GRADIENT, APEX_GRADIENT_ENABLED)
+        val current = value.replace(LEGACY_APEX_GRADIENT, APEX_GRADIENT_ENABLED).replace(combined, APEX_GRADIENT_ENABLED)
         return if (APEX_GRADIENT_ENABLED in current) current else current.replace(GRADIENT_ENABLED, "($APEX_GRADIENT_ENABLED)")
     }
     val scene = face.need("Scene")

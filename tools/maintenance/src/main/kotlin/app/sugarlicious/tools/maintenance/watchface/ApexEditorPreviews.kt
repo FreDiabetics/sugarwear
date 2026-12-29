@@ -7,9 +7,11 @@ import java.awt.Color
 import java.awt.Font
 import java.awt.Graphics2D
 import java.awt.Image
+import java.awt.RadialGradientPaint
 import java.awt.RenderingHints
 import java.awt.geom.Arc2D
 import java.awt.geom.Ellipse2D
+import java.awt.geom.Line2D
 import java.awt.image.BufferedImage
 import java.nio.file.Path
 import javax.imageio.ImageIO
@@ -62,21 +64,35 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
     val solidBacking = solidColors?.get(2)?.previewColor() ?: Color(0x465147)
     val blackDial = Color.BLACK
     writeApexPatternPreviews(drawable, image("ultra_analog_index_bg_01"))
-    writeThemedOption(image("apex_option_secondstyle_3"), accent, drawable.resolve("apex_option_secondstyle_1.png"))
+    writeSecondsPreviews(drawable, image("ultra_analog_sec_vi"))
     for ((resource, setting, id, previewSize) in previews) {
-        if (setting == "indexStyle" || setting == "outerIndexRing" || setting == APEX_OUTER_BRIGHTNESS) {
-            val source =
-                when {
-                    setting == "indexStyle" && id == "numbers_colored" -> "apex_option_indexstyle_0"
-                    setting == "indexStyle" -> "apex_option_indexstyle_1"
-                    else -> "apex_option_outerindexring_fixed"
-                }
-            val level = if (setting == APEX_OUTER_BRIGHTNESS) id.toInt() * 255 / 100 else 255
-            val ink = if (setting == APEX_OUTER_BRIGHTNESS) Color(level, level, level) else previewIndexStrong
-            writeThemedOption(image(source), ink, drawable.resolve("$resource.png"))
+        if (setting == "indexStyle" || setting == "outerIndexRing") {
+            val preview = indexPreview(face, setting, id, ::image)
+            ImageIO.write(preview, "png", drawable.resolve("$resource.png").toFile())
             continue
         }
-        val mode = if (setting == APEX_COLOR_STYLE) id else configs.need("ListConfiguration[@id='$APEX_COLOR_STYLE']").attr("defaultValue")
+        if (setting == APEX_COLOR_STYLE) {
+            val source = when (id) {
+                "black" -> "ultra_analog_editor_style_01"
+                "normal" -> "ultra_analog_editor_style_02"
+                "metallic" -> "ultra_analog_editor_style_03"
+                else -> null
+            }
+            val preview = BufferedImage(previewSize, previewSize, BufferedImage.TYPE_INT_ARGB)
+            val canvas = preview.createGraphics()
+            try {
+                if (source == null) {
+                    canvas.drawAmoledStyleRing(previewSize)
+                } else {
+                    canvas.drawImage(image(source).getScaledInstance(previewSize, previewSize, Image.SCALE_AREA_AVERAGING), 0, 0, null)
+                }
+            } finally {
+                canvas.dispose()
+            }
+            ImageIO.write(preview, "png", drawable.resolve("$resource.png").toFile())
+            continue
+        }
+        val mode = configs.need("ListConfiguration[@id='$APEX_COLOR_STYLE']").attr("defaultValue")
         val modeAccent =
             when (mode) {
                 "black" -> blackAccent
@@ -99,6 +115,8 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
             canvas.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
             canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
             if (setting == APEX_HOUR_STYLE) {
+                canvas.color = Color.BLACK
+                canvas.fillOval(0, 0, previewSize, previewSize)
                 canvas.drawHandOption(face, drawable, id, previewSize, previewIndexStrong, false)
                 ImageIO.write(preview, "png", drawable.resolve("$resource.png").toFile())
                 continue
@@ -146,11 +164,12 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
             val circleValue = dialInk?.circleValue?.previewColor() ?: detail
             val circleIcon = dialInk?.circleIcon?.previewColor() ?: detailRing
             val progressInk = if (amoled) defaultPreviewInk(configs, APEX_AMOLED_DETAIL, 2) else circleValue
-            canvas.drawMiddleSamples(middleBackings, surface, circleValue, progressInk, circleIcon, setting == "progressGradient" && id.startsWith("indicator"), amoled)
+            canvas.drawMiddleSamples(middleBackings, surface, circleValue, progressInk, circleIcon, setting == "referenceProgress" && id == "indicator", amoled)
             for (progress in configs.all("ListConfiguration[starts-with(@id,'outer_progress_')]")) {
                 val key = progress.attr("id")
                 val option = if (key == setting) id else progress.attr("defaultValue")
-                canvas.drawOuterPreview(face, key, option, barInk, foreground, showOuter, track, amoled)
+                val highlight = if (setting == "progressGradient" && id == "TRUE") mainInk else null
+                canvas.drawOuterPreview(face, key, option, barInk, foreground, showOuter, track, amoled, highlight)
             }
             val seconds = configs.need("ListConfiguration[@id='secondStyle']").attr("defaultValue")
             val secondInk =
@@ -172,27 +191,113 @@ private fun apexPreviewOptions(configs: Element): List<ApexPreview> {
     val written = mutableSetOf<String>()
     for (config in configs.all("ListConfiguration")) {
         val setting = config.attr("id")
-        val shared = "apex_option_default_dial"
         for (option in config.all("ListOption")) {
-            val individual = "apex_option_${setting.lowercase()}_${option.attr("id")}".lowercase()
             val id = option.attr("id")
-            val resource =
-                when {
-                    setting == "outerIndexBrightness" && id == "0" -> "apex_option_outerindexring_off"
-                    setting == "outerIndexBrightness" && id == "100" -> "apex_option_outerindexring_fixed"
-                    setting == APEX_COLOR_STYLE && id == config.attr("defaultValue") -> shared
-                    else -> individual
-                }
+            val resource = "apex_option_${setting.lowercase()}_$id".lowercase()
             option.set("icon" to resource)
             val original =
                 setting == "secondStyle" ||
                     setting == "backgroundPattern" ||
-                    (setting == "indexStyle" && id in setOf("0", "1")) ||
-                    (setting == "outerIndexRing" && id in setOf("off", "fixed"))
+                    (setting == "outerIndexRing" && id == "off")
             if (!original && written.add(resource)) previews += ApexPreview(resource, setting, id)
         }
     }
     return previews
+}
+
+private fun Graphics2D.drawAmoledStyleRing(size: Int) {
+    val center = size / 2f
+    val orange = Color(0xFF5F0D)
+    setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+    paint = RadialGradientPaint(
+        center, center, center,
+        floatArrayOf(0f, .72f, .82f, .9f, .98f, 1f),
+        arrayOf(Color.BLACK, Color.BLACK, Color(0x341304), Color(0xA63E08), Color(0x341304), Color.BLACK),
+    )
+    fillOval(0, 0, size, size)
+    color = orange
+    stroke = BasicStroke(size / 32f)
+    val inset = size * .05
+    draw(Ellipse2D.Double(inset, inset, size - 2 * inset, size - 2 * inset))
+}
+
+private fun writeSecondsPreviews(drawable: Path, trail: BufferedImage) {
+    val center = 64
+    val top = 2
+    val length = center - top
+    // The visible quadrant of the 480px trail runs from 60px to its center.
+    val maskCenter = trail.height / 2
+    val maskStart = 60
+    for (id in listOf("0", "1", "0_tick", "1_tick")) {
+        val preview = BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB)
+        val canvas = preview.createGraphics()
+        try {
+            canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+            canvas.color = Color.BLACK
+            canvas.fillOval(0, 0, 128, 128)
+            val ink = if (id.startsWith("0")) Color.WHITE else Color(0xFF1111)
+            if (!id.endsWith("_tick")) {
+                val glow = Color(ink.red, ink.green, ink.blue, 0x5A)
+                canvas.drawImage(
+                    tintedPreviewImage(trail, glow),
+                    top, top, center, center,
+                    maskStart, maskStart, maskCenter, maskCenter,
+                    null,
+                )
+            }
+            canvas.color = ink
+            canvas.fillRect(center - 2, top, 4, length)
+        } finally {
+            canvas.dispose()
+        }
+        ImageIO.write(preview, "png", drawable.resolve("apex_option_secondstyle_$id.png").toFile())
+    }
+}
+
+private fun indexPreview(face: Element, setting: String, id: String, image: (String) -> BufferedImage): BufferedImage {
+    val dial = BufferedImage(DIAL_SIZE, DIAL_SIZE, BufferedImage.TYPE_INT_ARGB)
+    val canvas = dial.createGraphics()
+    try {
+        canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+        canvas.color = Color.BLACK
+        canvas.fillOval(0, 0, DIAL_SIZE, DIAL_SIZE)
+        canvas.drawTintedIndices(image("original_outer_indices"), Color(255, 255, 255, 154))
+        canvas.drawTintedIndices(image("original_outer_hour_markers"), Color.WHITE)
+        if (setting == "indexStyle") {
+            val decoration = face.need("Scene/Group[@name='inset-dial-decoration']")
+            val scale = decoration.need("Transform[@target='scaleX']").attr("value").substringAfter("? ").substringBefore(" :").toDouble()
+            canvas.translate(DIAL_CENTER, DIAL_CENTER)
+            canvas.scale(scale, scale)
+            canvas.translate(-DIAL_CENTER, -DIAL_CENTER)
+            if (id == "numbers_colored") {
+                canvas.drawTintedIndices(image("ultra_analog_index_duo_num_01"), Color.WHITE)
+                canvas.drawTintedIndices(image("ultra_analog_index_duo_num_02"), Color.WHITE)
+                canvas.drawTintedIndices(image("ultra_analog_index_num_dot"), Color(255, 255, 255, 128))
+            } else {
+                canvas.color = Color.WHITE
+                for (line in decoration.all(".//Group[@name='hour-lines']/PartDraw/Line")) {
+                    canvas.stroke = roundedStroke(line.need("Stroke").attr("thickness").toFloat())
+                    canvas.draw(Line2D.Double(line.attr("startX").toDouble(), line.attr("startY").toDouble(), line.attr("endX").toDouble(), line.attr("endY").toDouble()))
+                }
+                canvas.color = Color(255, 255, 255, 128)
+                for (dot in decoration.all(".//Group[@name='minute-dots']/PartDraw/Ellipse")) {
+                    canvas.fill(Ellipse2D.Double(dot.attr("x").toDouble(), dot.attr("y").toDouble(), dot.attr("width").toDouble(), dot.attr("height").toDouble()))
+                }
+            }
+        }
+    } finally {
+        canvas.dispose()
+    }
+    val preview = BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB)
+    val graphics = preview.createGraphics()
+    try {
+        graphics.drawImage(dial.getScaledInstance(128, 128, Image.SCALE_AREA_AVERAGING), 0, 0, null)
+    } finally {
+        graphics.dispose()
+    }
+    return preview
 }
 
 private fun writeApexPatternPreviews(drawable: Path, web: BufferedImage) {

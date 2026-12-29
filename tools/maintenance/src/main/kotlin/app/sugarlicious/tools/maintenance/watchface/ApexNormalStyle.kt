@@ -117,6 +117,10 @@ private fun configureInactiveApexScales(scene: Element) {
 
 internal fun rebuildApexCustomProgress(face: Element, rebuild: () -> Unit) {
     val sourceScene = face.need("Scene")
+    sourceScene.all(".//PartDraw[@name='solid-glucose-segment']").forEach(Element::remove)
+    for (condition in sourceScene.all(".//Condition[Expressions/Expression[@name='white_weather_icon']]")) {
+        condition.parentNode.replaceChild(condition.need("Default/Condition"), condition)
+    }
     clearApexReferenceModePaint(sourceScene)
     clearApexModeOverrides(sourceScene)
     for (mode in face.all("Scene/ComplicationSlot//Condition[Expressions/Expression[@name='$APEX_PALETTE_EXPRESSION']]")) {
@@ -145,7 +149,7 @@ private fun configureApexEditorAccent(face: Element) {
     fun migrate(value: String) =
         value
             .replace("($APEX_REFERENCE_COLORS || ($oldSage))", APEX_REFERENCE_COLORS)
-            .replace("($APEX_SOLID_OR_METALLIC_BUNT || ($oldBunt))", APEX_NATIVE_PALETTE)
+            .replace("($APEX_NATIVE_PALETTE || ($oldBunt))", APEX_NATIVE_PALETTE)
             .replace("($APEX_AMOLED_STYLE && !($oldBunt))", APEX_AMOLED_STYLE)
     scene.rewriteAttributes(::migrate)
     scene.all(".//Expression").forEach { it.textContent = migrate(it.textContent) }
@@ -177,7 +181,7 @@ private fun configureApexEditorAccent(face: Element) {
     }
     for (variant in face.all("Scene//Group[starts-with(@name,'seconds-color-') or starts-with(@name,'orbit-custom-seconds-')]")) {
         val color =
-            when (variant.attr("name").substringAfterLast('-')) {
+            when (variant.attr("name").removeSuffix("-tick").substringAfterLast('-')) {
                 "0" -> "#FFFFFFFF"
                 "1" -> "[CONFIGURATION.handStyle] == \"15\" || ([CONFIGURATION.handStyle] == \"ultra_analog\" && $APEX_BLACK_STYLE) ? [REFERENCE.apexHandSetTwoSeconds] : $APEX_REFERENCE_SECONDS"
                 else -> "#FFFF4040"

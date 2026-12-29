@@ -146,17 +146,17 @@ class ApeXOrbitPresentationTest {
     }
 
     @Test fun `seconds shadows follow the same enabled style and movement`() {
-        for ((face, count) in mapOf("apex" to 16, "orbit" to 31)) {
+        for ((face, count) in mapOf("apex" to 24, "orbit" to 31)) {
             val root = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
             val styles = root.all("Scene//Group[AnalogClock[SecondHand] and not(@name='native-second-hand-shadow')]")
             assertEquals(count, styles.size, face)
             for (style in styles) {
                 val clock = style.need("AnalogClock[SecondHand]")
-                if (style.attr("name") == "balance-seconds") {
+                if (style.attr("name").startsWith("balance-seconds")) {
                     val hands = clock.all("SecondHand")
                     assertEquals(listOf("base_hands_sec_shadow", "base_hands_sec"), hands.map { it.attr("resource") })
                     assertEquals("0", hands.first().need("Variant[@mode='AMBIENT']").attr("value"))
-                    assertEquals(hands.first().need("Sweep").attr("frequency"), hands.last().need("Sweep").attr("frequency"))
+                    assertTrue(hands.first().need("Sweep | Tick").isEqualNode(hands.last().need("Sweep | Tick")))
                     continue
                 }
                 val shadow = style.need("Group[@name='native-second-hand-shadow']")
@@ -251,7 +251,7 @@ class ApeXOrbitPresentationTest {
             val restored = root.need("Scene//Group[@name='$style-1']").all(live)
             val fourth = root.need("Scene//Group[@name='$style-2']")
             val original = fourth.all(live)
-            assertEquals(if (face == "apex") 3 else 6, restored.size, face)
+            assertEquals(if (face == "apex") 4 else 6, restored.size, face)
             assertEquals(restored.size, original.size, face)
             assertTrue(restored.all { it.attr("resource") == "second_hand_transparent" }, face)
             assertTrue(original.all { it.attr("resource") == HAND_SET_FOUR_SECOND_HAND }, face)
@@ -371,22 +371,11 @@ class ApeXOrbitPresentationTest {
         val hours = indices.need("PartImage[@name='outer-hour-markers']")
         assertEquals("original_outer_hour_markers", hours.need("Image").attr("resource"))
         assertEquals("512", hours.attr("width"))
-        val brightness = face.need("UserConfigurations/ListConfiguration[@id='outerIndexBrightness']")
-        assertEquals("100", brightness.attr("defaultValue"))
-        assertEquals((0..100 step 10).map(Int::toString), brightness.all("ListOption").map { it.attr("id") })
+        assertNull(face.one("UserConfigurations/ListConfiguration[@id='outerIndexBrightness']"))
         val alpha = indices.need("Transform[@target='alpha']").attr("value")
-        assertContains(alpha, "[CONFIGURATION.outerIndexBrightness] == \"50\" ? 128")
-        assertContains(alpha, "[CONFIGURATION.outerIndexBrightness] == \"0\" ? 0")
+        assertTrue(alpha.endsWith("[CONFIGURATION.outerIndexRing] == \"colored\" ? 255 : 0"))
         assertEquals("255", hours.need("Transform[@target='alpha']").attr("value"))
         assertEquals("255", indices.need("PartImage[Image/@resource='original_outer_indices']/Transform[@target='alpha']").attr("value"))
-    }
-
-    @Test fun `ApeX brightness labels are safe for the Samsung editor formatter`() {
-        val strings = parseXml(watchfaces.resolve("apex/src/main/res/values/outer_progress.xml"))
-        for (level in 0..100 step 10) {
-            val label = strings.need("string[@name='outer_index_brightness_$level']").textContent
-            assertEquals("$level Prozent", String.format(label, ""))
-        }
     }
 
     @Test fun `ApeX hour lines have four minute dots between every pair of hours`() {
@@ -412,14 +401,14 @@ class ApeXOrbitPresentationTest {
             val y = dot.attr("y").toDouble() + diameter / 2 - 256
             assertEquals(214.8, hypot(x, y), .001)
         }
-        assertEquals("([CONFIGURATION.indexStyle] == \"1\" || [CONFIGURATION.indexStyle] == \"lines_colored\") ? 255 : 0", additional.need("Transform[@target='alpha']").attr("value"))
+        assertEquals("[CONFIGURATION.indexStyle] == \"lines_colored\" ? 255 : 0", additional.need("Transform[@target='alpha']").attr("value"))
     }
 
     @Test fun `ApeX hour and outer index styles independently select the active mode ink`() {
         val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
         val settings = face.need("UserConfigurations")
-        assertEquals(listOf("0", "numbers_colored", "1", "lines_colored"), settings.all("ListConfiguration[@id='indexStyle']/ListOption").map { it.attr("id") })
-        assertEquals(listOf("off", "fixed", "colored"), settings.all("ListConfiguration[@id='outerIndexRing']/ListOption").map { it.attr("id") })
+        assertEquals(listOf("numbers_colored", "lines_colored"), settings.all("ListConfiguration[@id='indexStyle']/ListOption").map { it.attr("id") })
+        assertEquals(listOf("off", "colored"), settings.all("ListConfiguration[@id='outerIndexRing']/ListOption").map { it.attr("id") })
         val scene = face.need("Scene")
         assertNull(scene.one("Group[@name='compass-indices']"))
         val numberInk = scene.need(".//PartImage[@name='numeric-dial']/Transform[@target='tintColor']").attr("value")

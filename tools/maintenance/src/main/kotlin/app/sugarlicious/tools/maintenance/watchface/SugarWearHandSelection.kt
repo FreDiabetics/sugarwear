@@ -82,21 +82,13 @@ internal fun configureApexHandColors(scene: Element) {
     }
     scene.setApexColorReference("apexAnalogInset", "$APEX_SOLID_STYLE ? [REFERENCE.apexHandSetTwoFill] : [REFERENCE.apexHandInset]")
     scene.insertBefore(scene.need("PartDraw[@name='apexAnalogInset']"), selectedInk.nextSibling)
-    for (expression in hands.all(".//Expression[contains(text(),'[CONFIGURATION.secondStyle]')]")) {
-        val selected = expression.textContent
-        if (APEX_REFERENCE_COLORS !in selected && selected.contains("[CONFIGURATION.secondStyle] == \"1\"")) {
-            expression.textContent = "($APEX_REFERENCE_COLORS && [CONFIGURATION.secondStyle] != \"2\") || ($APEX_AMOLED_STYLE && ($selected))"
-        } else if (APEX_AMOLED_STYLE !in selected && (selected.contains("[CONFIGURATION.secondStyle] == \"0\"") || selected.contains("[CONFIGURATION.secondStyle] == \"3\""))) {
-            expression.textContent = "$APEX_AMOLED_STYLE && ($selected)"
-        }
-    }
 }
 
 internal const val HAND_FILL_CONDITION = "Condition[Expressions/Expression[@name='metallic_hand_fill']]"
 
 /** Keep each hand's pivot and apply the Samsung shadow offset in dial coordinates. */
 private fun Element.addNativeHandShadows(drawables: Path) {
-    val directClocks = all(".//Group[not(@name='native-hand-shadow' or @name='native-second-hand-shadow' or @name='balance-seconds')]/AnalogClock[HourHand and MinuteHand or SecondHand]")
+    val directClocks = all(".//Group[not(@name='native-hand-shadow' or @name='native-second-hand-shadow' or @name='balance-seconds' or starts-with(@name,'balance-seconds-'))]/AnalogClock[HourHand and MinuteHand or SecondHand]")
     val clocks = directClocks.map { it to it } + all(".//Group/$HAND_FILL_CONDITION").map { it.need("Default/AnalogClock") to it }
     val generated = mutableSetOf<String>()
     for ((primary, visibleLayer) in clocks) {

@@ -19,7 +19,6 @@ internal fun configureIndicatorGradient(root: Element, family: String) {
             configureSugarWearProgressGradients(root)
         }
         configureOuterProgressIndicators(root)
-        if (apex) configureApexOuterUnderlays(root.need("Scene"))
         val orbit = standalone && root.one("UserConfigurations/ColorConfiguration[@id='orbitBlack']") != null
         if (orbit) {
             configureOrbitGeometry(root)
@@ -28,13 +27,16 @@ internal fun configureIndicatorGradient(root: Element, family: String) {
         if (standalone) {
             configureWearProviderBindings(root, family)
             if (apex) {
+                configureApexOuterUnderlays(root.need("Scene"))
                 configureAmbientTransition(root)
+                configureWhiteApexWeatherIcons(root.need("Scene"))
             } else if (orbit) {
                 configureOrbitProgress(root)
                 configureOrbitReferencePaint(root)
                 configureOrbitAmbient(root.need("Scene"))
             }
         }
+        if (apex && !standalone) configureApexOuterUnderlays(root.need("Scene"))
         return
     }
 
