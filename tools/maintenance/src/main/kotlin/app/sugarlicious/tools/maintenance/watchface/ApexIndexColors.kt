@@ -340,9 +340,21 @@ private fun configureApexBackgroundPatterns(background: Element) {
         layer.setIndexTint(WHITE_INDEX, "[REFERENCE.$ink]")
         layer.setIndexAlpha("$condition ? 255 : 0")
     }
+    // Both 480px masks have a 60px transparent margin. At 528 dial units
+    // their visible edge sits just inside the hour numerals.
+    val webSize = 528
+    val webOffset = (512 - webSize) / 2
     for ((layer, resource) in listOf(base to "ultra_analog_index_bg_02", web to "ultra_analog_index_bg_01")) {
         layer.all("PartDraw").forEach(Element::remove)
         val image = layer.one("PartImage") ?: layer.add("PartImage", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+        image.all("Transform[@target='x' or @target='y' or @target='width' or @target='height']").forEach(Element::remove)
+        for ((key, size) in mapOf("x" to webOffset, "y" to webOffset, "width" to webSize, "height" to webSize)) {
+            image.set(key to size)
+            if (layer == base) {
+                val circleSize = if (key == "x" || key == "y") 0 else 512
+                image.add("Transform", "target" to key, "value" to "$pattern == \"1\" ? $size : $circleSize")
+            }
+        }
         val source = image.one("Image") ?: image.add("Image")
         source.set("resource" to resource)
     }

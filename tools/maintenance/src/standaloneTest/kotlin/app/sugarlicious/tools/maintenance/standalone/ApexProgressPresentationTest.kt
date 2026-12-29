@@ -860,8 +860,13 @@ class ApexProgressPresentationTest {
             val pattern = dial.need("Group/Group[@name='$name']")
             if (name == "background-web") {
                 val image = pattern.need("PartImage")
-                assertEquals("512", image.attr("width"))
-                assertEquals("512", image.attr("height"))
+                val fill = base.need("PartImage")
+                for ((key, size) in mapOf("x" to -8, "y" to -8, "width" to 528, "height" to 528)) {
+                    assertEquals(size.toString(), image.attr(key))
+                    assertEquals(image.attr(key), fill.attr(key))
+                    val circleSize = if (key == "x" || key == "y") 0 else 512
+                    assertEquals("[CONFIGURATION.backgroundPattern] == \"1\" ? $size : $circleSize", fill.need("Transform[@target='$key']").attr("value"))
+                }
                 assertEquals("ultra_analog_index_bg_01", image.need("Image").attr("resource"))
                 assertTrue(pattern.all("PartDraw").isEmpty())
             } else {
