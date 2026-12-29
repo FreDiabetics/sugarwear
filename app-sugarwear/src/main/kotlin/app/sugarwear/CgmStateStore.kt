@@ -37,7 +37,8 @@ internal class CgmSensorStateStore(
         // protocol is validated, secrets must be stored with Android Keystore protection.
         val editor = preferences.edit()
 
-        if (read().collectorEnabled != state.collectorEnabled) {
+        val previous = read()
+        if (previous.collectorEnabled != state.collectorEnabled) {
             editor.putLong(KEY_GENERATION, lifecycleGeneration + 1L)
         }
 
@@ -46,8 +47,20 @@ internal class CgmSensorStateStore(
             json.encodeToString(CgmPersistedState.serializer(), state),
         )
 
-        return editor.commit()
+        if (!editor.commit()) return false
+        if (previous.providerStateChanged(state)) {
+            context.contentResolver.notifyChange(CgmReadingProvider.STATE_URI, null)
+        }
+        return true
     }
+
+    // Sugarlicious observes the provider root. Only wake it for changes visible at /state.
+    private fun CgmPersistedState.providerStateChanged(next: CgmPersistedState): Boolean =
+        collectorEnabled != next.collectorEnabled ||
+            sessionState != next.sessionState ||
+            sensor?.state != next.sensor?.state ||
+            sensor?.sensorId != next.sensor?.sensorId ||
+            sensor?.sessionId != next.sensor?.sessionId
 
     /** Durably forget every sensor identity and reject stale collector writes. */
     fun reset() =
