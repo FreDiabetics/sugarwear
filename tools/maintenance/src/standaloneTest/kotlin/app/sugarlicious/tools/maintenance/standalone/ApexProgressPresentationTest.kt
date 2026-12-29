@@ -8,14 +8,14 @@ import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_LIGHT_SURFACE
 import app.sugarlicious.tools.maintenance.watchface.APEX_METALLIC_SAGE
 import app.sugarlicious.tools.maintenance.watchface.APEX_NATIVE_PALETTE
 import app.sugarlicious.tools.maintenance.watchface.APEX_NORMAL_STYLE
-import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_WHITE
-import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_SAGE
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTER_REFERENCE_INK
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_ALPHA
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_THICKNESS
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_TINT
 import app.sugarlicious.tools.maintenance.watchface.APEX_OUTLINE_VISIBILITY
 import app.sugarlicious.tools.maintenance.watchface.APEX_REFERENCE_DIAL
+import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_SAGE
+import app.sugarlicious.tools.maintenance.watchface.APEX_SOLID_WHITE
 import app.sugarlicious.tools.maintenance.watchface.EDITOR_ACCENT
 import app.sugarlicious.tools.maintenance.watchface.GRAPH_ARC_RADIUS
 import app.sugarlicious.tools.maintenance.watchface.all
@@ -42,23 +42,21 @@ class ApexProgressPresentationTest {
     private val resources = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces/apex/src/main/res")
     private val face get() = parseXml(resources.resolve("raw/watchface.xml")).also(::restoreApexComplicationPaint)
 
-    @Test fun `ambient transition desaturates AMOLED and keeps the reference palettes colored`() {
+    @Test fun `ambient transition dims the visible layers without a full screen filter`() {
         val scene = face.need("Scene")
-        val filter = scene.need("Group[@name='apex-ambient-filter']")
-        assertEquals("$APEX_AMOLED_STYLE ? 255 : 0", filter.need("Transform[@target='alpha']").attr("value"))
-        val layers = filter.all("PartDraw")
-        assertEquals(listOf("ambient-desaturate", "ambient-dim"), layers.map { it.attr("name") })
-        assertEquals("SATURATION", layers.first().attr("blendMode"))
-        for (layer in layers) {
-            assertEquals("0", layer.attr("alpha"))
-            assertEquals("#FF000000", layer.need("Rectangle/Fill").attr("color"))
+        assertNull(scene.one("Group[@name='apex-ambient-filter']"))
+        val clock = scene.need("Group[@name='ambient-native-clock']")
+        assertEquals(clock, scene.all("*").last())
+        val visible = scene.all("ComplicationSlot[@slotId='6' or @slotId='7']") + clock.all("Condition/Compare/AnalogClock")
+        for (layer in visible) {
+            val dim = layer.need("Variant[@mode='AMBIENT' and @target='alpha']")
+            assertEquals("204", dim.attr("value"))
+            assertEquals("0.5", dim.attr("startOffset"))
+            assertEquals("0.5", dim.attr("duration"))
         }
-        val desaturate = layers.first().need("Variant[@mode='AMBIENT' and @target='alpha']")
-        val dim = layers.last().need("Variant[@mode='AMBIENT' and @target='alpha']")
-        assertEquals("255", desaturate.attr("value"))
-        assertEquals("95", dim.attr("value"))
-        assertEquals(dim.attr("startOffset").toDouble(), desaturate.attr("duration").toDouble(), .001)
-        assertEquals(1.0, dim.attr("startOffset").toDouble() + dim.attr("duration").toDouble(), .001)
+        val colors = scene.all("ComplicationSlot[@slotId='6' or @slotId='7']//Variant[@target='tintColor']")
+        assertTrue(colors.isNotEmpty())
+        assertTrue(colors.all { it.attr("value") == "#FFFFFFFF" && it.attr("duration") == "1" })
     }
 
     @Test fun `glucose indicator masks only the ring in every palette`() {
@@ -525,7 +523,7 @@ class ApexProgressPresentationTest {
         assertContains(normalOutline.attr("value"), APEX_OUTLINE_TINT)
         val customOutline = ranged.need(".//Group[@name='apex-user-palette']/PartDraw[@name='apex-inner-outline']/Arc/Stroke/Transform")
         assertEquals(APEX_OUTLINE_TINT, customOutline.attr("value"))
-        val valueFonts = ".//PartText//Font[.//Parameter[contains(@expression,'[COMPLICATION.TEXT]')]]"
+        val valueFonts = ".//PartText[@name='interactive-glucose-value']//Font[.//Parameter[contains(@expression,'[COMPLICATION.TEXT]')]]"
         val normalValueFonts = ranged.need(".//Group[@name='apex-provider-palette']").all(valueFonts)
         assertTrue(normalValueFonts.isNotEmpty())
         for (font in normalValueFonts) {
@@ -544,7 +542,9 @@ class ApexProgressPresentationTest {
                 val group = short.need(".//Group[@name='$palette']")
                 val titles = group.all(".//Font[.//Parameter[contains(@expression,'[COMPLICATION.TITLE]')]]")
                 val icons = group.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]' and not(@renderMode='MASK')]")
-                assertTrue(titles.isNotEmpty() && icons.isNotEmpty())
+                // The bottom slot keeps its icon in AOD, so it has no separate ambient title.
+                assertEquals(slot != "6", titles.isNotEmpty())
+                assertTrue(icons.isNotEmpty())
                 for (element in titles + icons) {
                     val target = if (element.tagName == "Font") "color" else "tintColor"
                     val tint = element.one("Transform[@target='$target']")?.attr("value")

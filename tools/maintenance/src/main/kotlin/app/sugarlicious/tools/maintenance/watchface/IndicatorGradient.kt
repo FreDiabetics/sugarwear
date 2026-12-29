@@ -8,8 +8,10 @@ internal fun configureIndicatorGradient(root: Element, family: String) {
         val standalone = root.one("Scene//DefaultProviderPolicy[starts-with(@primaryProvider,'app.sugarwear/')]") != null
         if (standalone) restoreWearProviderBindings(root, family)
         val apex = root.one("UserConfigurations/ListConfiguration[@id='$APEX_COLOR_STYLE']") != null
+        root.need("Scene").restoreGlucoseText()
         if (apex) {
             restoreApexComplicationPaint(root)
+
             rebuildApexCustomProgress(root) { configureSugarWearProgressGradients(root) }
             shareApexComplicationPaint(root)
             configureMovingProgressTicks(root)

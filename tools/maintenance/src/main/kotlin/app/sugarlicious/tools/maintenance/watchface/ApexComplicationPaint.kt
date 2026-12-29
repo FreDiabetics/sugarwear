@@ -28,6 +28,16 @@ internal fun shareApexComplicationPaint(face: Element) {
 }
 
 internal fun restoreApexComplicationPaint(face: Element) {
+    // Restore the original stroke paint before rebuilding the glucose palettes.
+    val ring = "Scene/ComplicationSlot[@slotId='6']//Group[@name='progress-fill-6' or @name='progress-gap-6']"
+    for (part in face.all("$ring//PartDraw[Variant[@target='tintColor'] and Arc/Stroke[not(SweepGradient)]]")) {
+        val tint = part.one("Transform[@target='tintColor']") ?: continue
+        val stroke = part.need("Arc/Stroke")
+        stroke.set("color" to part.attr("tintColor"))
+        stroke.appendChild(tint.set("target" to "color"))
+        part.removeAttribute("tintColor")
+        part.need("Variant[@target='tintColor']").remove()
+    }
     for (complication in face.all("Scene/ComplicationSlot/Complication[PartDraw[starts-with(@name,'$PAINT_REFERENCE')]]")) {
         val carriers = complication.all("PartDraw[starts-with(@name,'$PAINT_REFERENCE')]")
         val expressions = carriers.associate { "[REFERENCE.${it.attr("name")}]" to it.need("Transform[@target='tintColor']").attr("value") }

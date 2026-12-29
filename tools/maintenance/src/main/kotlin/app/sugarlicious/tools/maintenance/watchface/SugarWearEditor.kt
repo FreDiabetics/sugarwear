@@ -23,6 +23,7 @@ internal fun generateSugarWearEditor(root: Path) {
     for (module in listOf("vigil", "apex", "orbit")) {
         val source = root.resolve("watchfaces/$module/src/main/res/raw/watchface.xml")
         val face = parseXml(source, preserveLayout = true)
+        face.need("Scene").restoreGlucoseText()
         if (module == "apex") {
             restoreApexComplicationPaint(face)
             val scene = face.need("Scene")
@@ -126,38 +127,104 @@ internal fun generateSugarWearEditor(root: Path) {
 
 internal fun configureAmbientTransition(face: Element) {
     val scene = face.need("Scene")
-    // Apply the fade once to the finished composition, including live provider colors.
-    scene
-        .all("ComplicationSlot[@slotId='6' or @slotId='7']/Variant[@target='alpha' and @value='160'] | .//Group[@name='graph-clipped-content']/Variant[@target='alpha' and @value='160']")
-        .forEach(Element::remove)
-    scene.all("PartDraw[@name='ambient-desaturate' or @name='ambient-dim'] | Group[@name='apex-ambient-filter']").forEach(Element::remove)
-    val size = face.attr("width")
-    val transition =
-        if (scene.one("PartDraw[@name='apexAmbientDial']") != null) {
-            // Align the fading surfaces and the palette with Ultra Analog's ambient easing.
-            for (variant in scene.all(".//Variant[@mode='AMBIENT' and not(@duration) and (@target='alpha' or @target='tintColor')]")) {
-                variant.set("interpolation" to "CUBIC_BEZIER", "controls" to "0.33 0 0.67 1")
-            }
-            scene.add("Group", "name" to "apex-ambient-filter", "x" to 0, "y" to 0, "width" to size, "height" to size).also {
-                it.add("Transform", "target" to "alpha", "value" to "$APEX_AMOLED_STYLE ? 255 : 0")
-            }
-        } else {
-            scene
-        }
-    for ((name, opacity) in listOf("ambient-desaturate" to 255, "ambient-dim" to 95)) {
-        val layer = transition.add("PartDraw", "name" to name, "x" to 0, "y" to 0, "width" to size, "height" to size, "alpha" to 0)
-        val grayscale = name == "ambient-desaturate"
-        if (grayscale) layer.set("blendMode" to "SATURATION")
-        layer.add(
-            "Variant",
-            "mode" to "AMBIENT",
-            "target" to "alpha",
-            "value" to opacity,
-            "startOffset" to if (grayscale) 0 else 0.5,
-            "duration" to 0.5,
-        )
-        layer.add("Rectangle", "x" to 0, "y" to 0, "width" to size, "height" to size).add("Fill", "color" to "#FF000000")
+    scene.one("Group[@name='apex-ambient-filter']")?.remove()
+    val graph = scene.need("ComplicationSlot[@slotId='7']")
+    val glucose = scene.need("ComplicationSlot[@slotId='6']")
+    for (image in graph.all(".//PartImage[not(@renderMode='MASK') and Transform[@target='tintColor']]")) {
+        image.ambientWhite()
     }
+    for (icon in glucose.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
+        icon.ambientWhite()
+    }
+    for (part in glucose.all(".//Group[@name='progress-fill-6' or @name='progress-gap-6']//PartDraw[Arc/Stroke]")) {
+        part.ambientStroke()
+    }
+    keepApexReadoutsVisible(scene)
+    scene.need("Group[@name='fixed-outer-indices']").ambientDim()
+    scene.configureAmbientLayers(graph, glucose)
+}
+
+internal fun Element.restoreGlucoseText() {
+    all(".//PartText[@name='ambient-glucose-value']").forEach(Element::remove)
+    for (paint in all(".//Font/Transform[@target='color' and contains(@value,'AmbientProgress] > 0 ? (#FFFFFFFF) : (')]")) {
+        val value = paint.attr("value")
+        if (value.startsWith("[REFERENCE.apexAmbientProgress]") || value.startsWith("[REFERENCE.orbitAmbientProgress]")) {
+            paint.set("value" to value.substringAfter(" ? (#FFFFFFFF) : (").removeSuffix(")"))
+        }
+    }
+    all(".//PartText[@name='interactive-glucose-value']").forEach {
+        it.removeAttribute("name")
+        it.one("Variant[@target='alpha']")?.remove()
+    }
+}
+
+private fun Element.configureAmbientGlucoseText() {
+    // The offload renderer can keep the live Font color even after the ambient reference changes.
+    // Use the same template, sizing and position with a static white font for the ambient layer.
+    restoreGlucoseText()
+    for (text in all(".//PartText[.//Parameter[contains(@expression,'[COMPLICATION.TEXT]')]]")) {
+        val white = text.copy().set("name" to "ambient-glucose-value", "alpha" to 0)
+        val font = white.need(".//Font").set("color" to "#FFFFFFFF")
+        font.one("Transform[@target='color']")?.remove()
+        white.one("Transform[@target='tintColor']")?.remove()
+        white.removeAttribute("tintColor")
+        white.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 255)
+        text.set("name" to "interactive-glucose-value")
+        text.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
+        text.parentNode.insertBefore(white, text.nextSibling)
+    }
+}
+
+internal fun Element.configureAmbientLayers(graph: Element, glucose: Element) {
+    all("PartDraw[@name='ambient-desaturate' or @name='ambient-dim']").forEach(Element::remove)
+    glucose.configureAmbientGlucoseText()
+    val clock = need("Group[@name='ambient-native-clock']")
+    appendChild(clock)
+    for (hand in clock.all(".//HourHand | .//MinuteHand")) {
+        if (!hand.attr("resource").endsWith("_inset")) hand.set("tintColor" to "#FFFFFFFF")
+    }
+
+    // Samsung removes the seconds and the textured background in the first frames.
+    // The remaining colors and brightness change over the rest of the transition.
+    for (variant in all(".//Variant[@mode='AMBIENT' and not(@value='204') and (@target='alpha' or @target='tintColor')]")) {
+        variant.set("startOffset" to 0, "duration" to 1, "interpolation" to "CUBIC_BEZIER", "controls" to "0.33 0 0.67 1")
+    }
+    for (second in all(".//SecondHand")) {
+        val fade = second.one("Variant[@target='alpha']") ?: second.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
+        second.insertBefore(fade, second.firstChild)
+        fade.set("startOffset" to 0, "duration" to 0.05, "interpolation" to "CUBIC_BEZIER", "controls" to "0.33 0 0.67 1")
+    }
+    val immediate =
+        ".//Group[@name='native-hand-shadow' or @name='native-second-hand-shadow' " +
+            "or @name='original-metal-background' or @name='apex-metallic-background'] | .//PartImage[@name='second-trail']"
+    for (part in all(immediate)) {
+        part.one("Variant[@target='alpha']")?.set("duration" to 0.05)
+    }
+    for (layer in listOf(graph, glucose) + clock.all("Condition/Compare/AnalogClock")) {
+        layer.ambientDim()
+    }
+}
+
+internal fun Element.ambientDim() {
+    val dim = one("Variant[@target='alpha']") ?: add("Variant", "mode" to "AMBIENT", "target" to "alpha")
+    dim.removeAttribute("controls")
+    dim.set("startOffset" to 0.5, "duration" to 0.5, "value" to 204, "interpolation" to "LINEAR")
+}
+
+internal fun Element.ambientWhite() {
+    val variant = one("Variant[@target='tintColor']") ?: add("Variant", "mode" to "AMBIENT", "target" to "tintColor")
+    variant.set("value" to "#FFFFFFFF")
+}
+
+internal fun Element.ambientStroke() {
+    val stroke = need("Arc/Stroke")
+    val color = stroke.one("Transform[@target='color']")
+    if (color != null) {
+        set("tintColor" to stroke.attr("color"))
+        stroke.set("color" to "#FFFFFFFF")
+        insertBefore(color.set("target" to "tintColor"), firstChild)
+    }
+    ambientWhite()
 }
 
 private fun shareApexTherapyPredicates(face: Element) {
