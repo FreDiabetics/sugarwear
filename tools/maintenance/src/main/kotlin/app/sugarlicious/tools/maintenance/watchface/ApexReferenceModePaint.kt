@@ -73,6 +73,22 @@ internal fun configureApexReferenceModePaint(scene: Element) {
         .forEach { it.applyReferenceModeInk("color", APEX_OUTER_REFERENCE_INK) }
 }
 
+internal fun keepApexReadoutsVisible(scene: Element) {
+    // Keep the icon layout in both modes. The old text-only layout would overlap the icons.
+    scene.all("ComplicationSlot").forEach { it.ambientDim() }
+    val inner = scene.all("$INNER_SLOT")
+    for (slot in inner) {
+        slot.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']/Variant[@mode='AMBIENT' and @target='alpha']")
+            .forEach(Element::remove)
+    }
+    val bottom = scene.need("ComplicationSlot[@slotId='6']")
+    bottom.all(".//Condition[Compare/Group[@name='inner-bottom-title-ambient']] | .//PartText[@alpha='0' and Variant[@mode='AMBIENT' and @target='alpha' and @value='255']]")
+        .forEach(Element::remove)
+    bottom.all(".//PartText/Variant[@mode='AMBIENT' and @target='alpha' and @value='0']").forEach(Element::remove)
+    scene.all(".//Group[contains(@name,'-delta-scale') or contains(@name,'-age-scale') or contains(@name,'-available-track')]/Variant[@mode='AMBIENT' and @target='alpha']")
+        .forEach(Element::remove)
+}
+
 // Multicolor weather artwork can retain its original pixels even with a white tint.
 internal fun configureWhiteApexWeatherIcons(scene: Element) {
     val weather = "$INNER_SLOT/Complication[@type='SHORT_TEXT']//Group[@name='apex-normal-palette']//Condition[Expressions/Expression[@name='apex_weather_provider_icon']]"
@@ -88,7 +104,6 @@ internal fun configureWhiteApexWeatherIcons(scene: Element) {
         val height = icon.attr("height")
         val group = selection.add("Compare", "expression" to "white_weather_icon")
             .add("Group", "name" to "white-weather-mask", "x" to icon.attr("x"), "y" to icon.attr("y"), "width" to width, "height" to height)
-        group.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
         val bounds = arrayOf("x" to 0, "y" to 0, "width" to width, "height" to height)
         group.add("PartDraw", *bounds).add("Rectangle", *bounds).add("Fill", "color" to "#FFFFFFFF")
         group.add("PartImage", *bounds, "renderMode" to "MASK").add("Image", "resource" to "[COMPLICATION.MONOCHROMATIC_IMAGE]")

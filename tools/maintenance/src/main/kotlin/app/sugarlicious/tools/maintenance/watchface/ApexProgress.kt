@@ -194,11 +194,10 @@ internal fun simplifyApexEditor(root: Element, strings: Element) {
         hub.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to "255")
     }
     scene.children().forEach { child ->
-        val keep = child === hands || child.tagName == "ComplicationSlot" && child.attr("slotId") in listOf("6", "7")
-        if (!keep) {
+        if (child.tagName == "ComplicationSlot") {
+            child.ambientDim()
+        } else if (child !== hands) {
             (child.one("Variant[@mode='AMBIENT'][@target='alpha']") ?: child.add("Variant", "mode" to "AMBIENT", "target" to "alpha")).set("value" to "0")
-        } else if (child.tagName == "ComplicationSlot") {
-            child.one("Variant[@mode='AMBIENT'][@target='alpha']")?.set("value" to "160")
         }
     }
     configs.all("Flavors/Flavor/ComplicationSlot[@slotId='7']/DefaultProviderPolicy").forEach { it.set("primaryProvider" to "app.sugarlicious/app.sugarlicious.complications.GlucoseGraphComplication", "primaryProviderType" to "SMALL_IMAGE") }

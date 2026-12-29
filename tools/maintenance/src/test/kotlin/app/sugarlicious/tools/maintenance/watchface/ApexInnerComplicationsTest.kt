@@ -9,12 +9,34 @@ class ApexInnerComplicationsTest {
     private val face = parseXml(watchfaceRepositoryRoot().resolve("watchfaces/apex/src/main/res/raw/watchface.xml"))
 
     @Test
+    fun allEightReadoutsStayVisibleInAmbientMode() {
+        val scene = face.need("Scene")
+        val slots = scene.all("ComplicationSlot")
+        assertEquals(8, slots.size)
+        for (slot in slots) {
+            val dim = slot.all("Variant[@mode='AMBIENT' and @target='alpha']").single()
+            assertEquals("204", dim.attr("value"), slot.attr("slotId"))
+            assertEquals("0.5", dim.attr("startOffset"))
+            assertEquals("0.5", dim.attr("duration"))
+        }
+        val hidden = "Variant[@mode='AMBIENT' and @target='alpha' and @value='0']"
+        assertTrue(scene.all("ComplicationSlot//PartText/$hidden | ComplicationSlot//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']/$hidden").isEmpty())
+        assertTrue(scene.all(".//Group[@name='white-weather-mask' or contains(@name,'-delta-scale') or contains(@name,'-age-scale')]/$hidden").isEmpty())
+        assertNull(scene.one(".//Group[@name='inner-bottom-title-ambient']"))
+        assertEquals("255", scene.need(".//Group[@name='dial-decoration']/Transform[@target='alpha']").attr("value"))
+        assertEquals(
+            "[CONFIGURATION.outerIndexRing] == \"colored\" ? 255 : 0",
+            scene.need("Group[@name='fixed-outer-indices']/Transform[@target='alpha']").attr("value"),
+        )
+    }
+
+    @Test
     fun shortTextCentersTheCompactProviderIconAboveTheValue() {
         for (id in listOf("4", "5", "6")) {
             val slot = face.need("Scene/ComplicationSlot[@slotId='$id']")
             val short = slot.need("Complication[@type='SHORT_TEXT']//Group[@name='apex-user-palette']")
             val icon = short.need("PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
-            assertEquals("0", icon.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
+            assertNull(icon.one("Variant[@mode='AMBIENT'][@target='alpha']"))
             assertNull(short.one(".//InlineImage"))
             val standard = short.need("Condition[Expressions/Expression[@name='glucose_trend']]/Default")
             val branches = standard.all("Condition[1]/Compare/Condition | Condition[1]/Default/Condition")
@@ -23,39 +45,27 @@ class ApexInnerComplicationsTest {
                 assertEquals("[COMPLICATION.MONOCHROMATIC_IMAGE] != null", choice.need("Expressions/Expression[@name='hasIcon']").textContent)
                 val withIcon = choice.need("Compare[@expression='hasIcon']/PartText[1] | Compare[@expression='hasIcon']/Condition[1]/Default/PartText")
                 val plain = choice.need("Default/PartText | Default/Condition/Default/PartText")
-                // The trend arrow uses a padded bitmap. This box matches the visible glyph, not the 57px host.
-                val iconSize = if (id == "6") "43" else "35"
+                val iconSize = if (id == "6") "34" else "30"
                 assertEquals(iconSize, icon.attr("width"))
                 assertEquals(iconSize, icon.attr("height"))
                 val iconCenter = icon.attr("x").toInt() + icon.attr("width").toInt() / 2.0
                 val textCenter = withIcon.attr("x").toInt() + withIcon.attr("width").toInt() / 2.0
                 assertTrue(kotlin.math.abs(iconCenter - textCenter) <= 0.5)
                 assertTrue(kotlin.math.abs(iconCenter - short.attr("width").toInt() / 2.0) <= 0.5)
-                val title = short.need(".//PartText[.//Parameter[@expression='[COMPLICATION.TITLE]']]")
                 val iconCenterY = icon.attr("y").toInt() + icon.attr("height").toInt() / 2.0
-                val titleCenterY = title.attr("y").toInt() + title.attr("height").toInt() / 2.0
-                val expectedY = if (id == "6") titleCenterY * short.attr("height").toInt() / 123.0 else titleCenterY
-                assertTrue(kotlin.math.abs(iconCenterY - expectedY) <= 1.0)
+                val expectedY = if (id == "6") 47.0 else 37.0
+                assertEquals(expectedY, iconCenterY)
+                assertTrue(icon.attr("y").toInt() + iconSize.toInt() <= withIcon.attr("y").toInt())
                 assertEquals(plain.attr("y"), withIcon.attr("y"))
                 assertEquals(plain.attr("height"), withIcon.attr("height"))
                 val vertical = withIcon.one("Transform[@target='y']")
-                if (id == "5" && choice.parentNode.nodeName == "Default") {
-                    assertTrue("[COMPLICATION.TITLE]" in checkNotNull(vertical).attr("value"))
-                    assertTrue(vertical.attr("value").endsWith("? 58 : 60"))
-                } else {
-                    assertNull(vertical)
-                }
+                assertNull(vertical)
                 assertEquals(plain.all(".//Parameter").map { it.attr("expression") }, withIcon.all(".//Parameter").map { it.attr("expression") })
                 assertEquals("[REFERENCE.apexAmoledDetailAccent]", icon.attr("tintColor"))
                 assertEquals("TRUE", withIcon.need("Text").attr("isAutoSize"))
                 assertEquals("1", withIcon.need("Text").attr("maxLines"))
-                if (id == "6") {
-                    assertEquals("0", withIcon.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
-                    val ambient = choice.need("Compare[@expression='hasIcon']/PartText[2] | Compare[@expression='hasIcon']/Condition[2]/Default/PartText")
-                    assertEquals("0", ambient.attr("alpha"))
-                    assertEquals("255", ambient.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
-                    assertEquals(plain.attr("x"), ambient.attr("x"))
-                }
+                assertNull(withIcon.one("Variant[@mode='AMBIENT'][@target='alpha']"))
+                assertNull(choice.one("Compare[@expression='hasIcon']//PartText[@alpha='0']"))
             }
         }
     }
@@ -64,9 +74,9 @@ class ApexInnerComplicationsTest {
     fun innerGaugeSlotsRetainTheirOwnBoundsDefaultsAndAmbientPolicy() {
         val expected =
             mapOf(
-                "4" to listOf("74", "186", "141", "141", "0", "DateComplication", "SHORT_TEXT"),
-                "5" to listOf("297", "186", "141", "141", "0", "GlucoseDeltaComplication", "SHORT_TEXT"),
-                "6" to listOf("172", "272", "168", "168", "160", "ApexGlucoseRangeComplication", "RANGED_VALUE"),
+                "4" to listOf("80", "187", "138", "138", "204", "DateComplication", "SHORT_TEXT"),
+                "5" to listOf("294", "187", "138", "138", "204", "GlucoseDeltaComplication", "SHORT_TEXT"),
+                "6" to listOf("173", "263", "166", "166", "204", "ApexGlucoseRangeComplication", "RANGED_VALUE"),
             )
         for ((id, policy) in expected) {
             val slot = face.need("Scene/ComplicationSlot[@slotId='$id']")
@@ -83,8 +93,8 @@ class ApexInnerComplicationsTest {
             assertEquals(policy[6], slot.need("DefaultProviderPolicy").attr("primaryProviderType"))
             val gauge = slot.need("Complication[@type='RANGED_VALUE']//Group[@name='apex-user-palette']")
             val track = gauge.need("PartDraw/Arc")
-            assertEquals("220", track.attr("startAngle"))
-            assertEquals("500", track.attr("endAngle"))
+            assertEquals(if (id == "6") "220" else "222", track.attr("startAngle"))
+            assertEquals(if (id == "6") "500" else "498", track.attr("endAngle"))
             val image = gauge.need("PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
             assertEquals("[REFERENCE.apexAmoledDetailInk1]", image.attr("tintColor"))
             val geometry = image.all("Transform[@target!='tintColor']")

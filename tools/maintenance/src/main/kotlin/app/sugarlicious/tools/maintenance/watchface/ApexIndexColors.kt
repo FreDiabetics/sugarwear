@@ -291,7 +291,7 @@ internal fun configureApexIndexColors(face: Element) {
     val outer = scene.need("Group[@name='fixed-outer-indices']")
     outer.removeAttribute("tintColor")
     outer.one("Transform[@target='tintColor']")?.remove()
-    outer.setIndexAlpha("!($APEX_AMOLED_STYLE && $AMBIENT_DIAL) && $OUTER_VISIBLE ? 255 : 0")
+    outer.setIndexAlpha("$OUTER_VISIBLE ? 255 : 0")
     val hour = outer.need("PartImage[@name='outer-hour-markers']")
     val minor = outer.need("PartImage[Image/@resource='original_outer_indices']")
     for ((image, ink) in listOf(hour to "apexOuterHour", minor to "apexOuterMinor")) {
@@ -306,9 +306,10 @@ internal fun configureApexIndexColors(face: Element) {
     val background = backdrop.need("Group[@name='dial-background']")
     configureApexBackgroundPatterns(background)
     configureApexSecondTrail(backdrop)
-    // Keep the AMOLED always-on display sparse. The three Ultra Analog modes use their own ambient palette.
+    // Keep the configured hour and minute markers visible when the background fades.
     for (layer in listOf(outer, decoration, background)) layer.one("Variant[@target='alpha']")?.remove()
-    for (layer in listOf(decoration, background)) layer.setIndexAlpha("$APEX_AMOLED_STYLE && $AMBIENT_DIAL ? 0 : 255")
+    decoration.setIndexAlpha("255")
+    background.setIndexAlpha("$APEX_AMOLED_STYLE && $AMBIENT_DIAL ? 0 : 255")
 }
 
 private fun configureApexSecondTrail(backdrop: Element) {
