@@ -16,6 +16,16 @@ class CgmBluetoothBondDiagnosticsTest {
     }
 
     @Test
+    fun `a bonded sensor without Android ownership reports missing removal access`() {
+        val address = setOf("AA:BB:CC:DD:EE:01")
+        val missing = cgmBondInventory(address, emptyList(), BluetoothDevice.BOND_BONDED, hasRemovalAssociation = false)
+        assertTrue(missing.warning.orEmpty().contains("Entkopplung"))
+        assertEquals("Gekoppelt (BOND_BONDED)", missing.activeBondState)
+        val assigned = cgmBondInventory(address, emptyList(), BluetoothDevice.BOND_BONDED, hasRemovalAssociation = true)
+        assertEquals(null, assigned.warning)
+    }
+
+    @Test
     fun `unrecorded G7 bonds are shown as read only masked diagnostic entries`() {
         val inventory =
             cgmBondInventory(

@@ -79,7 +79,7 @@ internal fun applyApexPalettes(root: Element, strings: Element) {
     val labels = entries.map { "curated_palette_${it.getValue("id")}" }.toSet()
     strings.children().filter { it.attr("name").startsWith("curated_palette_") && it.attr("name") !in labels }.forEach { it.remove() }
     listOf("materialAccent", "materialSubTheme").forEach { identity ->
-        val config = requireNotNull(root.one("UserConfigurations/ColorConfiguration[@id='$identity']")) { "Missing configuration $identity" }
+        val config = root.one("UserConfigurations/ColorConfiguration[@id='$identity']") ?: return@forEach
         config.children().forEach { it.remove() }
         config.set("defaultValue" to "37")
         entries.forEach { entry ->

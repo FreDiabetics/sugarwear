@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.sugarwear.SUGARWEAR_SYSTEM_ACCENT_ARGB
 import app.sugarwear.debug.playground.PlaygroundAction
 import app.sugarwear.debug.playground.PlaygroundUiState
 import app.sugarwear.debug.playground.testing.DebugTileController
@@ -40,7 +41,7 @@ fun TilePlaygroundScreen(
     ) {
         BasicText(
             "Wear OS Tile Vorschau",
-            style = TextStyle(color = Color(0xFF22EB60), fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+            style = TextStyle(color = Color(SUGARWEAR_SYSTEM_ACCENT_ARGB), fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
         )
 
         Spacer(Modifier.height(10.dp))

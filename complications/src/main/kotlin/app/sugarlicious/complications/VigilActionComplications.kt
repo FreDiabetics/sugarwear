@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
+import android.net.Uri
 import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.PlainComplicationText
@@ -16,14 +17,35 @@ import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
 
 internal object DirectToWatchActions {
+    const val SUGARWEAR_PACKAGE = "app.sugarwear"
+
     fun collector(context: Context): PendingIntent {
-        val component = ComponentName("app.sugarwear", "app.sugarwear.CgmWatchActivity")
+        val component = ComponentName(SUGARWEAR_PACKAGE, "app.sugarwear.CgmWatchActivity")
         val intent =
             context.packageManager.getLaunchIntentForPackage(component.packageName)?.apply {
                 this.component = component
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             } ?: Intent().setComponent(component)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         return PendingIntent.getActivity(context, 701, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    fun graphPopup(context: Context, profile: WatchfaceGraphProfile): PendingIntent {
+        // The WFF Launch maps the selected palette. This action also works when Wear OS dispatches the slot's own tap.
+        val target =
+            when (profile) {
+                WatchfaceGraphProfile.APEX -> "apex?color=FFFFFFFF&low=FFFF5C69&high=FFFFD040&outline=FFFFFFFF&background=FF252525"
+                WatchfaceGraphProfile.SIMPLEULTRA -> "simpleultra?color=FFFAFAFA&low=FFFF4137&high=FFFEBA18&outline=FFFF5F0D&background=FF1C1C1C"
+                WatchfaceGraphProfile.ORBIT -> "orbit?style=normal"
+                WatchfaceGraphProfile.ATLAS -> "atlas?color=FFF48923&background=FF3D483B"
+                WatchfaceGraphProfile.AXIS -> "axis?color=FFF26946&background=FF202020"
+                WatchfaceGraphProfile.PULSE -> "pulse?color=FF3EAFFF&background=FF1E1E1E"
+            }
+        val intent =
+            Intent(Intent.ACTION_VIEW, Uri.parse("app://sugarwear.watchface-graph/$target"))
+                .setClassName(SUGARWEAR_PACKAGE, "app.sugarwear.WatchfaceGraphActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val requestCode = if (profile.isDialGraph || profile == WatchfaceGraphProfile.SIMPLEULTRA) 704 + profile.ordinal else 703
+        return PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
     fun graphScale(context: Context): PendingIntent =

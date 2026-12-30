@@ -40,6 +40,19 @@ class CanonicalCgmHistoryTest {
     }
 
     @Test
+    fun `timestamp limits do not wrap stale receipts or matching windows`() {
+        val valid = GlucoseSample(100.0, now)
+        val corrupt = valid.copy(measuredAtEpochMs = Long.MIN_VALUE)
+        val invalidReceipt = valid.copy(receivedAtEpochMs = Long.MIN_VALUE)
+        assertEquals(listOf(valid), CanonicalCgmHistory.merge(listOf(corrupt, invalidReceipt, valid), now))
+
+        for (limit in listOf(Long.MIN_VALUE, Long.MAX_VALUE)) {
+            val sample = valid.copy(measuredAtEpochMs = limit)
+            assertEquals(listOf(sample), CanonicalCgmHistory.merge(listOf(sample, sample), limit))
+        }
+    }
+
+    @Test
     fun `same source correction at one timestamp replaces the older received value`() {
         val first = sample(DataSourceId.ANDROID_APS, "sensor", "session", null, 120.0, now - 60_000L)
         val corrected = first.copy(valueMgDl = 125.0, receivedAtEpochMs = now)

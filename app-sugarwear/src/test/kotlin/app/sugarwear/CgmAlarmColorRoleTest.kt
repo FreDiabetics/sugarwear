@@ -16,10 +16,11 @@ class CgmAlarmColorRoleTest {
     }
 
     @Test
-    fun `rate and technical alarm colors still reflect only validated live ranges`() {
+    fun `rate alarms use direction colors independently of the trigger range`() {
         assertEquals(CgmAppearanceRole.GLUCOSE_HIGH, cgmAlarmColorRole(SugarWearAlarmType.RAPID_RISE, CgmRangeClass.HIGH))
         assertEquals(CgmAppearanceRole.GLUCOSE_LOW, cgmAlarmColorRole(SugarWearAlarmType.RAPID_FALL, CgmRangeClass.VERY_LOW))
-        assertEquals(CgmAppearanceRole.GLUCOSE_IN_RANGE, cgmAlarmColorRole(SugarWearAlarmType.RAPID_RISE, CgmRangeClass.IN_RANGE))
+        assertEquals(CgmAppearanceRole.GLUCOSE_HIGH, cgmAlarmColorRole(SugarWearAlarmType.RAPID_RISE, CgmRangeClass.IN_RANGE))
+        assertEquals(CgmAppearanceRole.GLUCOSE_LOW, cgmAlarmColorRole(SugarWearAlarmType.RAPID_FALL, CgmRangeClass.HIGH))
         assertEquals(CgmAppearanceRole.GLUCOSE_NO_SOURCE, cgmAlarmColorRole(SugarWearAlarmType.TECHNICAL_WARNING, null))
     }
 }

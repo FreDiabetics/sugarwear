@@ -31,18 +31,37 @@ internal fun cgmSensorWarning(status: CgmStatusPillState, hasValidReading: Boole
         else -> null
     }
 
+/** A retained setup or Bluetooth bond alone is not evidence of a completed pairing. */
+internal fun hasCgmSessionValue(
+    state: CgmPersistedState,
+    lastValidReading: app.sugarlicious.sensor.protocol.CgmReading? = null,
+): Boolean {
+    val sensor = state.sensor ?: return false
+    val sessionId = sensor.sessionId ?: sensor.sensorId
+    return hasUsableCollectorSession(state.lastReading, sensor.sensorId, sessionId) ||
+        hasUsableCollectorSession(lastValidReading, sensor.sensorId, sessionId)
+}
+
 internal fun deriveCgmStatusPillState(
     state: CgmPersistedState,
     credentialsPresent: Boolean,
     nowEpochMs: Long = System.currentTimeMillis(),
+    lastValidReading: app.sugarlicious.sensor.protocol.CgmReading? = null,
 ): CgmStatusPillState {
     val sensor = state.sensor
-    if (sensor == null || !credentialsPresent || sensor.state == CgmSensorState.ENDED) {
+    val isConnectingOrPairing = (state.pairingStartedAtEpochMs ?: 0L) > 0L
+    if (sensor == null || (!credentialsPresent && !isConnectingOrPairing) || sensor.state == CgmSensorState.ENDED) {
         return CgmStatusPillState.NO_ACTIVE_SENSOR
     }
-    if (!state.collectorEnabled) return CgmStatusPillState.PAUSED
     if (sensor.state == CgmSensorState.ERROR || (cgmReadingBelongsToSession(state, state.lastReading) && state.lastReading?.status == CgmReadingStatus.SENSOR_ERROR)) {
         return CgmStatusPillState.SENSOR_ERROR
+    }
+    if (!state.collectorEnabled) {
+        return if (hasCgmSessionValue(state, lastValidReading)) {
+            CgmStatusPillState.PAUSED
+        } else {
+            CgmStatusPillState.NO_ACTIVE_SENSOR
+        }
     }
     val reading = state.lastReading?.takeIf { cgmReadingBelongsToSession(state, it) }
     return when (
@@ -74,6 +93,16 @@ internal fun deriveCgmUserStatus(
     credentialsPresent: Boolean,
     nowEpochMs: Long = System.currentTimeMillis(),
 ): CgmUserStatus {
+    if (!state.collectorEnabled && deriveCgmStatusPillState(state, credentialsPresent, nowEpochMs) == CgmStatusPillState.NO_ACTIVE_SENSOR) {
+        return CgmUserStatus(
+            CgmUserStatusLevel.OFF,
+            "Kein aktiver Sensor verbunden",
+            "Sensor verbinden",
+            "Nicht verbunden",
+            "Es liegt noch keine bestätigte Sensorsitzung vor.",
+            "Sensor verbinden wählen.",
+        )
+    }
     if (!state.collectorEnabled) {
         return CgmUserStatus(
             CgmUserStatusLevel.OFF,
@@ -98,6 +127,17 @@ internal fun deriveCgmUserStatus(
             phase = "Einrichtung prüfen",
             description = "Die lokalen Sensor-Zugangsdaten sind nicht verfügbar.",
             action = "Sensorcode erneut eingeben. Bond oder Shared Key nicht manuell löschen.",
+        )
+    }
+
+    if (state.waitingForPairingAuthRetry()) {
+        return CgmUserStatus(
+            CgmUserStatusLevel.WORKING,
+            "Kopplung abgelehnt",
+            "Warte auf Sensor",
+            CGM_AUTH_REJECTED,
+            "Neuer Versuch im nächsten Sensorfenster.",
+            "Bitte warten.",
         )
     }
 
@@ -263,6 +303,7 @@ private fun actionForError(code: String?): String? =
         code == "G7-BLE-103" -> "Bluetooth auf der Uhr einschalten und die Uhr in Sensornähe lassen."
         code.startsWith("G7-PERM-") -> "Bluetooth- und Benachrichtigungsberechtigungen in der Collector-App freigeben."
         code.startsWith("G7-SETUP-") -> "Sensorcode und Sensoreinrichtung in der Collector-App prüfen."
+        code == CGM_AUTH_REJECTED || code == "G7-AUTH-202" || code == "G7-AUTH-204" -> "Erneut versuchen."
         code.startsWith(
             "G7-AUTH-",
         ) -> "Uhr in Sensornähe lassen und automatische Wiederverbindung abwarten. Bond, Shared Key und Sensorcode nicht löschen."

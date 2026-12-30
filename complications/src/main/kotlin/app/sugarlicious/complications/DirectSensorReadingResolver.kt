@@ -19,6 +19,7 @@ import app.sugarlicious.model.TherapyDisplayState
 import app.sugarlicious.model.Trend
 import app.sugarlicious.model.ValueProvenance
 import app.sugarlicious.protocol.WatchDataSource
+import app.sugarlicious.sensor.protocol.CgmReadingOrigin
 
 /**
  * Canonical Wear-side CGM resolver.
@@ -84,8 +85,13 @@ object DirectSensorReadingResolver {
         val latestDirectEvent =
             activeSession?.let { session ->
                 directRows
-                    .filter { it.sensorId == session.sensorId && it.sessionId == session.sessionId && it.hasValidTimes(nowEpochMs, defaultPolicy) }
-                    .maxByOrNull(DirectReading::measuredAt)
+                    .filter {
+                        it.sensorId == session.sensorId &&
+                            it.sessionId == session.sessionId &&
+                            it.origin == CgmReadingOrigin.LIVE &&
+                            (it.quality == CgmQuality.SENSOR_ERROR || !it.displayOnly) &&
+                            it.hasValidTimes(nowEpochMs, defaultPolicy)
+                    }.maxWithOrNull(compareBy<DirectReading> { it.measurementSensorClock ?: Long.MIN_VALUE }.thenBy { it.measuredAt })
             }
         val latestDirect = latestDirectEvent?.takeIf { it.quality == CgmQuality.VALID }
         val mobileCandidate =
@@ -216,13 +222,17 @@ object DirectSensorReadingResolver {
     fun resolveWatchDirect(
         context: Context,
         nowEpochMs: Long = System.currentTimeMillis(),
-    ): TherapyDisplayState? =
-        resolve(
-            context = context,
-            fallback = null,
-            nowEpochMs = nowEpochMs,
-            dataSource = WatchDataSource.DEXCOM_G7_WATCH,
-        )
+    ): TherapyDisplayState? {
+        val state =
+            resolve(
+                context = context,
+                fallback = null,
+                nowEpochMs = nowEpochMs,
+                dataSource = WatchDataSource.DEXCOM_G7_WATCH,
+            ) ?: return null
+        val glucose = state.glucose ?: return state
+        return state.copy(glucose = glucose.copy(displayUnit = DirectToWatchPreferences.glucoseUnit(context)))
+    }
 
     fun sourceState(state: TherapyDisplayState?): CgmSourceState? =
         state
@@ -341,7 +351,8 @@ object DirectSensorReadingResolver {
             (nowEpochMs - measuredAt).coerceAtLeast(0L) <= policy.watchFreshAfterMs
 
     private fun DirectReading.hasValidTimes(nowEpochMs: Long, policy: CgmSourcePolicy): Boolean =
-        measuredAt <= nowEpochMs + policy.futureToleranceMs &&
+        measuredAt > 0L &&
+            measuredAt <= nowEpochMs &&
             receivedAt >= measuredAt - policy.futureToleranceMs &&
             receivedAt <= nowEpochMs + policy.futureToleranceMs
 

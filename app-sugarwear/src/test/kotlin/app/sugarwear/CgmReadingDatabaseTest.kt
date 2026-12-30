@@ -64,6 +64,24 @@ class CgmReadingDatabaseTest {
             }
         }
 
+    @Test
+    fun `replayed live packet is classified as duplicate after database deduplication`() =
+        runBlocking {
+            val now = System.currentTimeMillis()
+            val reading = CgmReading("live", DataSourceId.DEXCOM_G7_WATCH, "sensor", "session", 105.0, now, now)
+            val inserted = database.insertOrIgnore(reading)
+            val replayInserted = database.insertOrIgnore(reading.copy(receivedAtEpochMs = now + 1L))
+            assertEquals(1, database.query().size)
+            assertEquals(
+                app.sugarlicious.sensor.protocol.CollectorCycleClassification.SUCCESS_FRESH,
+                classifyStoredCgmPacket(reading.status, inserted, published = inserted, acceptedSensorError = false),
+            )
+            assertEquals(
+                app.sugarlicious.sensor.protocol.CollectorCycleClassification.DUPLICATE_PACKET,
+                classifyStoredCgmPacket(reading.status, replayInserted, published = false, acceptedSensorError = false),
+            )
+        }
+
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private lateinit var database: CgmReadingDatabase
 
@@ -380,6 +398,40 @@ class CgmReadingDatabaseTest {
         }
 
     @Test
+    fun `backfill age must not turn a missing sample into the preceding live reading`() =
+        runBlocking {
+            val now = System.currentTimeMillis()
+            val live =
+                CgmReading(
+                    id = "live-before-gap",
+                    source = DataSourceId.DEXCOM_G7_WATCH,
+                    sensorId = "sensor-a",
+                    sessionId = "session-a",
+                    glucoseMgDl = 110.0,
+                    timestampEpochMs = now - 600_000L,
+                    receivedAtEpochMs = now - 600_000L,
+                    rawSourceTimestamp = 12_000L,
+                )
+            val missing =
+                live.copy(
+                    id = "history",
+                    timestampEpochMs = now - 300_000L,
+                    receivedAtEpochMs = now,
+                    rawSourceTimestamp = 12_300L,
+                    sensorAgeSeconds = 300L,
+                    origin = CgmReadingOrigin.BACKFILL,
+                )
+            val next = live.copy(id = "live-after-gap", timestampEpochMs = now, receivedAtEpochMs = now, rawSourceTimestamp = 12_600L)
+            assertEquals(true, database.insert(live))
+            assertEquals(true, database.insert(next))
+            assertEquals(true, database.insert(missing))
+            assertEquals(12_300L, missing.measurementSensorClock())
+            assertEquals(missing, database.getLatestValidBefore(next))
+            assertEquals(false, database.insert(missing.copy(id = "replay", sensorAgeSeconds = 600L)))
+            assertEquals(3, database.query().size)
+        }
+
+    @Test
     fun `same real measurement deduplicates even when live and backfill sequences disagree`() =
         runBlocking {
             val now = System.currentTimeMillis()
@@ -506,6 +558,30 @@ class CgmReadingDatabaseTest {
         }
 
     @Test
+    fun `distinct sensor measurements survive an identical wall timestamp after a clock rollback`() =
+        runBlocking {
+            val now = System.currentTimeMillis()
+            val old =
+                CgmReading(
+                    id = "shared-wall-id",
+                    source = DataSourceId.DEXCOM_G7_WATCH,
+                    sensorId = "sensor-a",
+                    sessionId = "session-a",
+                    glucoseMgDl = 110.0,
+                    timestampEpochMs = now,
+                    receivedAtEpochMs = now,
+                    rawSourceTimestamp = 4_800L,
+                    sensorStartEpochMs = now - 4_800_000L,
+                )
+            val current = old.copy(glucoseMgDl = 52.0, rawSourceTimestamp = 8_400L, sensorStartEpochMs = now - 8_400_000L)
+            assertEquals(true, database.insert(old))
+            assertEquals(true, database.insert(current))
+            assertEquals(false, database.insert(current))
+            assertEquals(2, database.query().size)
+            assertEquals(current.glucoseMgDl, database.getLatestValidLiveForSession(current.sensorId, current.sessionId, now)?.glucoseMgDl)
+        }
+
+    @Test
     fun `same sequence at a different measurement timestamp remains a distinct reading`() =
         runBlocking {
             val now = System.currentTimeMillis()
@@ -556,6 +632,44 @@ class CgmReadingDatabaseTest {
 
             database.insert(reading("t10-backfill", 10_600L).copy(origin = CgmReadingOrigin.BACKFILL))
             assertEquals(11_200L, database.getBackfillAnchorSensorClock("sensor-a", "session-a"))
+        }
+
+    @Test
+    fun `late live packet after a backfill does not create a false history gap`() =
+        runBlocking {
+            val now = System.currentTimeMillis()
+            val first =
+                CgmReading(
+                    id = "history",
+                    source = DataSourceId.DEXCOM_G7_WATCH,
+                    sensorId = "sensor",
+                    sessionId = "session",
+                    glucoseMgDl = 110.0,
+                    timestampEpochMs = now - 600_000L,
+                    receivedAtEpochMs = now - 55_000L,
+                    rawSourceTimestamp = 766_381L,
+                    sensorAgeSeconds = 545L,
+                    origin = CgmReadingOrigin.BACKFILL,
+                )
+            val late =
+                first.copy(
+                    id = "late-live",
+                    timestampEpochMs = now - 300_000L,
+                    rawSourceTimestamp = 766_926L,
+                    sensorAgeSeconds = 245L,
+                    origin = CgmReadingOrigin.LIVE,
+                )
+            val next =
+                late.copy(
+                    id = "normal-live",
+                    timestampEpochMs = now,
+                    receivedAtEpochMs = now,
+                    rawSourceTimestamp = 766_984L,
+                    sensorAgeSeconds = 3L,
+                )
+            listOf(first, late, next).forEach { database.insert(it) }
+            assertEquals(766_981L, database.getBackfillAnchorSensorClock("sensor", "session"))
+            assertEquals(766_681L, database.getBackfillAnchorSensorClockForGap("sensor", "session", now - 150_000L))
         }
 
     @Test

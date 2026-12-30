@@ -101,7 +101,19 @@ enum class CanonicalDataField {
     val trendRateMgDlPerMinute: Double? = null,
     /** Provenance is part of the value contract and must survive persistence and Wear transport. */
     val trendOrigin: ValueProvenance = ValueProvenance.UNAVAILABLE,
-)
+) {
+    fun toGlucoseSample(): GlucoseSample =
+        GlucoseSample(
+            valueMgDl = valueMgDl,
+            measuredAtEpochMs = measuredAtEpochMs,
+            source = source,
+            sensorId = sensorId,
+            sessionId = sessionId,
+            sequenceNumber = sequenceNumber,
+            receivedAtEpochMs = receivedAtEpochMs,
+            quality = quality,
+        )
+}
 
 @Serializable data class GlucoseSample(
     val valueMgDl: Double,

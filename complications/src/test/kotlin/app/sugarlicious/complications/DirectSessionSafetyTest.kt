@@ -5,6 +5,7 @@ import android.database.MatrixCursor
 import androidx.test.core.app.ApplicationProvider
 import app.sugarlicious.model.*
 import app.sugarlicious.protocol.WatchDataSource
+import app.sugarlicious.sensor.protocol.CgmReadingOrigin
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,8 +26,10 @@ class DirectSessionSafetyTest {
                     if (statePresent) addRow(arrayOf<Any?>("ACTIVE", "ACTIVE", 1, sensor, session))
                 }
             } else {
-                MatrixCursor(arrayOf("status", "glucose", "sensor_id", "session_id", "sequence_number", "measured_at", "received_at", "delta", "trend", "trend_rate")).apply {
-                    rows.forEach { addRow(arrayOf<Any?>(it.quality.name, it.value, it.sensorId, it.sessionId, it.sequenceNumber, it.measuredAt, it.receivedAt, it.delta, it.trend.name, null)) }
+                MatrixCursor(arrayOf("status", "glucose", "sensor_id", "session_id", "sequence_number", "measured_at", "received_at", "delta", "trend", "trend_rate", "origin", "display_only", "sensor_clock", "sensor_age")).apply {
+                    rows.forEach {
+                        addRow(arrayOf<Any?>(it.quality.name, it.value, it.sensorId, it.sessionId, it.sequenceNumber, it.measuredAt, it.receivedAt, it.delta, it.trend.name, null, it.origin?.name, if (it.displayOnly) 1 else 0, it.measurementSensorClock, 0))
+                    }
                 }
             }
         }
@@ -44,6 +47,28 @@ class DirectSessionSafetyTest {
         assertNull(state?.glucose)
         assertEquals(CgmSourceState.NO_SOURCE, DirectSensorReadingResolver.sourceState(state))
         assertEquals(1, state?.glucoseHistory?.size)
+    }
+
+    @Test fun `backfill without live data stays in history and cannot supply current glucose`() {
+        val backfill = row().copy(origin = CgmReadingOrigin.BACKFILL)
+        val state = resolve(provider(listOf(backfill)))
+        assertNull(state?.glucose)
+        assertEquals(CgmSourceState.NO_SOURCE, DirectSensorReadingResolver.sourceState(state))
+        assertEquals(backfill.measuredAt, state?.glucoseHistory?.single()?.measuredAtEpochMs)
+    }
+
+    @Test fun `newer display only and backfill values cannot replace valid live glucose`() {
+        val live = row().copy(measuredAt = now - 5 * 60_000L)
+        val displayOnly = row().copy(displayOnly = true)
+        val backfill = row().copy(origin = CgmReadingOrigin.BACKFILL)
+        val state = resolve(provider(listOf(live, displayOnly, backfill)))
+        assertEquals(live.measuredAt, state?.glucose?.measuredAtEpochMs)
+    }
+
+    @Test fun `watch value follows the sensor clock when a wall time repeats`() {
+        val historical = row().copy(value = 130.0, measuredAt = now - 15_000L, measurementSensorClock = 4_800L)
+        val current = row().copy(value = 53.0, measuredAt = now - 60_000L, measurementSensorClock = 8_400L)
+        assertEquals(current.value, resolve(provider(listOf(historical, current)))?.glucose?.valueMgDl)
     }
 
     @Test fun `missing partial and mismatched session identities fail closed`() {

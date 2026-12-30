@@ -107,12 +107,17 @@ object ComplicationUpdatePlanner {
             TherapyStatusComplication::class.java,
         )
 
-    private val graphProviders =
+    val graphProviders =
         listOf(
             GlucoseGraphComplication::class.java,
             OrbitGlucoseGraphComplication::class.java,
             NativeApexGraphComplication::class.java,
+            NativeSimpleUltraGraphComplication::class.java,
             NativeOrbitGraphComplication::class.java,
+            NativeAtlasGraphComplication::class.java,
+            NativeAxisGraphComplication::class.java,
+            NativePulseGraphComplication::class.java,
+            NativeOrbitLayeredGraphComplication::class.java,
             GlucoseGraphLargeComplication::class.java,
             DirectToWatchGraphComplication::class.java,
         )

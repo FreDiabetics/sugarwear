@@ -24,15 +24,17 @@ class SugarWearDisplayDefaultsTest {
         assertEquals(2, values.getInt("graph.hours", 3))
     }
 
-    @Test fun `all display defaults use white glucose dots and matching low and high tiers`() {
+    @Test fun `Galaxy defaults override dark colors and let light mode use its own palette`() {
         val values = SugarWearDisplayDefaults.preferences(context, "g7_appearance")
-        for (mode in listOf("dark", "light")) {
-            assertEquals(values.getInt("color.$mode.glucose_low", 0), values.getInt("color.$mode.glucose_very_low", 1))
-            assertEquals(values.getInt("color.$mode.glucose_high", 0), values.getInt("color.$mode.glucose_very_high", 1))
-            assertEquals(Color.WHITE, values.getInt("color.$mode.graph_dot_high", 0))
-            assertEquals(Color.BLACK, values.getInt("color.$mode.menu_background", 0))
-            assertEquals(0, Color.alpha(values.getInt("color.$mode.menu_border", -1)))
-        }
+        assertEquals(values.getInt("color.dark.glucose_low", 0), values.getInt("color.dark.glucose_very_low", 1))
+        assertEquals(values.getInt("color.dark.glucose_high", 0), values.getInt("color.dark.glucose_very_high", 1))
+        assertEquals(Color.WHITE, values.getInt("color.dark.graph_dot_high", 0))
+        assertEquals(Color.BLACK, values.getInt("color.dark.menu_background", 0))
+        assertEquals(0, Color.alpha(values.getInt("color.dark.menu_border", -1)))
+        assertFalse(values.contains("color.light.glucose_low"))
+        assertFalse(values.contains("color.light.graph_dot_high"))
+        assertFalse(values.contains("color.light.menu_background"))
+        assertFalse(values.contains("tile_graph.color.light.graph_dot_high"))
     }
 
     @Test fun `display reset preserves sensor credentials and history namespaces`() {

@@ -19,11 +19,10 @@ import app.sugarlicious.model.GlucoseTrendSizing
 import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.protocol.WatchGraphColors
 import app.sugarlicious.uishared.SharedColorEditor
-import app.sugarlicious.uishared.SharedNumberEditor
 import kotlin.math.roundToInt
 
 @dagger.hilt.android.AndroidEntryPoint
-class CgmDirectToWatchSettingsActivity : CgmSettingsComposeActivity() {
+class CgmDirectToWatchSettingsActivity : CgmSettingsHostActivity() {
     private val navigation by viewModels<CgmSettingsNavigationViewModel>()
     private val settings by viewModels<CgmVigilSettingsViewModel>()
     private val appearance by viewModels<CgmAppearanceSettingsViewModel>()
@@ -38,8 +37,8 @@ class CgmDirectToWatchSettingsActivity : CgmSettingsComposeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         bindSettingsState(navigation.state, render = ::render)
-        bindSettingsState(settings.state, render = ::render)
-        bindSettingsState(appearance.state, render = ::render)
+        bindSettingsState(settings.state, { old, new -> old.snapshot != new.snapshot || old.error != new.error }, render = ::render)
+        bindSettingsState(appearance.state, { old, new -> old.snapshot != new.snapshot || old.error != new.error }, render = ::render)
 
         onBackPressedDispatcher.addCallback(
             this,
@@ -77,8 +76,7 @@ class CgmDirectToWatchSettingsActivity : CgmSettingsComposeActivity() {
             pageRoot.apply {
                 removeAllViews()
                 orientation = LinearLayout.VERTICAL
-                app.sugarlicious.uishared.WearSettingsUi
-                    .pagePadding(this)
+                this.applyCgmMenuPadding()
                 setBackgroundColor(palette.settingsArgb(CgmAppearanceRole.MENU_BACKGROUND))
             }
         root.addView(topBar(palette))
@@ -142,12 +140,6 @@ class CgmDirectToWatchSettingsActivity : CgmSettingsComposeActivity() {
             )
         }
         val graphStyle = settings.graphStyle()
-        root.addView(
-            toggle("Obere Skala · 400", graphStyle.maximumScaleEnabled, palette) {
-                settings.saveGraphStyle(settings.graphStyle().copy(maximumScaleEnabled = it))
-            },
-            params(5),
-        )
         section(root, "GRAPH · PUNKTE", palette)
         root.addView(
             slider("Punktgröße", 15, 60, (graphStyle.dotRadiusDp * 10).roundToInt(), palette, { "Punktgröße · ${it / 10f} dp" }) {
@@ -346,8 +338,7 @@ class CgmDirectToWatchSettingsActivity : CgmSettingsComposeActivity() {
             }
         rows.chunked(4).forEach { group ->
             pageRoot.addView(
-                app.sugarlicious.uishared.WearSettingsUi
-                    .navigationGroup(this, group, palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)),
+                cgmMenuGroup(this, group, palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)),
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = 12.dp },
             )
         }
@@ -467,7 +458,7 @@ class CgmDirectToWatchSettingsActivity : CgmSettingsComposeActivity() {
                 ?.let { if (isHigh) current.copy(highMgDl = it) else current.copy(lowMgDl = it) }
                 ?.takeIf { it.isValid && it.lowMgDl >= 40.0 && it.veryHighMgDl <= 400.0 }
         }
-        SharedNumberEditor.showText(
+        SugarWearNumberEditor.showText(
             activity = this,
             title = "Zielbereich · $title",
             current = shown,
@@ -509,7 +500,7 @@ class CgmDirectToWatchSettingsActivity : CgmSettingsComposeActivity() {
         addView(value)
         value.setPadding(4.dp, 4.dp, 4.dp, 4.dp)
         value.setOnClickListener {
-            SharedNumberEditor.show(this@CgmDirectToWatchSettingsActivity, title, selectedValue, min, max) { selected ->
+            SugarWearNumberEditor.show(this@CgmDirectToWatchSettingsActivity, title, selectedValue, min, max) { selected ->
                 selectedValue = selected
                 save(selected)
                 render()
@@ -627,7 +618,7 @@ class CgmDirectToWatchSettingsActivity : CgmSettingsComposeActivity() {
         title: String,
         p: CgmAppearancePalette,
     ) = root.addView(
-        label(title, 9f, p.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), true).apply {
+        label(title, 9f, p.settingsHeadingArgb, true).apply {
             letterSpacing = 0f
             setPadding(16.dp, 16.dp, 16.dp, 8.dp)
         },

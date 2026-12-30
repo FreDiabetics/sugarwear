@@ -41,8 +41,6 @@ internal interface Cairo : Library {
 
     fun cairoRelLineTo(c: Pointer, x: Double, y: Double)
 
-    fun cairoRelMoveTo(c: Pointer, x: Double, y: Double)
-
     fun cairoRelCurveTo(c: Pointer, x1: Double, y1: Double, x2: Double, y2: Double, x3: Double, y3: Double)
 
     fun cairoRectangle(c: Pointer, x: Double, y: Double, w: Double, h: Double)
@@ -101,7 +99,11 @@ internal val cairo: Cairo by lazy {
         com.sun.jna.FunctionMapper { _, method ->
             method.name.replace(Regex("[A-Z]")) { "_${it.value.lowercase()}" }
         }
-    Native.load(name, Cairo::class.java, mapOf(Library.OPTION_FUNCTION_MAPPER to symbols)).also { require(it.cairoVersionString() == "1.18.4") { "Asset parity requires Cairo 1.18.4; use SUGARLICIOUS_CAIRO_LIBRARY to select the pinned library" } }
+    Native.load(name, Cairo::class.java, mapOf(Library.OPTION_FUNCTION_MAPPER to symbols)).also {
+        require(it.cairoVersionString() == "1.18.6") {
+            "Asset parity requires Cairo 1.18.6. Use SUGARLICIOUS_CAIRO_LIBRARY to select the pinned library."
+        }
+    }
 }
 
 internal data class VectorBounds(

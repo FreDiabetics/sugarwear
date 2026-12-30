@@ -91,6 +91,7 @@ fun SensorProtocolReading.toCgm(previous: CgmReading? = null): CgmReading {
     val status =
         when {
             sensorState == CgmSensorState.ERROR -> CgmReadingStatus.SENSOR_ERROR
+            sensorState == CgmSensorState.WARMUP -> CgmReadingStatus.INVALID
             !glucoseMgDl.isFinite() || glucoseMgDl !in 20.0..1_000.0 -> CgmReadingStatus.INVALID
             else -> CgmReadingStatus.VALID
         }

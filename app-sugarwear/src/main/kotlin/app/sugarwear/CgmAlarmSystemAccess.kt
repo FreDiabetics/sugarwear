@@ -43,13 +43,6 @@ internal fun cgmAlarmAudioPolicyLabel(snapshot: CgmAlarmSystemSnapshot): String 
         else -> "Alarmton im Ruhemodus nicht prüfbar"
     }
 
-internal fun cgmAlarmAccessLabel(snapshot: CgmAlarmSystemSnapshot): String =
-    when {
-        snapshot.policyAccessGranted -> "Nicht-Stören-Zugriff erlaubt"
-        !snapshot.policySettingsAvailable -> "Auf dieser Uhr nicht verfügbar"
-        else -> "Nicht-Stören-Zugriff fehlt"
-    }
-
 internal fun cgmAlarmAudioWarning(snapshot: CgmAlarmSystemSnapshot): String? =
     when {
         snapshot.interruptionFilter == NotificationManager.INTERRUPTION_FILTER_NONE ->
@@ -57,13 +50,6 @@ internal fun cgmAlarmAudioWarning(snapshot: CgmAlarmSystemSnapshot): String? =
         snapshot.dndAllowsAlarmAudio == false ->
             "Der Nicht-Stören-Modus blockiert Alarmtöne. Erlaube dort die Systemausnahme Alarme; die Benachrichtigungsausnahme allein reicht nicht."
         else -> null
-    }
-
-internal fun cgmAlarmAccessGuidance(snapshot: CgmAlarmSystemSnapshot): String =
-    if (!snapshot.policySettingsAvailable) {
-        "Diese Uhr bietet keine App-Ausnahme zum Freigeben an. Eigene SugarWear-Töne benötigen zugelassene System-Alarme. Prüfe Nicht stören in den Uhreinstellungen; vollständige Ruhe bleibt stumm."
-    } else {
-        "Die App-Ausnahme betrifft Benachrichtigungen. Eigene SugarWear-Töne benötigen zusätzlich zugelassene System-Alarme. Vollständige Ruhe bleibt auch mit App-Ausnahme oder eigener Lautstärke stumm."
     }
 
 internal data class CgmAlarmSettingsAction(
@@ -88,15 +74,6 @@ internal object CgmAlarmSystemAccess {
                 ?.activityInfo
                 ?.let { it.exported && !CgmSystemAccess.isKnownSettingsStub(it) } == true
         }.onFailure { android.util.Log.w("CgmAlarmSystemAccess", "Cannot inspect settings action $action", it) }.getOrDefault(false)
-
-    fun openRecommendedSettings(activity: Activity, snapshot: CgmAlarmSystemSnapshot): CgmSettingsOpenResult {
-        val target = cgmAlarmSettingsAction(snapshot) ?: return CgmSettingsOpenResult.UNAVAILABLE
-        if (target.action == Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) return openPolicySettings(activity)
-        return if (CgmSystemAccess.open(activity, listOf(Intent(target.action)))) CgmSettingsOpenResult.OPENED else CgmSettingsOpenResult.FAILED
-    }
-
-    fun isAccessGranted(context: Context): Boolean =
-        context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
 
     fun snapshot(context: Context): CgmAlarmSystemSnapshot {
         val notifications = context.getSystemService(NotificationManager::class.java)

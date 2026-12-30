@@ -16,6 +16,22 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class CgmCompanionBondAccessTest {
+    @Test fun `explicit watch bond repair requests only the selected peer and rejects another association`() {
+        val backend = Backend().apply { bonded.addAll(listOf(first, second)) }
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        org.robolectric.Shadows
+            .shadowOf(activity.packageManager)
+            .setSystemFeature(android.content.pm.PackageManager.FEATURE_WATCH, true)
+        val access = CgmCompanionBondAccess(activity, backend, sdkInt = 36)
+        var ready = 0
+        var failures = 0
+        access.ensureForBondRepair(first, { ready++ }, { failures++ })
+        assertEquals(listOf(first), backend.requested)
+        backend.created!!.invoke(second)
+        assertEquals(0, ready)
+        assertEquals(1, failures)
+    }
+
     @Test fun `watch unlink never requests an association forbidden by Wear OS`() {
         val backend = Backend().apply { bonded.add(first) }
         val controller = Robolectric.buildActivity(Activity::class.java).setup()
@@ -32,6 +48,49 @@ class CgmCompanionBondAccessTest {
         } finally {
             controller.pause().stop().destroy()
         }
+    }
+
+    @Test fun `pairing requests only the authenticated watch sensor and reuses the confirmed association`() {
+        val backend = Backend().apply { bonded.addAll(listOf(first, second)) }
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        org.robolectric.Shadows
+            .shadowOf(activity.packageManager)
+            .setSystemFeature(android.content.pm.PackageManager.FEATURE_WATCH, true)
+        val access = CgmCompanionBondAccess(activity, backend, sdkInt = 36, unlinkAddresses = { setOf(first) })
+        var ready = 0
+        access.requestPairingAssociation(first, { ready++ }, { error(it) })
+        assertEquals(listOf(first), backend.requested)
+        assertEquals(0, ready)
+        backend.owned.add(CgmOwnedCompanionAssociation(7, first.lowercase()))
+        backend.created!!.invoke(first)
+        assertEquals(1, ready)
+        access.requestPairingAssociation(first, { ready++ }, { error(it) })
+        assertEquals(listOf(first), backend.requested)
+        assertEquals(2, ready)
+    }
+
+    @Test fun `watch rejection ends the request without claiming access or retrying`() {
+        val backend = Backend().apply { bonded.add(first) }
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val access = CgmCompanionBondAccess(activity, backend, sdkInt = 37, unlinkAddresses = { setOf(first) })
+        var failures = 0
+        access.requestPairingAssociation(first, { error("No association") }, { failures++ })
+        backend.failed!!.invoke()
+        backend.created!!.invoke(first)
+        assertEquals(1, failures)
+        assertEquals(listOf(first), backend.requested)
+    }
+
+    @Test fun `pairing rejects a different sensor and a callback without an owned association`() {
+        val backend = Backend().apply { bonded.addAll(listOf(first, second)) }
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val access = CgmCompanionBondAccess(activity, backend, sdkInt = 36, unlinkAddresses = { setOf(first) })
+        var failed = 0
+        access.requestPairingAssociation(second, { error("different sensor") }, { failed++ })
+        assertTrue(backend.requested.isEmpty())
+        access.requestPairingAssociation(first, { error("missing association") }, { failed++ })
+        backend.created!!.invoke(first)
+        assertEquals(2, failed)
     }
 
     @Test fun `successful sensor bond does not require an extra companion association`() {
@@ -54,6 +113,21 @@ class CgmCompanionBondAccessTest {
         assertEquals(0, ready)
         assertEquals(1, failed)
         assertTrue(backend.requested.isEmpty())
+    }
+
+    @Test fun `watch handoff removes only the named bond and keeps the reusable association`() {
+        val owned = listOf(CgmOwnedCompanionAssociation(7, first), CgmOwnedCompanionAssociation(8, second))
+        val removed = mutableListOf<Int>()
+        val result =
+            removeConfirmedCgmCompanionBond(
+                first,
+                owned,
+                requestRemoval = { removed.add(it) },
+                confirmGone = { true },
+            )
+
+        assertEquals(CgmBondRemovalStatus.REMOVED, result)
+        assertEquals(listOf(7), removed)
     }
 
     private val first = "AA:BB:CC:DD:EE:01"
@@ -165,7 +239,7 @@ class CgmCompanionBondAccessTest {
         assertTrue(backend.requested.isEmpty())
     }
 
-    @Test fun `public removal disassociates only matching owned records after confirmed bond disappearance`() {
+    @Test fun `full disconnect removes the bond once and keeps all associations`() {
         val associations = listOf(CgmOwnedCompanionAssociation(1, first), CgmOwnedCompanionAssociation(2, second), CgmOwnedCompanionAssociation(3, first.lowercase()))
         val events = mutableListOf<String>()
 
@@ -181,67 +255,57 @@ class CgmCompanionBondAccessTest {
                     events.add("confirmed")
                     true
                 },
-                { events.add("disassociate:$it") },
             )
 
         assertEquals(CgmBondRemovalStatus.REMOVED, result)
-        assertEquals(listOf("remove:1", "confirmed", "disassociate:1", "disassociate:3"), events)
+        assertEquals(listOf("remove:1", "confirmed"), events)
     }
 
     @Test fun `declined or unconfirmed public removal preserves associations`() {
         for (requested in listOf(false, true)) {
-            var removed = 0
             assertEquals(
                 CgmBondRemovalStatus.FAILED,
-                removeConfirmedCgmCompanionBond(first, listOf(CgmOwnedCompanionAssociation(1, first)), { requested }, { false }, { removed++ }),
+                removeConfirmedCgmCompanionBond(first, listOf(CgmOwnedCompanionAssociation(1, first)), { requested }, { false }),
             )
-            assertEquals(0, removed)
         }
     }
 
     @Test fun `declined public unpair can never pass even if a stale callback reports gone`() {
-        var disassociated = false
         val result =
             removeConfirmedCgmCompanionBond(
                 first,
                 listOf(CgmOwnedCompanionAssociation(1, first)),
                 { false },
                 { true },
-                { disassociated = true },
             )
         assertEquals(CgmBondRemovalStatus.FAILED, result)
-        assertFalse(disassociated)
     }
 
-    @Test fun `already gone bond cleans only matching associations without another removal request`() {
-        val removed = mutableListOf<Int>()
+    @Test fun `already gone bond keeps the association without another removal request`() {
         val result =
             removeConfirmedCgmCompanionBond(
                 first,
                 listOf(CgmOwnedCompanionAssociation(1, first), CgmOwnedCompanionAssociation(2, second)),
                 { error("bond is already gone") },
                 { true },
-                { removed.add(it) },
                 alreadyGone = true,
             )
 
         assertEquals(CgmBondRemovalStatus.REMOVED, result)
-        assertEquals(listOf(1), removed)
         assertEquals(
             CgmBondRemovalStatus.REMOVED,
-            removeConfirmedCgmCompanionBond(first, emptyList(), { error("no association") }, { true }, {}, alreadyGone = true),
+            removeConfirmedCgmCompanionBond(first, emptyList(), { error("no association") }, { true }, alreadyGone = true),
         )
     }
 
-    @Test fun `association cleanup failure reports failed even when bond is already gone`() {
+    @Test fun `failed bond verification reports failure even when the bond was initially absent`() {
         assertEquals(
             CgmBondRemovalStatus.FAILED,
             removeConfirmedCgmCompanionBond(
                 first,
                 listOf(CgmOwnedCompanionAssociation(1, first)),
                 { error("bond is already gone") },
-                { false },
-                { throw SecurityException("cleanup denied") },
+                { throw SecurityException("Bluetooth access denied") },
                 alreadyGone = true,
             ),
         )

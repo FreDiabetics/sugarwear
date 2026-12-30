@@ -79,7 +79,7 @@ fun runAssetTool(command: String, args: List<String>): Int? {
         "refresh-brand-presentations" -> brandPresentations(args, root)
         "configure-orbit-seconds-motion" -> {
             require(args.isEmpty())
-            val res = root.resolve("watchfaces/sugarlicious-orbit/src/main/res")
+            val res = root.resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/src/main/res")
             val face =
                 app.sugarlicious.tools.maintenance.watchface
                     .parseXml(res.resolve("raw/watchface.xml"))
@@ -95,7 +95,7 @@ fun runAssetTool(command: String, args: List<String>): Int? {
         }
         "import-orbit-handset" -> {
             val opts = options(args, setOf("--source", "--resources"))
-            importOrbitHandset(Path.of(opts["--source"] ?: root.resolve("design-assets/watchfaces/orbit/hands_4").toString()), Path.of(opts["--resources"] ?: root.resolve("watchfaces/sugarlicious-orbit/src/main/res").toString()))
+            importOrbitHandset(Path.of(opts["--source"] ?: root.resolve("design-assets/watchfaces/orbit/hands_4").toString()), Path.of(opts["--resources"] ?: root.resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/src/main/res").toString()))
         }
         "import-app-brand-icons", "import-adaptive-brand-icons" -> brandTool(command, args, root)
         "import-orbit-weather" -> weatherTool(args, root)

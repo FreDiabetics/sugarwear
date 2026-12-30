@@ -38,11 +38,17 @@ internal sealed interface CgmRecoveryState {
     ) : CgmRecoveryState
 }
 
+/** A verified identity wins over a scan hint. Conflicting verified addresses require user resolution. */
+internal fun cgmBondRepairAddress(recordedAddresses: Set<String>, candidateAddress: String?): String? =
+    if (recordedAddresses.isEmpty()) candidateAddress else recordedAddresses.singleOrNull()
+
 internal object CgmSensorRecoveryPlanner {
     fun determine(
         bluetoothAvailable: Boolean,
         permissionGranted: Boolean,
         recordedAddress: String?,
+        sharedKeyAddress: String? = null,
+        hasSharedKey: Boolean = false,
         candidates: List<CgmBondCandidate>,
     ): CgmRecoveryState {
         if (!bluetoothAvailable) return CgmRecoveryState.BluetoothUnavailable
@@ -55,8 +61,14 @@ internal object CgmSensorRecoveryPlanner {
             }
 
         if (recordedMatch != null) {
+            val hasValidSharedKey =
+                hasSharedKey &&
+                    sharedKeyAddress != null &&
+                    sharedKeyAddress.equals(recordedAddress, ignoreCase = true) &&
+                    recordedMatch.isBonded
+
             return if (recordedMatch.isBonded) {
-                CgmRecoveryState.ExistingBondDetected(recordedMatch)
+                if (hasValidSharedKey) CgmRecoveryState.NotRequired else CgmRecoveryState.ExistingBondDetected(recordedMatch)
             } else {
                 CgmRecoveryState.ReauthenticationRequired(recordedMatch)
             }

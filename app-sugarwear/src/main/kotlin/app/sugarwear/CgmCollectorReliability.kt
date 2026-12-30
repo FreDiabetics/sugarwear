@@ -10,6 +10,7 @@ import app.sugarlicious.sensor.protocol.CgmRecoveryStage
 import app.sugarlicious.sensor.protocol.CgmSensorAvailability
 import app.sugarlicious.sensor.protocol.CgmSensorIdentityState
 import app.sugarlicious.sensor.protocol.CgmSensorState
+import app.sugarlicious.sensor.protocol.CollectorCycleTiming
 
 /** Pure policy engine. Android callbacks are inputs; durable state is the sole output. */
 internal object CgmCollectorReliability {
@@ -71,6 +72,7 @@ internal object CgmCollectorReliability {
         health: CgmCollectorHealth,
         measuredAt: Long,
         connectedAt: Long,
+        cycle: CollectorCycleTiming? = null,
     ) = health.copy(
         sensorAvailability = CgmSensorAvailability.AVAILABLE,
         bleLink = CgmBleLinkState.DISCONNECTED,
@@ -78,6 +80,12 @@ internal object CgmCollectorReliability {
         dataHealth = CgmDataHealth.FRESH,
         recoveryStage = CgmRecoveryStage.NORMAL,
         consecutiveFailures = 0,
+        successfulFallbackStreak =
+            when {
+                cycle?.fallbackScanUsed == true -> (health.successfulFallbackStreak + 1).coerceAtMost(SCAN_FIRST_THRESHOLD)
+                cycle?.scanStartedAt != null -> health.successfulFallbackStreak
+                else -> 0
+            },
         lastFailureClass = CgmFailureClass.NONE,
         lastFreshReadingAt = measuredAt,
         lastSuccessfulConnectionAt = connectedAt,
@@ -116,6 +124,7 @@ internal object CgmCollectorReliability {
             dataHealth = dataHealth(health.lastFreshReadingAt, now),
             recoveryStage = stage,
             consecutiveFailures = failures,
+            successfulFallbackStreak = 0,
             lastFailureClass = if (unavailable) CgmFailureClass.SENSOR_NOT_ADVERTISING else failure,
             recoveryStageEnteredAt = if (stage != health.recoveryStage) now else health.recoveryStageEnteredAt,
         )

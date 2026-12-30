@@ -35,7 +35,7 @@ enum class CgmAppearanceRole(
         AppearanceTerminology.APP_BACKGROUND,
         CgmAppearanceSection.MENU,
         0xFF000000.toInt(),
-        0xFF000000.toInt(),
+        0xFFF2F4F1.toInt(),
     ),
     MENU_SURFACE(
         "menu_surface",
@@ -44,7 +44,7 @@ enum class CgmAppearanceRole(
         0xFF242424.toInt(),
         0xFFFFFFFF.toInt(),
     ),
-    MENU_BORDER("menu_border", AppearanceTerminology.SURFACE_BORDER, CgmAppearanceSection.MENU, 0, 0),
+    MENU_BORDER("menu_border", AppearanceTerminology.SURFACE_BORDER, CgmAppearanceSection.MENU, 0, 0xFFD4DAD3.toInt()),
     MENU_TEXT_PRIMARY(
         "menu_text_primary",
         AppearanceTerminology.PRIMARY_TEXT,
@@ -59,9 +59,9 @@ enum class CgmAppearanceRole(
         0xFFB5B5B5.toInt(),
         0xFF666666.toInt(),
     ),
-    MENU_PRIMARY("menu_primary", "Primär / Sugarlicious", CgmAppearanceSection.MENU, 0xFF22EB60.toInt()),
+    MENU_PRIMARY("menu_primary", "Systemakzent", CgmAppearanceSection.MENU, SUGARWEAR_SYSTEM_ACCENT_ARGB, 0xFF35624D.toInt()),
 
-    GLUCOSE_LOW("glucose_low", AppearanceTerminology.GLUCOSE_LOW, CgmAppearanceSection.GLUCOSE, 0xFFFF5C69.toInt()),
+    GLUCOSE_LOW("glucose_low", AppearanceTerminology.GLUCOSE_LOW, CgmAppearanceSection.GLUCOSE, 0xFFFF5C69.toInt(), 0xFFAC2637.toInt()),
     GLUCOSE_IN_RANGE(
         "glucose_in_range",
         AppearanceTerminology.GLUCOSE_IN_RANGE,
@@ -70,11 +70,11 @@ enum class CgmAppearanceRole(
         0xFF202020.toInt(),
     ),
     GLUCOSE_HIGH("glucose_high", AppearanceTerminology.GLUCOSE_HIGH, CgmAppearanceSection.GLUCOSE, 0xFFFFD040.toInt()),
-    GLUCOSE_TREND("glucose_trend", AppearanceTerminology.TREND_ARROW, CgmAppearanceSection.GLUCOSE, 0xFFFFFFFF.toInt()),
+    GLUCOSE_TREND("glucose_trend", AppearanceTerminology.TREND_ARROW, CgmAppearanceSection.GLUCOSE, 0xFFFFFFFF.toInt(), 0xFF252525.toInt()),
     GLUCOSE_DELTA("glucose_delta", AppearanceTerminology.DELTA_UNIT, CgmAppearanceSection.GLUCOSE, 0xFFB5B5B5.toInt(), 0xFF666666.toInt()),
-    METADATA_PILL_BACKGROUND("metadata_pill_background", "Delta/Alter · Pillenfläche", CgmAppearanceSection.GLUCOSE, 0xFF181818.toInt()),
-    METADATA_PILL_VALUE("metadata_pill_value", "Delta/Alter · Zahlen", CgmAppearanceSection.GLUCOSE, 0xFFFFFFFF.toInt()),
-    METADATA_PILL_DIVIDER("metadata_pill_divider", "Delta/Alter · Trennlinie", CgmAppearanceSection.GLUCOSE, 0xFF505050.toInt()),
+    METADATA_PILL_BACKGROUND("metadata_pill_background", "Delta/Alter · Pillenfläche", CgmAppearanceSection.GLUCOSE, 0xFF181818.toInt(), 0xFFE5EAE4.toInt()),
+    METADATA_PILL_VALUE("metadata_pill_value", "Delta/Alter · Zahlen", CgmAppearanceSection.GLUCOSE, 0xFFFFFFFF.toInt(), 0xFF252525.toInt()),
+    METADATA_PILL_DIVIDER("metadata_pill_divider", "Delta/Alter · Trennlinie", CgmAppearanceSection.GLUCOSE, 0xFF505050.toInt(), 0xFFADB8AE.toInt()),
     GLUCOSE_DELAYED("glucose_delayed", "DELAYED", CgmAppearanceSection.GLUCOSE, 0xFFF4DE00.toInt()),
     GLUCOSE_STALE("glucose_stale", "STALE", CgmAppearanceSection.GLUCOSE, 0xFFFF9D18.toInt()),
     GLUCOSE_NO_SOURCE("glucose_no_source", "NO_SOURCE", CgmAppearanceSection.GLUCOSE, 0xFF969696.toInt()),
@@ -87,12 +87,12 @@ enum class CgmAppearanceRole(
         0xFF202020.toInt(),
         0xFFFFFFFF.toInt(),
     ),
-    GRAPH_TARGET_AREA("graph_target_area", AppearanceTerminology.GRAPH_TARGET_AREA, CgmAppearanceSection.GRAPH, 0x665C5C5C),
-    GRAPH_HIGH_AREA("graph_high_area", AppearanceTerminology.GRAPH_HIGH_AREA, CgmAppearanceSection.GRAPH, 0x45FFD040),
-    GRAPH_LOW_AREA("graph_low_area", AppearanceTerminology.GRAPH_LOW_AREA, CgmAppearanceSection.GRAPH, 0x45FF5C69),
-    GRAPH_HIGH_LINE("graph_high_line", AppearanceTerminology.GRAPH_HIGH_LINE, CgmAppearanceSection.GRAPH, 0xFFFFD040.toInt()),
-    GRAPH_LOW_LINE("graph_low_line", AppearanceTerminology.GRAPH_LOW_LINE, CgmAppearanceSection.GRAPH, 0xFFFF5C69.toInt()),
-    GRAPH_DOT_HIGH("graph_dot_high", AppearanceTerminology.GRAPH_DOT_HIGH, CgmAppearanceSection.GRAPH, 0xFFFFD040.toInt()),
+    GRAPH_TARGET_AREA("graph_target_area", AppearanceTerminology.GRAPH_TARGET_AREA, CgmAppearanceSection.GRAPH, 0xFF5C5C5C.toInt(), 0xFFDCE7DD.toInt()),
+    GRAPH_HIGH_AREA("graph_high_area", AppearanceTerminology.GRAPH_HIGH_AREA, CgmAppearanceSection.GRAPH, 0xFFFFD040.toInt()),
+    GRAPH_LOW_AREA("graph_low_area", AppearanceTerminology.GRAPH_LOW_AREA, CgmAppearanceSection.GRAPH, 0xFFFF5C69.toInt()),
+    GRAPH_HIGH_LINE("graph_high_line", AppearanceTerminology.GRAPH_HIGH_LINE, CgmAppearanceSection.GRAPH, 0xFFFFD040.toInt(), 0xFF805500.toInt()),
+    GRAPH_LOW_LINE("graph_low_line", AppearanceTerminology.GRAPH_LOW_LINE, CgmAppearanceSection.GRAPH, 0xFFFF5C69.toInt(), 0xFFAC2637.toInt()),
+    GRAPH_DOT_HIGH("graph_dot_high", AppearanceTerminology.GRAPH_DOT_HIGH, CgmAppearanceSection.GRAPH, 0xFFFFD040.toInt(), 0xFF805500.toInt()),
     GRAPH_DOT_IN_RANGE(
         "graph_dot_in_range",
         AppearanceTerminology.GRAPH_DOT_IN_RANGE,
@@ -100,20 +100,20 @@ enum class CgmAppearanceRole(
         0xFFFFFFFF.toInt(),
         0xFF202020.toInt(),
     ),
-    GRAPH_DOT_LOW("graph_dot_low", AppearanceTerminology.GRAPH_DOT_LOW, CgmAppearanceSection.GRAPH, 0xFFFF5C69.toInt()),
-    GRAPH_DOT_OUTLINE("graph_dot_outline", AppearanceTerminology.GRAPH_DOT_OUTLINE, CgmAppearanceSection.GRAPH, 0xFF000000.toInt()),
-    GRAPH_AXIS_TEXT("graph_axis_text", AppearanceTerminology.GRAPH_AXIS_TEXT, CgmAppearanceSection.GRAPH, 0xFFD2D2D2.toInt()),
-    GRAPH_GRID("graph_grid", "Grid / Divider", CgmAppearanceSection.GRAPH, 0xFF464646.toInt()),
+    GRAPH_DOT_LOW("graph_dot_low", AppearanceTerminology.GRAPH_DOT_LOW, CgmAppearanceSection.GRAPH, 0xFFFF5C69.toInt(), 0xFFAC2637.toInt()),
+    GRAPH_DOT_OUTLINE("graph_dot_outline", AppearanceTerminology.GRAPH_DOT_OUTLINE, CgmAppearanceSection.GRAPH, 0xFF000000.toInt(), 0xFFFFFFFF.toInt()),
+    GRAPH_AXIS_TEXT("graph_axis_text", AppearanceTerminology.GRAPH_AXIS_TEXT, CgmAppearanceSection.GRAPH, 0xFFD2D2D2.toInt(), 0xFF454E47.toInt()),
+    GRAPH_GRID("graph_grid", "Grid / Divider", CgmAppearanceSection.GRAPH, 0xFF464646.toInt(), 0xFFC7D0C8.toInt()),
     GRAPH_TILE_BORDER("graph_tile_border", "Graphkontur", CgmAppearanceSection.GRAPH, 0),
 
-    ALARM_BACKGROUND("alarm_background", "Alarmhintergrund", CgmAppearanceSection.ALARMS, 0xFF000000.toInt()),
+    ALARM_BACKGROUND("alarm_background", "Alarmhintergrund", CgmAppearanceSection.ALARMS, 0xFF000000.toInt(), 0xFFF2F4F1.toInt()),
     ALARM_BORDER("alarm_border", "Alarmkontur", CgmAppearanceSection.ALARMS, 0xFFFF5C69.toInt()),
-    ALARM_TITLE("alarm_title", "Alarmtitel", CgmAppearanceSection.ALARMS, 0xFFFFFFFF.toInt()),
-    ALARM_BODY("alarm_body", "Alarmbeschreibung", CgmAppearanceSection.ALARMS, 0xFFF5F5F5.toInt()),
+    ALARM_TITLE("alarm_title", "Alarmtitel", CgmAppearanceSection.ALARMS, 0xFFFFFFFF.toInt(), 0xFF252525.toInt()),
+    ALARM_BODY("alarm_body", "Alarmbeschreibung", CgmAppearanceSection.ALARMS, 0xFFF5F5F5.toInt(), 0xFF454E47.toInt()),
     ALARM_ICON("alarm_icon", "Alarmicon", CgmAppearanceSection.ALARMS, 0xFFFF5C69.toInt()),
-    ALARM_OK_BACKGROUND("alarm_ok_background", "OK-Button-Hintergrund", CgmAppearanceSection.ALARMS, 0xFF242424.toInt()),
-    ALARM_OK_TEXT("alarm_ok_text", "OK-Button-Text", CgmAppearanceSection.ALARMS, 0xFFFFFFFF.toInt()),
-    ALARM_OK_BORDER("alarm_ok_border", "OK-Button-Kontur", CgmAppearanceSection.ALARMS, 0xFF505050.toInt()),
+    ALARM_OK_BACKGROUND("alarm_ok_background", "OK-Button-Hintergrund", CgmAppearanceSection.ALARMS, 0xFF242424.toInt(), 0xFFE5EAE4.toInt()),
+    ALARM_OK_TEXT("alarm_ok_text", "OK-Button-Text", CgmAppearanceSection.ALARMS, 0xFFFFFFFF.toInt(), 0xFF252525.toInt()),
+    ALARM_OK_BORDER("alarm_ok_border", "OK-Button-Kontur", CgmAppearanceSection.ALARMS, 0xFF505050.toInt(), 0xFFADB8AE.toInt()),
     STATUS_ICON("status_icon", "Technische Statusicons", CgmAppearanceSection.ALARMS, 0xFF1D90DD.toInt()),
     STATUS_TEXT("status_text", "Technische Statustexte", CgmAppearanceSection.ALARMS, 0xFF848484.toInt()),
 }
@@ -173,7 +173,7 @@ class CgmAppearanceStore(
         TrendArrowStylePreferences.read(
             preferences,
             mode,
-            0xFFFFFFFF.toInt(),
+            load(mode).argb(CgmAppearanceRole.GLUCOSE_TREND),
             legacyScaleKey = KEY_TREND_SCALE,
             legacyFillKey = colorKey(mode, CgmAppearanceRole.GLUCOSE_TREND),
         )
@@ -209,6 +209,28 @@ class CgmAppearanceStore(
                 KEY_TREND_SCALE,
                 value.coerceIn(GlucoseTrendSizing.MIN_SCALE_PERCENT, GlucoseTrendSizing.MAX_SCALE_PERCENT),
             )
+        }
+        notifyTileChanged()
+    }
+
+    private fun circleKey(mode: AppearanceMode, control: CircleControl): String =
+        "glucose_circle." + (if (control.range == null) mode.storageKey + "." else "") + control.name
+
+    internal fun glucoseCircleStyle(mode: AppearanceMode = activeMode()): GlucoseCircleStyle =
+        GlucoseCircleStyle(
+            CircleControl.entries
+                .mapNotNull { control ->
+                    val key = circleKey(mode, control)
+                    if (!preferences.contains(key)) return@mapNotNull null
+                    val value = preferences.getInt(key, control.default)
+                    control to (control.range?.let { value.coerceIn(it) } ?: value)
+                }.toMap(),
+        )
+
+    internal fun saveCircleControl(mode: AppearanceMode, control: CircleControl, value: Int?) {
+        preferences.edit {
+            val key = circleKey(mode, control)
+            if (value == null) remove(key) else putInt(key, control.range?.let { value.coerceIn(it) } ?: value)
         }
         notifyTileChanged()
     }
@@ -292,10 +314,10 @@ class CgmAppearanceStore(
         notifyTileChanged()
     }
 
-    fun setInAppDotOutlineWidths(historical: Float, current: Float) {
+    fun setInAppDotOutlineWidths(historical: Float? = null, current: Float? = null) {
         preferences.edit {
-            putFloat(KEY_HISTORICAL_OUTLINE_WIDTH, historical.coerceIn(.25f, 3f))
-            putFloat(KEY_CURRENT_OUTLINE_WIDTH, current.coerceIn(.25f, 3f))
+            if (historical != null) putFloat(KEY_HISTORICAL_OUTLINE_WIDTH, historical.coerceIn(.25f, 3f))
+            if (current != null) putFloat(KEY_CURRENT_OUTLINE_WIDTH, current.coerceIn(.25f, 3f))
         }
         notifyTileChanged()
     }
@@ -375,6 +397,9 @@ class CgmAppearanceStore(
 
     fun inAppGraphStyle(): SharedWearCgmGraphStyle =
         DirectToWatchGraphDefaults.style().copy(
+            scaleEndpointsEnabled = true,
+            rangeBackgroundEnabled = true,
+            timeAxisBottomInsetDp = 3f,
             historicalDotOutlineEnabled = historicalDotOutlineEnabled(),
             currentDotOutlineEnabled = true,
             historicalDotOutlineWidthDp = preferences.getFloat(KEY_HISTORICAL_OUTLINE_WIDTH, .35f).coerceIn(.25f, 3f),
@@ -473,6 +498,8 @@ class CgmAppearanceStore(
     ): String = "tile_graph.color.${mode.storageKey}.${role.key}"
 
     private fun notifyTileChanged() {
+        app.sugarlicious.complications.SugarWearComplicationUpdates
+            .refreshAppearance(appContext)
         CgmCollectorTileService.requestUpdate(appContext)
     }
 
@@ -493,7 +520,7 @@ class CgmAppearanceStore(
     companion object {
         val ALLOWED_GRAPH_HOURS = listOf(1, 2, 3, 6, 12, 24)
         const val DEFAULT_GRAPH_HOURS = 2
-        private const val PREFERENCES = "g7_appearance"
+        internal const val PREFERENCES = "g7_appearance"
         private const val TILE_GLUCOSE_PREFERENCES = "g7_tile_glucose_appearance"
         private const val KEY_TILE_GLUCOSE_SCALE = "tile_glucose.scale"
         private const val KEY_ACTIVE_MODE = "active_mode"

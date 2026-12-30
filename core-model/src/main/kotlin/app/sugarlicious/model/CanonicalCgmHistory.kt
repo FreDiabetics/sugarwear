@@ -34,21 +34,23 @@ object CanonicalCgmHistory {
                 it.quality == CgmQuality.VALID &&
                     it.valueMgDl.isFinite() &&
                     it.valueMgDl in 20.0..1_000.0 &&
-                    nowEpochMs - it.measuredAtEpochMs <= windowMs &&
-                    it.measuredAtEpochMs <= nowEpochMs + futureToleranceMs &&
+                    isWithinWindow(it.measuredAtEpochMs, nowEpochMs, windowMs, futureToleranceMs) &&
                     (
                         it.receivedAtEpochMs == null ||
                             (
-                                it.receivedAtEpochMs >= it.measuredAtEpochMs - futureToleranceMs &&
-                                    it.receivedAtEpochMs <= nowEpochMs + futureToleranceMs
+                                isWithinWindow(it.receivedAtEpochMs, nowEpochMs, Long.MAX_VALUE, futureToleranceMs) &&
+                                    isWithinWindow(it.receivedAtEpochMs, it.measuredAtEpochMs, futureToleranceMs, Long.MAX_VALUE)
                             )
                     )
             }.sortedWith(CANONICAL_ORDER)
             .forEach { candidate ->
                 val tolerance = CanonicalCgmIdentity.HISTORY_TIMESTAMP_TOLERANCE_MS
+                val timestamp = candidate.measuredAtEpochMs
+                val earliestMatch = timestamp.coerceAtLeast(Long.MIN_VALUE + tolerance) - tolerance
+                // Input is sorted. An earlier winner can never be later than this candidate.
                 val duplicateIndex =
                     timeIndex
-                        .subMap(candidate.measuredAtEpochMs - tolerance, true, candidate.measuredAtEpochMs + tolerance, true)
+                        .subMap(earliestMatch, true, timestamp, true)
                         .values
                         .asSequence()
                         .flatMap { it.asSequence() }
@@ -73,6 +75,10 @@ object CanonicalCgmHistory {
 
         return result.sortedWith(CANONICAL_ORDER).takeLast(maxPoints)
     }
+
+    // A wrapped timestamp difference is negative even when the later timestamp is first.
+    private fun isWithinWindow(time: Long, reference: Long, pastMs: Long, futureMs: Long): Boolean =
+        if (time <= reference) reference - time in 0L..pastMs else time - reference in 0L..futureMs
 
     private fun prefer(
         existing: GlucoseSample,

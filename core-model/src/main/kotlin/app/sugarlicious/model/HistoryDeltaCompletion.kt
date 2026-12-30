@@ -4,8 +4,7 @@ package app.sugarlicious.model
 fun TherapyDisplayState.withHistoryDerivedDelta(profile: TrendRateProfile): TherapyDisplayState {
     val current = glucose?.takeIf { it.source == source } ?: return this
     if (current.deltaMgDl?.isFinite() == true) return this
-    val sample = GlucoseSample(current.valueMgDl, current.measuredAtEpochMs, current.source, current.sensorId, current.sessionId, current.sequenceNumber, current.receivedAtEpochMs, current.quality)
-    val derived = CanonicalTrendPolicy.derive(sample, glucoseHistory, profile) ?: return this
+    val derived = CanonicalTrendPolicy.derive(current.toGlucoseSample(), glucoseHistory, profile) ?: return this
     val missingTrend = current.trend == Trend.UNKNOWN
     return copy(
         glucose =

@@ -8,6 +8,7 @@ import javax.imageio.ImageIO
 
 private val mobileTargets = listOf("drawable/ic_launcher_monochrome.xml", "drawable/ic_foreground.xml", "drawable/ic_sugarlicious_monochrome.xml", "drawable/ic_notification.xml", "drawable/ic_notification_outlined.xml", "drawable-anydpi/ic_notification.xml", "drawable-anydpi/ic_notification_outlined.xml")
 private val wearTargets = listOf("drawable/ic_foreground.xml", "drawable/ic_monochrome_outlined.xml", "drawable/ic_notification.xml")
+private const val sugarWearLauncherScale = 0.8
 
 private fun serialized(node: org.w3c.dom.Node): String =
     java.io
@@ -26,20 +27,26 @@ private fun serialized(node: org.w3c.dom.Node): String =
 
 private fun vector() = parseXml("<vector xmlns:android=\"$ANDROID\" android:width=\"108dp\" android:height=\"108dp\" android:viewportWidth=\"66\" android:viewportHeight=\"66\"/>")
 
-private fun symbol(parent: Element, data: String): Element =
+private fun symbol(parent: Element, data: String, color: String = "#FFFFFFFF"): Element =
     parent.add("path").apply {
-        android("fillColor", "#FFFFFFFF")
+        android("fillColor", color)
         android("pathData", data)
         if (data.length > 3000) setAttributeNS("http://schemas.android.com/tools", "tools:ignore", "VectorPath")
     }
 
-private fun background(path: Path, gradient: Element, shape: String = "M0,0H66V66H0Z", viewport: Int = 66) {
+private fun background(path: Path, gradient: Element?, shape: String = "M0,0H66V66H0Z", viewport: Int = 66, solidColor: String? = null) {
     val doc = vector()
     val root = doc.documentElement
     root.android("viewportWidth", viewport)
     root.android("viewportHeight", viewport)
     val p = root.add("path")
     p.android("pathData", shape)
+    if (solidColor != null) {
+        p.android("fillColor", solidColor)
+        writeXml(path, doc)
+        return
+    }
+    requireNotNull(gradient)
     val attr = doc.createElementNS("http://schemas.android.com/aapt", "aapt:attr")
     attr.setAttribute("name", "android:fillColor")
     p.appendChild(attr)
@@ -56,14 +63,23 @@ private fun background(path: Path, gradient: Element, shape: String = "M0,0H66V6
     writeXml(path, doc)
 }
 
-private fun foreground(path: Path, data: String) {
+private fun foreground(path: Path, data: String, color: String = "#FFFFFFFF", sugarWear: Boolean = false) {
     val doc = vector()
     val root = doc.documentElement
     root.android("viewportWidth", 108)
     root.android("viewportHeight", 108)
     val group = root.add("group")
-    listOf("scaleX" to 66.0 / 108, "scaleY" to 66.0 / 108, "translateX" to 21.0, "translateY" to 21.0).forEach { (k, v) -> group.android(k, v) }
-    symbol(group, data)
+    val scale = if (sugarWear) sugarWearLauncherScale else 66.0 / 108
+    group.android("scaleX", scale)
+    group.android("scaleY", scale)
+    if (sugarWear) {
+        group.android("pivotX", 54)
+        group.android("pivotY", 54)
+    } else {
+        group.android("translateX", 21.0)
+        group.android("translateY", 21.0)
+    }
+    symbol(group, data, color)
     writeXml(path, doc)
 }
 
@@ -136,56 +152,58 @@ internal fun brandTool(command: String, args: List<String>, defaultRoot: Path) {
     val paths = fg.children().filter { it.localName == "path" }
     require(paths.size == 1) { "Expected one exact source symbol" }
     val data = paths.single().getAttribute("d")
+    val foregroundColor = paths.single().getAttribute("fill").takeIf { it.matches(Regex("#[0-9a-fA-F]{6}")) } ?: "#ffffff"
     val directory = root.resolve("design-assets/" + (if (wear) "sugarwear" else "app-icons") + "/adaptive108")
     copy(fgPath, directory.resolve("foreground.svg"))
     copy(bgPath, directory.resolve("background.svg"))
     val combined = parse(bgPath)
     val group = combined.createElementNS("http://www.w3.org/2000/svg", "g")
-    group.setAttribute("transform", "translate(21.0 21.0) scale(${66.0 / 108})")
+    val transform =
+        if (wear) {
+            "translate(54 54) scale($sugarWearLauncherScale) translate(-54 -54)"
+        } else {
+            "translate(21.0 21.0) scale(${66.0 / 108})"
+        }
+    group.setAttribute("transform", transform)
     combined.documentElement.appendChild(group)
     val p = combined.importNode(paths.single(), true) as Element
     p.removeAttribute("class")
-    p.setAttribute("fill", "#ffffff")
+    p.setAttribute("fill", foregroundColor)
     group.appendChild(p)
     writeXml(directory.resolve("combined.svg"), combined)
     val targets = if (wear) listOf("ui-shared/src/main/res/drawable/ic_sugarwear_filled.xml") else mobileTargets.map { "app-mobile/src/main/res/$it" } + wearTargets.map { "app-wear/src/main/res/$it" }
     targets.forEach { name ->
         val path = root.resolve(name)
-        if (wear && !Files.isRegularFile(path)) {
-            require(parse(root.resolve("shared/sugarlicious/$name")).documentElement.all("path").any { it.getAttributeNS(ANDROID, "pathData") == data }) { "Update canonical ui-shared SugarWear symbol and its submodule revision first" }
-        } else {
-            val notification = !wear && name.startsWith("app-mobile/") && "notification" in name
-            normalized(
-                path,
-                data,
-                (
-                    if (notification) {
-                        82.0
-                    } else if (wear) {
-                        56.0
-                    } else {
-                        60.0
-                    }
-                ) / 108,
-                if (notification) {
-                    -8
-                } else if (wear) {
-                    5
-                } else {
-                    3
-                },
-            )
-        }
+        val notification = !wear && name.startsWith("app-mobile/") && "notification" in name
+        val width =
+            when {
+                notification -> 82.0
+                wear -> 56.0
+                else -> 60.0
+            }
+        val offset =
+            when {
+                notification -> -8
+                wear -> 5
+                else -> 3
+            }
+        normalized(path, data, width / 108, offset)
     }
     val raster = bg.children().any { it.localName == "image" }
     val gradient = bg.all("linearGradient").firstOrNull()
     val rect = bg.children().firstOrNull { it.localName == "rect" }
-    if (!raster) require(gradient != null && rect != null && rect.getAttribute("rx") == rect.getAttribute("ry")) { "Unsupported supplied background geometry" }
+    val solidColor = rect?.getAttribute("fill")?.takeIf { it.matches(Regex("#[0-9a-fA-F]{6}")) }?.let { "#FF${it.drop(1)}" }
+    if (!raster) require((gradient != null || solidColor != null) && rect != null && rect.getAttribute("rx") == rect.getAttribute("ry")) { "Unsupported supplied background geometry" }
     for (module in if (wear) listOf("app-sugarwear") else listOf("app-mobile", "app-wear")) {
         val res = root.resolve("$module/src/main/res")
         val mono = if (wear) "ic_sensor_launcher_monochrome" else "ic_launcher_monochrome"
-        foreground(res.resolve("drawable/$mono.xml"), data)
-        foreground(res.resolve("drawable/" + if (wear) "ic_sensor_launcher_foreground.xml" else "ic_launcher_foreground.xml"), data)
+        foreground(res.resolve("drawable/$mono.xml"), data, sugarWear = wear)
+        foreground(
+            res.resolve("drawable/" + if (wear) "ic_sensor_launcher_foreground.xml" else "ic_launcher_foreground.xml"),
+            data,
+            "#FF${foregroundColor.removePrefix("#")}",
+            sugarWear = wear,
+        )
         Files.newDirectoryStream(res, "mipmap-anydpi-*").use { dirs ->
             dirs.forEach { dir ->
                 Files.newDirectoryStream(dir, "ic*launcher*.xml").use { files ->
@@ -203,11 +221,13 @@ internal fun brandTool(command: String, args: List<String>, defaultRoot: Path) {
         if (raster) {
             svgPng(Files.readString(bgPath), res.resolve("drawable-nodpi/${bgName}_art.png"), 432)
             writeXml(res.resolve("drawable/$bgName.xml"), parseXml("<bitmap xmlns:android=\"$ANDROID\" android:src=\"@drawable/${bgName}_art\" android:gravity=\"fill\" android:filter=\"true\"/>"))
+        } else if (wear) {
+            background(res.resolve("drawable/$bgName.xml"), gradient, "M0,0H108V108H0Z", 108, solidColor)
         } else {
             val radius = rect!!.getAttribute("rx")
             val edge = 108 - radius.toDouble()
             val e = if (edge % 1 == 0.0) edge.toInt().toString() else edge.toString()
-            background(res.resolve("drawable/$bgName.xml"), gradient!!, "M$radius,0H${e}A$radius,$radius 0 0 1 108,$radius V${e}A$radius,$radius 0 0 1 $e,108H${radius}A$radius,$radius 0 0 1 0,$e V${radius}A$radius,$radius 0 0 1 $radius,0Z", 108)
+            background(res.resolve("drawable/$bgName.xml"), gradient, "M$radius,0H${e}A$radius,$radius 0 0 1 108,$radius V${e}A$radius,$radius 0 0 1 $e,108H${radius}A$radius,$radius 0 0 1 0,$e V${radius}A$radius,$radius 0 0 1 $radius,0Z", 108, solidColor)
         }
         if (!wear) svgPng(serialized(combined), root.resolve("$module/src/main/ic_launcher-playstore.png"), 512)
     }

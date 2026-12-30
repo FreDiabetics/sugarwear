@@ -1,5 +1,8 @@
 package app.sugarlicious.complications
 
+import android.content.ComponentName
+import android.content.ContextWrapper
+import android.content.Intent
 import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.LongTextComplicationData
 import androidx.wear.watchface.complications.data.PhotoImageComplicationData
@@ -14,12 +17,40 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class TherapyComplicationsTest {
+    @Test
+    fun `SugarWear live graph taps open the matching popup and other providers launch the app`() {
+        val context =
+            object : ContextWrapper(RuntimeEnvironment.getApplication()) {
+                override fun getPackageName() = "app.sugarwear"
+            }
+        val popup = ComponentName("app.sugarwear", "app.sugarwear.WatchfaceGraphActivity")
+        for (profile in WatchfaceGraphProfile.entries) {
+            val tap = therapyComplicationTapAction(context, ProviderKind.GRAPH, ComplicationType.LONG_TEXT, profile, now = 0L, preview = false)
+            val intent = Shadows.shadowOf(requireNotNull(tap)).savedIntent
+            assertEquals(popup, intent.component)
+            assertEquals(Intent.ACTION_VIEW, intent.action)
+            assertEquals("app", intent.data?.scheme)
+            assertEquals("sugarwear.watchface-graph", intent.data?.host)
+            assertEquals("/${profile.name.lowercase()}", intent.data?.path)
+            assertNull(therapyComplicationTapAction(context, ProviderKind.GRAPH, ComplicationType.LONG_TEXT, profile, now = 0L, preview = true))
+        }
+
+        val collector = ComponentName("app.sugarwear", "app.sugarwear.CgmWatchActivity")
+        for (kind in listOf(ProviderKind.TIR, ProviderKind.GLUCOSE_TREND, ProviderKind.GLUCOSE_DELTA, ProviderKind.DATE)) {
+            val tap = therapyComplicationTapAction(context, kind, ComplicationType.SHORT_TEXT, WatchfaceGraphProfile.APEX, now = 0L, preview = false)
+            assertEquals(collector, Shadows.shadowOf(requireNotNull(tap)).savedIntent.component)
+            assertNull(therapyComplicationTapAction(context, kind, ComplicationType.SHORT_TEXT, WatchfaceGraphProfile.APEX, now = 0L, preview = true))
+        }
+    }
+
     @Test
     fun `TIR ranged provider exposes measured percent and icon without changing short provider`() {
         val provider = AllProviders.classes.singleOrNull { it.simpleName == "TirRangedValueComplication" }
@@ -64,7 +95,7 @@ class TherapyComplicationsTest {
 
     @Test
     fun `all documented providers remain active`() {
-        val internalGraphs = setOf(NativeApexGraphComplication::class.java, NativeOrbitGraphComplication::class.java)
+        val internalGraphs = setOf(NativeApexGraphComplication::class.java, NativeSimpleUltraGraphComplication::class.java, NativeAtlasGraphComplication::class.java, NativeAxisGraphComplication::class.java, NativePulseGraphComplication::class.java, NativeOrbitGraphComplication::class.java, NativeOrbitLayeredGraphComplication::class.java)
         assertEquals(44, AllProviders.classes.distinct().count { it !in internalGraphs })
         assertTrue(internalGraphs.all { it in AllProviders.classes })
         assertEquals(GlucoseComplication::class.java, AllProviders.classes.first())
@@ -80,6 +111,25 @@ class TherapyComplicationsTest {
         val data = service.getPreviewData(ComplicationType.SHORT_TEXT) as ShortTextComplicationData
         assertEquals("123", data.text.getTextAt(service.resources, Instant.now()).toString())
         assertEquals("+5", data.title!!.getTextAt(service.resources, Instant.now()).toString())
+    }
+
+    @Test
+    fun `IOB and COB include units in short and ranged complication text`() {
+        val iob = Robolectric.buildService(IobComplication::class.java).create().get()
+        val rangedIob = Robolectric.buildService(IobRangedValueComplication::class.java).create().get()
+        val cob = Robolectric.buildService(CobComplication::class.java).create().get()
+        val rangedCob = Robolectric.buildService(CobRangedValueComplication::class.java).create().get()
+        val shortIobData = iob.getPreviewData(ComplicationType.SHORT_TEXT) as ShortTextComplicationData
+        val rangedIobData = rangedIob.getPreviewData(ComplicationType.RANGED_VALUE) as RangedValueComplicationData
+        val shortCobData = cob.getPreviewData(ComplicationType.SHORT_TEXT) as ShortTextComplicationData
+        val rangedCobData = rangedCob.getPreviewData(ComplicationType.RANGED_VALUE) as RangedValueComplicationData
+        assertEquals(5f, rangedIobData.max)
+        assertEquals(60f, rangedCobData.max)
+        val now = Instant.now()
+        assertEquals("1.20U", shortIobData.text.getTextAt(iob.resources, now).toString())
+        assertEquals("1.20U", rangedIobData.text!!.getTextAt(rangedIob.resources, now).toString())
+        assertEquals("15g", shortCobData.text.getTextAt(cob.resources, now).toString())
+        assertEquals("15g", rangedCobData.text!!.getTextAt(rangedCob.resources, now).toString())
     }
 
     @Test
@@ -201,7 +251,13 @@ class TherapyComplicationsTest {
             ) as RangedValueComplicationData
 
         assertEquals(40f, data.min)
-        assertEquals(260f, data.max)
+        assertEquals(400f, data.max)
+        for (maximum in listOf(200, 250, 300, 350, 400)) {
+            DirectToWatchPreferences.saveGraphMaximumMgDl(service, maximum)
+            val updated = service.getPreviewData(ComplicationType.RANGED_VALUE) as RangedValueComplicationData
+            assertEquals(40f, updated.min)
+            assertEquals(maximum.toFloat(), updated.max)
+        }
         assertEquals(123f, data.value)
         assertEquals(
             "123",
@@ -323,14 +379,15 @@ class TherapyComplicationsTest {
         val long = Robolectric.buildService(GlucoseLongTextComplication::class.java).create().get()
         val ranged = Robolectric.buildService(GlucoseRangedValueComplication::class.java).create().get()
 
-        assertEquals(ComplicationType.SHORT_TEXT, short.getPreviewData(ComplicationType.LONG_TEXT).type)
-        assertEquals(
-            ComplicationType.LONG_TEXT,
-            (long.getPreviewData(ComplicationType.SHORT_TEXT) as LongTextComplicationData).type,
-        )
-        assertEquals(
-            ComplicationType.RANGED_VALUE,
-            (ranged.getPreviewData(ComplicationType.SHORT_TEXT) as RangedValueComplicationData).type,
-        )
+        val shortData = short.getPreviewData(ComplicationType.LONG_TEXT) as ShortTextComplicationData
+        val longData = long.getPreviewData(ComplicationType.SHORT_TEXT) as LongTextComplicationData
+        val rangedData = ranged.getPreviewData(ComplicationType.SHORT_TEXT) as RangedValueComplicationData
+
+        assertEquals(ComplicationType.SHORT_TEXT, shortData.type)
+        assertEquals(ComplicationType.LONG_TEXT, longData.type)
+        assertEquals(ComplicationType.RANGED_VALUE, rangedData.type)
+        assertEquals(R.drawable.ic_complication_glucose, shortData.monochromaticImage?.image?.resId)
+        assertEquals(R.drawable.ic_complication_glucose, longData.monochromaticImage?.image?.resId)
+        assertEquals(android.graphics.drawable.Icon.TYPE_BITMAP, rangedData.monochromaticImage?.image?.type)
     }
 }

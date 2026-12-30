@@ -4,6 +4,46 @@ import org.w3c.dom.Element
 import kotlin.math.*
 
 internal fun configureIndicatorGradient(root: Element, family: String) {
+    if (root.one("UserConfigurations/ListConfiguration[@id='outer_progress_upper_left']") != null) {
+        val standalone = root.one("Scene//DefaultProviderPolicy[starts-with(@primaryProvider,'app.sugarwear/')]") != null
+        val apex = root.one("UserConfigurations/ListConfiguration[@id='$APEX_COLOR_STYLE']") != null
+        root.need("Scene").restoreGlucoseText()
+        if (standalone) restoreWearProviderBindings(root, family)
+        if (family == "orbit") root.need("Scene").restoreOrbitGlucoseInk()
+        if (apex) {
+            restoreApexComplicationPaint(root)
+            if (standalone) configureApexOuterLabelsAndAngles(root)
+
+            rebuildApexCustomProgress(root) { configureSugarWearProgressGradients(root) }
+            shareApexComplicationPaint(root)
+            configureMovingProgressTicks(root)
+            configureApexGlucoseProgress(root)
+            if (standalone) layoutApexMiddleSlots(root)
+        } else {
+            configureSugarWearProgressGradients(root)
+        }
+        configureOuterProgressIndicators(root)
+        val orbit = standalone && root.one("UserConfigurations/ColorConfiguration[@id='orbitBlack']") != null
+        if (orbit) {
+            configureOrbitGeometry(root)
+            alignOrbitProgressTicks(root)
+        }
+        if (standalone) {
+            configureWearProviderBindings(root, family)
+            if (apex) {
+                configureApexOuterUnderlays(root.need("Scene"))
+                configureWhiteApexWeatherIcons(root.need("Scene"))
+                configureAmbientTransition(root)
+            } else if (orbit) {
+                configureOrbitProgress(root)
+                configureOrbitReferencePaint(root)
+                configureOrbitAmbient(root.need("Scene"))
+            }
+        }
+        if (apex && !standalone) configureApexOuterUnderlays(root.need("Scene"))
+        return
+    }
+
     root.all("Scene//ComplicationSlot").forEach { slot ->
         slot.all("Complication").forEach contentLoop@{ content ->
             if (content.attr("type") !in listOf("RANGED_VALUE", "GOAL_PROGRESS")) return@contentLoop

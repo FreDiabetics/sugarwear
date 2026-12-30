@@ -1,0 +1,47 @@
+--- a/meson.build
++++ b/meson.build
+@@ -79 +79,2 @@
+-  if get_option('optimization') in ['1', '2', '3']
++  optimization = get_option('optimization')
++  if optimization in ['1', '2', '3'] and cc.get_define('_FORTIFY_SOURCE', args : ['-O' + optimization]) == ''
+@@ -261 +262 @@
+-  feature_conf.set('CAIRO_HAS_SVG_SURFACE', 1)
++  # SugarWear reads SVG itself and only uses the Cairo image and PNG APIs.
+@@ -267,5 +267,0 @@
+-      'deps': [png_dep],
+-    },
+-    {
+-      'name': 'cairo-svg',
+-      'description': 'SVG surface backend',
+--- a/src/cairo-bentley-ottmann.c
++++ b/src/cairo-bentley-ottmann.c
+@@ -1476 +1476,2 @@
+-    int i, num_events, y, ymin, ymax;
++    int i, num_events, y;
++    int ymin = 0, ymax = 0;
+--- a/src/cairo-clip-region.c
++++ b/src/cairo-clip-region.c
+@@ -60 +60 @@
+-    if (clip->num_boxes == 0)
++    if (clip->num_boxes <= 0)
+--- a/src/cairo-traps.c
++++ b/src/cairo-traps.c
+@@ -913 +913,2 @@
+-    *region = cairo_region_create_rectangles (rects, rect_count);
++    *region = rect_count == 0 ? cairo_region_create () :
++	cairo_region_create_rectangles (rects, rect_count);
+--- a/src/cairo-rectangular-scan-converter.c
++++ b/src/cairo-rectangular-scan-converter.c
+@@ -309 +309 @@
+-static inline void
++static void
+--- a/src/cairo-polygon-intersect.c
++++ b/src/cairo-polygon-intersect.c
+@@ -931 +931 @@
+-static inline cairo_status_t
++static cairo_status_t
+--- a/src/cairo-polygon-reduce.c
++++ b/src/cairo-polygon-reduce.c
+@@ -997 +997 @@
+-static inline cairo_status_t
++static cairo_status_t

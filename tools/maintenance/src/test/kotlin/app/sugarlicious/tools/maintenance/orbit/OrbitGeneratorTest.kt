@@ -35,13 +35,13 @@ class OrbitGeneratorTest {
 
     private fun center(e: Element, axis: String, extent: String) = e.number(axis) + e.number(extent) / 2
 
-    private val assets get() = root.resolve("watchfaces/sugarlicious-orbit/src/main/res/drawable-nodpi")
+    private val assets get() = root.resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/src/main/res/drawable-nodpi")
 
     @Test fun upperRightGaugeFitsFullStepsWithoutEllipsis() {
         val caption = slot(7).need("Complication[@type='RANGED_VALUE']/PartText/TextCircular")
         assertEquals("FALSE", caption.attr("ellipsis"))
         val font =
-            Files.newInputStream(root.resolve("watchfaces/sugarlicious-orbit/src/main/res/font/inter_tight.ttf")).use { Font.createFont(Font.TRUETYPE_FONT, it) }.deriveFont(
+            Files.newInputStream(root.resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/src/main/res/font/inter_tight.ttf")).use { Font.createFont(Font.TRUETYPE_FONT, it) }.deriveFont(
                 caption
                     .need("Font")
                     .number("size")
@@ -228,7 +228,7 @@ class OrbitGeneratorTest {
         repeat(15) { index ->
             listOf("hour", "minute").forEach { kind ->
                 val name = "orbit_${kind}_$index.png"
-                val original = ImageIO.read(root.resolve("watchfaces/sugarlicious-orbit/reference/hands/$name").toFile())
+                val original = ImageIO.read(root.resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/reference/hands/$name").toFile())
                 val actual = ImageIO.read(assets.resolve(name).toFile())
                 assertEquals(450, actual.width)
                 assertEquals(450, actual.height)

@@ -10,9 +10,14 @@ import app.sugarlicious.sensor.protocol.CgmReadingOrigin
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import app.sugarlicious.sensor.protocol.CgmReconnectScheduler
 import app.sugarlicious.sensor.protocol.CgmSensor
+import app.sugarlicious.sensor.protocol.CgmSessionState
 import app.sugarlicious.sensor.protocol.CollectorCycleClassification
 import app.sugarlicious.sensor.protocol.CollectorCycleTiming
 import app.sugarlicious.sensor.protocol.CollectorDiagnosticAttempt
+
+// Keep signal-loss monitoring enabled while automatic BLE is waiting for user intervention.
+internal fun CgmPersistedState.canAutoCollect(): Boolean =
+    collectorEnabled && !(sessionState == CgmSessionState.USER_INTERVENTION_REQUIRED && lastError?.code?.startsWith("G7-AUTH-") == true)
 
 internal fun shouldKeepCgmRuntimeForeground(collectorEnabled: Boolean): Boolean = collectorEnabled
 
@@ -32,18 +37,40 @@ private fun trustedCgmCadenceReading(state: CgmPersistedState, nowEpochMs: Long)
     val reading = state.lastReading ?: return null
     if (reading.status != CgmReadingStatus.VALID || reading.origin != CgmReadingOrigin.LIVE) return null
     if (reading.sensorId != sensor.sensorId || reading.sessionId != (sensor.sessionId ?: sensor.sensorId)) return null
-    return reading.takeIf { it.timestampEpochMs <= nowEpochMs }
+    return reading.takeIf { it.timestampEpochMs + state.lastReadingClockCorrectionMs <= nowEpochMs }
 }
 
+internal fun CgmPersistedState.liveCadenceAnchor(now: Long): Long? =
+    trustedCgmCadenceReading(this, now)
+        ?.let(CgmReconnectScheduler::liveAnchor)
+        ?.plus(lastReadingClockCorrectionMs)
+        ?.takeIf { it in 1L..now }
+
 internal fun shouldAwaitCgmSensorWindow(state: CgmPersistedState, nowEpochMs: Long): Boolean {
-    val reading = trustedCgmCadenceReading(state, nowEpochMs) ?: return false
-    val nextLeadAt = reading.timestampEpochMs + CgmReconnectScheduler.EXPECTED_READING_INTERVAL_MS - CgmReconnectScheduler.PRECONNECT_LEAD_MS
-    return nowEpochMs < nextLeadAt
+    val anchor = state.liveCadenceAnchor(nowEpochMs) ?: return false
+    return nowEpochMs < CgmReconnectScheduler.afterReading(anchor).nextReconnectEpochMs
 }
 
 /** Restore the armed current-session window even when its last LIVE value is stale. */
-internal fun cgmStartupSensorWindow(state: CgmPersistedState, pending: CollectorCycleTiming?, nowEpochMs: Long): CollectorCycleTiming? {
+internal fun cgmStartupSensorWindow(
+    state: CgmPersistedState,
+    pending: CollectorCycleTiming?,
+    nowEpochMs: Long,
+    restoringAfterBoot: Boolean = false,
+): CollectorCycleTiming? {
+    if (state.waitingForPairingAuthRetry() && state.canAutoCollect()) {
+        val sensor = state.sensor ?: return null
+        return pending?.takeIf {
+            it.receiverReceivedAt == null &&
+                it.requestedReconnectEpoch == state.nextReconnectEpochMs &&
+                it.requestedReconnectEpoch?.let { trigger -> trigger > nowEpochMs } == true &&
+                it.matchesCgmSession(sensor.sensorId, sensor.sessionId ?: sensor.sensorId)
+        }
+    }
     val reading = trustedCgmCadenceReading(state, nowEpochMs) ?: return null
+    // The alarm queue was cleared by reboot. Start a bounded recovery cycle if the next
+    // window based on actual sensor contact is already due, even if a fallback slot exists.
+    if (restoringAfterBoot && !shouldAwaitCgmSensorWindow(state, nowEpochMs)) return null
     pending?.let { cycle ->
         val expected = cycle.expectedReadingEpoch
         val requested = cycle.requestedReconnectEpoch
@@ -51,13 +78,13 @@ internal fun cgmStartupSensorWindow(state: CgmPersistedState, pending: Collector
             requested != null &&
             requested > nowEpochMs &&
             expected >= requested &&
-            cycle.expectedWindowId == expectedWindowId(reading.sensorId, reading.sessionId, expected)
+            cycle.matchesCgmSession(reading.sensorId, reading.sessionId)
         ) {
             return cycle
         }
     }
     if (!shouldAwaitCgmSensorWindow(state, nowEpochMs)) return null
-    val expected = reading.timestampEpochMs + CgmReconnectScheduler.EXPECTED_READING_INTERVAL_MS
+    val expected = requireNotNull(state.liveCadenceAnchor(nowEpochMs)) + CgmReconnectScheduler.EXPECTED_READING_INTERVAL_MS
     return CollectorCycleTiming(expectedReadingEpoch = expected, requestedReconnectEpoch = expected - CgmReconnectScheduler.PRECONNECT_LEAD_MS)
 }
 
@@ -66,10 +93,60 @@ internal fun needsCgmFollowUpRepair(collectorEnabled: Boolean, pendingReconnectE
 
 internal fun hasEstablishedCgmSensorSession(state: CgmPersistedState): Boolean {
     val sensor = state.sensor ?: return false
-    if (!sensor.deviceAddress.isNullOrBlank() && state.authenticationState == app.sugarlicious.sensor.protocol.CgmAuthenticationState.AUTHENTICATED) return true
+    if (sensor.deviceAddress.isNullOrBlank()) return false
     val reading = state.lastReading ?: return false
-    return reading.status == CgmReadingStatus.VALID && reading.sensorId == sensor.sensorId && reading.sessionId == (sensor.sessionId ?: sensor.sensorId)
+    return reading.status == CgmReadingStatus.VALID &&
+        !reading.displayOnly &&
+        reading.origin == CgmReadingOrigin.LIVE &&
+        reading.sensorId == sensor.sensorId &&
+        reading.sessionId == (sensor.sessionId ?: sensor.sensorId)
 }
+
+internal fun shouldPublishAsCurrentReading(
+    candidate: CgmReading,
+    targetSensor: CgmSensor,
+    currentLastReading: CgmReading?,
+    nowEpochMs: Long,
+): Boolean {
+    val isMatchingSensor =
+        candidate.sensorId == targetSensor.sensorId &&
+            candidate.sessionId == (targetSensor.sessionId ?: targetSensor.sensorId)
+    if (!isMatchingSensor) return false
+
+    if (candidate.source != app.sugarlicious.model.DataSourceId.DEXCOM_G7_WATCH) {
+        return false
+    }
+
+    if (!isFreshCgmCycleReading(candidate, nowEpochMs)) return false
+
+    if (
+        candidate.receivedAtEpochMs < candidate.timestampEpochMs ||
+        candidate.receivedAtEpochMs > nowEpochMs
+    ) {
+        return false
+    }
+    val previous =
+        currentLastReading?.takeIf { it.sensorId == candidate.sensorId && it.sessionId == candidate.sessionId }
+            ?: return true
+    val currentSensorClock = candidate.measurementSensorClock()
+    val previousSensorClock = previous.measurementSensorClock()
+    if (currentSensorClock != null && previousSensorClock != null) {
+        return currentSensorClock >= previousSensorClock
+    }
+    return previous.timestampEpochMs > nowEpochMs || candidate.timestampEpochMs >= previous.timestampEpochMs
+}
+
+internal fun CgmPersistedState.correctedLiveContactAt(now: Long): Long? =
+    listOfNotNull(lastReading?.timestampEpochMs?.plus(lastReadingClockCorrectionMs), lastSuccessfulConnectionEpochMs)
+        .filter { it in 1L..now }
+        .maxOrNull()
+
+// Backfill carries the measurement clock itself. Its age is relative to the later LIVE packet.
+internal fun CgmReading.measurementSensorClock(): Long? =
+    rawSourceTimestamp
+        ?.let { clock ->
+            if (origin == CgmReadingOrigin.BACKFILL) clock else clock - (sensorAgeSeconds ?: 0L)
+        }?.takeIf { it >= 0L }
 
 internal fun ensureCgmPairingAttempt(state: CgmPersistedState, nowEpochMs: Long): CgmPersistedState {
     if (!state.collectorEnabled) return state
@@ -92,10 +169,10 @@ internal fun ensureCgmPairingAttempt(state: CgmPersistedState, nowEpochMs: Long)
         return app.sugarlicious.sensor.protocol.CgmSessionManager(state).stop().copy(
             lastError =
                 app.sugarlicious.sensor.protocol.CgmCollectorError(
-                    "G7-PAIRING-TIMEOUT",
+                    CGM_PAIRING_TIMEOUT_ERROR_CODE,
                     false,
                     nowEpochMs,
-                    "Kein Sensor verbunden · Verbindung beendet. Bitte erneut starten.",
+                    "Zeit abgelaufen. Erneut versuchen.",
                 ),
         )
     }
@@ -114,24 +191,27 @@ internal fun ensureCgmPairingAttempt(state: CgmPersistedState, nowEpochMs: Long)
 internal fun startCgmPairingAttempt(state: CgmPersistedState, nowEpochMs: Long): CgmPersistedState {
     if (!state.collectorEnabled || state.sensor == null || hasEstablishedCgmSensorSession(state)) return state
     return state.copy(
+        pairingAuthRetryUsed = false,
         pairingAttemptId =
             java.util.UUID
                 .randomUUID()
                 .toString(),
         pairingStartedAtEpochMs = nowEpochMs,
         pairingDeadlineEpochMs = nowEpochMs + CGM_INITIAL_PAIRING_SCAN_TIMEOUT_MS,
+        otherSensorCount = 0,
         scanTimeoutAtEpochMs = nowEpochMs + CGM_INITIAL_PAIRING_SCAN_TIMEOUT_MS,
+        lastError = null,
     )
 }
 
-internal fun resetCgmRuntimeForRestart(state: CgmPersistedState): CgmPersistedState =
+internal fun resetCgmRuntimeForRestart(state: CgmPersistedState, automaticRecovery: Boolean = false): CgmPersistedState =
     state.copy(
         connectionState = CgmConnectionState.DISCONNECTED,
-        protocolState = CgmProtocolState.UNINITIALIZED,
+        protocolState = if (automaticRecovery && state.lastError != null) CgmProtocolState.RECOVERING else CgmProtocolState.UNINITIALIZED,
         authenticationState = if (hasEstablishedCgmSensorSession(state)) state.authenticationState else app.sugarlicious.sensor.protocol.CgmAuthenticationState.UNKNOWN,
         retryCount = 0,
         nextReconnectEpochMs = null,
-        lastError = null,
+        lastError = if (automaticRecovery) state.lastError else null,
         activeAttemptId = null,
         scanStartedAtEpochMs = null,
         scanTimeoutAtEpochMs = state.pairingDeadlineEpochMs,
@@ -150,6 +230,8 @@ internal fun collectorAttemptDeadlineMs(state: CgmPersistedState): Long =
 internal const val RADIO_DEGRADED_CLUSTER_THRESHOLD = 3
 internal const val CGM_RUNTIME_RECYCLE_COOLDOWN_MS = 15L * 60_000L
 internal const val CGM_DEGRADED_SCAN_WINDOWS_BEFORE_DIRECT_PROBE = 3
+internal const val CGM_RECOVERY_SCAN_LEAD_MS = 60_000L
+internal const val CGM_RECOVERY_SCAN_TIMEOUT_MS = 2 * CGM_RECOVERY_SCAN_LEAD_MS
 
 private val RADIO_FAILURE_CLASSES =
     setOf(
@@ -161,11 +243,11 @@ private val RADIO_FAILURE_CLASSES =
         CgmFailureClass.SENSOR_UNREACHABLE,
     )
 
+internal const val SCAN_FIRST_THRESHOLD = 2
+
 /**
- * A known address remains the fast path while the radio is healthy. After a durable cluster of
- * complete radio failures, waiting for the sensor advertisement is safer than repeatedly asking a
- * degraded vendor Bluetooth stack to connect blindly. A successful reading clears the health
- * streak, so this is a temporary recovery mode and never rewrites the user's configured strategy.
+ * Prefer the scan that actually recovered consecutive LIVE readings. A failed scan resets this
+ * preference and lets the existing radio recovery policy choose the next attempt.
  */
 internal fun effectiveCgmReconnectStrategy(
     configured: CgmReconnectStrategy,
@@ -173,6 +255,7 @@ internal fun effectiveCgmReconnectStrategy(
 ): CgmReconnectStrategy =
     when {
         configured != CgmReconnectStrategy.KNOWN_ADDRESS_DIRECT -> configured
+        health.successfulFallbackStreak >= SCAN_FIRST_THRESHOLD -> CgmReconnectStrategy.BOUNDED_SCAN
         health.consecutiveFailures > 0 && health.lastFailureClass == CgmFailureClass.DIRECT_NO_CALLBACK -> CgmReconnectStrategy.BOUNDED_SCAN
         health.consecutiveFailures < RADIO_DEGRADED_CLUSTER_THRESHOLD -> configured
         health.lastFailureClass !in RADIO_FAILURE_CLASSES -> configured
@@ -186,6 +269,14 @@ internal fun effectiveCgmReconnectStrategy(
             }
         }
     }
+
+internal fun shouldReserveCgmFallbackLead(health: CgmCollectorHealth): Boolean =
+    health.consecutiveFailures >= RADIO_DEGRADED_CLUSTER_THRESHOLD && health.lastFailureClass in RADIO_FAILURE_CLASSES
+
+internal fun shouldWidenCgmRecoveryScan(state: CgmPersistedState): Boolean =
+    hasEstablishedCgmSensorSession(state) &&
+        shouldReserveCgmFallbackLead(state.health) &&
+        (state.health.consecutiveFailures - RADIO_DEGRADED_CLUSTER_THRESHOLD) % (CGM_DEGRADED_SCAN_WINDOWS_BEFORE_DIRECT_PROBE + 1) == 0
 
 internal fun shouldRecycleCgmRuntime(
     cycle: app.sugarlicious.sensor.protocol.CollectorCycleTiming?,

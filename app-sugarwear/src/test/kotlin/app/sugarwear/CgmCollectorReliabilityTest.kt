@@ -5,6 +5,7 @@ import app.sugarlicious.sensor.protocol.CgmCollectorRuntimeState
 import app.sugarlicious.sensor.protocol.CgmFailureClass
 import app.sugarlicious.sensor.protocol.CgmRecoveryStage
 import app.sugarlicious.sensor.protocol.CgmSensorAvailability
+import app.sugarlicious.sensor.protocol.CollectorCycleTiming
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -46,6 +47,22 @@ class CgmCollectorReliabilityTest {
         assertTrue(scanDecisions.take(6).any { it })
         assertTrue(scanDecisions.drop(6).any { it })
         assertTrue(scanDecisions.drop(6).any { !it })
+    }
+
+    @Test fun `repeated successful fallback scans avoid another blind connect until the radio changes`() {
+        val configured = CgmReconnectStrategy.KNOWN_ADDRESS_DIRECT
+        val fallback = CollectorCycleTiming(directConnectAttempts = 2, fallbackScanUsed = true, scanStartedAt = 10L)
+        val first = CgmCollectorReliability.succeeded(CgmCollectorHealth(), 20L, 21L, fallback)
+        assertEquals(configured, effectiveCgmReconnectStrategy(configured, first))
+        val second = CgmCollectorReliability.succeeded(first, 300_020L, 300_021L, fallback)
+        assertEquals(CgmReconnectStrategy.BOUNDED_SCAN, effectiveCgmReconnectStrategy(configured, second))
+        val scanFirst = CollectorCycleTiming(directConnectAttempts = 1, scanStartedAt = 600_010L)
+        val third = CgmCollectorReliability.succeeded(second, 600_020L, 600_021L, scanFirst)
+        assertEquals(CgmReconnectStrategy.BOUNDED_SCAN, effectiveCgmReconnectStrategy(configured, third))
+        val failed = CgmCollectorReliability.failed(third, CgmFailureClass.SENSOR_NOT_ADVERTISING, false, false, 900_021L)
+        assertEquals(configured, effectiveCgmReconnectStrategy(configured, failed))
+        val restored = CgmCollectorReliability.succeeded(third, 900_020L, 900_021L, CollectorCycleTiming(directConnectAttempts = 1))
+        assertEquals(configured, effectiveCgmReconnectStrategy(configured, restored))
     }
 
     @Test fun `first technically successful contact resets all recovery history`() {

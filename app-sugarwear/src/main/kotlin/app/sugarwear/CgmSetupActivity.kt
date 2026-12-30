@@ -14,7 +14,7 @@ import dagger.hilt.android.lifecycle.withCreationCallback
 
 /** First-run guide. Only the OS can grant access; skipping never claims success. */
 @dagger.hilt.android.AndroidEntryPoint
-class CgmSetupActivity : CgmSettingsComposeActivity() {
+class CgmSetupActivity : CgmSettingsHostActivity() {
     private val access by viewModels<CgmSettingsAccessViewModel>()
     private val setup by viewModels<CgmSetupViewModel>(extrasProducer = {
         defaultViewModelCreationExtras.withCreationCallback<CgmSetupViewModel.Factory> { it.create(access::completeSetup) }
@@ -71,7 +71,9 @@ class CgmSetupActivity : CgmSettingsComposeActivity() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                setPadding((18 * density).toInt(), (30 * density).toInt(), (18 * density).toInt(), (32 * density).toInt())
+                val insetDp = if (android.os.Build.VERSION.SDK_INT >= 37) cgmMenuInsetDp(resources.configuration) else 18
+                val inset = (insetDp * density).toInt()
+                setPadding(inset, (30 * density).toInt(), inset, (32 * density).toInt())
                 setBackgroundColor(palette.settingsArgb(CgmAppearanceRole.MENU_BACKGROUND))
             }
 

@@ -10,7 +10,19 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class SugarWearComplicationUpdatesTest {
-    @Test fun `collector updates every ordinary provider only in standalone SugarWear`() {
+    @Test fun `ordinary minute ticks refresh only the age provider`() {
+        assertEquals(
+            WearCatalog.variants
+                .filterValues { it.field.age }
+                .keys
+                .toList(),
+            SugarWearComplicationUpdates.timedProviders(false, false),
+        )
+        assertEquals(WearCatalog.variants.filterValues { it.field.age || it.field.date }.keys, SugarWearComplicationUpdates.timedProviders(false, true).toSet())
+        assertEquals(SugarWearComplicationUpdates.providers, SugarWearComplicationUpdates.timedProviders(true, false))
+    }
+
+    @Test fun `collector updates every SugarWear provider only in standalone SugarWear`() {
         val base = ApplicationProvider.getApplicationContext<Context>()
 
         fun context(name: String) =
@@ -19,7 +31,8 @@ class SugarWearComplicationUpdatesTest {
             }
         val requests = mutableListOf<Class<*>>()
         SugarWearComplicationUpdates.request(context("app.sugarwear")) { _, type -> requests += type }
-        assertEquals(setOf(GlucoseComplication::class.java, GlucoseLongTextComplication::class.java, GlucoseRangedValueComplication::class.java, GlucoseTrendComplication::class.java, GlucoseTrendLongTextComplication::class.java, GlucoseTrendRangedValueComplication::class.java, TrendOnlyComplication::class.java, GlucoseDeltaComplication::class.java), requests.toSet())
+        assertEquals(SugarWearComplicationUpdates.providers, requests)
+        assertTrue(requests.containsAll(WearCatalog.variants.keys))
         requests.clear()
         SugarWearComplicationUpdates.request(context("app.sugarlicious")) { _, type -> requests += type }
         assertTrue(requests.isEmpty())

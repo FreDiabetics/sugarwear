@@ -1,6 +1,7 @@
 package app.sugarwear
 
 import android.content.Context
+import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ApplicationProvider
 import app.sugarlicious.model.AppearanceMode
 import org.junit.Assert.assertEquals
@@ -22,6 +23,24 @@ class CgmAppearanceStoreTest {
         assertEquals(160, store.trendScalePercent())
         assertEquals(original.fillColor, store.trendArrowStyle().fillColor)
         assertTrue(store.trendArrowStyle().outlineEnabled)
+    }
+
+    @Test fun `circle colors retain alpha by theme while geometry is shared`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = CgmAppearanceStore(context)
+        val dark = AppearanceMode.DARK
+        val light = AppearanceMode.LIGHT
+        store.saveCircleControl(dark, CircleControl.LOW, 0x44123456)
+        store.saveCircleControl(light, CircleControl.LOW, 0x77123456)
+        store.saveCircleControl(dark, CircleControl.VALUE_X, -8)
+        store.saveCircleControl(dark, CircleControl.UNIT_Y, 7)
+        val restored = CgmAppearanceStore(context)
+        assertEquals(0x44123456, restored.glucoseCircleStyle(dark)[CircleControl.LOW])
+        assertEquals(0x77123456, restored.glucoseCircleStyle(light)[CircleControl.LOW])
+        assertEquals(-8, restored.glucoseCircleStyle(light)[CircleControl.VALUE_X])
+        assertEquals(7, restored.glucoseCircleStyle(dark)[CircleControl.UNIT_Y])
+        restored.saveCircleControl(dark, CircleControl.LOW, null)
+        assertEquals(0xFF123456.toInt(), restored.glucoseCircleStyle(dark).fill(CircleControl.LOW, 0xFF123456.toInt()))
     }
 
     @Test fun `fresh installation defaults to dark mode`() {
@@ -54,6 +73,17 @@ class CgmAppearanceStoreTest {
             CgmAppearanceRole.GRAPH_TARGET_AREA.defaultArgb,
             CgmAppearanceStore(context).load().argb(CgmAppearanceRole.GRAPH_TARGET_AREA),
         )
+    }
+
+    @Test fun `graph range fills default to opaque in both appearance modes`() {
+        val store = CgmAppearanceStore(ApplicationProvider.getApplicationContext<Context>())
+        listOf(AppearanceMode.DARK, AppearanceMode.LIGHT).forEach { mode ->
+            val palette = store.load(mode)
+            val expectedTarget = if (mode == AppearanceMode.LIGHT) 0xFFDCE7DD.toInt() else 0xFF5C5C5C.toInt()
+            assertEquals(expectedTarget, palette.argb(CgmAppearanceRole.GRAPH_TARGET_AREA))
+            assertEquals(0xFFFFD040.toInt(), palette.argb(CgmAppearanceRole.GRAPH_HIGH_AREA))
+            assertEquals(0xFFFF5C69.toInt(), palette.argb(CgmAppearanceRole.GRAPH_LOW_AREA))
+        }
     }
 
     @Test fun `graph period cycles and survives new store instance`() {
@@ -113,6 +143,20 @@ class CgmAppearanceStoreTest {
         CgmAppearanceStore(context).setActiveMode(AppearanceMode.DARK)
         assertEquals(AppearanceMode.DARK, CgmAppearanceStore(context).activeMode())
         assertEquals(AppearanceMode.DARK, CgmAppearanceStore(context).load().mode)
+    }
+
+    @Test fun `light mode persists and settings text contrasts with the light surfaces`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        CgmAppearanceStore(context).setActiveMode(AppearanceMode.LIGHT)
+        val palette = CgmAppearanceStore(context).load()
+        assertEquals(AppearanceMode.LIGHT, palette.mode)
+        val background = palette.settingsArgb(CgmAppearanceRole.MENU_BACKGROUND)
+        val surface = palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)
+        assertEquals(CgmAppearanceRole.MENU_BACKGROUND.lightArgb, background)
+        val text = palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)
+        assertTrue(ColorUtils.calculateContrast(text, background) >= 4.5)
+        assertTrue(ColorUtils.calculateContrast(text, surface) >= 4.5)
+        assertTrue(ColorUtils.calculateContrast(palette.settingsHeadingArgb, background) >= 4.5)
     }
 
     @Test fun `glucose and trend scales persist independently through 200 percent`() {

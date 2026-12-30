@@ -3,6 +3,7 @@ package app.sugarlicious.uishared
 import android.content.Context
 import android.graphics.Color
 import android.view.MotionEvent
+import android.view.View.MeasureSpec
 import android.widget.SeekBar
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -236,17 +237,38 @@ class WearSettingsControlsTest {
         assertEquals(Color.TRANSPARENT, bitmap.getPixel(200, 0))
     }
 
-    @Test fun `switch thumb stays a circle inside the taller track bounds`() {
+    @Test fun `switch thumb has a full height outline in the current track color`() {
         val toggle = ScrollSafeSwitch(context)
         WearSettingsUi.toggle(toggle, Color.BLUE, Color.WHITE)
-        val thumb = toggle.thumbDrawable
-        val width = WearSettingsUi.dp(context, 20)
-        val height = WearSettingsUi.dp(context, 24)
-        thumb.setBounds(0, 0, width, height)
+        val width = WearSettingsUi.dp(context, 100)
+        val height = WearSettingsUi.dp(context, 48)
+        toggle.measure(
+            MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY),
+        )
+        toggle.layout(0, 0, width, height)
         val image = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
-        thumb.draw(android.graphics.Canvas(image))
-        assertEquals(Color.TRANSPARENT, image.getPixel(width / 2, 0))
-        assertEquals(Color.WHITE, image.getPixel(width / 2, height / 2))
+        try {
+            for (checked in listOf(false, true)) {
+                toggle.isChecked = checked
+                toggle.jumpDrawablesToCurrentState()
+                image.eraseColor(Color.TRANSPARENT)
+                toggle.draw(android.graphics.Canvas(image))
+                val track = toggle.trackDrawable.bounds
+                val thumb = (toggle.thumbDrawable as android.graphics.drawable.LayerDrawable).getDrawable(0).bounds
+                assertEquals(WearSettingsUi.dp(context, 40), track.width())
+                assertEquals(track.height(), thumb.width())
+                assertEquals(track.top, thumb.top)
+                assertEquals(track.bottom, thumb.bottom)
+                val edge = if (checked) thumb.right - track.right else thumb.left - track.left
+                assertTrue(kotlin.math.abs(edge) <= 1)
+                val trackColor = toggle.trackTintList!!.getColorForState(toggle.drawableState, Color.TRANSPARENT)
+                assertEquals(trackColor, image.getPixel(thumb.centerX(), thumb.top + WearSettingsUi.dp(context, 1)))
+                assertEquals(Color.WHITE, image.getPixel(thumb.centerX(), thumb.top + WearSettingsUi.dp(context, 3)))
+            }
+        } finally {
+            image.recycle()
+        }
     }
 
     @Test fun `scrolling across a switch never commits but an ordinary tap does`() {
@@ -264,6 +286,20 @@ class WearSettingsControlsTest {
         touch(MotionEvent.ACTION_DOWN, 20f, 20f)
         touch(MotionEvent.ACTION_UP, 20f, 20f)
         assertTrue(toggle.isChecked)
+    }
+
+    @Test fun `disabled setting switch ignores touch and click activation`() {
+        val toggle = ScrollSafeSwitch(context).apply { isEnabled = false }
+        var changes = 0
+        toggle.setOnCheckedChangeListener { _, _ -> changes++ }
+        listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP).forEach { action ->
+            val event = MotionEvent.obtain(0L, 10L, action, 20f, 20f, 0)
+            toggle.dispatchTouchEvent(event)
+            event.recycle()
+        }
+        assertTrue(!toggle.performClick())
+        assertTrue(!toggle.isChecked)
+        assertEquals(0, changes)
     }
 
     @Test fun `vertical drag across slider never starts tracking or writes a value`() {

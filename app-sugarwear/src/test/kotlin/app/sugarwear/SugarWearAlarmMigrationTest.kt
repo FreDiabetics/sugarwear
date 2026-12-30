@@ -31,10 +31,25 @@ class SugarWearAlarmMigrationTest {
         assertTrue(settings.ruleFor(SugarWearAlarmType.HIGH).enabled)
         assertTrue(settings.ruleFor(SugarWearAlarmType.LOW).enabled)
         assertTrue(settings.ruleFor(SugarWearAlarmType.RAPID_RISE).enabled)
+        assertTrue(settings.ruleFor(SugarWearAlarmType.SIGNAL_LOSS).enabled)
+        assertTrue(settings.ruleFor(SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM).enabled)
 
         // Fixed URGENT_LOW rule
         assertEquals(55.0, settings.ruleFor(SugarWearAlarmType.URGENT_LOW).thresholdMgDl, 0.0)
         assertTrue(settings.ruleFor(SugarWearAlarmType.URGENT_LOW).enabled)
+    }
+
+    @Test
+    fun `migration preserves an explicitly disabled signal loss alarm`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context
+            .getSharedPreferences("g7_cgm_alarm_settings", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("signal_loss_enabled", false)
+            .commit()
+        val settings = SugarWearAlarmMigration.migrateIfNeeded(context)
+        assertFalse(settings.ruleFor(SugarWearAlarmType.SIGNAL_LOSS).enabled)
+        assertTrue(settings.ruleFor(SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM).enabled)
     }
 
     @Test

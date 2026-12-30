@@ -16,6 +16,15 @@ class HistoryDeltaCompletionTest {
         )
 
     @Test
+    fun `history conversion retains measurement identity quality and receipt`() {
+        val glucose = state().glucose!!.copy(sequenceNumber = 7L, receivedAtEpochMs = now + 1_000L, quality = CgmQuality.INVALID)
+        assertEquals(
+            GlucoseSample(125.0, now, DataSourceId.DEXCOM_G7_APP, "sensor", "session", 7L, now + 1_000L, CgmQuality.INVALID),
+            glucose.toGlucoseSample(),
+        )
+    }
+
+    @Test
     fun `history completes delta immediately for every supported source`() {
         DataSourceId.entries.filter { it != DataSourceId.OTHER }.forEach { source ->
             val result = state(source).withHistoryDerivedDelta(TrendRateProfile.SUGARLICIOUS)

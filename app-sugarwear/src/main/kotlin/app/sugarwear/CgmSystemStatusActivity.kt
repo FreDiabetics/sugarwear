@@ -22,16 +22,13 @@ import java.text.DateFormat
 import java.util.Date
 
 @dagger.hilt.android.AndroidEntryPoint
-class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
+class CgmSystemStatusActivity : CgmSettingsHostActivity() {
+    private val directSettings by lazy { CgmDirectToWatchSettingsStore(this) }
     private val status by viewModels<CgmSystemStatusViewModel>()
     private val pairing by viewModels<SensorConnectionViewModel>()
     private val unlinkInFlight get() = pairing.state.value.unlinkInFlight
     private val unlinkFailed get() = pairing.state.value.unlinkFailed
     private val unlinkFailureReason get() = pairing.state.value.unlinkFailureReason
-    private var companionAccessClosed = false
-    private var claimedAccessToken: Long? = null
-    private val companionConsent: CgmCompanionConsentLauncher = CgmCompanionConsentLauncher(this) { request, result -> companionBondAccess.onActivityResult(request, result) }
-    private val companionBondAccess: CgmCompanionBondAccess by lazy { CgmCompanionBondAccess(this, launchConsent = companionConsent::launch) }
     private var showPairingCode: Boolean
         get() = status.state.value.showPairingCode
         set(value) = status.showCode(value)
@@ -45,6 +42,12 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
         get() = status.state.value.diagnosticsExpanded
         set(value) = status.expandDiagnostics(value)
     private var scrollView: ScrollView? = null
+    private val repairBondAccess: CgmCompanionBondAccess by lazy { CgmCompanionBondAccess(this, launchConsent = repairConsent::launch) }
+    private val repairConsent: CgmCompanionConsentLauncher =
+        CgmCompanionConsentLauncher(this) { request, result ->
+            repairBondAccess.onActivityResult(request, result)
+        }
+    private var bondRepairInFlight = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,42 +59,39 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
                 }
             },
         )
-        var wasUnlinking = pairing.state.value.unlinkInFlight
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { status.state.collect { render() } }
                 launch {
                     pairing.state.collect { state ->
-                        if (wasUnlinking && !state.unlinkInFlight) {
-                            status.refresh()
-                            if (!state.unlinkFailed) {
-                                startActivity(
-                                    android.content
-                                        .Intent(this@CgmSystemStatusActivity, CgmWatchActivity::class.java)
-                                        .putExtra(CgmWatchActivity.EXTRA_SENSOR_UNLINKED, true),
-                                )
-                                finish()
-                            }
+                        if (state.unlinkCompleted) {
+                            finishSensorUnlink(state.unlinkFailureReason)
+                        } else {
+                            render()
                         }
-                        wasUnlinking = state.unlinkInFlight
-                        render()
-                        val effect = state.effect as? CgmPairingEffect.Access ?: return@collect
-                        if (effect.operation != CgmPairingOperation.UNLINK || claimedAccessToken == effect.token) return@collect
-                        claimedAccessToken = effect.token
-                        companionBondAccess.ensureForUnlink(
-                            onReady = {
-                                if (!companionAccessClosed) {
-                                    pairing.accessReady(effect.token)
-                                    status.refresh()
-                                }
-                            },
-                            onFailure = { reason -> if (!companionAccessClosed) pairing.accessFailed(effect.token, reason) },
-                        )
                     }
                 }
             }
         }
         render()
+    }
+
+    private var unlinkResultShown = false
+
+    private fun finishSensorUnlink(warning: String?) {
+        if (unlinkResultShown) return
+        unlinkResultShown = true
+        if (warning == null) {
+            returnToOverviewAfterUnlink()
+        } else {
+            showCgmSettingsDialog("Sensor getrennt", message = warning, cancel = getString(android.R.string.ok), centeredConfirmation = true)
+                .setOnDismissListener { if (!isFinishing && !isDestroyed) returnToOverviewAfterUnlink() }
+        }
+    }
+
+    private fun returnToOverviewAfterUnlink() {
+        startActivity(Intent(this, CgmWatchActivity::class.java).putExtra(CgmWatchActivity.EXTRA_SENSOR_UNLINKED, true))
+        finish()
     }
 
     override fun onResume() {
@@ -125,8 +125,7 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                app.sugarlicious.uishared.WearSettingsUi
-                    .pagePadding(this)
+                applyCgmMenuPadding()
                 setBackgroundColor(background)
                 addView(
                     cgmSettingsHeader(selectedSection?.let(::sectionTitle) ?: "Systemstatus", palette),
@@ -139,7 +138,7 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
                             addView(
                                 label(
                                     state.lastReading?.let {
-                                        "Letzter Wert ${it.glucoseMgDl.toInt()} · ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it.timestampEpochMs))}"
+                                        "Letzter Wert ${cgmGlucoseWithUnit(it.glucoseMgDl, directSettings.glucoseUnit())} · ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it.timestampEpochMs))}"
                                     } ?: "Noch kein Sensorwert",
                                     9f,
                                     palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY),
@@ -160,7 +159,7 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
                             addView(
                                 row(
                                     "Letzter gültiger Wert",
-                                    state.lastReading?.let { "${it.glucoseMgDl.toInt()} · ${formatTimestamp(it.timestampEpochMs)}" } ?: "—",
+                                    state.lastReading?.let { "${cgmGlucoseWithUnit(it.glucoseMgDl, directSettings.glucoseUnit())} · ${formatTimestamp(it.timestampEpochMs)}" } ?: "—",
                                     palette,
                                 ),
                             )
@@ -216,7 +215,7 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
                             addView(
                                 row(
                                     "Letzter Wert",
-                                    state.lastReading?.let { "${it.glucoseMgDl.toInt()} · ${formatTimestamp(it.timestampEpochMs)}" } ?: "—",
+                                    state.lastReading?.let { "${cgmGlucoseWithUnit(it.glucoseMgDl, directSettings.glucoseUnit())} · ${formatTimestamp(it.timestampEpochMs)}" } ?: "—",
                                     palette,
                                 ),
                             )
@@ -224,7 +223,7 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
                             addView(
                                 row(
                                     "Trendrate",
-                                    state.lastReading?.trendRateMgDlPerMinute?.let { "%.1f mg/dL/min".format(it) } ?: "—",
+                                    state.lastReading?.trendRateMgDlPerMinute?.let { "${cgmGlucoseRateNumber(it, directSettings.glucoseUnit())} ${directSettings.glucoseUnit().label}/min" } ?: "—",
                                     palette,
                                 ),
                             )
@@ -429,25 +428,10 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
                                 }.apply { tag = "status-details-$key" }
                         }
                     addView(
-                        app.sugarlicious.uishared.WearSettingsUi
-                            .navigationGroup(this@CgmSystemStatusActivity, rows, palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)),
+                        cgmMenuGroup(this@CgmSystemStatusActivity, rows, palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)),
                         cardParams(),
                     )
                 }
-                addView(
-                    label(
-                        "Nur einen direkten Sensor-Collector gleichzeitig verwenden. Juggluco oder xDrip vorher beenden.",
-                        9f,
-                        palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY),
-                    ).apply { setPadding(8.dp, 12.dp, 8.dp, 0) },
-                )
-                addView(
-                    label(
-                        "Der Collector verbindet sich nur im erwarteten Sensorfenster und beendet die Verbindung danach wieder.",
-                        9f,
-                        palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY),
-                    ).apply { setPadding(8.dp, 6.dp, 8.dp, 0) },
-                )
             }
 
         val currentScroll = scrollView
@@ -512,7 +496,7 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
         expanded: Boolean,
         palette: CgmAppearancePalette,
         action: () -> Unit,
-    ) = label("${if (expanded) "▾" else "▸"}  $title", 10.5f, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), true).apply {
+    ) = label("${if (expanded) "▾" else "▸"}  $title", 10.5f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true).apply {
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
         minHeight = 44.dp
         setOnClickListener { action() }
@@ -562,14 +546,14 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
     ) {
         val associated = hasCgmSensorAssociation(state)
         target.addView(
-            pill(if (associated) "Sensor trennen" else "Sensor verbinden", palette) {
-                if (unlinkInFlight) return@pill
+            pill(if (associated) "Sensor vollständig trennen" else "Sensor verbinden", palette) {
+                if (unlinkInFlight || bondRepairInFlight) return@pill
                 if (hasCgmSensorAssociation(
                         status.state.value.snapshot
                             ?.sensor ?: state,
                     )
                 ) {
-                    status.recordUnlink { pairing.unlink() }
+                    showSensorReleaseConfirmation(detach = true)
                 } else {
                     startActivity(Intent(this, CgmWatchActivity::class.java).putExtra(CgmWatchActivity.EXTRA_OPEN_PAIRING, true))
                 }
@@ -579,23 +563,29 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
         if (unlinkFailed) {
             target.addView(
                 label(
-                    "Entkopplung durch Android nicht bestätigt. Sensor bleibt pausiert und kann nicht als vollständig getrennt gelten. Auf Samsung-Uhren sind BLE-Geräte im Bluetooth-Menü oft nicht sichtbar; bitte die Entkopplung hier erneut versuchen. Die Glukosehistorie bleibt erhalten.",
+                    unlinkFailureReason ?: "Android hat die Entkopplung nicht bestätigt.",
                     11f,
                     palette.argb(CgmAppearanceRole.GLUCOSE_ERROR),
                 ),
             )
             target.addView(
-                pill("Entkopplung erneut versuchen", palette) {
-                    status.recordUnlink { pairing.unlink() }
+                pill("Trennen erneut versuchen", palette) {
+                    showSensorReleaseConfirmation(detach = true)
                 },
                 buttonParams(),
             )
         }
-        unlinkFailureReason?.let { target.addView(label(it, 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY))) }
+        if (associated) {
+            target.addView(
+                pill("Für andere Uhr freigeben", palette) { showSensorReleaseConfirmation() }
+                    .apply { isEnabled = !unlinkInFlight && !bondRepairInFlight },
+                buttonParams(),
+            )
+        }
         if (associated || state.collectorEnabled) {
             target.addView(
                 pill(if (state.collectorEnabled) "Pausieren" else "Fortsetzen", palette) {
-                    if (unlinkInFlight) return@pill
+                    if (unlinkInFlight || bondRepairInFlight) return@pill
                     val enabled =
                         status.state.value.snapshot
                             ?.sensor
@@ -607,24 +597,95 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
         }
     }
 
+    private fun showSensorReleaseConfirmation(detach: Boolean = false) {
+        if (bondRepairInFlight || unlinkInFlight) return
+        if (detach) {
+            showCgmSettingsDialog(
+                title = "Sensor vollständig trennen?",
+                message = "Die Uhr beendet den Empfang und entfernt die Bluetooth-Kopplung. Die Messhistorie und eine vorhandene Android-Zuordnung bleiben erhalten.",
+                cancel = "Abbrechen",
+                confirm = "Trennen",
+                centeredConfirmation = true,
+            ) { dialog ->
+                android.util.Log.i("SugarWearUnlink", "Full disconnect confirmed")
+                dialog.dismiss()
+                pairing.unlink()
+            }
+            return
+        }
+
+        bondRepairInFlight = true
+        lifecycleScope.launch {
+            val controller = CgmBondRecoveryController(applicationContext)
+            val candidate = controller.repairTarget()
+            if (candidate == null) {
+                showBondRepairResult("Keine eindeutige Bluetooth-Kopplung f�r den aktuellen G7 gefunden.")
+                return@launch
+            }
+            if (isFinishing || isDestroyed) return@launch
+            var confirmed = false
+            showCgmSettingsDialog(
+                title = "F�r andere Uhr freigeben?",
+                message = "${candidate.advertisedName} entkoppeln? Setup, Freigabe, Messwerte und Sensorlaufzeit bleiben.",
+                cancel = "Abbrechen",
+                confirm = "Freigeben",
+                onConfirm = { dialog ->
+                    confirmed = true
+                    dialog.dismiss()
+                    status.pause {
+                        if (isFinishing || isDestroyed) return@pause
+                        repairBondAccess.ensureForBondRepair(
+                            candidate.address,
+                            onReady = {
+                                lifecycleScope.launch {
+                                    when (val result = controller.releaseForOtherWatch(candidate, userConfirmed = true)) {
+                                        CgmRecoveryResult.ReleasedForOtherWatch ->
+                                            showBondRepairResult("Sensor freigegeben. Auf der anderen Uhr verbinden. F\u00fcr den R\u00fcckwechsel hier Fortsetzen w\u00e4hlen.")
+                                        is CgmRecoveryResult.Failed -> showBondRepairResult(result.reason)
+                                        else -> showBondRepairResult("Der Empfang ist pausiert. Android hat die Entkopplung nicht best\u00e4tigt.")
+                                    }
+                                }
+                            },
+                            onFailure = { showBondRepairResult("Der Empfang ist pausiert. $it") },
+                        )
+                    }
+                },
+            ).setOnDismissListener { if (!confirmed) bondRepairInFlight = false }
+        }
+    }
+
+    private fun showBondRepairResult(message: String) {
+        bondRepairInFlight = false
+        if (isFinishing || isDestroyed) return
+        render()
+        showCgmSettingsDialog(
+            title = "Sensor verwalten",
+            message = message,
+            cancel = null,
+            confirm = getString(android.R.string.ok),
+        ) { dialog -> dialog.dismiss() }
+    }
+
     internal fun pauseCollectorWithExitOffer() {
-        status.pause { if (!isFinishing && !isDestroyed) showConfirmedPauseDialog() }
+        showCgmSettingsDialog(
+            title = "Sensor-Empfang pausieren?",
+            message = "Bis zum Fortsetzen empfängt die Uhr keine neuen Sensorwerte. Kopplung und Messhistorie bleiben erhalten.",
+            cancel = "Abbrechen",
+            confirm = "Pausieren",
+        ) { dialog ->
+            dialog.dismiss()
+            status.pause { if (!isFinishing && !isDestroyed) showConfirmedPauseDialog() }
+        }
     }
 
     private fun showConfirmedPauseDialog() {
-        val dialog = android.app.Dialog(this)
-        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
-        dialog.setContentView(
-            CgmAlarmFullBleedView(this, CgmAlarmArtwork.PAUSED, onStop = {
-                dialog.dismiss()
-                finishAffinity()
-            }),
-        )
-        dialog.show()
-        dialog.window?.apply {
-            setBackgroundDrawableResource(android.R.color.black)
-            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            applyCgmAlarmFullBleedChrome(this)
+        showCgmSettingsDialog(
+            title = "Datenempfang pausiert",
+            cancel = getString(android.R.string.ok),
+            confirm = getString(R.string.cgm_action_stop_app),
+        ) { dialog ->
+            dialog.dismiss()
+            finishAffinity()
         }
     }
 
@@ -723,10 +784,9 @@ class CgmSystemStatusActivity : CgmSettingsComposeActivity() {
             ?.exactAlarmsGranted == true
 
     override fun onDestroy() {
-        companionAccessClosed = true
-        companionBondAccess.cancel()
         pairing.platformDetached()
         super.onDestroy()
+        repairBondAccess.cancel()
     }
 
     private fun formatTimestamp(value: Long?): String = value?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) } ?: "—"

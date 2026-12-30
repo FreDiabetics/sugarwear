@@ -14,15 +14,13 @@ import androidx.activity.viewModels
 import app.sugarlicious.model.AppearanceControlContract
 import app.sugarlicious.model.AppearanceMode
 import app.sugarlicious.model.AppearanceTerminology
-import app.sugarlicious.model.ArgbColor
 import app.sugarlicious.model.GlucoseTrendSizing
 import app.sugarlicious.model.TrendArrowStyle
 import app.sugarlicious.uishared.SharedColorEditor
-import app.sugarlicious.uishared.SharedNumberEditor
 import kotlin.math.roundToInt
 
 @dagger.hilt.android.AndroidEntryPoint
-class CgmAppearanceActivity : CgmSettingsComposeActivity() {
+class CgmAppearanceActivity : CgmSettingsHostActivity() {
     private val navigation by viewModels<CgmSettingsNavigationViewModel>()
     private val store by viewModels<CgmAppearanceSettingsViewModel>()
     private val selectedMode get() = checkNotNull(store.state.value.snapshot).activeMode
@@ -32,11 +30,27 @@ class CgmAppearanceActivity : CgmSettingsComposeActivity() {
         get() = navigation.state.value.category
         set(value) = navigation.selectCategory(value)
     private val categoryTitles = linkedSetOf<String>()
+    private val circlePart get() = CirclePart.entries.firstOrNull { selectedCategory == "Glukosekreis/" + it.name }
+
+    private fun visibleCategory(title: String): Boolean =
+        when (intent.getStringExtra(EXTRA_SCOPE)) {
+            SCOPE_THEME -> false
+            SCOPE_IN_APP -> !title.startsWith("WearOS-Tile")
+            SCOPE_TILES -> title.startsWith("WearOS-Tile") || title.substringBefore("/") == "Glukosekreis"
+            else -> true
+        }
+
+    companion object {
+        internal const val EXTRA_SCOPE = "sugarwear.appearance.scope"
+        internal const val SCOPE_IN_APP = "in_app"
+        internal const val SCOPE_TILES = "tiles"
+        internal const val SCOPE_THEME = "theme"
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         bindSettingsState(navigation.state, render = ::render)
-        bindSettingsState(store.state, render = ::render)
+        bindSettingsState(store.state, { old, new -> old.snapshot != new.snapshot || old.error != new.error }, render = ::render)
 
         onBackPressedDispatcher.addCallback(
             this,
@@ -46,7 +60,7 @@ class CgmAppearanceActivity : CgmSettingsComposeActivity() {
                 }
             },
         )
-        selectedCategory = savedInstanceState?.getString("settings-category")
+        selectedCategory = savedInstanceState?.getString("settings-category")?.takeIf(::visibleCategory)
         pageRoot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scrollView =
             CgmEdgeFadeScrollView(this)
@@ -75,11 +89,15 @@ class CgmAppearanceActivity : CgmSettingsComposeActivity() {
             pageRoot.apply {
                 removeAllViews()
                 orientation = LinearLayout.VERTICAL
-                app.sugarlicious.uishared.WearSettingsUi
-                    .pagePadding(this)
+                this.applyCgmMenuPadding()
                 setBackgroundColor(palette.settingsArgb(CgmAppearanceRole.MENU_BACKGROUND))
             }
         content.addView(topBar(palette))
+        if (intent.getStringExtra(EXTRA_SCOPE) == SCOPE_THEME) {
+            content.addView(themeSelector(palette), params(top = 8))
+            scrollView.setBackgroundColor(palette.settingsArgb(CgmAppearanceRole.MENU_BACKGROUND))
+            return
+        }
         if (selectedCategory != null) content.addView(themeSelector(palette), params(top = 8))
 
         fun card(title: String): LinearLayout =
@@ -90,6 +108,8 @@ class CgmAppearanceActivity : CgmSettingsComposeActivity() {
         val glucoseCard = card("Glukosewert")
         content = glucoseCard
         content.addView(scaleRow("Glukosewert", store.glucoseScalePercent(), palette, store::setGlucoseScalePercent), params(top = 5))
+        categoryTitles += "Glukosekreis"
+        if (selectedCategory == "Glukosekreis" || circlePart != null) showCircleSettings(palette)
         content = card("Trendpfeil")
         content.addView(scaleRow("Trendpfeil", store.trendScalePercent(), palette, store::setTrendScalePercent), params(top = 5))
         val trendStyle = store.trendArrowStyle(selectedMode)
@@ -167,10 +187,6 @@ class CgmAppearanceActivity : CgmSettingsComposeActivity() {
 
         content = card("WearOS-Tile · Glukosewert")
         val tileGlucoseCard = content
-        content.addView(
-            scaleRow("Glukosewert", store.tileGlucoseScalePercent(), palette, store::setTileGlucoseScalePercent),
-            params(top = 5),
-        )
         content = card("WearOS-Tile · Trendpfeil")
         val tileTrendStyle = store.tileTrendArrowStyle(selectedMode)
         content.addView(
@@ -245,7 +261,7 @@ class CgmAppearanceActivity : CgmSettingsComposeActivity() {
         )
         content = tileGlucoseCard
         CgmAppearanceRole.entries
-            .filter { it.section == CgmAppearanceSection.GLUCOSE && it !in setOf(CgmAppearanceRole.GLUCOSE_TREND, CgmAppearanceRole.METADATA_PILL_BACKGROUND, CgmAppearanceRole.METADATA_PILL_VALUE, CgmAppearanceRole.METADATA_PILL_DIVIDER) }
+            .filter { it.section == CgmAppearanceSection.GLUCOSE && it !in setOf(CgmAppearanceRole.GLUCOSE_TREND, CgmAppearanceRole.GLUCOSE_LOW, CgmAppearanceRole.GLUCOSE_HIGH, CgmAppearanceRole.METADATA_PILL_BACKGROUND, CgmAppearanceRole.METADATA_PILL_VALUE, CgmAppearanceRole.METADATA_PILL_DIVIDER) }
             .forEach { role ->
                 content.addView(
                     simpleColorRow(role.label, store.tileGlucosePalette(selectedMode).argb(role), palette) {
@@ -287,111 +303,25 @@ class CgmAppearanceActivity : CgmSettingsComposeActivity() {
         )
         content.addView(
             scaleRow(AppearanceTerminology.GRAPH_HISTORICAL_DOT_OUTLINE_WIDTH, (store.inAppGraphStyle().historicalDotOutlineWidthDp * 100).roundToInt(), palette, {
-                val style =
-                    store.inAppGraphStyle().copy(
-                        historicalDotOutlineWidthDp = AppearanceControlContract.quantizeDotOutlineWidth(it / 100f),
-                    )
-                store.setInAppDotOutlineWidths(style.historicalDotOutlineWidthDp, style.currentDotOutlineWidthDp)
+                store.setInAppDotOutlineWidths(historical = AppearanceControlContract.quantizeDotOutlineWidth(it / 100f))
             }, min = 25, max = 300, step = 5, format = { "Historisch · ${it / 100f} dp" }),
             params(top = 5),
         )
         content.addView(
             scaleRow(AppearanceTerminology.GRAPH_CURRENT_DOT_OUTLINE_WIDTH, (store.inAppGraphStyle().currentDotOutlineWidthDp * 100).roundToInt(), palette, {
-                val style =
-                    store.inAppGraphStyle().copy(
-                        currentDotOutlineWidthDp = AppearanceControlContract.quantizeDotOutlineWidth(it / 100f),
-                    )
-                store.setInAppDotOutlineWidths(style.historicalDotOutlineWidthDp, style.currentDotOutlineWidthDp)
+                store.setInAppDotOutlineWidths(current = AppearanceControlContract.quantizeDotOutlineWidth(it / 100f))
             }, min = 25, max = 300, step = 5, format = { "Aktuell · ${it / 100f} dp" }),
             params(top = 5),
         )
         content.addView(
-            toggleRow("Zeitachse · In-App-Graph", store.inAppGraphStyle().timeAxisEnabled, palette) {
+            toggleRow("Zeitachse", store.inAppGraphStyle().timeAxisEnabled, palette) {
                 store.setInAppGraphTimeAxisEnabled(it)
             },
             params(top = 5),
         )
         content.addView(
-            toggleRow("Graphkontur · In-App-Graph", store.inAppGraphStyle().borderEnabled, palette) {
+            toggleRow("Graphkontur", store.inAppGraphStyle().borderEnabled, palette) {
                 store.setInAppGraphBorderEnabled(it)
-            },
-            params(top = 5),
-        )
-
-        val tileStyle = store.tileGraphStyle()
-        content = card("WearOS-Tile · Graph")
-        content.addView(tileHoursRow(palette), params(top = 5))
-        content.addView(
-            scaleRow("Punktgröße", (tileStyle.dotRadiusDp * 100).roundToInt(), palette, {
-                store.saveTileGraphStyle(store.tileGraphStyle().copy(dotRadiusDp = it / 100f))
-            }, min = 150, max = 600, format = { "Punktgröße · ${it / 100f} dp" }),
-            params(top = 5),
-        )
-        content.addView(
-            toggleRow(AppearanceTerminology.GRAPH_HISTORICAL_DOT_OUTLINE, tileStyle.historicalDotOutlineEnabled, palette) {
-                store.saveTileGraphStyle(store.tileGraphStyle().copy(historicalDotOutlineEnabled = it))
-            },
-            params(top = 5),
-        )
-        content.addView(
-            scaleRow(AppearanceTerminology.GRAPH_HISTORICAL_DOT_OUTLINE_WIDTH, (tileStyle.historicalDotOutlineWidthDp * 100).roundToInt(), palette, {
-                store.saveTileGraphStyle(
-                    store.tileGraphStyle().copy(
-                        historicalDotOutlineWidthDp =
-                            AppearanceControlContract.quantizeDotOutlineWidth(it / 100f),
-                    ),
-                )
-            }, min = 25, max = 300, step = 5, format = { "Historisch · ${it / 100f} dp" }),
-            params(top = 5),
-        )
-        content.addView(
-            scaleRow(AppearanceTerminology.GRAPH_CURRENT_DOT_OUTLINE_WIDTH, (tileStyle.currentDotOutlineWidthDp * 100).roundToInt(), palette, {
-                store.saveTileGraphStyle(
-                    store.tileGraphStyle().copy(
-                        currentDotOutlineWidthDp =
-                            AppearanceControlContract.quantizeDotOutlineWidth(it / 100f),
-                    ),
-                )
-            }, min = 25, max = 300, step = 5, format = { "Aktuell · ${it / 100f} dp" }),
-            params(top = 5),
-        )
-        content.addView(
-            toggleRow("Zeitachse", tileStyle.timeAxisEnabled, palette) {
-                store.saveTileGraphStyle(store.tileGraphStyle().copy(timeAxisEnabled = it))
-            },
-            params(top = 5),
-        )
-        content.addView(
-            toggleRow("Graphkontur", tileStyle.borderEnabled, palette) {
-                store.saveTileGraphStyle(store.tileGraphStyle().copy(borderEnabled = it))
-            },
-            params(top = 5),
-        )
-        content.addView(
-            scaleRow("Eckenradius", (tileStyle.cornerRadiusDp * 10).roundToInt(), palette, {
-                store.saveTileGraphStyle(store.tileGraphStyle().copy(cornerRadiusDp = it / 10f))
-            }, min = 0, max = 400, format = { "Eckenradius · ${it / 10f} dp" }),
-            params(top = 5),
-        )
-        content.addView(
-            scaleRow("Skalenbereich-Deckkraft", tileStyle.scaleLaneOpacityPercent, palette, {
-                store.saveTileGraphStyle(store.tileGraphStyle().copy(scaleLaneOpacityPercent = it))
-            }, min = 0, max = 100, format = { "Skalenbereich-Deckkraft · $it %" }),
-            params(top = 5),
-        )
-        CgmAppearanceRole.entries.filter { it.section == CgmAppearanceSection.GRAPH }.forEach { role ->
-            val tilePalette = store.tileGraphPalette(selectedMode)
-            content.addView(
-                simpleColorRow(role.label, tilePalette.argb(role), palette) {
-                    openTileColorEditor(role)
-                },
-                params(top = 5),
-            )
-        }
-        content.addView(
-            pill("TILE-GRAPH RESET", palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE), palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY)) {
-                store.resetTileGraph()
-                render()
             },
             params(top = 5),
         )
@@ -417,7 +347,7 @@ class CgmAppearanceActivity : CgmSettingsComposeActivity() {
         content = pageRoot
         addCategoryNavigation(palette)
 
-        if (selectedCategory == null) {
+        if (selectedCategory == null && intent.getStringExtra(EXTRA_SCOPE) == null) {
             content.addView(
                 pill("Alle Darstellungen zurücksetzen", palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), palette.settingsArgb(CgmAppearanceRole.MENU_BACKGROUND)) {
                     store.resetAll()
@@ -440,10 +370,98 @@ class CgmAppearanceActivity : CgmSettingsComposeActivity() {
         )
     }
 
+    private fun showCircleSettings(palette: CgmAppearancePalette) {
+        val style = store.circleStyle()
+        val part = circlePart
+        val colors = palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)
+        if (part == null) {
+            CirclePart.entries.chunked(4).forEach { group ->
+                val rows =
+                    group.map { item ->
+                        app.sugarlicious.uishared.WearSettingsUi
+                            .navigationRow(
+                                this,
+                                item.title,
+                                null,
+                                palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
+                                palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_SECONDARY),
+                            ) {
+                                selectedCategory = "Glukosekreis/" + item.name
+                                scrollView.scrollTo(0, 0)
+                            }.apply { tag = "circle-part-${item.name}" }
+                    }
+                pageRoot.addView(cgmMenuGroup(this, rows, colors), params(top = 12))
+            }
+            return
+        }
+
+        val card =
+            app.sugarlicious.uishared.WearSettingsUi.elementCard(
+                this,
+                part.title,
+                colors,
+                palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
+            )
+        pageRoot.addView(card, params(top = 10))
+        if (part == CirclePart.VALUE) {
+            card.addView(
+                scaleRow(
+                    "Schriftgröße",
+                    store.tileGlucoseScalePercent(),
+                    palette,
+                    store::setTileGlucoseScalePercent,
+                    max = OVERVIEW_GLUCOSE_MAX_TEXT_SCALE_PERCENT,
+                ),
+                params(top = 5),
+            )
+        }
+        val static = style[CircleControl.STATIC] == 1
+        for (control in CircleControl.entries) {
+            val rangeColor = control in listOf(CircleControl.LOW, CircleControl.HIGH, CircleControl.TARGET)
+            if (control.part != part || (control == CircleControl.STATIC_COLOR && !static) || (static && rangeColor)) continue
+            val row =
+                when {
+                    control == CircleControl.STATIC ->
+                        toggleRow(control.title, static, palette) {
+                            store.saveCircleControl(selectedMode, control, if (it) 1 else 0)
+                        }
+                    control.range != null ->
+                        scaleRow(
+                            control.title,
+                            style[control],
+                            palette,
+                            { store.saveCircleControl(selectedMode, control, it) },
+                            min = control.range.first,
+                            max = control.range.last,
+                            format = { "${control.title} · $it${control.suffix}" },
+                        )
+                    else -> {
+                        val default = control.defaultColor(palette)
+                        val initial = style.color(control, default)
+                        simpleColorRow(control.title, initial, palette) {
+                            SharedColorEditor.show(
+                                this,
+                                control.title,
+                                initial,
+                                colors,
+                                palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
+                                palette.settingsArgb(CgmAppearanceRole.MENU_BORDER),
+                                default,
+                                onChange = { store.saveCircleControl(selectedMode, control, it) },
+                                onReset = { store.saveCircleControl(selectedMode, control, null) },
+                            )
+                        }
+                    }
+                }
+            row.tag = "circle-control-${control.name}"
+            card.addView(row, params(top = 5))
+        }
+    }
+
     private fun addCategoryNavigation(palette: CgmAppearancePalette) {
         if (selectedCategory != null) return
         val rows =
-            categoryTitles.map { title ->
+            categoryTitles.filter(::visibleCategory).map { title ->
                 app.sugarlicious.uishared.WearSettingsUi
                     .navigationRow(
                         this,
@@ -459,8 +477,7 @@ class CgmAppearanceActivity : CgmSettingsComposeActivity() {
             }
         rows.chunked(4).forEach { group ->
             pageRoot.addView(
-                app.sugarlicious.uishared.WearSettingsUi
-                    .navigationGroup(this, group, palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)),
+                cgmMenuGroup(this, group, palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)),
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = 12.dp },
             )
         }
@@ -470,26 +487,26 @@ class CgmAppearanceActivity : CgmSettingsComposeActivity() {
         if (selectedCategory == null) {
             finish()
         } else {
-            selectedCategory = null
+            selectedCategory = if (circlePart == null) null else "Glukosekreis"
             scrollView.scrollTo(0, 0)
             render()
         }
     }
 
-    private fun topBar(palette: CgmAppearancePalette) = cgmSettingsHeader(selectedCategory ?: "Anzeige", palette)
-
-    private fun tileHoursRow(palette: CgmAppearancePalette) =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            CgmAppearanceStore.ALLOWED_GRAPH_HOURS.forEach { hours ->
-                addView(
-                    app.sugarlicious.uishared.WearSettingsUi.choice(this@CgmAppearanceActivity, "${hours}h", store.tileGraphHours() == hours, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)) {
-                        store.setTileGraphHours(hours)
-                        render()
-                    },
-                )
-            }
-        }
+    private fun topBar(palette: CgmAppearancePalette) =
+        cgmSettingsHeader(
+            if (circlePart != null) {
+                "Glukosekreis"
+            } else {
+                selectedCategory ?: when (intent.getStringExtra(EXTRA_SCOPE)) {
+                    SCOPE_IN_APP -> "In-App"
+                    SCOPE_TILES -> "Tiles"
+                    SCOPE_THEME -> "Darstellung"
+                    else -> "Anzeige"
+                }
+            },
+            palette,
+        )
 
     private fun colorRow(
         role: CgmAppearanceRole,
@@ -539,10 +556,12 @@ class CgmAppearanceActivity : CgmSettingsComposeActivity() {
         var selectedValue = initial.coerceIn(min, max)
         val valueLabel = label(format(selectedValue), 11f, palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY), true)
         valueLabel.setPadding(4.dp, 4.dp, 4.dp, 4.dp)
-        valueLabel.setOnClickListener {
-            SharedNumberEditor.show(this@CgmAppearanceActivity, title, selectedValue, min, max) { value ->
-                save(value)
-                render()
+        if (min >= 0) {
+            valueLabel.setOnClickListener {
+                SugarWearNumberEditor.show(this@CgmAppearanceActivity, title, selectedValue, min, max) { value ->
+                    save(value)
+                    render()
+                }
             }
         }
         addView(valueLabel)
@@ -649,26 +668,6 @@ class CgmAppearanceActivity : CgmSettingsComposeActivity() {
         )
     }
 
-    private fun openTileColorEditor(role: CgmAppearanceRole) {
-        val palette = store.load(selectedMode)
-        val initial = store.tileGraphPalette(selectedMode).argb(role)
-        SharedColorEditor.show(
-            this,
-            "WearOS-Tile · ${role.label}",
-            initial,
-            palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE),
-            palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY),
-            palette.settingsArgb(CgmAppearanceRole.MENU_BORDER),
-            palette.argb(role),
-            onChange = { store.saveTileGraphColor(role, it, selectedMode) },
-            onReset = {
-                store.saveTileGraphColor(role, palette.argb(role), selectedMode)
-                render()
-            },
-            onDismiss = { render() },
-        )
-    }
-
     private fun pill(
         textValue: String,
         fill: Int,
@@ -692,10 +691,10 @@ class CgmAppearanceActivity : CgmSettingsComposeActivity() {
             orientation = LinearLayout.VERTICAL
             listOf(AppearanceMode.LIGHT to "Hell", AppearanceMode.DARK to "Dunkel").forEach { (mode, title) ->
                 addView(
-                    app.sugarlicious.uishared.WearSettingsUi.choice(this@CgmAppearanceActivity, title, selectedMode == mode, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)) {
-                        store.setActiveMode(mode)
-                        render()
-                    },
+                    app.sugarlicious.uishared.WearSettingsUi
+                        .choice(this@CgmAppearanceActivity, title, selectedMode == mode, palette.settingsArgb(CgmAppearanceRole.MENU_PRIMARY), palette.settingsArgb(CgmAppearanceRole.MENU_SURFACE)) {
+                            store.setActiveMode(mode)
+                        }.apply { setTextColor(palette.settingsArgb(CgmAppearanceRole.MENU_TEXT_PRIMARY)) },
                 )
             }
         }
@@ -731,8 +730,6 @@ class CgmAppearanceActivity : CgmSettingsComposeActivity() {
         setStroke(0, stroke)
         cornerRadius = maxOf(radiusDp, 26f) * resources.displayMetrics.density
     }
-
-    private fun toHex(argb: Int): String = ArgbColor.format(argb)
 
     private val Int.dp: Int get() = (this * resources.displayMetrics.density).toInt()
 }

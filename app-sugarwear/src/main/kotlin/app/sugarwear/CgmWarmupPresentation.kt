@@ -1,5 +1,6 @@
 package app.sugarwear
 
+import app.sugarlicious.sensor.protocol.CgmPersistedState
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import app.sugarlicious.sensor.protocol.CgmSensor
@@ -8,18 +9,30 @@ import app.sugarlicious.sensor.protocol.CgmSensorState
 internal sealed interface CgmWarmupPresentation {
     data object NotWarmingUp : CgmWarmupPresentation
 
-    data object UnknownRemainingTime : CgmWarmupPresentation
-
     data class CountingDown(
         val remainingMinutes: Long,
-        val expectedEndEpochMs: Long,
+        val nextUpdateEpochMs: Long?,
     ) : CgmWarmupPresentation
-
-    data object AwaitingFirstReading : CgmWarmupPresentation
 }
 
 internal object CgmWarmupPolicy {
-    const val G7_WARMUP_DURATION_MS = 30L * 60L * 1000L
+    private const val MINUTE_MS = 60_000L
+    private const val STEP_MINUTES = 5L
+    const val STEP_MS = STEP_MINUTES * MINUTE_MS
+    private const val G7_WARMUP_DURATION_MS = 30L * MINUTE_MS
+    const val G7_FIRST_READING_DELAY_MS = G7_WARMUP_DURATION_MS + STEP_MS
+
+    fun evaluate(
+        state: CgmPersistedState,
+        lastValidReading: CgmReading?,
+        nowEpochMs: Long,
+    ): CgmWarmupPresentation =
+        evaluate(
+            state.sensor,
+            latestOverviewGlucoseReading(state, lastValidReading, nowEpochMs),
+            state.collectorEnabled,
+            nowEpochMs,
+        )
 
     fun evaluate(
         sensor: CgmSensor?,
@@ -30,23 +43,24 @@ internal object CgmWarmupPolicy {
         if (sensor == null || !collectorEnabled) return CgmWarmupPresentation.NotWarmingUp
         if (sensor.state != CgmSensorState.WARMUP) return CgmWarmupPresentation.NotWarmingUp
 
-        val validReadingAvailable = reading != null && reading.status == CgmReadingStatus.VALID && reading.sensorId == sensor.sensorId
+        val validReadingAvailable =
+            reading != null &&
+                reading.status == CgmReadingStatus.VALID &&
+                reading.sensorId == sensor.sensorId &&
+                (sensor.sessionId == null || sensor.sessionId == reading.sessionId) &&
+                !reading.displayOnly &&
+                reading.glucoseMgDl.isFinite() &&
+                reading.timestampEpochMs in (sensor.sensorStartEpochMs ?: 1L)..nowEpochMs
         if (validReadingAvailable) return CgmWarmupPresentation.NotWarmingUp
 
-        val startMs = sensor.sensorStartEpochMs ?: reading?.sensorStartEpochMs
-        if (startMs == null || startMs <= 0L || startMs > nowEpochMs + 5 * 60_000L) {
-            return CgmWarmupPresentation.UnknownRemainingTime
+        val startMs = sensor.sensorStartEpochMs
+        if (startMs == null || startMs <= 0L || startMs > nowEpochMs + STEP_MS) {
+            return CgmWarmupPresentation.CountingDown(0L, null)
         }
 
-        val expectedEnd = startMs + G7_WARMUP_DURATION_MS
-        val remainingMs = expectedEnd - nowEpochMs
-
-        return when {
-            remainingMs <= 0L -> CgmWarmupPresentation.AwaitingFirstReading
-            else -> {
-                val minutes = (remainingMs + 59_999L) / 60_000L
-                CgmWarmupPresentation.CountingDown(minutes, expectedEnd)
-            }
-        }
+        val elapsedSteps = (nowEpochMs - startMs).coerceAtLeast(0L) / STEP_MS
+        val remainingMinutes = (G7_WARMUP_DURATION_MS / MINUTE_MS - elapsedSteps * STEP_MINUTES).coerceAtLeast(0L)
+        val nextUpdate = if (remainingMinutes == 0L) null else startMs + (elapsedSteps + 1L) * STEP_MS
+        return CgmWarmupPresentation.CountingDown(remainingMinutes, nextUpdate)
     }
 }

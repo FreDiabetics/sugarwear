@@ -1,35 +1,45 @@
-# Sugarlicious architecture index
+# SugarWear architecture index
+
+The [module list](../settings.gradle.kts) defines the Wear OS app, shared
+libraries, ten Watch Face Format (WFF) packages and the Kotlin maintenance tool.
+The app's [manifest](../app-sugarwear/src/main/AndroidManifest.xml) declares the
+entry points for the collector, activities, tiles, receivers and providers.
 
 ## Runtime data path
 
-| Concern | Canonical location |
+| Concern | Owner |
 |---|---|
-| CGM source adapters | `data-source-aaps`, `dexcom-g7` |
-| Canonical Mobile resolution | `app-mobile/MobileCanonicalCgm.kt` |
-| Shared domain and presentation policy | `core-model` |
-| Persisted observable therapy state | `wear-storage/TherapyStateStore.kt` |
-| Startup restore and consumer invalidation | `ADR-009-startup-state-rehydration.md`, `app-wear/WearStartupStateCoordinator.kt` |
-| Cross-device contract | `wear-protocol` |
-| Shared trend vector assets | `ui-shared` |
-| Structured event ledger | `wear-storage/DiagnosticEventStore.kt` |
-| Redacted support bundle | `app-mobile/DiagnosticBundleExporter.kt` |
-| Screenshot comparison | `tools/screenshot-comparator` |
+| G7 protocol, sensor session and reading pipeline | `cgm-protocol` |
+| Bluetooth collection and reconnect scheduling | `app-sugarwear`, `CgmCollectorService.kt` |
+| Sensor state and reading history | `app-sugarwear`, `CgmStateStore.kt` and `CgmReadingDatabase.kt` |
+| Runtime recovery and state reconciliation | `app-sugarwear`, `CgmRecoveryReceivers.kt` and `CgmRuntimeReconciler.kt` |
+| Alarm decisions, presentation and audio | `app-sugarwear`, `CgmAlarms.kt`, `CgmAlarmActivity.kt` and `CgmAlarmAudioService.kt` |
+| Shared CGM history, trend and graph policies | `core-model` |
+| Wear data contracts and persisted therapy state | `wear-protocol` and `wear-storage` |
+| G7 data access for other apps | `app-sugarwear`, `CgmReadingProvider.kt` |
+| Sugarlicious therapy data and complication providers | `complications`, `SugarliciousTherapySource.kt`, `TherapyComplications.kt` and `DirectToWatchComplications.kt` |
+| Overview, pairing and tiles | `app-sugarwear`, `CgmWatchActivity.kt`, `CgmCollectorTileService.kt` and `CgmGraphTileService.kt` |
+| Shared UI components and trend assets | `ui-shared` |
+| Watch face definitions and artwork | `watchfaces/<module>/src/main/res` |
+| Watch face generation, artwork and standalone product tests | `tools/maintenance` |
 
-## Renderer ownership
+## Build and verification
 
-Mobile, Widgets, Notifications, Wear, G7 Collector, Tiles, Complications and Watchfaces own platform rendering only. Shared classification, freshness, time, graph and glucose geometry policy belongs in `core-model`.
+The root [build script](../build.gradle.kts) applies Gradle Kotlin DSL
+conventions from `gradle/`. The `installSugarWearDebug` task targets a single
+connected watch. See the [installation guide](INSTALLATION.md) for the package
+list and platform requirements.
+
+Run `./gradlew :tools:maintenance:test` after changing module boundaries,
+manifests or watch face assets. The standalone tests check the product layout
+and package contracts. Follow the [quality gates](QUALITY_GATES.md) for the
+full build, unit tests, static analysis and WFF checks.
 
 ## Change checklist
 
-1. Read the applicable ADR in `docs/architecture/decisions`.
-2. Change shared semantic policy before changing individual renderers.
-3. Add a deterministic contract test using an injected `AppClock` where time matters.
-4. Record state transitions with stable diagnostic codes.
-5. Update visual references intentionally and retain a diff for visual changes.
-6. Increment the applicable schema version and add a monotonic migration for persisted settings changes.
-
-## Executable boundary gate
-
-Run `verifyArchitecture` before and after changing module dependencies or Android manifests. The gate enforces that shared modules never depend on application shells, Mobile cannot acquire the direct G7 BLE collector, and SugarWear remains a BLE-capable Wear-only package.
-
-The detailed module, runtime-entry-point and state-owner map is maintained in `docs/refactoring/PROJECT_CHANGE_MAP_2026-10-05.md`.
+1. Check the current implementation and the relevant [architecture decisions](architecture/decisions/README.md).
+2. Keep shared classification, freshness and graph policy in `core-model`.
+3. Test time-dependent behavior with an injected clock and verify recovery after process restart.
+4. Record state transitions with stable diagnostic codes and omit sensitive values.
+5. Review visual changes against the reference artwork and device output.
+6. Version persisted schema changes and test upgrades from existing data.

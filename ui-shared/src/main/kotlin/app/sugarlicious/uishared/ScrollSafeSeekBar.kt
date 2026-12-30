@@ -14,6 +14,8 @@ open class ScrollSafeSeekBar(
     private var horizontal = false
     private var scrolling = false
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    var isCancellingGesture = false
+        private set
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
@@ -64,8 +66,13 @@ open class ScrollSafeSeekBar(
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
                 if (horizontal) {
                     val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
-                    super.onTouchEvent(cancel)
-                    cancel.recycle()
+                    isCancellingGesture = true
+                    try {
+                        super.onTouchEvent(cancel)
+                    } finally {
+                        isCancellingGesture = false
+                        cancel.recycle()
+                    }
                 }
                 clearTouch()
                 scrolling = true

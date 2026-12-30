@@ -28,7 +28,7 @@ class CgmBondRecoveryControllerTest {
             val context = ApplicationProvider.getApplicationContext<Context>()
             val controller = CgmBondRecoveryController(context)
             val candidate = CgmBondCandidate("AA:BB:CC:DD:EE:FF", "DXCM1234", isBonded = true)
-            val result = controller.repairBond(candidate, userConfirmed = false)
+            val result = controller.releaseForOtherWatch(candidate, userConfirmed = false)
             assertTrue(result is CgmRecoveryResult.Failed)
         }
 
@@ -53,9 +53,43 @@ class CgmBondRecoveryControllerTest {
             val before = store.read().copy(collectorEnabled = true)
             store.save(before)
             val candidate = CgmBondCandidate("AA:BB:CC:DD:EE:FF", "DXCM1234", isBonded = true)
-            val result = CgmBondRecoveryController(context).repairBond(candidate, userConfirmed = true)
+            val result = CgmBondRecoveryController(context).releaseForOtherWatch(candidate, userConfirmed = true)
             assertTrue(result is CgmRecoveryResult.Failed)
             assertEquals(before, store.read())
+        }
+
+    @Test
+    @Config(shadows = [HandoffCredentials::class])
+    fun `confirmed handoff stays paused when Android cannot remove the bond`() =
+        runTest {
+            val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+            org.robolectric.Shadows.shadowOf(context).grantPermissions(
+                android.Manifest.permission.BLUETOOTH_CONNECT,
+                android.Manifest.permission.BLUETOOTH_SCAN,
+            )
+            val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
+            val device = adapter.getRemoteDevice("AA:BB:CC:DD:EE:FF")
+            org.robolectric.Shadows
+                .shadowOf(device)
+                .setName("DXCM1234")
+            org.robolectric.Shadows
+                .shadowOf(adapter)
+                .setState(android.bluetooth.BluetoothAdapter.STATE_ON)
+            org.robolectric.Shadows
+                .shadowOf(adapter)
+                .setBondedDevices(setOf(device))
+            val store = CgmSensorStateStore(context)
+            val sensor =
+                app.sugarlicious.sensor.protocol
+                    .CgmSensor("sensor", sessionId = "session", deviceAddress = device.address)
+            store.save(store.read().copy(sensor = sensor, collectorEnabled = true))
+            val controller = CgmBondRecoveryController(context)
+            val candidate = checkNotNull(controller.repairTarget())
+
+            assertEquals(CgmRecoveryResult.SystemSettingsRequired, controller.releaseForOtherWatch(candidate, userConfirmed = true))
+            assertFalse(store.read().collectorEnabled)
+            assertEquals(sensor, store.read().sensor)
+            assertTrue(adapter.bondedDevices.contains(device))
         }
 
     @Test(expected = kotlinx.coroutines.CancellationException::class)
@@ -76,4 +110,10 @@ class CgmBondRecoveryControllerTest {
 internal class CancelledRecoveryCredentials {
     @org.robolectric.annotation.Implementation
     fun hasSetupMaterial(): Boolean = throw kotlinx.coroutines.CancellationException("Recovery cancelled")
+}
+
+@org.robolectric.annotation.Implements(CgmCredentialStore::class, isInAndroidSdk = false)
+internal class HandoffCredentials {
+    @org.robolectric.annotation.Implementation
+    fun read() = StoredCgmCredentials("1234", null, null, app.sugarlicious.sensor.protocol.CgmDefaultGKey.parts, null, null)
 }

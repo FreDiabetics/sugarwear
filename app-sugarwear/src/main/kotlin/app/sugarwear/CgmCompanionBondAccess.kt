@@ -108,7 +108,31 @@ internal class CgmCompanionBondAccess(
         if (bonded) onReady() else onFailure("Bluetooth-Verbindung ist noch nicht abgeschlossen")
     }
 
-    private fun ensure(onReady: () -> Unit, onFailure: (String) -> Unit, addresses: () -> List<String>) {
+    fun requestPairingAssociation(address: String, onReady: () -> Unit, onFailure: (String) -> Unit) {
+        if (sdkInt < 36) return onReady()
+        val recorded = runCatching { unlinkAddresses().singleOrNull() }.getOrNull()
+        if (recorded.isNullOrBlank() || !recorded.equals(address, ignoreCase = true)) {
+            return onFailure("Sensoradresse ist nicht eindeutig")
+        }
+        ensureForBondRepair(
+            address,
+            onReady = {
+                val assigned = backend.ownedAssociations().any { it.address.equals(address, ignoreCase = true) }
+                if (assigned) onReady() else onFailure("Android hat die Sensorzuordnung nicht bestätigt")
+            },
+            onFailure = onFailure,
+        )
+    }
+
+    fun ensureForBondRepair(address: String, onReady: () -> Unit, onFailure: (String) -> Unit) {
+        ensureForAuthenticatedSensor(
+            address,
+            onReady = { ensure(onReady, onFailure, allowWatchAssociation = true) { listOf(address) } },
+            onFailure = onFailure,
+        )
+    }
+
+    private fun ensure(onReady: () -> Unit, onFailure: (String) -> Unit, allowWatchAssociation: Boolean = false, addresses: () -> List<String>) {
         if (active) {
             onFailure("Bluetooth-Freigabe läuft bereits")
             return
@@ -123,13 +147,13 @@ internal class CgmCompanionBondAccess(
         activeRequestCode = REQUEST_ASSOCIATION + ((token - 1) % 1024).toInt()
         try {
             val peers = addresses().distinctBy { it.uppercase(java.util.Locale.ROOT) }
-            next(token, peers, 0, onReady)
+            next(token, peers, 0, onReady, allowWatchAssociation)
         } catch (_: Exception) {
             fail(token, "Bluetooth-Freigabe konnte nicht vorbereitet werden")
         }
     }
 
-    private fun next(token: Long, addresses: List<String>, index: Int, onReady: () -> Unit) {
+    private fun next(token: Long, addresses: List<String>, index: Int, onReady: () -> Unit, allowWatchAssociation: Boolean) {
         if (!active || token != generation) return
         if (index == addresses.size) {
             active = false
@@ -139,8 +163,8 @@ internal class CgmCompanionBondAccess(
             return
         }
         val address = addresses[index]
-        if (!backend.isBonded(address) || backend.ownedAssociations().any { it.address.equals(address, ignoreCase = true) } || activity.packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)) {
-            next(token, addresses, index + 1, onReady)
+        if (!backend.isBonded(address) || backend.ownedAssociations().any { it.address.equals(address, ignoreCase = true) } || (!allowWatchAssociation && activity.packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH))) {
+            next(token, addresses, index + 1, onReady, allowWatchAssociation)
             return
         }
         expectedAddress = address
@@ -162,7 +186,7 @@ internal class CgmCompanionBondAccess(
                     } else {
                         expectedAddress = null
                         try {
-                            next(token, addresses, index + 1, onReady)
+                            next(token, addresses, index + 1, onReady, allowWatchAssociation)
                         } catch (_: Exception) {
                             fail(token, "Bluetooth-Freigabe konnte nicht abgeschlossen werden")
                         }
@@ -203,23 +227,22 @@ internal class CgmCompanionBondAccess(
     }
 }
 
-/** Only matching associations owned by this app are removed, after the real bond is gone. */
+/** Keep the app's association so the same sensor can be unpaired again after a later pairing. */
 internal fun removeConfirmedCgmCompanionBond(
     address: String,
     associations: List<CgmOwnedCompanionAssociation>,
     requestRemoval: (Int) -> Boolean,
     confirmGone: () -> Boolean,
-    disassociate: (Int) -> Unit,
     alreadyGone: Boolean = false,
 ): CgmBondRemovalStatus {
-    val owned = associations.filter { it.address.equals(address, ignoreCase = true) }
     return try {
         if (!alreadyGone) {
-            if (owned.isEmpty()) return CgmBondRemovalStatus.FAILED
-            if (!requestRemoval(owned.first().id)) return CgmBondRemovalStatus.FAILED
+            val owned =
+                associations.firstOrNull { it.address.equals(address, ignoreCase = true) }
+                    ?: return CgmBondRemovalStatus.FAILED
+            if (!requestRemoval(owned.id)) return CgmBondRemovalStatus.FAILED
         }
         if (!confirmGone()) return CgmBondRemovalStatus.FAILED
-        owned.forEach { disassociate(it.id) }
         CgmBondRemovalStatus.REMOVED
     } catch (_: Exception) {
         CgmBondRemovalStatus.FAILED
@@ -236,8 +259,7 @@ internal fun removeCgmBondThroughCompanion(context: Context, address: String, de
         address,
         manager.myAssociations.map { CgmOwnedCompanionAssociation(it.id, it.deviceMacAddress?.toString()) },
         manager::removeBond,
-        { awaitCgmBondRemoval(readBondState = readState) },
-        manager::disassociate,
+        { awaitCgmBondRemoval(readBondState = readState) && adapter.bondedDevices.none { it.address.equals(address, ignoreCase = true) } },
         alreadyGone = initialState == BluetoothDevice.BOND_NONE,
     )
 }

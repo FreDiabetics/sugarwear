@@ -90,10 +90,10 @@ internal fun importOrbitHandset(source: Path, resources: Path) {
     group.selectAll(".//Group").forEach { it.setAttrs("name" to it.getAttribute("name").replace("seconds-2-", "seconds-3-")) }
     group.selectAll(".//SecondHand").forEach { it.setAttrs("resource" to "orbit_custom_second_4") }
     group.addNode("PartImage", "name" to "custom-top-4", "x" to 0, "y" to 0, "width" to 512, "height" to 512).addNode("Image", "resource" to "orbit_custom_top_4")
-    val ambient = hands.requireNode(".//Group[@name='ambient-seconds-hub']")
+    val ambient = hands.selectOne(".//Group[@name='ambient-seconds-hub']")
     hands.insertBefore(group, hands.selectOne("Group[@name='legacy-ambient-hub-gate']") ?: ambient)
-    ambient.requireNode("Transform").setAttrs("value" to "[CONFIGURATION.secondSweep] == \"3\" && [CONFIGURATION.apexHands] != \"3\" ? 255 : 0")
-    if (ambient.selectOne("Variant[@mode='AMBIENT']") != null) {
+    ambient?.requireNode("Transform")?.setAttrs("value" to "[CONFIGURATION.secondSweep] == \"3\" && [CONFIGURATION.apexHands] != \"3\" ? 255 : 0")
+    if (ambient != null && ambient.selectOne("Variant[@mode='AMBIENT']") != null) {
         // An outer visibility gate keeps the existing ambient override from covering the custom hub.
         val gate = hands.selectOne("Group[@name='legacy-ambient-hub-gate']") ?: hands.addNode("Group", "name" to "legacy-ambient-hub-gate", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
         if (gate.selectOne("Transform") == null) gate.addNode("Transform", "target" to "alpha", "value" to "[CONFIGURATION.apexHands] == \"3\" ? 0 : 255")

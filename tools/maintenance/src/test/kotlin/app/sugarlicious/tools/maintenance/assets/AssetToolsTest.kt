@@ -34,7 +34,7 @@ class AssetToolsTest {
     fun actualNativeHandStripsAndAccentsRetainSourceGeometry() {
         val output = shared.resolve("tools/maintenance/build/reports/assets-parity/hands")
         handTool(listOf("--output", output.toString()), shared)
-        val reference = shared.resolve("watchfaces/sugarlicious-orbit/reference/hands")
+        val reference = shared.resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/reference/hands")
         for (style in 0..14) {
             for (kind in listOf("hour", "minute")) {
                 val name = "orbit_${kind}_$style.png"
@@ -109,9 +109,18 @@ class AssetToolsTest {
         val root = Files.createTempDirectory("vigil-config")
         val path = root.resolve("watchfaces/vigil/src/main/res/raw/watchface.xml")
         Files.createDirectories(path.parent)
+        val hands = path.parent.parent.resolve("drawable-nodpi")
+        Files.createDirectories(hands)
+        for (kind in listOf("hour", "minute", "second")) {
+            val image = BufferedImage(450, 450, BufferedImage.TYPE_INT_ARGB)
+            image.setRGB(225, 225, -1)
+            ImageIO.write(image, "png", hands.resolve("${kind}_hand_transparent.png").toFile())
+        }
         Files.writeString(path, """<WatchFace><Metadata key="PREVIEW_TIME" value="00:00:00"/><UserConfigurations><BooleanConfiguration id="showHands" defaultValue="TRUE"/></UserConfigurations><Scene><ComplicationSlot slotId="7"><Complication type="SMALL_IMAGE"/></ComplicationSlot><ComplicationSlot slotId="8"><BoundingOval/><Complication type="SMALL_IMAGE"/></ComplicationSlot></Scene></WatchFace>""")
         configureVigil(root)
+        val firstPass = Files.readString(path)
         configureVigil(root)
+        assertEquals(firstPass, Files.readString(path))
         val face = parse(path).documentElement
         assertEquals("10:08:32", face.child("Metadata").getAttribute("value"))
         assertEquals(1, face.all("ColorConfiguration").size)
@@ -120,6 +129,10 @@ class AssetToolsTest {
         assertEquals("MASK", group.child("PartImage").getAttribute("renderMode"))
         assertEquals(2, group.all("SecondHand").size)
         assertEquals(2, group.all("Sweep").size)
+        for (kind in listOf("hour", "minute", "second")) {
+            val shadow = ImageIO.read(hands.resolve("${kind}_hand_transparent_shadow.png").toFile())
+            assertTrue(shadow.getRGB(225, 225) ushr 24 > 0)
+        }
         assertEquals("[CONFIGURATION.secondColor.0]", group.all("SecondHand").last().getAttribute("tintColor"))
         assertEquals(2, face.all("Expression").count { it.textContent == "[CONFIGURATION.showHands] == \"TRUE\"" })
     }
@@ -131,7 +144,7 @@ class AssetToolsTest {
         val artwork = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 450 450"><g fill="none" stroke="#282828" stroke-width="10" stroke-linecap="round"><line x1="225" y1="411" x2="225" y2="415"/><line x1="225" y1="35" x2="225" y2="39"/></g><circle fill="#282828" cx="40" cy="225" r="3"/></svg>"""
         val names = listOf("vigil_minutemarkers_close", "vigil_minutemarkers_wide", "vigil_hourmarkers_close", "vigil_hourmarkers_wide")
         names.forEach { Files.writeString(source.resolve("$it.svg"), artwork) }
-        val hands = root.resolve("shared/sugarlicious/watchfaces/sugarlicious-analog/src/main/res/drawable-nodpi")
+        val hands = root.resolve("watchfaces/apex/src/main/res/drawable-nodpi")
         Files.createDirectories(hands)
         for (kind in listOf("hour", "minute", "second")) ImageIO.write(BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB), "png", hands.resolve("${kind}_hand_transparent.png").toFile())
         vigilMarkers(listOf("--source", source.toString()), root)
@@ -149,7 +162,7 @@ class AssetToolsTest {
         Files.createDirectories(source)
         val names = listOf("vigil_minutemarkers_close", "vigil_minutemarkers_wide", "vigil_hourmarkers_close", "vigil_hourmarkers_wide")
         names.forEach { name -> javaClass.getResourceAsStream("/assets/vigil/$name.svg")!!.use { Files.copy(it, source.resolve("$name.svg")) } }
-        val hands = root.resolve("shared/sugarlicious/watchfaces/sugarlicious-analog/src/main/res/drawable-nodpi")
+        val hands = root.resolve("watchfaces/apex/src/main/res/drawable-nodpi")
         Files.createDirectories(hands)
         for (kind in listOf("hour", "minute", "second")) ImageIO.write(BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB), "png", hands.resolve("${kind}_hand_transparent.png").toFile())
         vigilMarkers(emptyList(), root)
@@ -167,7 +180,7 @@ class AssetToolsTest {
 
     @Test fun weatherImportCopiesBytesAndKeepsAllConditionMappingsAndAlphaBounds() {
         val root = Files.createTempDirectory("weather-import")
-        val output = root.resolve("watchfaces/sugarlicious-orbit/src/main/res/drawable-nodpi")
+        val output = root.resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/src/main/res/drawable-nodpi")
         Files.createDirectories(output)
         val image = BufferedImage(8, 9, BufferedImage.TYPE_INT_ARGB)
         image.setRGB(2, 3, -1)
@@ -198,7 +211,7 @@ class AssetToolsTest {
         weatherTool(listOf("--samsung-apk", deviceVendor.toString(), "--google-reference-apk", google.toString(), "--samsung-resource-table", table.toString()), root)
         val manifest =
             kotlinx.serialization.json.Json
-                .parseToJsonElement(Files.readString(root.resolve("watchfaces/sugarlicious-orbit/reference/weather/manifest.json"))) as kotlinx.serialization.json.JsonObject
+                .parseToJsonElement(Files.readString(root.resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/reference/weather/manifest.json"))) as kotlinx.serialization.json.JsonObject
         val packs = manifest["packs"] as kotlinx.serialization.json.JsonObject
         assertEquals(4, packs.size)
         packs.values.forEach { assertEquals(15, (it as kotlinx.serialization.json.JsonObject).size) }

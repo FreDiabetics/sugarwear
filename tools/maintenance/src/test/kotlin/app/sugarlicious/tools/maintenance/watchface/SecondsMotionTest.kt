@@ -6,7 +6,7 @@ import kotlin.test.*
 @org.junit.jupiter.api.Tag("sugarlicious-product")
 class SecondsMotionTest {
     @Test fun `tick choice preserves color off ambient and all four handset choices`() {
-        val res = Path.of(System.getProperty("maintenance.sharedRoot")).resolve("watchfaces/sugarlicious-orbit/src/main/res")
+        val res = Path.of(System.getProperty("maintenance.sharedRoot")).resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/src/main/res")
         val face = parseXml(res.resolve("raw/watchface.xml"))
         val strings = parseXml(res.resolve("values/strings.xml"))
         configureOrbitSecondsMotion(face, strings)

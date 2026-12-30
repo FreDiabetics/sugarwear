@@ -1,5 +1,6 @@
 package app.sugarlicious.complications
 
+import android.app.PendingIntent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -30,10 +31,18 @@ class OrbitDailyTirComplication : SuspendingComplicationDataSourceService() {
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData {
         val now = System.currentTimeMillis()
         val store = TherapyStateStore(this)
-        val resolved = DirectSensorReadingResolver.resolve(this, store.state.first())
+        val sugarWear = packageName == DirectToWatchActions.SUGARWEAR_PACKAGE
+        val resolved =
+            if (sugarWear) {
+                DirectSensorReadingResolver.resolveWatchDirect(this, now)
+            } else {
+                DirectSensorReadingResolver.resolve(this, store.state.first(), now)
+            }
+        ActiveProviderUpdates.activate(this, javaClass, request.complicationInstanceId)
         val history = store.recordHistory(resolved, now)
         val days = DailyTimeInRange.calculate(history, now, ZoneId.systemDefault(), complicationCgmThresholds())
-        return payload(days)
+        val tap = if (sugarWear) DirectToWatchActions.collector(this) else null
+        return payload(days, tap)
     }
 
     override fun getPreviewData(type: ComplicationType): ComplicationData =
@@ -41,7 +50,7 @@ class OrbitDailyTirComplication : SuspendingComplicationDataSourceService() {
             (4 downTo 0).map { DailyTir(LocalDate.now().minusDays(it.toLong()), listOf(82, 76, 91, 87, 89)[4 - it], 60_000) },
         )
 
-    private fun payload(days: List<DailyTir>): ComplicationData {
+    private fun payload(days: List<DailyTir>, tap: PendingIntent? = null): ComplicationData {
         val description =
             days.joinToString("; ") {
                 "${it.date}: ${it.percent?.let { p -> "$p%" } ?: "– (Tagesdaten unvollständig)"}, ${it.coveredMillis / 60_000} Minuten erfasst"
@@ -50,7 +59,8 @@ class OrbitDailyTirComplication : SuspendingComplicationDataSourceService() {
             .Builder(
                 MonochromaticImage.Builder(Icon.createWithBitmap(renderDailyTir(days))).build(),
                 PlainComplicationText.Builder("TIR · $description · vorhandene Messdaten; heute unvollständig").build(),
-            ).build()
+            ).setTapAction(tap)
+            .build()
     }
 }
 
@@ -85,8 +95,10 @@ internal fun renderDailyTir(days: List<DailyTir>): Bitmap {
     return bitmap
 }
 
-internal fun android.content.Context.complicationCgmThresholds(): CgmThresholds {
-    val preferences = getSharedPreferences("watch_display", android.content.Context.MODE_PRIVATE)
+const val COMPLICATION_CGM_THRESHOLD_PREFERENCES = "watch_display"
+
+fun android.content.Context.complicationCgmThresholds(): CgmThresholds {
+    val preferences = getSharedPreferences(COMPLICATION_CGM_THRESHOLD_PREFERENCES, android.content.Context.MODE_PRIVATE)
     return CgmThresholds(
         veryHighMgDl = preferences.getFloat("threshold_very_high", 250f).toDouble(),
         highMgDl = preferences.getFloat("threshold_high", 180f).toDouble(),

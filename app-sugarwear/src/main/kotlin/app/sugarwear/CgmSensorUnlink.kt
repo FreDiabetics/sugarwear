@@ -6,7 +6,6 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
@@ -43,14 +42,14 @@ internal data class CgmDetachSemantics(
 
 internal fun cgmDetachSemantics() = CgmDetachSemantics()
 
-internal fun shouldClearCgmAssociation(status: CgmBondRemovalStatus): Boolean = status != CgmBondRemovalStatus.FAILED
-
 /** Stops this watch as BLE owner without deleting sensor identity, credentials or history. */
 internal fun releaseCgmCollectorOwnership(context: Context) {
     val app = context.applicationContext
     val stateStore = CgmSensorStateStore(app)
-    val current = stateStore.read()
-    stateStore.save(current.copy(collectorEnabled = false, health = CgmCollectorReliability.releasePending(current.health, System.currentTimeMillis())))
+    synchronized(CgmSensorStateStore.lifecycleLock) {
+        val current = stateStore.read()
+        stateStore.save(current.copy(collectorEnabled = false, health = CgmCollectorReliability.releasePending(current.health, System.currentTimeMillis())))
+    }
     CgmCollectorRuntimeRegistry.cancelLiveCycle()
     SensorScanner.forceCleanup()
     CgmCollectorService.stop(app)
@@ -64,19 +63,21 @@ internal fun releaseCgmCollectorOwnership(context: Context) {
 internal fun moveCgmSensorToThisWatch(
     context: Context,
     pairingCode: String,
+    recoveryCandidateAddress: String? = null,
     saveSetup: (CgmSetupPayload) -> Unit = { CgmCredentialStore(context.applicationContext).saveSetup(it) },
 ): CgmSensor {
     val payload = CgmSetupPayload(pairingCode)
-    // Explicit unlink must authorize and confirm the previous bond removal first.
+    // A new setup requires an empty local association. Android can retain unrelated bonds.
     val previous = CgmSensorStateStore(context.applicationContext).read()
     check(previous.sensor == null && !CgmCredentialStore(context.applicationContext).hasSetupMaterial()) {
-        "Bitte den bisherigen Sensor zuerst über 'Sensor trennen' vollständig entkoppeln"
+        "Bitte den bisherigen Sensor zuerst über 'Sensor vollständig trennen' entkoppeln"
     }
     saveSetup(payload)
     val sensorId = "G7-${java.util.UUID.randomUUID().toString().take(8)}"
-    val sensor = CgmSensor(sensorId = sensorId, sessionId = sensorId, deviceName = "Dexcom G7")
+    val sensor = CgmSensor(sensorId = sensorId, sessionId = sensorId, deviceName = "Dexcom G7", deviceAddress = null)
     val stateStore = CgmSensorStateStore(context.applicationContext)
-    stateStore.save(CgmSessionManager(stateStore.read()).prepareInitialSetup(sensor))
+    val initial = CgmSessionManager(stateStore.read()).prepareInitialSetup(sensor)
+    stateStore.save(initial.copy(unconfirmedCandidateAddress = recoveryCandidateAddress))
     return sensor
 }
 
@@ -93,15 +94,40 @@ internal fun connectCgmSensorToThisWatch(
     return sensor
 }
 
+/** Removes the local receiver setup without contacting Android's bond manager. */
+internal fun detachCgmSensorLocally(context: Context): CgmUnlinkResult =
+    unlinkCgmSensor(context, bondRemover = CgmBondRemover { _, _ -> CgmBondRemovalStatus.NOT_REQUIRED })
+
 /** Destructive only for the explicit sensor/auth association; history and user settings remain. */
 internal fun unlinkCgmSensor(
     context: Context,
-    bondRemover: CgmBondRemover = CgmBondRemover(::removeCgmBond),
+    bondRemover: CgmBondRemover = CgmBondRemover { app, address -> removeCgmBond(app, address) },
+    requireBondRemoval: Boolean = false,
+    confirmedAddress: String? = null,
 ): CgmUnlinkResult {
     val app = context.applicationContext
     val stateStore = CgmSensorStateStore(app)
     val addresses = cgmRecordedSensorAddresses(app)
     val historical = stateStore.read()
+    // A disconnect request stops reception even when the recorded identities conflict.
+    releaseCgmCollectorOwnership(app)
+    android.util.Log.i("SugarWearUnlink", "Collector stopped and live BLE cycle cancelled")
+    CgmCollectorDiagnosticStore(app).discardScheduledCycle()
+    val targetAddress =
+        if (requireBondRemoval) {
+            // A discovery hint is not an authenticated sensor identity.
+            val currentAddress = addresses.singleOrNull()
+            if (addresses.size > 1 || !currentAddress.equals(confirmedAddress, ignoreCase = true)) {
+                return CgmUnlinkResult(
+                    CgmBondRemovalStatus.FAILED,
+                    localAssociationCleared = false,
+                    failureReason = "Die Sensoradresse ist nicht eindeutig. Der Empfang ist pausiert.",
+                )
+            }
+            currentAddress
+        } else {
+            addresses.singleOrNull()
+        }
     val historicalSensor = historical.sensor
     val historicalReading = historical.lastReading
     val historicalAddress = historicalSensor?.deviceAddress
@@ -109,22 +135,17 @@ internal fun unlinkCgmSensor(
     if (historicalAddress != null && historicalStart != null && historicalReading.status == CgmReadingStatus.VALID) {
         CgmHistoryIdentityStore(app).rememberAuthenticated(historicalAddress, historicalStart, historicalReading.sensorId, historicalReading.sessionId)
     }
-    // Stop the live BLE owner before touching a bond. Failed removal never resumes it.
-    releaseCgmCollectorOwnership(app)
-    CgmCollectorDiagnosticStore(app).discardScheduledCycle()
-    if (addresses.size > 1) {
-        return CgmUnlinkResult(
-            CgmBondRemovalStatus.FAILED,
-            failureReason = "Widersprüchliche Sensoradressen: keine fremden Bluetooth-Bonds entfernt.",
-        )
-    }
-    val bondRemovalStatus = bondRemover.remove(app, addresses.singleOrNull())
-    // Preserve credentials only if the platform refuses to confirm removal,
-    // so explicit unlink can be retried without accidentally reconnecting.
-    if (!shouldClearCgmAssociation(bondRemovalStatus)) {
+    // Full disconnection requires confirmation before discarding the only
+    // recorded address. Local cancellation can still clear an unfinished setup.
+    val bondRemovalStatus =
+        if (addresses.size > 1) CgmBondRemovalStatus.FAILED else bondRemover.remove(app, targetAddress)
+
+    android.util.Log.i("SugarWearUnlink", "Bluetooth bond removal: $bondRemovalStatus")
+    if (requireBondRemoval && bondRemovalStatus == CgmBondRemovalStatus.FAILED) {
         return CgmUnlinkResult(
             bondRemovalStatus,
-            failureReason = "Android hat die G7-Bluetooth-Entkopplung nicht bestätigt. Collector pausiert; Entkopplung erneut versuchen.",
+            localAssociationCleared = false,
+            failureReason = "Android hat die Entkopplung nicht bestätigt. Der Empfang ist pausiert.",
         )
     }
 
@@ -145,8 +166,14 @@ internal fun unlinkCgmSensor(
     // A detached sensor's retained readings must not be displayed as current.
     app.contentResolver.notifyChange(CgmReadingProvider.STATE_URI, null)
     app.contentResolver.notifyChange(CgmReadingProvider.CONTENT_URI, null)
-    app.sendBroadcast(Intent(CgmReadingDatabase.ACTION_CGM_READING_UPDATED).setPackage("app.sugarlicious"))
-    return CgmUnlinkResult(bondRemovalStatus, localAssociationCleared = true)
+    android.util.Log.i("SugarWearUnlink", "Local sensor assignment and alarm state cleared; history retained")
+    val warning =
+        if (bondRemovalStatus == CgmBondRemovalStatus.FAILED) {
+            "Der Empfang wurde beendet und die Sensorzuordnung in SugarWear gelöscht. Android hat das Entfernen der Bluetooth-Kopplung nicht bestätigt. Du kannst einen neuen Sensor verbinden."
+        } else {
+            null
+        }
+    return CgmUnlinkResult(bondRemovalStatus, localAssociationCleared = true, failureReason = warning)
 }
 
 @SuppressLint("MissingPermission")
@@ -174,7 +201,7 @@ internal fun cgmSensorUnlinkAddresses(context: Context): Set<String> =
         .toSet()
 
 @SuppressLint("MissingPermission")
-private fun removeCgmBond(
+internal fun removeCgmBond(
     context: Context,
     address: String?,
 ): CgmBondRemovalStatus {
@@ -187,8 +214,6 @@ private fun removeCgmBond(
         if (adapter.state != BluetoothAdapter.STATE_ON) return@runCatching CgmBondRemovalStatus.FAILED
         val bonded = adapter.bondedDevices ?: return@runCatching CgmBondRemovalStatus.FAILED
         val device = bonded.firstOrNull { it.address.equals(address, ignoreCase = true) } ?: adapter.getRemoteDevice(address)
-        val initialBondState = readableCgmBondState({ adapter.state }, { device.bondState }) ?: return@runCatching CgmBondRemovalStatus.FAILED
-        if (initialBondState == BluetoothDevice.BOND_NONE) return@runCatching CgmBondRemovalStatus.REMOVED
 
         if (Build.VERSION.SDK_INT >= 36) {
             val ownsAssociation =
@@ -202,7 +227,11 @@ private fun removeCgmBond(
             }
         }
         val after = readableCgmBondState({ adapter.state }, { device.bondState })
-        if (after == BluetoothDevice.BOND_NONE) CgmBondRemovalStatus.REMOVED else CgmBondRemovalStatus.FAILED
+        if (after == BluetoothDevice.BOND_NONE && bonded.none { it.address.equals(address, ignoreCase = true) }) {
+            CgmBondRemovalStatus.REMOVED
+        } else {
+            CgmBondRemovalStatus.FAILED
+        }
     }.getOrElse { error ->
         android.util.Log.w("G7BondRemoval", "platform_failure=${error.javaClass.simpleName}")
         CgmBondRemovalStatus.FAILED

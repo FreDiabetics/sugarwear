@@ -12,7 +12,7 @@ internal fun weatherTool(args: List<String>, root: Path) {
 
     fun required(key: String) = opts[key] ?: error("Missing $key")
     val resources = Files.readString(Path.of(required("--samsung-resource-table"))).removePrefix("\uFEFF")
-    val output = root.resolve("watchfaces/sugarlicious-orbit/src/main/res/drawable-nodpi")
+    val output = root.resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/src/main/res/drawable-nodpi")
     val assets = linkedMapOf<String, JsonElement>()
     val packs = linkedMapOf<String, JsonElement>()
     ZipFile(required("--samsung-apk")).use { deviceVendor ->
@@ -88,7 +88,7 @@ internal fun weatherTool(args: List<String>, root: Path) {
             }
         }
     }
-    val target = root.resolve("watchfaces/sugarlicious-orbit/reference/weather/manifest.json")
+    val target = root.resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/reference/weather/manifest.json")
     Files.createDirectories(target.parent)
     Files.writeString(
         target,

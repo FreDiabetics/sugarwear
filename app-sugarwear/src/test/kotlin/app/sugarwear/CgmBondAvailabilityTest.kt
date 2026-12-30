@@ -31,9 +31,7 @@ class CgmBondAvailabilityTest {
     }
 
     @Test fun `already-gone companion path still requires observable absence`() {
-        var disassociated = false
-        val result = removeConfirmedCgmCompanionBond("sensor", listOf(CgmOwnedCompanionAssociation(1, "sensor")), { error("already absent") }, { false }, { disassociated = true }, alreadyGone = true)
+        val result = removeConfirmedCgmCompanionBond("sensor", listOf(CgmOwnedCompanionAssociation(1, "sensor")), { error("already absent") }, { false }, alreadyGone = true)
         assertEquals(CgmBondRemovalStatus.FAILED, result)
-        assertFalse(disassociated)
     }
 }

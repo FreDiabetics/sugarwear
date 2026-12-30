@@ -1,10 +1,23 @@
 package app.sugarwear
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CgmAdvertisementWakePolicyTest {
+    @Test
+    fun `setup uses a fresh known peer without waiting for a second advertisement`() {
+        val now = 100_000L
+        val address = "AA:BB:CC:DD:EE:FF"
+        assertTrue(canUseCgmSetupAdvertisement(address, now - 150L, now))
+        assertFalse(canUseCgmSetupAdvertisement(null, now, now))
+        assertFalse(canUseCgmSetupAdvertisement(address, null, now))
+        assertFalse(canUseCgmSetupAdvertisement(address, now + 1, now))
+        assertFalse(canUseCgmSetupAdvertisement(address, now - CGM_DIRECT_CONNECT_CALLBACK_TIMEOUT_MS - 1, now))
+    }
+
     @Test
     fun `paired sensor advertisement wakes enabled collector`() {
         assertTrue(
@@ -96,5 +109,15 @@ class CgmAdvertisementWakePolicyTest {
         assertFalse(shouldForwardCgmAdvertisementForSlot(true, true, 0, true, slot, null, slot))
         assertFalse(shouldForwardCgmAdvertisementForSlot(true, false, 0, true, slot, slot, slot + 1_000L))
         assertFalse(shouldForwardCgmAdvertisementForSlot(true, false, 0, true, slot, null, slot + CGM_ADVERTISEMENT_SLOT_WINDOW_MS + 1L))
+    }
+
+    @Test
+    fun `a delayed advertisement claims the current window after ninety missed readings`() {
+        val firstMissed = 1_000_000L
+        val current = firstMissed + 90 * 300_000L
+        assertEquals(current, advertisementSlot(firstMissed, current + 6_000L))
+        assertEquals(current, advertisementSlot(firstMissed, current - 12_000L))
+        assertNull(advertisementSlot(firstMissed, current + 120_000L))
+        assertNull(advertisementSlot(firstMissed, firstMissed - 100_000L))
     }
 }

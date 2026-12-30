@@ -27,8 +27,29 @@ class CgmDiscoveryCandidatesTest {
         now += 60_000L
         assertFalse(candidates.accepts("AA:BB:CC:DD:EE:01"))
         assertTrue(candidates.accepts("AA:BB:CC:DD:EE:02"))
-        candidates.clear()
+        candidates.reset()
         assertTrue(candidates.accepts("AA:BB:CC:DD:EE:01"))
+    }
+
+    @Test fun `replacement discovery reserves the initial window for a new peer`() {
+        var now = 1_000L
+        val candidates = CgmDiscoveryCandidates { now }
+        val previous = "AA:BB:CC:DD:EE:01"
+        val otherBonded = "AA:BB:CC:DD:EE:02"
+        val replacement = "AA:BB:CC:DD:EE:03"
+        candidates.reset(setOf(previous, otherBonded).map(CgmHistoryIdentityStore::hashAddress).toSet(), CGM_SLOT_INTERVAL_MS)
+
+        assertFalse(candidates.accepts(previous.lowercase()))
+        assertFalse(candidates.accepts(otherBonded))
+        assertTrue(candidates.accepts(replacement))
+        assertTrue(candidates.accepts(previous, explicitlySelected = true))
+        candidates.reject(otherBonded)
+
+        now += CGM_SLOT_INTERVAL_MS
+        assertTrue(candidates.accepts(previous))
+        assertFalse(candidates.accepts(otherBonded))
+        candidates.reset()
+        assertTrue(candidates.accepts(previous))
     }
 
     @Test fun `only initial unauthenticated connection failures switch discovery candidate`() {

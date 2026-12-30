@@ -22,6 +22,9 @@ class CgmForegroundNotificationTest {
         val notification = service.notification()
 
         assertEquals("Foreground Channel", notification.extras.getCharSequence(Notification.EXTRA_TITLE))
+        assertEquals(service.getColor(R.color.sugarwear_system_accent), notification.color)
+        assertEquals(R.drawable.ic_cgm_collector_notification, notification.smallIcon.resId)
+        assertFalse(notification.extras.containsKey("customDisplayBundle"))
         assertNull(notification.extras.getCharSequence(Notification.EXTRA_TEXT))
         assertTrue(notification.flags and Notification.FLAG_ONGOING_EVENT != 0)
         assertTrue(notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)

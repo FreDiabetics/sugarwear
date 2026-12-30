@@ -34,6 +34,7 @@ internal enum class CgmRuntimeEntryPoint {
     SIGNAL_LOSS,
     WATCH_APP,
     SYSTEM_STATUS,
+    SYSTEM_WAKE,
     WATCHDOG,
 }
 
@@ -71,6 +72,9 @@ internal fun enforceCgmCollectorEligibility(
                 bounded
             }
         if (eligible != before) store.save(eligible)
+        if (eligible.collectorEnabled && !eligible.canAutoCollect() && CgmCollectorDiagnosticStore(app).pendingScheduledCycle() != null) {
+            CgmReconnectAlarmScheduler.cancel(app)
+        }
         if (!eligible.collectorEnabled &&
             (before.collectorEnabled || CgmCollectorRuntimeRegistry.hasRuntimeService() || CgmCollectorDiagnosticStore(app).pendingScheduledCycle() != null)
         ) {
@@ -166,18 +170,36 @@ internal fun assessCgmRuntime(
     nowEpochMs: Long,
     reconnectToleranceMs: Long = CGM_RUNTIME_RECONNECT_TOLERANCE_MS,
     maxProgressInactivityMs: Long = CGM_RUNTIME_MAX_PROGRESS_INACTIVITY_MS,
+    nowElapsedMs: Long? = null,
 ): CgmRuntimeAssessment {
-    if (!state.collectorEnabled || !sensorConfigured) return CgmRuntimeAssessment(CgmRuntimeHealth.INACTIVE)
+    if (!state.canAutoCollect() || !sensorConfigured) return CgmRuntimeAssessment(CgmRuntimeHealth.INACTIVE)
 
-    val attemptAge = activeAttempt?.let { (nowEpochMs - it.startedAtEpochMs).coerceAtLeast(0L) }
-    val progressAge = activeAttempt?.let { (nowEpochMs - it.lastProgressAtEpochMs).coerceAtLeast(0L) }
+    val activeElapsed = nowElapsedMs?.takeIf { liveCycle }
+    val attemptAge =
+        activeAttempt?.let {
+            (
+                (activeElapsed?.let { now -> it.startedAtElapsedMs?.let { start -> now - start } })
+                    ?: (nowEpochMs - it.startedAtEpochMs)
+            ).coerceAtLeast(0L)
+        }
+    val progressAge =
+        activeAttempt?.let {
+            (
+                (activeElapsed?.let { now -> it.lastProgressElapsedMs?.let { progress -> now - progress } })
+                    ?: (nowEpochMs - it.lastProgressAtEpochMs)
+            ).coerceAtLeast(0L)
+        }
     // Discovery may legitimately receive no callbacks until its bounded scan expires.
     // A retained SCANNING flag is insufficient: require the real live job, matching
     // attempt and explicit finite scan/attempt deadlines before relaxing inactivity.
-    val waitingForAdvertisement = hasLiveCgmScanBudget(state, activeAttempt, liveCycle, nowEpochMs)
+    val scanClockNow =
+        activeAttempt
+            ?.takeIf { activeElapsed != null && it.startedAtElapsedMs != null }
+            ?.let { it.startedAtEpochMs + requireNotNull(attemptAge) } ?: nowEpochMs
+    val waitingForAdvertisement = hasLiveCgmScanBudget(state, activeAttempt, liveCycle, scanClockNow)
     val attemptStale =
         activeAttempt?.let {
-            it.deadlineEpochMs?.let { deadline -> nowEpochMs >= deadline } == true ||
+            it.deadlineEpochMs?.let { deadline -> requireNotNull(attemptAge) >= deadline - it.startedAtEpochMs } == true ||
                 progressAge?.let { age -> age >= maxProgressInactivityMs && !waitingForAdvertisement } == true
         } == true
     // nextReconnectEpochMs is only the desired time. A pending diagnostic envelope is written
@@ -232,6 +254,21 @@ internal fun assessCgmRuntime(
  * accepted as proof that Android BLE objects survived process or service death.
  */
 internal object CgmRuntimeReconciler {
+    fun checkAfterSystemWake(context: Context, now: Long) =
+        synchronized(CgmSensorStateStore.lifecycleLock) {
+            val state = CgmSensorStateStore(context).read()
+            if (!state.canAutoCollect() || state.sensor == null || CgmCollectorRuntimeRegistry.hasLiveCycle()) return@synchronized
+            val pending = CgmCollectorDiagnosticStore(context).pendingScheduledCycle()
+            val reconnectAt = pending?.requestedReconnectEpoch
+            // Do not steal a slot from an alarm or BLE callback already in transit.
+            if (reconnectAt != null && now <= reconnectAt + CGM_RUNTIME_RECONNECT_TOLERANCE_MS) return@synchronized
+            try {
+                CgmSignalLossMonitor.evaluateAndRearm(context, now)
+            } finally {
+                reconcile(context, CgmRuntimeEntryPoint.SYSTEM_WAKE, nowEpochMs = now)
+            }
+        }
+
     fun reconcile(
         context: Context,
         entryPoint: CgmRuntimeEntryPoint,
@@ -258,6 +295,7 @@ internal object CgmRuntimeReconciler {
                     liveCycle = effectiveLiveCycle,
                     sensorConfigured = configured,
                     nowEpochMs = nowEpochMs,
+                    nowElapsedMs = android.os.SystemClock.elapsedRealtime(),
                 )
             recordRuntimeEvent(app, "RUNTIME_RECONCILE_START", entryPoint, assessment, state.nextReconnectEpochMs, null)
             if (
@@ -376,7 +414,7 @@ internal object CgmRuntimeReconciler {
                     scanStartedAtEpochMs = null,
                     scanTimeoutAtEpochMs = state.pairingDeadlineEpochMs,
                     lastError =
-                        CgmCollectorError(
+                        state.lastError?.takeIf { state.waitingForPairingAuthRetry() } ?: CgmCollectorError(
                             code = "G7-RUNTIME-276",
                             recoverable = true,
                             occurredAtEpochMs = nowEpochMs,

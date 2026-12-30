@@ -1,9 +1,8 @@
-# Sugarlicious repository ownership
+# SugarWear repository ownership
 * @FreDiabetics
 
 # Critical data-integrity and collector paths
-/dexcom-g7/ @FreDiabetics
-/g7watch/ @FreDiabetics
-/app-mobile/ @FreDiabetics
-/app-wear/ @FreDiabetics
+/app-sugarwear/ @FreDiabetics
+/cgm-protocol/ @FreDiabetics
+/wear-storage/ @FreDiabetics
 /.github/ @FreDiabetics

@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" fill-rule="evenodd" width="480" height="480" viewBox="0 0 480 480" fill="#ffffff">
+  <title>Stundenindizes der braunen Vorlage</title>
+  <g id="stunde-12" transform="translate(240.000 52.000) rotate(0) scale(1.86) translate(0 -13)">
+    <path d="M0 2.7L10 0H12V26H8V4.2L0 6.3Z" transform="translate(-19.25 0)" />
+    <path d="M0 3.7L3.7 0H20.3L24 3.7V11L4 20V22H20V16.2H24V26H0V17.5L20 8.5V5.3L18.7 4H5.3L4 5.3V8H0Z" transform="translate(-4.75 0)" />
+  </g>
+  <g id="stunde-6" transform="translate(240.000 428.000) rotate(0) scale(1.86) translate(0 -13)">
+    <path d="M4.6 0H23.4L28 4.6V8H24V6.2L21.8 4H6.2L4 6.2V11H23.4L28 15.6V21.4L23.4 26H4.6L0 21.4V4.6Z M4 15V19.8L6.2 22H21.8L24 19.8V17.2L21.8 15Z" transform="translate(-14 0)" />
+  </g>
+  <g id="stunde-9" transform="translate(52.000 240.000) rotate(0) scale(1.86) translate(0 -13)">
+    <path d="M4.6 0H23.4L28 4.6V8H24V6.2L21.8 4H6.2L4 6.2V11H23.4L28 15.6V21.4L23.4 26H4.6L0 21.4V4.6Z M4 15V19.8L6.2 22H21.8L24 19.8V17.2L21.8 15Z" transform="translate(14 26) rotate(180)" />
+  </g>
+</svg>

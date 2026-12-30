@@ -1,31 +1,67 @@
 package app.sugarlicious.complications
 
 import android.content.Context
+import app.sugarlicious.model.Freshness
+import app.sugarlicious.model.TherapyDisplayFormatter
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
-/** Standalone SugarWear's public text/ranged providers, separate from Vigil bitmap internals. */
+/** Standalone SugarWear providers, separate from Vigil bitmap internals. */
 object SugarWearComplicationUpdates {
     internal val providers: List<Class<*>> =
         listOf(
-            GlucoseComplication::class.java,
-            GlucoseLongTextComplication::class.java,
-            GlucoseRangedValueComplication::class.java,
-            GlucoseTrendComplication::class.java,
-            GlucoseTrendLongTextComplication::class.java,
-            GlucoseTrendRangedValueComplication::class.java,
-            TrendOnlyComplication::class.java,
-            GlucoseDeltaComplication::class.java,
-        )
+            NativeApexGraphComplication::class.java,
+            NativeSimpleUltraGraphComplication::class.java,
+            NativeOrbitGraphComplication::class.java,
+            NativeAtlasGraphComplication::class.java,
+            NativeAxisGraphComplication::class.java,
+            NativePulseGraphComplication::class.java,
+            NativeOrbitLayeredGraphComplication::class.java,
+            OrbitDailyTirComplication::class.java,
+        ) + WearCatalog.variants.keys
 
-    fun request(context: Context) = request(context, ActiveProviderUpdates::request)
+    fun refreshAppearance(context: Context) {
+        WearCatalog.variants
+            .filterValues { !it.field.date }
+            .keys
+            .forEach { ActiveProviderUpdates.requestKnownActive(context, it) }
+    }
+
+    fun request(context: Context) = request(context, ActiveProviderUpdates::requestKnownActive)
 
     internal fun request(context: Context, requestProvider: (Context, Class<*>) -> Unit) {
         if (context.packageName != "app.sugarwear") return
         providers.forEach { requestProvider(context, it) }
     }
 
-    /** Minute ticks never probe providers that have no acknowledged active instance. */
-    fun refreshActive(context: Context) {
-        if (context.packageName != "app.sugarwear") return
-        providers.forEach { ActiveProviderUpdates.requestKnownActive(context, it) }
+    internal fun timedProviders(freshnessChanged: Boolean, dateChanged: Boolean): List<Class<*>> =
+        when {
+            freshnessChanged -> providers
+            else ->
+                WearCatalog.variants
+                    .filterValues { it.field.age || dateChanged && it.field.date }
+                    .keys
+                    .toList()
+        }
+
+    class TimedRefresh(
+        private val context: Context,
+    ) {
+        private var previousFreshness: Freshness? = null
+        private var previousDate: LocalDate? = null
+
+        @Synchronized
+        fun refresh() {
+            if (context.packageName != "app.sugarwear") return
+            val now = System.currentTimeMillis()
+            val date = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
+            val reading = DirectSensorReadingResolver.resolveWatchDirect(context, now)
+            val freshness = TherapyDisplayFormatter.freshness(reading, now)
+            val providers = timedProviders(previousFreshness != freshness, previousDate != date)
+            previousFreshness = freshness
+            previousDate = date
+            providers.forEach { ActiveProviderUpdates.requestKnownActive(context, it) }
+        }
     }
 }

@@ -4,13 +4,14 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.sugarwear.SUGARWEAR_SYSTEM_ACCENT_ARGB
 
 /**
  * Common design tokens for UI elements.
  */
 @Immutable
 data class CommonVisualStyle(
-    val brandPrimary: Color = Color(0xFF22EB60),
+    val brandPrimary: Color = Color(SUGARWEAR_SYSTEM_ACCENT_ARGB),
     val brandSecondary: Color = Color(0xFF242424),
     val surfaceColor: Color = Color(0xFF141414),
     val surfaceBorderColor: Color = Color(0x33FFFFFF),

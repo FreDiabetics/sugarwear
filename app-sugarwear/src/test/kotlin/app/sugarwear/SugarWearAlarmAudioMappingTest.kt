@@ -30,7 +30,7 @@ class SugarWearAlarmAudioMappingTest {
                 SugarWearAlarmType.TEMPORARY_SENSOR_PROBLEM to "alarms/alerts_sounds_medium_bsi.mp4",
                 SugarWearAlarmType.TECHNICAL_WARNING to "alarms/alerts_sounds_medium_technical_alerts.mp4",
             )
-        assertEquals(expected, SugarWearAlarmType.entries.associateWith(SugarWearAlarmDefaults::preferredAudioAssetPath))
+        assertEquals(expected, SugarWearAlarmType.entries.filterNot { it.isSensorLifetime }.associateWith(SugarWearAlarmDefaults::preferredAudioAssetPath))
         assertEquals(expected.size, expected.values.distinct().size)
         assertEquals("alarms/alerts_sounds_medium_system_alert.mp4", SugarWearAlarmDefaults.SYSTEM_ALERT_AUDIO_ASSET)
     }
@@ -61,6 +61,25 @@ class SugarWearAlarmAudioMappingTest {
             val expectedLength = context.assets.openFd(preferredPath).use { it.length }
             val actualLength = openCgmAlarmSoundAsset(context, type).use { it.length }
             assertEquals("$type must use its original sound", expectedLength, actualLength)
+        }
+    }
+
+    @Test
+    fun `every alarm can open its matching original sound in all three levels`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        SugarWearAlarmType.entries.forEach { type ->
+            val normal = SugarWearAlarmDefaults.preferredAudioAssetPath(type)
+            val expectedPaths =
+                mapOf(
+                    SugarWearAlarmSoundLevel.SOFT to normal.replace("_medium_", "_soft_"),
+                    SugarWearAlarmSoundLevel.NORMAL to normal,
+                    SugarWearAlarmSoundLevel.LOUD to normal.replace("_medium_", "_intense_"),
+                )
+            expectedPaths.forEach { (level, path) ->
+                val expectedLength = context.assets.openFd(path).use { it.length }
+                assertTrue("$path must contain audio", expectedLength > 10_000L)
+                assertEquals("$type must play $level", expectedLength, openCgmAlarmSoundAsset(context, type, level).use { it.length })
+            }
         }
     }
 

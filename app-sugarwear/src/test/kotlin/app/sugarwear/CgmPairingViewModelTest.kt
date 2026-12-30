@@ -1,6 +1,7 @@
 package app.sugarwear
 
 import app.sugarlicious.model.DataSourceId
+import app.sugarlicious.sensor.protocol.CgmAuthenticationState
 import app.sugarlicious.sensor.protocol.CgmPersistedState
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
@@ -14,6 +15,22 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CgmPairingViewModelTest {
+    @Test fun `external detach clears old pairing and waits for explicit connect`() =
+        runTest {
+            val vm = SensorConnectionViewModel(Commands(), scope = backgroundScope)
+            vm.open(CgmPairingScreenStep.CONNECTING)
+            vm.editCode("0123")
+            vm.requestOpen()
+
+            vm.resetAfterExternalUnlink()
+            vm.sensorChanged(CgmPersistedState())
+            assertEquals(CgmPairingUiState(), vm.state.value)
+
+            vm.requestOpen()
+            vm.sensorChanged(CgmPersistedState())
+            assertEquals(CgmPairingScreenStep.ENTER_CODE, vm.state.value.step)
+        }
+
     @Test fun `failed code correction never presents a fresh search as detached`() =
         runTest {
             val commands =
@@ -22,14 +39,13 @@ class CgmPairingViewModelTest {
 
                     override suspend fun connect(code: String) = Unit
 
-                    override suspend fun unlink() = false
+                    override suspend fun unlink(removeBond: Boolean) = false
                 }
             val vm = SensorConnectionViewModel(commands, scope = backgroundScope)
             vm.open(CgmPairingScreenStep.CONNECTING)
             vm.correctCode()
             runCurrent()
-            vm.accessReady(checkNotNull(vm.state.value.effect).token)
-            runCurrent()
+            assertNull(vm.state.value.effect)
             assertTrue(vm.state.value.unlinkFailed)
             assertFalse(vm.state.value.offerStop)
             assertEquals(CgmPairingScreenStep.CONNECTING, vm.state.value.step)
@@ -47,10 +63,10 @@ class CgmPairingViewModelTest {
             vm.correctCode()
             runCurrent()
             vm.accessReady(oldToken)
-            val unlinkToken = checkNotNull(vm.state.value.effect).token
-            vm.accessReady(unlinkToken)
+            assertNull(vm.state.value.effect)
             runCurrent()
-            assertEquals(listOf("release", "release", "unlink"), commands.calls)
+            assertEquals(listOf("release", "unlink"), commands.calls)
+            assertEquals(listOf(false), commands.removeBondRequests)
             assertEquals(CgmPairingScreenStep.ENTER_CODE, vm.state.value.step)
             assertEquals("", vm.state.value.draft)
             assertFalse(vm.state.value.offerStop)
@@ -121,7 +137,8 @@ class CgmPairingViewModelTest {
             vm.accessReady(token)
             vm.accessFailed(token, "late")
             runCurrent()
-            assertNull(vm.state.value.step)
+            assertEquals(CgmPairingScreenStep.ENTER_CODE, vm.state.value.step)
+            assertEquals("", vm.state.value.draft)
             assertEquals(listOf("release"), commands.calls)
             assertNull(vm.state.value.failureMessage)
         }
@@ -144,21 +161,50 @@ class CgmPairingViewModelTest {
             assertEquals(listOf("release", "connect"), commands.calls)
         }
 
-    @Test fun `success verifies bond once and closes after exact existing delay`() =
+    @Test fun `validated live value completes pairing without redundant bond gate`() =
         runTest {
-            val vm = SensorConnectionViewModel(Commands(), scope = backgroundScope, clock = { testScheduler.currentTime }, sdkInt = 36)
+            val vm =
+                SensorConnectionViewModel(
+                    Commands(),
+                    scope = backgroundScope,
+                    clock = { testScheduler.currentTime },
+                    sdkInt = 36,
+                )
             vm.open(CgmPairingScreenStep.CONNECTING, 0L)
             vm.sensorChanged(connected())
-            val verify = vm.state.value.effect as CgmPairingEffect.VerifyBond
-            vm.bondReady(verify.token)
             runCurrent()
+
             assertEquals(CgmPairingScreenStep.CONNECTED, vm.state.value.step)
+            assertNull(vm.state.value.effect)
+            assertTrue(vm.state.value.bondReady)
+
             advanceTimeBy(2_999)
             runCurrent()
             assertEquals(CgmPairingScreenStep.CONNECTED, vm.state.value.step)
             advanceTimeBy(1)
             runCurrent()
             assertNull(vm.state.value.step)
+        }
+
+    @Test fun `only the first authenticated live reading requests a removal association without blocking success`() =
+        runTest {
+            val commands = Commands()
+            val vm = SensorConnectionViewModel(commands, scope = backgroundScope, sdkInt = 37)
+            vm.open(CgmPairingScreenStep.CONNECTING)
+            val sensor = connected().copy(collectorEnabled = true, authenticationState = CgmAuthenticationState.AUTHENTICATED)
+            vm.sensorChanged(sensor.copy(lastReading = null))
+            assertNull(vm.state.value.effect)
+            vm.sensorChanged(sensor)
+            val request = vm.state.value.effect as CgmPairingEffect.AssociateSensor
+            assertEquals(sensor.sensor?.deviceAddress, request.address)
+            assertEquals(CgmPairingScreenStep.CONNECTED, vm.state.value.step)
+            vm.sensorChanged(sensor)
+            assertEquals(request, vm.state.value.effect)
+            vm.associationFinished(request.token)
+            vm.sensorChanged(sensor)
+            assertNull(vm.state.value.effect)
+            assertEquals(CgmPairingScreenStep.CONNECTED, vm.state.value.step)
+            assertTrue(commands.calls.isEmpty())
         }
 
     @Test fun `access denial returns to code without running connect`() =
@@ -182,14 +228,13 @@ class CgmPairingViewModelTest {
 
                     override suspend fun connect(code: String) = Unit
 
-                    override suspend fun unlink(): Boolean = false
+                    override suspend fun unlink(removeBond: Boolean): Boolean = false
                 }
             val vm = SensorConnectionViewModel(commands, scope = backgroundScope)
             vm.open()
             vm.unlink(closePairing = true)
             runCurrent()
-            vm.accessReady(checkNotNull(vm.state.value.effect).token)
-            runCurrent()
+            assertNull(vm.state.value.effect)
             assertTrue(vm.state.value.unlinkFailed)
             assertNotNull(vm.state.value.step)
         }
@@ -201,15 +246,61 @@ class CgmPairingViewModelTest {
             vm.unlink()
             vm.unlink()
             runCurrent()
-            vm.accessReady(checkNotNull(vm.state.value.effect).token)
-            runCurrent()
-            assertEquals(listOf("release", "unlink"), commands.calls)
+            assertNull(vm.state.value.effect)
+            assertTrue(vm.state.value.unlinkCompleted)
+            assertEquals(listOf("unlink"), commands.calls)
+            assertEquals(listOf(true), commands.removeBondRequests)
             assertFalse(vm.state.value.unlinkInFlight)
             assertFalse(vm.state.value.unlinkFailed)
         }
 
+    @Test fun `retry detaches failed setup before reconnecting with submitted code`() =
+        runTest {
+            val commands = Commands()
+            val vm = SensorConnectionViewModel(commands, scope = backgroundScope)
+            vm.open()
+            vm.start("1234")
+            runCurrent()
+            vm.accessReady(checkNotNull(vm.state.value.effect).token)
+            runCurrent()
+            vm.sensorChanged(CgmPersistedState(sensor = CgmSensor("failed-setup")))
+            vm.retry()
+            runCurrent()
+            assertEquals(listOf("release", "connect", "unlink", "release"), commands.calls)
+            assertEquals(listOf(false), commands.removeBondRequests)
+            vm.accessReady(checkNotNull(vm.state.value.effect).token)
+            runCurrent()
+            assertEquals(listOf("release", "connect", "unlink", "release", "connect"), commands.calls)
+            assertEquals("1234", vm.state.value.draft)
+        }
+
+    @Test fun `retry after recreation clears failed setup before accepting code`() =
+        runTest {
+            val commands = Commands()
+            val vm = SensorConnectionViewModel(commands, scope = backgroundScope)
+            vm.open(CgmPairingScreenStep.CONNECTING)
+            vm.sensorChanged(CgmPersistedState(sensor = CgmSensor("failed-setup")))
+            vm.retry()
+            runCurrent()
+            assertEquals(listOf("unlink"), commands.calls)
+            assertEquals(CgmPairingScreenStep.ENTER_CODE, vm.state.value.step)
+            assertTrue(vm.start("1234"))
+        }
+
+    @Test fun `retry must not detach a sensor with a valid live session`() =
+        runTest {
+            val commands = Commands()
+            val vm = SensorConnectionViewModel(commands, scope = backgroundScope)
+            vm.open(CgmPairingScreenStep.CONNECTING)
+            vm.sensorChanged(connected())
+            vm.retry()
+            runCurrent()
+            assertTrue(commands.calls.isEmpty())
+        }
+
     private class Commands : CgmPairingCommands {
         val calls = mutableListOf<String>()
+        val removeBondRequests = mutableListOf<Boolean>()
 
         override suspend fun releaseOwnership() {
             calls += "release"
@@ -219,8 +310,9 @@ class CgmPairingViewModelTest {
             calls += "connect"
         }
 
-        override suspend fun unlink(): Boolean {
+        override suspend fun unlink(removeBond: Boolean): Boolean {
             calls += "unlink"
+            removeBondRequests += removeBond
             return true
         }
     }

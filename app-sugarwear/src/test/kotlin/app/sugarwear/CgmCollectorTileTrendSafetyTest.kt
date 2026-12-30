@@ -1,8 +1,8 @@
 package app.sugarwear
 
+import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.DataSourceId
 import app.sugarlicious.model.Trend
-import app.sugarlicious.protocol.WatchGraphColors
 import app.sugarlicious.sensor.protocol.CgmReading
 import app.sugarlicious.sensor.protocol.CgmReadingStatus
 import org.junit.Assert.assertEquals
@@ -11,31 +11,24 @@ import org.junit.Test
 
 class CgmCollectorTileTrendSafetyTest {
     private val now = 2_000_000L
-    private val colors =
-        WatchGraphColors(
-            graphBackground = 0xFF111111.toInt(),
-            rangeLow = 0xFFAA0000.toInt(),
-            rangeHigh = 0xFFCCAA00.toInt(),
-            cgmLow = 0xFFFF0000.toInt(),
-        )
 
     @Test
     fun `fresh valid reading exposes its resolved trend to the tile`() {
-        val presentation = cgmTilePresentation(reading(now, Trend.SINGLE_UP), colors, now)
+        val presentation = overviewGlucoseCircleData(reading(now, Trend.SINGLE_UP), CgmThresholds.DEFAULT, now)
 
         assertEquals(Trend.SINGLE_UP, presentation.trend)
     }
 
     @Test
     fun `signal loss retains last trend while sensor error exposes none`() {
-        val stale = cgmTilePresentation(reading(now - 13 * 60_000L, Trend.SINGLE_UP), colors, now)
+        val stale = overviewGlucoseCircleData(reading(now - 13 * 60_000L, Trend.SINGLE_UP), CgmThresholds.DEFAULT, now)
         val sensorError =
-            cgmTilePresentation(
+            overviewGlucoseCircleData(
                 reading(now, Trend.SINGLE_UP).copy(
                     glucoseMgDl = 0.0,
                     status = CgmReadingStatus.SENSOR_ERROR,
                 ),
-                colors,
+                CgmThresholds.DEFAULT,
                 now,
             )
 

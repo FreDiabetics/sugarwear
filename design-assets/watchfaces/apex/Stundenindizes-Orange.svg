@@ -1,0 +1,43 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg fill-rule="evenodd" xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 480 480" fill="#ffffff">
+  <title>Stundenindizes der orangefarbenen Vorlage</title>
+  <g id="stunde-1" transform="translate(340.500 65.929) rotate(30) scale(1.04) translate(0 -13)">
+    <path d="M0 0H7C9.21 0 11 1.79 11 4V26H6.5V4.5H0Z" transform="translate(-5.5 0)" />
+  </g>
+  <g id="stunde-2" transform="translate(414.071 139.500) rotate(60) scale(1.04) translate(0 -13)">
+    <path d="M0 8C0 3.58 3.58 0 8 0H34C38.42 0 42 3.58 42 8C42 12.42 38.42 16 34 16H8C6.07 16 4.5 17.57 4.5 19.5V21.5H42V26H0V19.5C0 15.08 3.58 11.5 8 11.5H34C35.93 11.5 37.5 9.93 37.5 8C37.5 6.07 35.93 4.5 34 4.5H8C6.07 4.5 4.5 6.07 4.5 8Z" transform="translate(-21 0)" />
+  </g>
+  <g id="stunde-3" transform="translate(441.000 240.000) rotate(90) scale(1.04) translate(0 -13)">
+    <path d="M0 8C0 3.58 3.58 0 8 0H37C41.42 0 45 3.58 45 8C45 10.1 44.16 11.92 42.8 13C44.16 14.08 45 15.9 45 18C45 22.42 41.42 26 37 26H8C3.58 26 0 22.42 0 18H4.5C4.5 19.93 6.07 21.5 8 21.5H37C38.93 21.5 40.5 19.93 40.5 18C40.5 16.07 38.93 14.5 37 14.5H4.5V10.5H37C38.93 10.5 40.5 9.43 40.5 8C40.5 6.07 38.93 4.5 37 4.5H8C6.07 4.5 4.5 6.07 4.5 8Z" transform="translate(-22.5 0)" />
+  </g>
+  <g id="stunde-4" transform="translate(414.071 340.500) rotate(-60) scale(1.04) translate(0 -13)">
+    <path d="M0 0H4.5V8H38.5V0H43V26H38.5V12.5H0Z" transform="translate(-21.5 0)" />
+  </g>
+  <g id="stunde-5" transform="translate(340.500 414.071) rotate(-30) scale(1.04) translate(0 -13)">
+    <path d="M0 0H45V4.5H4.5V11H37.5C41.64 11 45 14.36 45 18.5C45 22.64 41.64 26 37.5 26H7.5C3.36 26 0 22.64 0 18.5H4.5C4.5 20.16 5.84 21.5 7.5 21.5H37.5C39.16 21.5 40.5 20.16 40.5 18.5C40.5 16.84 39.16 15.5 37.5 15.5H0Z" transform="translate(-22.5 0)" />
+  </g>
+  <g id="stunde-6" transform="translate(240.000 441.000) rotate(0) scale(1.04) translate(0 -13)">
+    <path d="M9 0H43V4.5H9C6 4.5 4.5 7 4.5 11H37.5C41.64 11 45 14.36 45 18.5C45 22.64 41.64 26 37.5 26H8C3.58 26 0 22.42 0 18V11C0 4 3.7 0 9 0Z M4.5 15.5V18C4.5 19.93 6.07 21.5 8 21.5H37.5C39.16 21.5 40.5 20.16 40.5 18.5C40.5 16.84 39.16 15.5 37.5 15.5Z" transform="translate(-22.5 0)" />
+  </g>
+  <g id="stunde-7" transform="translate(139.500 414.071) rotate(30) scale(1.04) translate(0 -13)">
+    <path d="M0 0H45V5H31C19 5 11.5 12.5 9 26H4.5C6 16.5 10 9 17 4.5H0Z" transform="translate(-22.5 0)" />
+  </g>
+  <g id="stunde-8" transform="translate(65.929 340.500) rotate(60) scale(1.04) translate(0 -13)">
+    <path d="M7.5 0H37.5C41.64 0 45 3.36 45 7.5C45 9.8 43.96 11.86 42.33 13C43.96 14.14 45 16.2 45 18.5C45 22.64 41.64 26 37.5 26H7.5C3.36 26 0 22.64 0 18.5C0 16.2 1.04 14.14 2.67 13C1.04 11.86 0 9.8 0 7.5C0 3.36 3.36 0 7.5 0Z M7.5 4.5A3 3 0 0 0 7.5 10.5H37.5A3 3 0 0 0 37.5 4.5Z M7.5 15.5A3 3 0 0 0 7.5 21.5H37.5A3 3 0 0 0 37.5 15.5Z" transform="translate(-22.5 0)" />
+  </g>
+  <g id="stunde-9" transform="translate(39.000 240.000) rotate(-90) scale(1.04) translate(0 -13)">
+    <path d="M9 0H43V4.5H9C6 4.5 4.5 7 4.5 11H37.5C41.64 11 45 14.36 45 18.5C45 22.64 41.64 26 37.5 26H8C3.58 26 0 22.42 0 18V11C0 4 3.7 0 9 0Z M4.5 15.5V18C4.5 19.93 6.07 21.5 8 21.5H37.5C39.16 21.5 40.5 20.16 40.5 18.5C40.5 16.84 39.16 15.5 37.5 15.5Z" transform="translate(22.5 26) rotate(180)" />
+  </g>
+  <g id="stunde-10" transform="translate(65.929 139.500) rotate(-60) scale(1.04) translate(0 -13)">
+    <path d="M0 0H7C9.21 0 11 1.79 11 4V26H6.5V4.5H0Z" transform="translate(-27 0)" />
+    <path d="M7 0H32Q39 0 39 7V19Q39 26 32 26H7Q0 26 0 19V7Q0 0 7 0Z M7 4.5Q4.5 4.5 4.5 7V19Q4.5 21.5 7 21.5H32Q34.5 21.5 34.5 19V7Q34.5 4.5 32 4.5Z" transform="translate(-12 0)" />
+  </g>
+  <g id="stunde-11" transform="translate(139.500 65.929) rotate(-30) scale(1.04) translate(0 -13)">
+    <path d="M0 0H7C9.21 0 11 1.79 11 4V26H6.5V4.5H0Z" transform="translate(-13 0)" />
+    <path d="M0 0H7C9.21 0 11 1.79 11 4V26H6.5V4.5H0Z" transform="translate(2 0)" />
+  </g>
+  <g id="stunde-12" transform="translate(240.000 39.000) rotate(0) scale(1.04) translate(0 -13)">
+    <path d="M0 0H7C9.21 0 11 1.79 11 4V26H6.5V4.5H0Z" transform="translate(-28.5 0)" />
+    <path d="M0 8C0 3.58 3.58 0 8 0H34C38.42 0 42 3.58 42 8C42 12.42 38.42 16 34 16H8C6.07 16 4.5 17.57 4.5 19.5V21.5H42V26H0V19.5C0 15.08 3.58 11.5 8 11.5H34C35.93 11.5 37.5 9.93 37.5 8C37.5 6.07 35.93 4.5 34 4.5H8C6.07 4.5 4.5 6.07 4.5 8Z" transform="translate(-13.5 0)" />
+  </g>
+</svg>

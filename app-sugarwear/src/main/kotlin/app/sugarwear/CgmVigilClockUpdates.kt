@@ -8,13 +8,12 @@ import app.sugarlicious.complications.DirectToWatchAmbientClockComplication
 import app.sugarlicious.complications.DirectToWatchClockComplication
 import app.sugarlicious.complications.DirectToWatchHandsComplication
 import app.sugarlicious.complications.DirectToWatchPreferences
-import app.sugarlicious.complications.SugarWearComplicationUpdates
 import app.sugarlicious.complications.VigilHands
 
 /** Refresh bitmap clocks from system time events while the foreground collector owns the runtime. */
 internal class CgmVigilClockUpdates(
     private val context: Context,
-    private val refreshComplications: () -> Unit = { SugarWearComplicationUpdates.refreshActive(context) },
+    private val refreshComplications: () -> Unit,
     private val requestUpdate: (Class<*>) -> Unit = { provider ->
         if (provider == DirectToWatchHandsComplication::class.java) {
             VigilHands.requestUpdate(context)

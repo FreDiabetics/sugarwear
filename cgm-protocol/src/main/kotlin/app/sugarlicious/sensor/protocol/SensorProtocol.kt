@@ -39,9 +39,10 @@ class CgmGlucosePacketParser : CgmPacketParser {
         val glucose = glucoseField and 0x0fff
         val displayOnly = glucoseField and 0xf000 != 0
         val stateCode = data.get().toInt() and 0xff
+        val sensorState = stateCode.toSensorState()
         val trendRaw = data.get().toInt()
         val predictedRaw = data.short.toInt() and 0x03ff
-        require(glucose in 14..1000) { "G7 packet does not contain a usable glucose value" }
+        require(sensorState == CgmSensorState.WARMUP || glucose in 14..1000) { "G7 packet does not contain a usable glucose value" }
         require(ageSeconds <= MAX_READING_AGE_SECONDS) { "G7 packet reading age is invalid" }
         val measuredAt = receivedAtEpochMs - ageSeconds * 1_000L
         val sensorStart = receivedAtEpochMs - sensorClockSeconds * 1_000L
@@ -55,7 +56,7 @@ class CgmGlucosePacketParser : CgmPacketParser {
             trendRateMgDlPerMinute = trendRaw.takeUnless { it == 127 }?.div(10.0),
             predictedMgDl = predictedRaw.takeUnless { it == 0x03ff }?.toDouble(),
             sensorAgeSeconds = ageSeconds,
-            sensorState = stateCode.toSensorState(),
+            sensorState = sensorState,
             displayOnly = displayOnly,
             sensorClockSeconds = sensorClockSeconds,
             sensorStartEpochMs = sensorStart,
@@ -76,11 +77,11 @@ class CgmGlucosePacketParser : CgmPacketParser {
             else -> CgmSensorState.UNKNOWN
         }
 
-    private companion object {
-        const val OPCODE: Byte = 0x4e
-        const val MIN_PACKET_SIZE = 19
-        const val MAX_READING_AGE_SECONDS = 30 * 60L
-        const val CGM_SENSOR_LIFETIME_MS = 10L * 24L * 60L * 60_000L
+    companion object {
+        private const val OPCODE: Byte = 0x4e
+        private const val MIN_PACKET_SIZE = 19
+        private const val MAX_READING_AGE_SECONDS = 30 * 60L
+        private const val CGM_SENSOR_LIFETIME_MS = 10L * 24L * 60L * 60_000L
         const val CGM_GRACE_PERIOD_MS = 12L * 60L * 60_000L
     }
 }
@@ -89,6 +90,7 @@ interface CgmScanner {
     suspend fun findKnownSensor(
         sensor: CgmSensor?,
         timeoutMs: Long,
+        candidateAddressHint: String? = null,
     ): CgmSensor?
 }
 

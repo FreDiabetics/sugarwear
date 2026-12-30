@@ -1,7 +1,7 @@
 #requires -Version 7.0
 
 param(
-    [string]$Repository = "FreDiabetics/sugarlicious",
+    [string]$Repository = "FreDiabetics/sugarwear",
     [string]$Branch = "main"
 )
 

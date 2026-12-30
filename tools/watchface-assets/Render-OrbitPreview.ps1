@@ -8,9 +8,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $adb = Join-Path $env:LOCALAPPDATA 'Android/Sdk/platform-tools/adb.exe'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-$target = Join-Path $repo 'watchfaces/sugarlicious-orbit/src/main/res/drawable-nodpi/preview.webp'
+$target = Join-Path $repo 'watchfaces/orbit/src/main/res/drawable-nodpi/preview.webp'
 $temporary = [IO.Path]::GetTempFileName()
-$remote = '/data/local/tmp/sugarlicious-orbit-native-preview.webp'
+$remote = '/data/local/tmp/sugarwear-orbit-native-preview.webp'
 try {
     & $adb -s $Serial shell "content read --uri content://com.google.wear.services.watchface.previews.provider/wf-favorite-previews/$FavoriteId-preview > $remote"
     if ($LASTEXITCODE -ne 0) { throw 'Native preview read failed' }
