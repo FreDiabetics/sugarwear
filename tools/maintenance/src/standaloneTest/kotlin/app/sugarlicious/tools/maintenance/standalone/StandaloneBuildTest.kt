@@ -106,12 +106,13 @@ class StandaloneBuildTest {
         val tracks = dial.all("Scene//PartDraw[Arc/Stroke[@color='#FF3C3C3C']]")
         assertEquals(4, tracks.size)
         for (track in tracks) {
-            val position = when (track.need("Arc").attr("startAngle")) {
-                "189" -> "bottom"
-                "287" -> "top"
-                "58" -> "right"
-                else -> error("Unexpected inner progress track")
-            }
+            val position =
+                when (track.need("Arc").attr("startAngle")) {
+                    "189" -> "bottom"
+                    "287" -> "top"
+                    "58" -> "right"
+                    else -> error("Unexpected inner progress track")
+                }
             assertEquals(
                 "[CONFIGURATION.inner_${position}_style] == \"indicator\" ? 0 : 255",
                 track.need("Transform[@target='alpha']").attr("value"),
@@ -280,9 +281,15 @@ class StandaloneBuildTest {
             ),
             Regex("\"([^\"\\n]+/build/outputs/apk/debug/[^\"\\n]+\\.apk)\"").findAll(build).map { it.groupValues[1] }.toSet(),
         )
-        assertContains(build, "apply(from = \"gradle/product-installer.gradle\")")
-        val installer = shared.resolve("gradle/product-installer.gradle").readText()
-        listOf("watches.size() != 1", "devices.findAll { isWatch(it) }", "unique { physicalId(it) }", "'-s', serial, 'install', '-r', '-t'", "equalsIgnoreCase('Success')").forEach { assertContains(installer, it) }
+        assertContains(build, "apply(from = \"gradle/product-installer.gradle.kts\")")
+        val installer = shared.resolve("gradle/product-installer.gradle.kts").readText()
+        listOf(
+            "watches.size != 1",
+            "devices.partition(::isWatch)",
+            "distinctBy(::physicalId)",
+            "adb(\"-s\", serial, \"install\", \"-r\", \"-t\"",
+            "equals(\"Success\", ignoreCase = true)",
+        ).forEach { assertContains(installer, it) }
         listOf("app-mobile", "app-wear", "uninstall").forEach { assertFalse(it in build) }
     }
 
@@ -319,17 +326,25 @@ class StandaloneBuildTest {
                 val indicator = ranged.need(".//Group[@name='outer-$position-cgm-indicator']")
                 val fullBar = indicator.need("PartDraw[@name='full-progress-bar']")
                 assertEquals("255", fullBar.attr("alpha"))
-                assertNull(fullBar.one(".//Transform[@target!='color']"))
+                assertNull(fullBar.one(".//Transform[@target!='color' and @target!='tintColor']"))
                 assertEquals(
                     if (name == "orbit") listOf("orbit-indicator-track", "full-progress-bar") else listOf("full-progress-bar"),
                     indicator.all("PartDraw[not(@renderMode='MASK') and not(contains(@name,'-gradient'))]").map { it.attr("name") },
                 )
-                assertNotNull(indicator.one("PartDraw[@name='full-progress-bar-local-gradient']/Arc/Stroke/SweepGradient"))
+                assertNotNull(indicator.one(".//PartDraw[@name='full-progress-bar-local-gradient']/Arc/Stroke/SweepGradient"))
                 val marker = indicator.need("PartDraw[@name='cgm-value-indicator']/Ellipse/Transform[@target='x']")
                 val ticks = ranged.need(".//Group[@name='outer-$position-cgm-ticks']")
                 val track = face.need("Scene//Group[@name='outer-$position-available-track']")
-                assertEquals("77", track.need("PartDraw[@name='progress-track']").attr("alpha"))
-                assertEquals("0", track.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
+                val trackPart =
+                    if (name == "apex") {
+                        assertEquals("0", track.need("Transform[@target='alpha']").attr("value"))
+                        track.need("Condition/Default/PartDraw[@name='progress-track']")
+                    } else {
+                        assertEquals("0", track.need("Variant[@mode='AMBIENT'][@target='alpha']").attr("value"))
+                        track.need("PartDraw[@name='progress-track']")
+                    }
+                assertEquals("77", trackPart.attr("alpha"))
+                val rail = trackPart.need("Arc")
                 assertNull(ticks.one("PartDraw[@name='progress-track']"))
                 assertTrue(ticks.all("PartDraw[not(contains(@name,'-local-gradient'))]/Line").isNotEmpty())
                 val stepExpression = if (id == "10") "clamp(floor(([COMPLICATION.TITLE] == \"mmol/L\" ? [COMPLICATION.RANGED_VALUE_VALUE] * 18 : [COMPLICATION.RANGED_VALUE_VALUE]) + 0.5), -10, 10)" else "clamp(floor([COMPLICATION.RANGED_VALUE_VALUE] * 2), 0, 10)"
@@ -340,8 +355,8 @@ class StandaloneBuildTest {
                 if (name == "apex") {
                     val scaleType = if (id == "10") "delta" else "age"
                     val scale = face.need("Scene//Group[@name='outer-$position-$scaleType-scale']")
-                    val inactiveMarks = scale.all("PartDraw[not(contains(@name,'-local-gradient'))]")
-                    if (id == "10") assertTrue(scale.all("PartDraw[contains(@name,'-local-gradient')]").isEmpty())
+                    val inactiveMarks = scale.all("Condition/Default/PartDraw[not(contains(@name,'-local-gradient'))]")
+                    if (id == "10") assertTrue(scale.all(".//PartDraw[contains(@name,'-local-gradient')]").isEmpty())
                     assertEquals(activeMarks.map { it.attr("name") }, inactiveMarks.map { it.attr("name") })
                     inactiveMarks.forEach { inactive ->
                         assertEquals("77", inactive.attr("alpha"))
@@ -352,33 +367,31 @@ class StandaloneBuildTest {
                         assertEquals(expectedLength, kotlin.math.hypot(dx, dy), 0.001)
                     }
                 }
+                if (name == "apex") {
+                    val indexName = "apexTickIndex_${id}_outer_${position}_cgm_ticks_sage"
+                    val index = sceneSlot.need("Complication[@type='RANGED_VALUE']/PartDraw[@name='$indexName']")
+                    assertContains(index.need("Transform[@target='alpha']").attr("value"), stepExpression)
+                    activeMarks.forEachIndexed { offset, mark ->
+                        assertEquals("255", mark.need("Transform[@target='alpha']").attr("value"))
+                        val positionIndex = if (id == "10") offset else offset + 1
+                        for (axis in listOf("startX", "startY")) {
+                            val coordinate = mark.need("Line/Transform[@target='$axis']").attr("value")
+                            assertContains(coordinate, "[REFERENCE.$indexName] == $positionIndex")
+                        }
+                    }
+                } else {
+                    activeMarks.forEach { mark ->
+                        assertEquals("255", mark.attr("alpha"))
+                        assertNull(mark.one("Transform[@target='alpha']"))
+                    }
+                }
                 if (id == "10") {
                     val marks = activeMarks
                     assertEquals(13, marks.size)
                     assertEquals((0..12).map { "delta-tick-$it" }, marks.map { it.attr("name") })
-                    val thresholds = listOf(-10, -9, -7, -5, -4, -1, 0, 1, 4, 5, 7, 9, 10)
-                    val inactiveAlpha = if (name == "orbit") """([CONFIGURATION.orbitDisplayMode] == "black" ? 255 : ([CONFIGURATION.orbitDisplayMode] == "normal" ? 102 : 0))""" else "0"
-                    marks.forEachIndexed { index, mark ->
-                        val comparison =
-                            when {
-                                index < 6 -> "$stepExpression <= ${thresholds[index + 1]}"
-                                index > 6 -> "$stepExpression >= ${thresholds[index - 1]}"
-                                name == "orbit" -> "true"
-                                else -> "$stepExpression != 0"
-                            }
-                        val alpha = mark.need("Transform[@target='alpha']").attr("value")
-                        val expected = "$comparison ? 255 : $inactiveAlpha"
-                        if (name == "orbit") {
-                            assertTrue(alpha.startsWith("${app.sugarlicious.tools.maintenance.watchface.ORBIT_BUNT} ? "))
-                            assertTrue(alpha.endsWith(" : ($expected)"))
-                        } else {
-                            assertEquals(expected, alpha)
-                        }
-                    }
                     assertEquals(13, marks.count { it.one("Line") != null })
-                    val arc = track.need("PartDraw/Arc")
-                    val centerX = arc.attr("centerX").toDouble()
-                    val centerY = arc.attr("centerY").toDouble()
+                    val centerX = rail.attr("centerX").toDouble()
+                    val centerY = rail.attr("centerY").toDouble()
                     val angles =
                         marks.map {
                             val line = it.need("Line")
@@ -408,7 +421,6 @@ class StandaloneBuildTest {
                     // as the regular ranged-value scale; no offset or doubled marks.
                     val genericMarks = ranged.need(".//Group[@name='outer-$position-ticks']").all("PartDraw[not(contains(@name,'-local-gradient'))]")
                     assertEquals(ageMarks.size, genericMarks.size)
-                    val rail = track.need("PartDraw/Arc")
                     val cx = rail.attr("centerX").toDouble()
                     val cy = rail.attr("centerY").toDouble()
                     val start = rail.attr("startAngle").toDouble()
@@ -454,9 +466,6 @@ class StandaloneBuildTest {
                                 ),
                             )
                         assertEquals(start + (index + 0.5) * step, angle, 0.0001)
-                    }
-                    ageMarks.forEachIndexed { index, mark ->
-                        assertContains(mark.need("Transform[@target='alpha']").attr("value"), "$stepExpression >= ${index + 1}")
                     }
                 }
                 val slots = listOf(sceneSlot) + face.all(".//Flavor").map { it.need(slot) }

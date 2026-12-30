@@ -42,7 +42,7 @@ val contractInputs =
                 "*/build.gradle.kts",
                 "*/*/build.gradle.kts",
                 ".github/workflows/build.yml",
-                "gradle/product-installer.gradle",
+                "gradle/product-installer.gradle.kts",
                 "design-assets/**",
                 "watchfaces/*/src/main/**",
                 "tools/maintenance/reference/**",
