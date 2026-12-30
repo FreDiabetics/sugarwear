@@ -41,8 +41,6 @@ internal interface Cairo : Library {
 
     fun cairoRelLineTo(c: Pointer, x: Double, y: Double)
 
-    fun cairoRelMoveTo(c: Pointer, x: Double, y: Double)
-
     fun cairoRelCurveTo(c: Pointer, x1: Double, y1: Double, x2: Double, y2: Double, x3: Double, y3: Double)
 
     fun cairoRectangle(c: Pointer, x: Double, y: Double, w: Double, h: Double)

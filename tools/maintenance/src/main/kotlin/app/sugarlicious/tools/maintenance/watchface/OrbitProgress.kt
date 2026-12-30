@@ -29,11 +29,12 @@ internal fun configureOrbitProgress(face: Element) {
             val track = art.need("Group[@name='$prefix-track']")
             val fill = art.need(".//Group[@name='$prefix-fill']")
             val valid = if (goal) "[COMPLICATION.GOAL_PROGRESS_TARGET_VALUE] > 0" else "[COMPLICATION.RANGED_VALUE_MAX] > [COMPLICATION.RANGED_VALUE_MIN] && [COMPLICATION.TEXT] != \"-\""
-            val fraction = if (goal) {
-                "clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / ($valid ? [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE] : 1), 0, 1)"
-            } else {
-                "clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ($valid ? [COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] : 1), 0, 1)"
-            }
+            val fraction =
+                if (goal) {
+                    "clamp([COMPLICATION.GOAL_PROGRESS_VALUE] / ($valid ? [COMPLICATION.GOAL_PROGRESS_TARGET_VALUE] : 1), 0, 1)"
+                } else {
+                    "clamp(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ($valid ? [COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN] : 1), 0, 1)"
+                }
             val start = if (id == "3") 220 else 95
             val end = if (id == "3") 500 else 175
             val angle = if (id == "3") "(220 + 280 * $fraction)" else "(175 - 80 * $fraction)"
@@ -45,15 +46,18 @@ internal fun configureOrbitProgress(face: Element) {
             val centerY = bar.attr("centerY").toDouble()
 
             // The ring mask must only clip the fill, never the number, title or icon.
-            val ring = art.one("Group[@name='$prefix-ring']") ?: art.add("Group", "name" to "$prefix-ring", "x" to 0, "y" to 0, "width" to 512, "height" to 512).also {
-                art.insertBefore(it, fill)
-                it.appendChild(fill)
-            }
+            val ring =
+                art.one("Group[@name='$prefix-ring']") ?: art.add("Group", "name" to "$prefix-ring", "x" to 0, "y" to 0, "width" to 512, "height" to 512).also {
+                    art.insertBefore(it, fill)
+                    it.appendChild(fill)
+                }
             ring.one("Condition")?.remove()
             val condition = ring.add("Condition")
             condition.add("Expressions").add("Expression", "name" to "orbit_indicator").textContent = "$ORBIT_INDICATOR && $valid"
-            val mask = condition.add("Compare", "expression" to "orbit_indicator")
-                .add("PartDraw", "name" to "$prefix-indicator", "renderMode" to "MASK", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+            val mask =
+                condition
+                    .add("Compare", "expression" to "orbit_indicator")
+                    .add("PartDraw", "name" to "$prefix-indicator", "renderMode" to "MASK", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
             val arc = bar.copy().set("startAngle" to start, "endAngle" to end, "direction" to "CLOCKWISE")
             mask.addIndicatorSegment(arc, "endAngle", "$angle - $gap", stroke)
             mask.addIndicatorSegment(arc, "startAngle", "$angle + $gap", stroke)
@@ -71,9 +75,18 @@ internal fun configureOrbitProgress(face: Element) {
             trackEnd.set("value" to "clamp($angle $direction $gap * ($fraction > 0), $start, $end)")
             fill.need("Transform[@target='alpha']").set("value" to "$valid && ($ORBIT_INDICATOR || $fraction > 0) ? 255 : 0")
             for (part in fill.all(".//PartDraw/Arc")) {
-                val rotation = if (part.attr("startAngle").toInt() < 150) {
-                    if (id == "3") -212 else if (id == "4") -79 else -75
-                } else 0
+                val rotation =
+                    if (part.attr("startAngle").toInt() < 150) {
+                        if (id == "3") {
+                            -212
+                        } else if (id == "4") {
+                            -79
+                        } else {
+                            -75
+                        }
+                    } else {
+                        0
+                    }
                 val full = if (id == "3") end else start
                 // Keep the source arc drawable even before Wear OS resolves the live end angle.
                 // An arc of zero length can be dropped when the watch face is first loaded.

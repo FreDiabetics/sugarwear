@@ -21,64 +21,88 @@ internal fun configureOrbitGeometry(face: Element) {
     configureOrbitDate(dial.need("Group[@name='indices']/Group[@name='date-capsule']"))
 
     val disc = dial.need("Group[@name='center-disc']")
-    if (disc.one("PartDraw[@name='center-backing']") == null) {
-        val backing = disc.add("PartDraw", "name" to "center-backing", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
-        backing.add("Ellipse", "x" to 189, "y" to 189, "width" to 134, "height" to 134).add("Fill", "color" to "#FF000000")
-        disc.insertBefore(backing, disc.need("Group[@name='center-disc-graph']"))
-    }
+    val panel = dial.need("Group[@name='upper-graph']/PartImage[@name='graph-panel']")
+    val baseline = panel.attr("y").toInt() + panel.attr("height").toInt()
+    dial.insertBefore(disc, panel.parentNode)
+    disc.all("PartDraw[@name='center-backing'] | PartImage[@name='center-backing']").forEach(Element::remove)
+    // A butt-ended 180° stroke with a radius equal to half its thickness
+    // fills the lower half-disc up to the straight edge of the graph.
+    val radius = 67
+    val backing = disc.add("PartDraw", "name" to "center-backing", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+    backing
+        .add(
+            "Arc",
+            "centerX" to 256,
+            "centerY" to baseline,
+            "width" to radius,
+            "height" to radius,
+            "startAngle" to 90,
+            "endAngle" to 270,
+            "direction" to "CLOCKWISE",
+        ).add("Stroke", "cap" to "BUTT", "thickness" to radius, "color" to "#FFFFFFFF")
+    disc.insertBefore(backing, disc.need("Group[@name='center-disc-graph']"))
     configureOrbitOuterGeometry(scene)
     configureOrbitLowerGeometry(scene)
 }
 
-internal fun configureOrbitAmbient(scene: Element) {
-    // The low-power renderer needs the final color on each visible layer.
-    scene.all("PartDraw[@name='ambient-desaturate' or @name='ambient-dim']").forEach(Element::remove)
-    scene.all(".//PartImage[@name='$ULTRA_METALLIC_LIGHT']/Variant[@target='angle']").forEach(Element::remove)
-
-    val clock = scene.need("Group[@name='ambient-native-clock']")
-    scene.appendChild(clock)
-    for (hand in clock.all(".//HourHand | .//MinuteHand")) {
-        if (!hand.attr("resource").endsWith("_inset")) hand.set("tintColor" to "#FFFFFFFF")
-    }
-
-    val graph = scene.need("ComplicationSlot[@slotId='18']")
-    val glucose = scene.need("ComplicationSlot[@slotId='3']")
-    val inks = scene.all("PartDraw[Reference] | ComplicationSlot[@slotId='18']//Group[@name='normal-graph-guide-ink']")
-    for (ink in inks) ink.orbitAmbientWhite()
-    for (image in graph.all(".//PartImage[not(@renderMode='MASK' or @name='graph-target-range')]")) {
-        image.orbitAmbientWhite()
-    }
-    for (image in glucose.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
-        image.orbitAmbientWhite()
-    }
-
-    // A stroke cannot own a Variant. Tint the white stroke at its drawing layer so both
-    // the solid ring and its gradient use the chosen ink in interactive mode.
-    for (paint in glucose.all(".//Group[@name='round-solid' or @name='round-gradient' or @name='round-goal-solid' or @name='round-goal-gradient']/PartDraw[Arc/Stroke[not(SweepGradient)] or @name='progress-fill-local-gradient']")) {
-        val stroke = paint.need("Arc/Stroke")
-        val color = stroke.one("Transform[@target='color']")
-        if (color != null) {
-            paint.set("tintColor" to stroke.attr("color"))
-            stroke.set("color" to "#FFFFFFFF")
-            paint.insertBefore(color.set("target" to "tintColor"), paint.firstChild)
-        }
-        paint.orbitAmbientWhite()
-    }
-
-    // Fade out the interactive artwork and finish the hand crossfade before dimming.
-    for (variant in scene.all(".//Variant[@mode='AMBIENT' and @target='alpha' and @value='0']")) {
-        variant.set("startOffset" to 0, "duration" to 0.5, "interpolation" to "CUBIC_BEZIER", "controls" to "0.33 0 0.67 1")
-    }
-    clock.need("Variant[@target='alpha']").set("startOffset" to 0, "duration" to 0.5)
-    for (layer in listOf(graph, glucose) + clock.all("Condition/Compare/AnalogClock")) {
-        val dim = layer.one("Variant[@target='alpha']") ?: layer.add("Variant", "mode" to "AMBIENT", "target" to "alpha")
-        dim.set("startOffset" to 0.5, "duration" to 0.5, "value" to 204, "interpolation" to "LINEAR")
+internal fun Element.restoreOrbitGlucoseInk() {
+    val slot = one("ComplicationSlot[@slotId='3']") ?: return
+    for (white in slot.all(".//*[@name='ambient-glucose-ink']")) {
+        white.need("preceding-sibling::*[1]/Variant[@target='alpha']").remove()
+        white.remove()
     }
 }
 
-private fun Element.orbitAmbientWhite() {
-    val variant = one("Variant[@target='tintColor']") ?: add("Variant", "mode" to "AMBIENT", "target" to "tintColor")
-    variant.set("value" to "#FFFFFFFF", "startOffset" to 0, "duration" to 0.5, "interpolation" to "CUBIC_BEZIER", "controls" to "0.33 0 0.67 1")
+internal fun configureOrbitAmbient(scene: Element) {
+    scene.restoreOrbitGlucoseInk()
+    // The low-power renderer needs the final color on each visible layer.
+    scene.all(".//PartImage[@name='$ULTRA_METALLIC_LIGHT']/Variant[@target='angle']").forEach(Element::remove)
+
+    val graph = scene.need("ComplicationSlot[@slotId='18']")
+    val glucose = scene.need("ComplicationSlot[@slotId='3']")
+    val palette = "PartDraw[@name='orbitPrimary0' or @name='orbitPrimary1' or @name='orbitPrimary2' or @name='orbitCircleTrack']"
+    scene.all("$palette/Variant[@target='tintColor']").forEach(Element::remove)
+    val inks = scene.all("PartDraw[Reference and not(starts-with(@name,'orbitPrimary') or @name='orbitInsetSurface' or @name='orbitCircleTrack')]")
+    for (ink in inks) ink.ambientWhite()
+    scene.need("PartDraw[@name='orbitInsetSurface']").ambientWhite("#FF000000")
+    for (image in graph.all(".//PartImage[not(@renderMode='MASK' or @name='graph-target-range')]")) {
+        image.ambientWhite()
+    }
+    for (ink in graph.all(".//Group[@name='normal-graph-guide-ink']")) ink.ambientWhite()
+    val foreground =
+        glucose.all(
+            ".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]'] | " +
+                ".//Group[@name='round-solid' or @name='round-gradient' or @name='round-goal-solid' or @name='round-goal-gradient']/PartDraw[Arc/Stroke and not(Arc/Stroke/SweepGradient)]",
+        )
+    for (part in foreground) {
+        part.one("Variant[@target='tintColor']")?.remove()
+        val white = part.copy().set("name" to "ambient-glucose-ink", "alpha" to 0, "tintColor" to "#FFFFFFFF")
+        white.one("Transform[@target='tintColor']")?.remove()
+        white.one("Arc/Stroke")?.set("color" to "#FFFFFFFF")
+        white.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 255)
+        part.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
+        part.parentNode.insertBefore(white, part.nextSibling)
+    }
+    for (gradient in glucose.all(".//PartDraw[Arc/Stroke/SweepGradient]")) {
+        gradient.one("Variant[@target='tintColor']")?.remove()
+        val fade = gradient.one("Variant[@target='alpha']") ?: gradient.add("Variant", "mode" to "AMBIENT", "target" to "alpha")
+        fade.set("value" to 0)
+    }
+
+    val dial = scene.need("Group[@name='dial']")
+    for (indices in dial.all("Group[@name='indices' or @name='minute-markers']")) {
+        indices.ambientDim()
+    }
+    // The offload renderer can draw the backing before it resolves the foreground.
+    val backings =
+        glucose.all(".//PartDraw[Ellipse and not(@renderMode='MASK')]") +
+            dial.all("Group[@name='indices']/Group[@name='date-capsule']/PartDraw[RoundRectangle]")
+    for (backing in backings) {
+        val fade = backing.one("Variant[@target='alpha']") ?: backing.add("Variant", "mode" to "AMBIENT", "target" to "alpha")
+        fade.set("value" to 0)
+    }
+    scene.one("PartDraw[@name='orbitAmbientProgress']")?.remove()
+    scene.configureAmbientLayers(graph, glucose)
 }
 
 private fun configureOrbitDate(date: Element) {

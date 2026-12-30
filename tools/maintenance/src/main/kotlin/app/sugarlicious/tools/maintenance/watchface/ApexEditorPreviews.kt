@@ -37,7 +37,7 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
     val configs = face.need("UserConfigurations")
     val defaultHands = configs.need("ListConfiguration[@id='$APEX_HOUR_STYLE']").attr("defaultValue")
     val dialColors = apexDialColors()
-    val graph = face.need("Scene/Group[@name='inset-graph-panel-backing']/PartImage")
+    val graph = face.need("Scene/Group[@name='inset-graph-panel-backing']//PartImage[@name='graph-panel-backing']")
     val middleBackings = face.all("Scene//PartDraw[@name='erase-baked-circles']/Ellipse")
     val images = mutableMapOf<String, BufferedImage>()
 
@@ -65,34 +65,18 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
     val blackDial = Color.BLACK
     writeApexPatternPreviews(drawable, image("ultra_analog_index_bg_01"))
     writeSecondsPreviews(drawable, image("ultra_analog_sec_vi"))
+    val mode = configs.need("ListConfiguration[@id='$APEX_COLOR_STYLE']").attr("defaultValue")
     for ((resource, setting, id, previewSize) in previews) {
-        if (setting == "indexStyle" || setting == "outerIndexRing") {
-            val preview = indexPreview(face, setting, id, ::image)
-            ImageIO.write(preview, "png", drawable.resolve("$resource.png").toFile())
-            continue
-        }
-        if (setting == APEX_COLOR_STYLE) {
-            val source = when (id) {
-                "black" -> "ultra_analog_editor_style_01"
-                "normal" -> "ultra_analog_editor_style_02"
-                "metallic" -> "ultra_analog_editor_style_03"
+        val option =
+            when (setting) {
+                "indexStyle", "outerIndexRing" -> indexPreview(face, setting, id, ::image)
+                APEX_COLOR_STYLE -> colorStylePreview(id, previewSize, ::image)
                 else -> null
             }
-            val preview = BufferedImage(previewSize, previewSize, BufferedImage.TYPE_INT_ARGB)
-            val canvas = preview.createGraphics()
-            try {
-                if (source == null) {
-                    canvas.drawAmoledStyleRing(previewSize)
-                } else {
-                    canvas.drawImage(image(source).getScaledInstance(previewSize, previewSize, Image.SCALE_AREA_AVERAGING), 0, 0, null)
-                }
-            } finally {
-                canvas.dispose()
-            }
-            ImageIO.write(preview, "png", drawable.resolve("$resource.png").toFile())
+        if (option != null) {
+            ImageIO.write(option, "png", drawable.resolve("$resource.png").toFile())
             continue
         }
-        val mode = configs.need("ListConfiguration[@id='$APEX_COLOR_STYLE']").attr("defaultValue")
         val modeAccent =
             when (mode) {
                 "black" -> blackAccent
@@ -118,7 +102,6 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
                 canvas.color = Color.BLACK
                 canvas.fillOval(0, 0, previewSize, previewSize)
                 canvas.drawHandOption(face, drawable, id, previewSize, previewIndexStrong, false)
-                ImageIO.write(preview, "png", drawable.resolve("$resource.png").toFile())
                 continue
             }
             val scale = previewSize.toDouble() / DIAL_SIZE
@@ -186,6 +169,28 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
     }
 }
 
+private fun colorStylePreview(id: String, previewSize: Int, image: (String) -> BufferedImage): BufferedImage {
+    val source =
+        when (id) {
+            "black" -> "ultra_analog_editor_style_01"
+            "normal" -> "ultra_analog_editor_style_02"
+            "metallic" -> "ultra_analog_editor_style_03"
+            else -> null
+        }
+    val preview = BufferedImage(previewSize, previewSize, BufferedImage.TYPE_INT_ARGB)
+    val canvas = preview.createGraphics()
+    try {
+        if (source == null) {
+            canvas.drawAmoledStyleRing(previewSize)
+        } else {
+            canvas.drawImage(image(source).getScaledInstance(previewSize, previewSize, Image.SCALE_AREA_AVERAGING), 0, 0, null)
+        }
+    } finally {
+        canvas.dispose()
+    }
+    return preview
+}
+
 private fun apexPreviewOptions(configs: Element): List<ApexPreview> {
     val previews = mutableListOf(ApexPreview(CATALOG_PREVIEW, "catalog", "", CATALOG_SIZE))
     val written = mutableSetOf<String>()
@@ -209,11 +214,14 @@ private fun Graphics2D.drawAmoledStyleRing(size: Int) {
     val center = size / 2f
     val orange = Color(0xFF5F0D)
     setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-    paint = RadialGradientPaint(
-        center, center, center,
-        floatArrayOf(0f, .72f, .82f, .9f, .98f, 1f),
-        arrayOf(Color.BLACK, Color.BLACK, Color(0x341304), Color(0xA63E08), Color(0x341304), Color.BLACK),
-    )
+    paint =
+        RadialGradientPaint(
+            center,
+            center,
+            center,
+            floatArrayOf(0f, .72f, .82f, .9f, .98f, 1f),
+            arrayOf(Color.BLACK, Color.BLACK, Color(0x341304), Color(0xA63E08), Color(0x341304), Color.BLACK),
+        )
     fillOval(0, 0, size, size)
     color = orange
     stroke = BasicStroke(size / 32f)
@@ -241,8 +249,14 @@ private fun writeSecondsPreviews(drawable: Path, trail: BufferedImage) {
                 val glow = Color(ink.red, ink.green, ink.blue, 0x5A)
                 canvas.drawImage(
                     tintedPreviewImage(trail, glow),
-                    top, top, center, center,
-                    maskStart, maskStart, maskCenter, maskCenter,
+                    top,
+                    top,
+                    center,
+                    center,
+                    maskStart,
+                    maskStart,
+                    maskCenter,
+                    maskCenter,
                     null,
                 )
             }
@@ -267,7 +281,13 @@ private fun indexPreview(face: Element, setting: String, id: String, image: (Str
         canvas.drawTintedIndices(image("original_outer_hour_markers"), Color.WHITE)
         if (setting == "indexStyle") {
             val decoration = face.need("Scene/Group[@name='inset-dial-decoration']")
-            val scale = decoration.need("Transform[@target='scaleX']").attr("value").substringAfter("? ").substringBefore(" :").toDouble()
+            val scale =
+                decoration
+                    .need("Transform[@target='scaleX']")
+                    .attr("value")
+                    .substringAfter("? ")
+                    .substringBefore(" :")
+                    .toDouble()
             canvas.translate(DIAL_CENTER, DIAL_CENTER)
             canvas.scale(scale, scale)
             canvas.translate(-DIAL_CENTER, -DIAL_CENTER)

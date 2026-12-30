@@ -25,7 +25,13 @@ internal fun configureApexProviderPalette(scene: Element) {
         val type = choice.need("ancestor::Complication").attr("type")
         val slotId = choice.need("ancestor::ComplicationSlot").attr("slotId")
         val semanticInk = normalColor(slotId, type, WHITE, nativeGlucose = true)
-        val textInk = "$APEX_DELTA_TITLE ? ${apexUvTones.first()} : ($semanticInk)"
+        val valueInk =
+            if (slotId == "6" && type == "RANGED_VALUE") {
+                normalColor(slotId, type, WHITE, nativeGlucose = true, glucoseTargetInk = WHITE)
+            } else {
+                semanticInk
+            }
+        val textInk = "$APEX_DELTA_TITLE ? ${apexUvTones.first()} : ($valueInk)"
         val iconInk = "$APEX_DELTA_TITLE ? ${apexUvTones.last()} : ($semanticInk)"
         for (font in artwork.all(".//Font[@color]")) {
             font.useNeutralPaint("color", WHITE)

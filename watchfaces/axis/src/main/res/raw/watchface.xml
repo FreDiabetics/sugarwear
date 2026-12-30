@@ -534,13 +534,13 @@
             </Complication>
         </ComplicationSlot>
         <AnalogClock x="0" y="0" width="480" height="480">
-            <HourHand x="212" y="0" width="56" height="480" resource="dial_hr_shadow" pivotX="0.5" pivotY="0.5">
+            <HourHand x="212" y="5" width="56" height="480" resource="dial_hr_shadow" pivotX="0.5" pivotY="0.5" tintColor="#FF000000">
                 <Variant mode="AMBIENT" target="alpha" value="0" />
             </HourHand>
-            <MinuteHand x="212" y="0" width="56" height="480" resource="dial_min_shadow" pivotX="0.5" pivotY="0.5">
+            <MinuteHand x="212" y="5" width="56" height="480" resource="dial_min_shadow" pivotX="0.5" pivotY="0.5" tintColor="#FF000000">
                 <Variant mode="AMBIENT" target="alpha" value="0" />
             </MinuteHand>
-            <SecondHand x="212" y="0" width="56" height="480" resource="dial_sec_shadow" pivotX="0.5" pivotY="0.5">
+            <SecondHand x="212" y="5" width="56" height="480" resource="dial_sec_shadow" pivotX="0.5" pivotY="0.5" tintColor="#FF000000">
                 <Variant mode="AMBIENT" target="alpha" value="0" />
                 <Sweep frequency="SYNC_TO_DEVICE" />
             </SecondHand>

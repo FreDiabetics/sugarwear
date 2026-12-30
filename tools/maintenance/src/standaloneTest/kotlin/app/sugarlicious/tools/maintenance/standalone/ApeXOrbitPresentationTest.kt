@@ -13,6 +13,7 @@ import app.sugarlicious.tools.maintenance.watchface.children
 import app.sugarlicious.tools.maintenance.watchface.need
 import app.sugarlicious.tools.maintenance.watchface.one
 import app.sugarlicious.tools.maintenance.watchface.parseXml
+import app.sugarlicious.tools.maintenance.watchface.restoreApexAmbientPaint
 import org.w3c.dom.Element
 import java.nio.file.Files
 import java.nio.file.Path
@@ -30,6 +31,47 @@ import kotlin.test.assertTrue
 
 class ApeXOrbitPresentationTest {
     private val watchfaces = Path.of(System.getProperty("maintenance.repositoryRoot"), "watchfaces")
+
+    @Test fun eachFaceUsesItsOwnAmbientTiming() {
+        for (face in listOf("apex", "orbit")) {
+            val scene = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml")).need("Scene")
+            val clock = scene.need("Group[@name='ambient-native-clock']")
+            val hands = scene.need("Group[@name='hands' or @name='inset-hands-and-indicators']")
+            val fade = hands.need("Variant[@target='alpha']")
+            val reveal = clock.need("Variant[@target='alpha']")
+            for (variant in listOf(fade, reveal)) {
+                assertEquals("1", variant.attr("duration"))
+                assertEquals("0", variant.attr("startOffset"))
+                assertEquals("CUBIC_BEZIER", variant.attr("interpolation"))
+                assertEquals("0.33 0 0.67 1", variant.attr("controls"))
+            }
+            val slot = if (face == "apex") "6" else "3"
+            val values = scene.all("ComplicationSlot[@slotId='$slot']//PartText[not(ancestor::Group[@name='apex-normal-palette']) and .//Parameter[contains(@expression,'[COMPLICATION.TEXT]')]]")
+            assertTrue(values.isNotEmpty())
+            for (pair in values.chunked(2)) {
+                val (live, ambient) = pair
+                assertEquals("0", live.need("Variant[@target='alpha']").attr("value"))
+                assertEquals("255", ambient.need("Variant[@target='alpha']").attr("value"))
+                assertEquals("0", ambient.attr("alpha"))
+                val white = ambient.need(".//Font")
+                assertEquals("#FFFFFFFF", white.attr("color"))
+                assertNull(white.one("Transform[@target='color']"))
+                assertEquals(live.need(".//Template").textContent, ambient.need(".//Template").textContent)
+            }
+            for (second in scene.all(".//SecondHand")) {
+                val hide = second.need("Variant[@target='alpha']")
+                assertEquals("0", hide.attr("value"))
+                assertEquals("0.5", hide.attr("duration"))
+            }
+            val surface = if (face == "apex") "apex-metallic-background" else "original-metal-background"
+            val background = scene.need(".//Group[@name='$surface']/Variant[@target='alpha']")
+            assertEquals("0.85", background.attr("duration"))
+            assertEquals("CUBIC_BEZIER", background.attr("interpolation"))
+            for (shadow in scene.all(".//Group[@name='native-hand-shadow' or @name='native-second-hand-shadow']/Variant[@target='alpha']")) {
+                assertEquals("0.85", shadow.attr("duration"))
+            }
+        }
+    }
 
     @Test fun `short progress ticks are centered and all lengths share their outer endpoint`() {
         val quadrants = listOf("upper_left", "upper_right", "lower_right", "lower_left")
@@ -66,7 +108,7 @@ class ApeXOrbitPresentationTest {
             val document = parseXml(watchfaces.resolve("$face/src/main/res/raw/watchface.xml"))
             val styles =
                 document.all(
-                    "Scene//Group[(AnalogClock[HourHand and MinuteHand] or $HAND_FILL_CONDITION) and not(@name='native-hand-shadow' or @name='ambient-native-clock')]",
+                    "Scene//Group[(AnalogClock[HourHand and MinuteHand] or $HAND_FILL_CONDITION) and not(@name='native-hand-shadow' or @name='apex-solid-contour' or ancestor-or-self::Group[@name='ambient-native-clock'])]",
                 )
             assertEquals(4, styles.size, face)
             for (style in styles) {
@@ -268,7 +310,7 @@ class ApeXOrbitPresentationTest {
         assertNull(apex.one("UserConfigurations/ListConfiguration[@id='originalMetalBackground']"))
         assertNull(apex.one("Scene/Group[@name='original-metal-background']"))
         Files.newDirectoryStream(apexResources.resolve("drawable-nodpi"), "orbit_metal_*").use { assertTrue(it.none()) }
-        val layer = apex.need("Scene/Group[@name='apex-metallic-background']/PartImage[@name='$BRUSHED_METAL']")
+        val layer = apex.need("Scene/Condition/Compare/Group[@name='apex-metallic-background']/PartImage[@name='$BRUSHED_METAL']")
         assertEquals("$APEX_METALLIC_SAGE ? 255 : 0", layer.need("Transform[@target='alpha']").attr("value"))
         assertEquals(BRUSHED_METAL_TILT, layer.need("Gyro").attr("angle"))
         assertEquals(listOf("0.5", "0.5"), listOf(layer.attr("pivotX"), layer.attr("pivotY")))
@@ -277,7 +319,7 @@ class ApeXOrbitPresentationTest {
     @Test fun `ApeX rotates each single color metallic surface beneath its stationary foreground`() {
         val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
         val scene = face.need("Scene")
-        val background = scene.need("Group[@name='apex-metallic-background']")
+        val background = scene.need("Condition/Compare/Group[@name='apex-metallic-background']")
         val insets = scene.need("Group[@name='inset-erase-baked-circles']/Group[@name='apex-reference-circle-textures']")
         val graphBacking = scene.need("Group[@name='inset-graph-panel-backing']")
         val graph = graphBacking.need("Group[@name='graph-panel-textures']")
@@ -353,9 +395,10 @@ class ApeXOrbitPresentationTest {
         val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
         val scene = face.need("Scene")
         val backing = scene.need("Group[@name='inset-erase-baked-circles']")
-        val plates = backing.need("PartDraw[@name='erase-baked-circles']")
+        val plates = backing.need("Condition/Default/PartDraw[@name='erase-baked-circles']")
         assertNull(plates.one("Transform[@target='alpha']"))
-        assertEquals("0", plates.need("Variant[@mode='AMBIENT']").attr("value"))
+        assertNull(plates.one("Variant[@mode='AMBIENT']"))
+        assertEquals("0", backing.need("Condition/Compare/PartDraw/Variant").attr("value"))
         assertEquals(listOf("#FF000000", "#FF000000", "#FF000000"), plates.all("Ellipse/Fill").map { it.attr("color") })
         val layers = scene.children()
         assertTrue(layers.indexOf(scene.need("Group[@name='inset-dial-decoration']")) < layers.indexOf(backing))
@@ -368,14 +411,24 @@ class ApeXOrbitPresentationTest {
         val face = parseXml(watchfaces.resolve("apex/src/main/res/raw/watchface.xml"))
         val indices = face.need("Scene/Group[@name='fixed-outer-indices']")
         assertEquals("#FFFFFFFF", face.need("Scene/PartDraw[@name='apexAmbientDial']/Variant[@mode='AMBIENT']").attr("value"))
-        val hours = indices.need("PartImage[@name='outer-hour-markers']")
-        assertEquals("original_outer_hour_markers", hours.need("Image").attr("resource"))
-        assertEquals("512", hours.attr("width"))
         assertNull(face.one("UserConfigurations/ListConfiguration[@id='outerIndexBrightness']"))
         val alpha = indices.need("Transform[@target='alpha']").attr("value")
         assertTrue(alpha.endsWith("[CONFIGURATION.outerIndexRing] == \"colored\" ? 255 : 0"))
-        assertEquals("255", hours.need("Transform[@target='alpha']").attr("value"))
-        assertEquals("255", indices.need("PartImage[Image/@resource='original_outer_indices']/Transform[@target='alpha']").attr("value"))
+        for (resource in listOf("original_outer_hour_markers", "original_outer_indices")) {
+            val choice = indices.need("Condition[Compare/PartImage/Image/@resource='$resource']")
+            val expression = choice.need("Expressions/Expression")
+            assertEquals("[CONFIGURATION.complicationColorStyle] == \"metallic\"", expression.textContent)
+            val metallic = choice.need("Compare[@expression='${expression.attr("name")}']/PartImage")
+            val standard = choice.need("Default/PartImage")
+            for (image in listOf(metallic, standard)) {
+                assertEquals(resource, image.need("Image").attr("resource"))
+                assertEquals("512", image.attr("width"))
+                assertEquals("255", image.need("Transform[@target='alpha']").attr("value"))
+                if (resource == "original_outer_hour_markers") assertEquals("outer-hour-markers", image.attr("name"))
+            }
+            assertEquals("#FFFFFFFF", metallic.need("Variant[@mode='AMBIENT' and @target='tintColor']").attr("value"))
+            assertNull(standard.one("Variant[@target='tintColor']"))
+        }
     }
 
     @Test fun `ApeX hour lines have four minute dots between every pair of hours`() {
@@ -410,6 +463,7 @@ class ApeXOrbitPresentationTest {
         assertEquals(listOf("numbers_colored", "lines_colored"), settings.all("ListConfiguration[@id='indexStyle']/ListOption").map { it.attr("id") })
         assertEquals(listOf("off", "colored"), settings.all("ListConfiguration[@id='outerIndexRing']/ListOption").map { it.attr("id") })
         val scene = face.need("Scene")
+        scene.restoreApexAmbientPaint()
         assertNull(scene.one("Group[@name='compass-indices']"))
         val numberInk = scene.need(".//PartImage[@name='numeric-dial']/Transform[@target='tintColor']").attr("value")
         val lineInk = scene.need(".//Group[@name='hour-lines']/Transform[@target='tintColor']").attr("value")
@@ -420,7 +474,7 @@ class ApeXOrbitPresentationTest {
         assertContains(outer.need("PartImage[@name='outer-hour-markers']/Transform[@target='tintColor']").attr("value"), "[REFERENCE.apexOuterHour]")
         assertContains(outer.need("PartImage[Image/@resource='original_outer_indices']/Transform[@target='tintColor']").attr("value"), "[REFERENCE.apexOuterMinor]")
         val dots = scene.need(".//Group[@name='minute-dots']")
-        assertEquals("[REFERENCE.apexMinuteDot]", dots.need("Transform[@target='tintColor']").attr("value"))
+        assertContains(dots.need("Transform[@target='tintColor']").attr("value"), "[REFERENCE.apexMinuteDot]")
         assertTrue(dots.all("PartDraw/Ellipse/Fill").all { it.attr("color") == "#FFFFFFFF" })
     }
 }

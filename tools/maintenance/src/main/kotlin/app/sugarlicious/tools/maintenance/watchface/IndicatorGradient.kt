@@ -6,11 +6,13 @@ import kotlin.math.*
 internal fun configureIndicatorGradient(root: Element, family: String) {
     if (root.one("UserConfigurations/ListConfiguration[@id='outer_progress_upper_left']") != null) {
         val standalone = root.one("Scene//DefaultProviderPolicy[starts-with(@primaryProvider,'app.sugarwear/')]") != null
-        if (standalone) restoreWearProviderBindings(root, family)
         val apex = root.one("UserConfigurations/ListConfiguration[@id='$APEX_COLOR_STYLE']") != null
         root.need("Scene").restoreGlucoseText()
+        if (standalone) restoreWearProviderBindings(root, family)
+        if (family == "orbit") root.need("Scene").restoreOrbitGlucoseInk()
         if (apex) {
             restoreApexComplicationPaint(root)
+            if (standalone) configureApexOuterLabelsAndAngles(root)
 
             rebuildApexCustomProgress(root) { configureSugarWearProgressGradients(root) }
             shareApexComplicationPaint(root)
@@ -30,8 +32,8 @@ internal fun configureIndicatorGradient(root: Element, family: String) {
             configureWearProviderBindings(root, family)
             if (apex) {
                 configureApexOuterUnderlays(root.need("Scene"))
-                configureAmbientTransition(root)
                 configureWhiteApexWeatherIcons(root.need("Scene"))
+                configureAmbientTransition(root)
             } else if (orbit) {
                 configureOrbitProgress(root)
                 configureOrbitReferencePaint(root)

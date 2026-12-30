@@ -76,10 +76,9 @@ internal fun apexDialColors(): Map<String, ApexDialColors> =
                 )
         }
 
-private fun configureApexDialPaint(scene: Element) {
+internal fun configureApexDialPaint(scene: Element) {
     val palettes = apexModePalettes()
     val colors = apexDialColors()
-    val black = (1..24).map { colors.getValue("ultra_analog_solid_black_%02d".format(it)) }
     val sage =
         ApexDialColors(
             "#FF729789",
@@ -95,13 +94,13 @@ private fun configureApexDialPaint(scene: Element) {
             "#FF000000",
             "#FFFFFFFF",
             "#FF729789",
-            "#4DFFFFFF",
+            "#FFB7CCC5",
             "#FF729789",
             "#FF729789",
             "#FFFFFFFF",
             "#FFFFFFFF",
             "#5A729789",
-            "#4DFFFFFF",
+            "#FFB7CCC5",
         )
     // Salbei is an additional swatch. On black it uses the standard white hands and black insets.
     val blackSage =
@@ -131,18 +130,15 @@ private fun configureApexDialPaint(scene: Element) {
             options.associateWith { option ->
                 val active =
                     when (option.id) {
-                        "apex_salbei" -> if (config == APEX_BLACK_ACCENT) blackSage else sage
+                        "apex_salbei" ->
+                            when (config) {
+                                APEX_BLACK_ACCENT -> blackSage
+                                APEX_SOLID_ACCENT -> sage
+                                else -> sage.copy(edgeBase = "#4DFFFFFF", inactiveTick = "#4DFFFFFF")
+                            }
                         else -> colors.getValue(option.id)
                     }
-                // Ultra Analog switches to the corresponding black palette in ambient mode.
-                val ambient =
-                    when {
-                        config == APEX_BLACK_ACCENT -> active
-                        option.id == "apex_salbei" -> blackSage
-                        config == APEX_METALLIC_ACCENT -> black[(option.id.takeLast(2).toInt() - 1).coerceAtMost(11)]
-                        else -> black[(option.id.takeLast(2).toInt() - 1) % 12]
-                    }
-                active to ambient
+                active
             }
         }
 
@@ -157,14 +153,11 @@ private fun configureApexDialPaint(scene: Element) {
     progress.add("Rectangle", "x" to 0, "y" to 0, "width" to 1, "height" to 1).add("Fill", "color" to "#00000000")
 
     fun paint(name: String, custom: String, role: (ApexDialColors) -> String) {
-        fun lookup(config: String, ambient: Boolean, transition: Boolean = false): String {
+        fun lookup(config: String, transition: Boolean = false): String {
             val groups =
                 selections.getValue(config).entries.groupBy { (_, colors) ->
-                    when {
-                        transition -> ambientInk(role(colors.first), role(colors.second))
-                        ambient -> role(colors.second)
-                        else -> role(colors.first)
-                    }
+                    val ink = role(colors)
+                    if (transition) ambientInk(ink, WHITE_INDEX) else ink
                 }
             return groups.entries.toList().dropLast(1).foldRight(groups.keys.last()) { (ink, options), fallback ->
                 val selected = options.joinToString(" || ") { it.key.selectedBy(config) }
@@ -172,17 +165,21 @@ private fun configureApexDialPaint(scene: Element) {
             }
         }
 
-        fun mode(config: String): String {
-            val active = lookup(config, false)
-            if (config == APEX_BLACK_ACCENT) return active
-            val ambient = lookup(config, true)
-            if (ambient == active) return active
-            val blend = lookup(config, false, transition = true)
-            return "$AMBIENT_DIAL ? ($ambient) : ($AMBIENT_PROGRESS == 0 ? ($active) : ($blend))"
-        }
+        val metallic = lookup(APEX_METALLIC_ACCENT)
+        val paint =
+            when (name) {
+                "apexDialBase", "apexDialWeb", "apexCircleBase", "apexSecondTrail" -> metallic
+                else -> "$AMBIENT_DIAL ? $WHITE_INDEX : ($AMBIENT_PROGRESS == 0 ? ($metallic) : (${lookup(APEX_METALLIC_ACCENT, true)}))"
+            }
+        val solid =
+            when (name) {
+                "apexEditorHandAccent", "apexHandSetTwoFill" -> WHITE_INDEX
+                "apexHandSetTwoInk" -> "#FF000000"
+                else -> lookup(APEX_SOLID_ACCENT)
+            }
         val value =
-            "$APEX_BLACK_STYLE ? (${mode(APEX_BLACK_ACCENT)}) : " +
-                "($APEX_NORMAL_STYLE ? (${mode(APEX_SOLID_ACCENT)}) : ($APEX_METALLIC_STYLE ? (${mode(APEX_METALLIC_ACCENT)}) : ($custom)))"
+            "$APEX_BLACK_STYLE ? (${lookup(APEX_BLACK_ACCENT)}) : " +
+                "($APEX_NORMAL_STYLE ? ($solid) : ($APEX_METALLIC_STYLE ? ($paint) : ($custom)))"
         scene.setApexColorReference(name, value)
     }
 
@@ -197,7 +194,9 @@ private fun configureApexDialPaint(scene: Element) {
     paint("apexDialWeb", "#28FFFFFF", ApexDialColors::web)
     paint("apexEditorHandAccent", hours, ApexDialColors::hand)
     paint("apexHandInset", index, ApexDialColors::inset)
-    paint("apexHandSetTwoFill", index, ApexDialColors::insetTwo)
+    paint("apexUltraAnalogInk", "[REFERENCE.apexHandInk]", ApexDialColors::handTwo)
+    paint("apexAnalogInset", "[REFERENCE.apexHandInset]", ApexDialColors::insetTwo)
+    paint("apexHandSetTwoFill", index, ApexDialColors::edgeActive)
     paint("apexHandSetTwoInk", hours, ApexDialColors::handTwo)
     paint("apexReferenceSeconds", "[REFERENCE.apexComplicationInk1]", ApexDialColors::seconds)
     paint("apexHandSetTwoSeconds", "[REFERENCE.apexComplicationInk1]", ApexDialColors::secondsTwo)
@@ -247,15 +246,14 @@ internal fun configureApexIndexColors(face: Element) {
     val scene = face.need("Scene")
     scene.one("Group[@name='compass-indices']")?.remove()
 
-    fun update(value: String): String {
-        return value
+    fun update(value: String): String =
+        value
             .replace("($OUTER_RING == \"fixed\" || $OUTER_VISIBLE)", OUTER_VISIBLE)
             .replace("$OUTER_RING == \"fixed\" || $OUTER_RING == \"compass\"", OUTER_VISIBLE)
             .replace("($HOUR_NUMBERS_PLAIN || $APEX_HOUR_NUMBERS)", APEX_HOUR_NUMBERS)
             .replace("($HOUR_LINES_PLAIN || $APEX_HOUR_LINES)", APEX_HOUR_LINES)
             .replace(HOUR_NUMBERS_PLAIN, APEX_HOUR_NUMBERS)
             .replace(HOUR_LINES_PLAIN, APEX_HOUR_LINES)
-    }
     scene.rewriteAttributes(::update)
     scene.all(".//Expression").forEach { it.textContent = update(it.textContent) }
 
@@ -309,12 +307,14 @@ internal fun configureApexIndexColors(face: Element) {
     // Keep the configured hour and minute markers visible when the background fades.
     for (layer in listOf(outer, decoration, background)) layer.one("Variant[@target='alpha']")?.remove()
     decoration.setIndexAlpha("255")
-    background.setIndexAlpha("$APEX_AMOLED_STYLE && $AMBIENT_DIAL ? 0 : 255")
+    background.setIndexAlpha("255")
 }
 
 private fun configureApexSecondTrail(backdrop: Element) {
     backdrop.one("PartImage[@name='second-trail']")?.remove()
-    val trail = backdrop.add("PartImage", "name" to "second-trail", "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+    val web = backdrop.need("Group[@name='dial-background']/Group[@name='background-web']/PartImage")
+    val trail = backdrop.add("PartImage", "name" to "second-trail")
+    for (key in listOf("x", "y", "width", "height")) trail.set(key to web.attr(key))
     // The mask fades from 9 to 12 o'clock. Its bright edge follows the sweeping hand.
     trail.set("pivotX" to 0.5, "pivotY" to 0.5)
     trail.setIndexTint(WHITE_INDEX, "[REFERENCE.apexSecondTrail]")

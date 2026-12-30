@@ -107,20 +107,21 @@ private fun writeOrbitGraphGrid(drawable: Path, panel: BufferedImage) {
         graphics.color = Color.WHITE
         graphics.stroke = BasicStroke(12.8f)
         // Continue the filled rows at the same 25.6 px interval.
-        for (ring in listOf(120.0, 145.6)) {
+        for (ring in listOf(17.6, 43.2, 120.0, 145.6)) {
             graphics.draw(Ellipse2D.Double(-ring, -ring, 2 * ring, 2 * ring))
         }
         graphics.composite = AlphaComposite.SrcOver
         graphics.drawImage(lines, -152, -150, null)
         graphics.stroke = BasicStroke(1.25f)
-        // The five original rings end at 113.6 px, spaced 12.8 px apart.
-        for (ring in listOf(126.4, 139.2, 152.0)) {
+        // Continue the grid inside the former cutout and beyond the original outer row.
+        for (ring in listOf(11.2, 24.0, 36.8, 49.6, 126.4, 139.2, 152.0)) {
             graphics.draw(Ellipse2D.Double(-ring, -ring, 2 * ring, 2 * ring))
         }
         for (index in -14..14) {
             val angle = Math.toRadians(index * 6.15)
             val x = sin(angle)
             val y = -cos(angle)
+            graphics.draw(Line2D.Double(11.2 * x, 11.2 * y, 62.4 * x, 62.4 * y))
             graphics.draw(Line2D.Double(113.6 * x, 113.6 * y, 152 * x, 152 * y))
         }
         graphics.transform = java.awt.geom.AffineTransform()

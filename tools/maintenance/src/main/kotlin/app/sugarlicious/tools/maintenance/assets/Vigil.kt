@@ -1,5 +1,8 @@
 package app.sugarlicious.tools.maintenance.assets
 
+import app.sugarlicious.tools.maintenance.watchface.configureVigilHandShadows
+import app.sugarlicious.tools.maintenance.watchface.parseXml
+import app.sugarlicious.tools.maintenance.watchface.writeXml
 import org.w3c.dom.Element
 import java.nio.file.Files
 import java.nio.file.Path
@@ -40,8 +43,7 @@ internal fun vigilMarkers(args: List<String>, root: Path) {
 
 internal fun configureVigil(root: Path) {
     val path = root.resolve("watchfaces/vigil/src/main/res/raw/watchface.xml")
-    val document = parse(path)
-    val face = document.documentElement
+    val face = parseXml(path, preserveLayout = true)
     face.children().first { it.tagName == "Metadata" && it.getAttribute("key") == "PREVIEW_TIME" }.setAttribute("value", "10:08:32")
     val configs = face.child("UserConfigurations")
     configs.children().first { it.tagName == "BooleanConfiguration" && it.getAttribute("id") == "showHands" }.setAttribute("defaultValue", "FALSE")
@@ -72,25 +74,19 @@ internal fun configureVigil(root: Path) {
             .add("Group", "name" to "vigil-native-hands", "x" to 0, "y" to 0, "width" to 450, "height" to 450)
     group.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 160)
     group.add("PartImage", "renderMode" to "MASK", "x" to 0, "y" to 0, "width" to 450, "height" to 450).add("Image", "resource" to "[COMPLICATION.SMALL_IMAGE]")
-    for (shadow in listOf(true, false)) {
-        val clock = group.add("AnalogClock", "x" to 0, "y" to 0, "width" to 450, "height" to 450)
-        if (shadow) clock.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
-        for (kind in listOf("Hour", "Minute")) {
-            clock.add(kind + "Hand", "resource" to kind.lowercase() + "_hand_transparent", "x" to if (shadow) 2 else 0, "y" to if (shadow) 3 else 0, "width" to 450, "height" to 450, "pivotX" to "0.5", "pivotY" to "0.5").apply {
-                if (shadow) setAttribute("tintColor", "#A0000000")
-            }
-        }
+    val clock = group.add("AnalogClock", "x" to 0, "y" to 0, "width" to 450, "height" to 450)
+    for (kind in listOf("Hour", "Minute")) {
+        clock.add(kind + "Hand", "resource" to kind.lowercase() + "_hand_transparent", "x" to 0, "y" to 0, "width" to 450, "height" to 450, "pivotX" to "0.5", "pivotY" to "0.5")
     }
     val hub = group.add("PartDraw", "x" to 0, "y" to 0, "width" to 450, "height" to 450)
     for ((radius, color) in listOf(8.5 * 450 / 512 to "#FFFFFFFF", 5.0 * 450 / 512 to "#FF000000")) hub.add("Ellipse", "x" to 225 - radius, "y" to 225 - radius, "width" to radius * 2, "height" to radius * 2).add("Fill", "color" to color)
-    for (shadow in listOf(true, false)) {
-        val clock = group.add("AnalogClock", "x" to 0, "y" to 0, "width" to 450, "height" to 450)
-        clock.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
-        clock.add("SecondHand", "resource" to "second_hand_transparent", "x" to if (shadow) 2 else 0, "y" to if (shadow) 3 else 0, "width" to 450, "height" to 450, "pivotX" to "0.5", "pivotY" to "0.5", "tintColor" to if (shadow) "#A0000000" else "[CONFIGURATION.secondColor.0]").add("Sweep", "frequency" to 15)
-    }
+    val seconds = group.add("AnalogClock", "x" to 0, "y" to 0, "width" to 450, "height" to 450)
+    seconds.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
+    seconds.add("SecondHand", "resource" to "second_hand_transparent", "x" to 0, "y" to 0, "width" to 450, "height" to 450, "pivotX" to "0.5", "pivotY" to "0.5", "tintColor" to "[CONFIGURATION.secondColor.0]").add("Sweep", "frequency" to 15)
+    configureVigilHandShadows(group, path.parent.parent.resolve("drawable-nodpi"))
     val center = slot("8")
     mapOf("x" to "200", "y" to "200", "width" to "50", "height" to "50").forEach { (k, v) -> center.setAttribute(k, v) }
     mapOf("x" to "0", "y" to "0", "width" to "50", "height" to "50").forEach { (k, v) -> center.child("BoundingOval").setAttribute(k, v) }
     visible(complication(center).add("Group", "name" to "vigil-center-visibility", "x" to 0, "y" to 0, "width" to 50, "height" to 50)).add("PartImage", "x" to 0, "y" to 0, "width" to 50, "height" to 50, "alpha" to 0).add("Image", "resource" to "[COMPLICATION.SMALL_IMAGE]")
-    writeXml(path, document)
+    writeXml(face, path)
 }

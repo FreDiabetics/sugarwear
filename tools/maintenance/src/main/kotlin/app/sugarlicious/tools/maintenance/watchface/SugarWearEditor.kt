@@ -24,6 +24,7 @@ internal fun generateSugarWearEditor(root: Path) {
         val source = root.resolve("watchfaces/$module/src/main/res/raw/watchface.xml")
         val face = parseXml(source, preserveLayout = true)
         face.need("Scene").restoreGlucoseText()
+        if (module == "orbit") face.need("Scene").restoreOrbitGlucoseInk()
         if (module == "apex") {
             restoreApexComplicationPaint(face)
             val scene = face.need("Scene")
@@ -33,6 +34,7 @@ internal fun generateSugarWearEditor(root: Path) {
         configureSugarWearHandSelection(face, module, source.parent.parent.resolve("drawable-nodpi"))
         if (module != "vigil") {
             configureBalanceHands(face, module, source.parent.parent.resolve("drawable-nodpi"))
+            configureOriginalHandOptions(face, module)
         }
         if (module == "apex") {
             completeApexMinuteDots(face)
@@ -40,7 +42,7 @@ internal fun generateSugarWearEditor(root: Path) {
             configureApexOuterProgressPlacement(face)
             configureApexTickProfiles(face)
             configureApexUvTicks(face)
-            configureApexOuterLabelsAndAngles(face)
+
             configureApexNormalStyle(face)
             configureApexIndexColors(face)
             configureApexGradientModes(face)
@@ -114,9 +116,11 @@ internal fun generateSugarWearEditor(root: Path) {
                 it.set("screenReaderText" to it.attr("displayName"))
             }
         }
+        val icons = configs.map { it.attr("icon") }.toSet()
         for (area in masks.values.distinctBy(EditorArea::name)) {
             writeMask(drawable.resolve("editor_${area.name}_highlight.png"), area.shapes, width, height, 4.5f)
-            writeMask(drawable.resolve("editor_${area.name}_icon.png"), area.shapes, 96, 96, 12f)
+            val icon = "editor_${area.name}_icon"
+            if (icon in icons) writeMask(drawable.resolve("$icon.png"), area.shapes, 96, 96, 12f)
         }
         if (module == "apex") generateApexOptionPreviews(face, drawable)
         configureSlotOutlines(face, module, resources)
@@ -130,96 +134,144 @@ internal fun configureAmbientTransition(face: Element) {
     scene.one("Group[@name='apex-ambient-filter']")?.remove()
     val graph = scene.need("ComplicationSlot[@slotId='7']")
     val glucose = scene.need("ComplicationSlot[@slotId='6']")
-    for (image in graph.all(".//PartImage[not(@renderMode='MASK') and Transform[@target='tintColor']]")) {
-        image.ambientWhite()
-    }
-    for (icon in glucose.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
-        icon.ambientWhite()
-    }
-    for (part in glucose.all(".//Group[@name='progress-fill-6' or @name='progress-gap-6']//PartDraw[Arc/Stroke]")) {
-        part.ambientStroke()
+    scene.restoreGlucoseText()
+    scene.configureApexAmbientPaint()
+    for (slot in scene.all("ComplicationSlot[not(@slotId='7')]")) slot.configureAmbientInk()
+    for (scale in scene.all("Group[contains(@name,'-delta-scale') or contains(@name,'-age-scale') or contains(@name,'-available-track')]")) {
+        scale.configureAmbientInk()
     }
     keepApexReadoutsVisible(scene)
+    scene.applyApexMetallicInk()
     scene.need("Group[@name='fixed-outer-indices']").ambientDim()
     scene.configureAmbientLayers(graph, glucose)
+    scene.compactApexAmbientPalettes()
 }
 
 internal fun Element.restoreGlucoseText() {
-    all(".//PartText[@name='ambient-glucose-value']").forEach(Element::remove)
+    restoreApexAmbientPaint()
+    all(".//PartText[@name='ambient-glucose-value' or @name='ambient-readout']").forEach(Element::remove)
+    all(".//PartText[@name='interactive-readout' or @name='interactive-glucose-value']").forEach {
+        it.removeAttribute("name")
+        it.one("Variant[@target='alpha']")?.remove()
+    }
     for (paint in all(".//Font/Transform[@target='color' and contains(@value,'AmbientProgress] > 0 ? (#FFFFFFFF) : (')]")) {
         val value = paint.attr("value")
         if (value.startsWith("[REFERENCE.apexAmbientProgress]") || value.startsWith("[REFERENCE.orbitAmbientProgress]")) {
             paint.set("value" to value.substringAfter(" ? (#FFFFFFFF) : (").removeSuffix(")"))
         }
     }
-    all(".//PartText[@name='interactive-glucose-value']").forEach {
-        it.removeAttribute("name")
-        it.one("Variant[@target='alpha']")?.remove()
-    }
 }
 
-private fun Element.configureAmbientGlucoseText() {
-    // The offload renderer can keep the live Font color even after the ambient reference changes.
-    // Use the same template, sizing and position with a static white font for the ambient layer.
-    restoreGlucoseText()
-    for (text in all(".//PartText[.//Parameter[contains(@expression,'[COMPLICATION.TEXT]')]]")) {
-        val white = text.copy().set("name" to "ambient-glucose-value", "alpha" to 0)
+private fun Element.configureAmbientText(glucose: Boolean, apex: Boolean) {
+    // The offload renderer can retain the live Font color. Keep the template and its
+    // geometry in a second layer with a static white font for the ambient state.
+    for (text in all(".//PartText[.//Font]")) {
+        if (text.one("Transform[@target='alpha']") != null) continue
+        if (apex) text.selectMetallicText()
+        val value = glucose && text.one(".//Parameter[contains(@expression,'[COMPLICATION.TEXT]')]") != null
+        val white = text.copy().set("name" to if (value) "ambient-glucose-value" else "ambient-readout", "alpha" to 0)
         val font = white.need(".//Font").set("color" to "#FFFFFFFF")
         font.one("Transform[@target='color']")?.remove()
         white.one("Transform[@target='tintColor']")?.remove()
         white.removeAttribute("tintColor")
         white.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 255)
-        text.set("name" to "interactive-glucose-value")
+        text.set("name" to if (value) "interactive-glucose-value" else "interactive-readout")
         text.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
         text.parentNode.insertBefore(white, text.nextSibling)
     }
 }
 
+internal fun Element.configureAmbientInk() {
+    for (image in all(".//PartImage[not(@renderMode='MASK') and Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
+        image.ambientWhite()
+    }
+    for (draw in all(".//PartDraw[not(@renderMode='MASK') and (Arc/Stroke or Line/Stroke)]")) {
+        draw.ambientStroke()
+    }
+}
+
 internal fun Element.configureAmbientLayers(graph: Element, glucose: Element) {
     all("PartDraw[@name='ambient-desaturate' or @name='ambient-dim']").forEach(Element::remove)
-    glucose.configureAmbientGlucoseText()
+    val apex = one("PartDraw[@name='apexAmbientProgress']") != null
+    if (!apex) restoreGlucoseText()
+    for (slot in all("ComplicationSlot[Variant[@target='alpha' and @value='204']]")) {
+        slot.configureAmbientText(slot === glucose, apex)
+    }
     val clock = need("Group[@name='ambient-native-clock']")
     appendChild(clock)
-    for (hand in clock.all(".//HourHand | .//MinuteHand")) {
-        if (!hand.attr("resource").endsWith("_inset")) hand.set("tintColor" to "#FFFFFFFF")
+    clock.all("Condition/Compare/Group[@name='apex-hand-backing' or @name='orbit-hand-backing']").forEach(Element::remove)
+    if (apex) configureApexAmbientHandInks(clock)
+    for (hand in clock.all(".//HourHand[not(ancestor::Group[@name='apex-solid-contour'])] | .//MinuteHand[not(ancestor::Group[@name='apex-solid-contour'])]")) {
+        val inset = hand.attr("resource").endsWith("_inset")
+        if (apex) {
+            hand.one("Transform[@target='tintColor']")?.remove()
+            hand.set("tintColor" to if (inset) "[REFERENCE.apexAmbientInsetInk]" else "[REFERENCE.apexAmbientHandInk]")
+        } else if (!inset) {
+            hand.set("tintColor" to "#FFFFFFFF")
+        }
     }
 
-    // Samsung removes the seconds and the textured background in the first frames.
-    // The remaining colors and brightness change over the rest of the transition.
-    for (variant in all(".//Variant[@mode='AMBIENT' and not(@value='204') and (@target='alpha' or @target='tintColor')]")) {
-        variant.set("startOffset" to 0, "duration" to 1, "interpolation" to "CUBIC_BEZIER", "controls" to "0.33 0 0.67 1")
-    }
+    if (apex) configureApexSolidSetTwoAmbient()
     for (second in all(".//SecondHand")) {
         val fade = second.one("Variant[@target='alpha']") ?: second.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
         second.insertBefore(fade, second.firstChild)
-        fade.set("startOffset" to 0, "duration" to 0.05, "interpolation" to "CUBIC_BEZIER", "controls" to "0.33 0 0.67 1")
     }
-    val immediate =
-        ".//Group[@name='native-hand-shadow' or @name='native-second-hand-shadow' " +
-            "or @name='original-metal-background' or @name='apex-metallic-background'] | .//PartImage[@name='second-trail']"
-    for (part in all(immediate)) {
-        part.one("Variant[@target='alpha']")?.set("duration" to 0.05)
-    }
-    for (layer in listOf(graph, glucose) + clock.all("Condition/Compare/AnalogClock")) {
+    configureAmbientTiming(apex)
+    val clocks = clock.all("Condition/Compare/AnalogClock")
+    for (layer in listOf(graph, glucose) + clocks) {
         layer.ambientDim()
+    }
+    // Dimming the hands must not reveal the readouts beneath them.
+    val backingName = if (apex) "apex-hand-backing" else "orbit-hand-backing"
+    for (face in clocks) {
+        val backing = face.copy()
+        backing.all("Variant").forEach(Element::remove)
+        backing.all("HourHand | MinuteHand").forEach {
+            if (it.attr("resource").endsWith("_metallic_fill")) it.remove() else it.set("tintColor" to "#FF000000")
+        }
+        val parent = face.parentNode as Element
+        val underlay = parent.add("Group", "name" to backingName, "x" to 0, "y" to 0, "width" to 512, "height" to 512)
+        parent.insertBefore(underlay, face)
+        underlay.appendChild(backing)
+    }
+    if (apex) configureApexSolidSetFourAmbient()
+}
+
+internal fun Element.configureAmbientTiming(apex: Boolean) {
+    val transition = if (apex) "0.5" else "1"
+    val variants = all(".//Variant[@mode='AMBIENT' and not(@value='204') and (@target='alpha' or @target='tintColor')]")
+    for (variant in variants) {
+        val layer = variant.parentNode as Element
+        if (layer.attr("name") == "apex-solid-contour") continue
+        val duration =
+            when {
+                layer.tagName == "SecondHand" || layer.attr("name") == "second-trail" -> "0.5"
+                layer.attr("name") in setOf("inset-hands-and-indicators", "hands", "ambient-native-clock") -> "1"
+                layer.attr("name") in setOf("apex-metallic-background", "original-metal-background", "dial-background", "native-hand-shadow", "native-second-hand-shadow") -> "0.85"
+                else -> transition
+            }
+        variant.set("startOffset" to 0, "duration" to duration, "interpolation" to "CUBIC_BEZIER", "controls" to "0.33 0 0.67 1")
     }
 }
 
 internal fun Element.ambientDim() {
     val dim = one("Variant[@target='alpha']") ?: add("Variant", "mode" to "AMBIENT", "target" to "alpha")
-    dim.removeAttribute("controls")
-    dim.set("startOffset" to 0.5, "duration" to 0.5, "value" to 204, "interpolation" to "LINEAR")
+    dim.set("startOffset" to 0.5, "duration" to 0.5, "value" to 204, "interpolation" to "CUBIC_BEZIER", "controls" to "0.33 0 0.67 1")
 }
 
-internal fun Element.ambientWhite() {
-    val variant = one("Variant[@target='tintColor']") ?: add("Variant", "mode" to "AMBIENT", "target" to "tintColor")
-    variant.set("value" to "#FFFFFFFF")
+internal fun Element.ambientWhite(color: String = "#FFFFFFFF") {
+    val existing = children().firstOrNull { it.tagName == "Variant" && it.attr("target") == "tintColor" }
+    val variant = existing ?: add("Variant", "mode" to "AMBIENT", "target" to "tintColor")
+    variant.set("value" to color)
+    appendChild(variant)
 }
 
-internal fun Element.ambientStroke() {
-    val stroke = need("Arc/Stroke")
-    val color = stroke.one("Transform[@target='color']")
-    if (color != null) {
+private fun Element.ambientStroke() {
+    val children = children()
+    val shape = children.first { it.tagName == "Arc" || it.tagName == "Line" }
+    val stroke = shape.children().first { it.tagName == "Stroke" }
+    val color = stroke.children().firstOrNull { it.tagName == "Transform" && it.attr("target") == "color" }
+    if (color != null && children.none { it.tagName == "Transform" && it.attr("target") == "tintColor" }) {
         set("tintColor" to stroke.attr("color"))
         stroke.set("color" to "#FFFFFFFF")
         insertBefore(color.set("target" to "tintColor"), firstChild)

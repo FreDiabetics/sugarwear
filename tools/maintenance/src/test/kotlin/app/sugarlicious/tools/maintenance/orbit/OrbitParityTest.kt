@@ -23,12 +23,45 @@ class OrbitParityTest {
                     assertEquals(old.children().associate { it.attr("name") to it.textContent }, actual.children().associate { it.attr("name") to it.textContent })
                 } else {
                     assertAndRemoveAmbientClockOverlay(actual, "orbit")
+                    applyRevisedPalette(old)
+                    applyRevisedRangedText(old)
                     compare(old, actual, "WatchFace")
                 }
             }
         } finally {
             directory.toFile().deleteRecursively()
         }
+    }
+
+    // The historical snapshot predates the shared ApeX and Orbit palette revision.
+    // Keep the new swatches independent of the CSV used by the generator.
+    private fun applyRevisedPalette(reference: Element) {
+        for (role in listOf("primary", "secondary", "tertiary")) {
+            val palette = reference.need("UserConfigurations/ColorConfiguration[@id='$role']")
+            for ((id, colors) in revisedPalette) {
+                palette.need("ColorOption[@id='$id']").set("colors" to colors)
+            }
+            val khaki = palette.need("ColorOption[@id='59']")
+            val olive = palette.need("ColorOption[@id='61']")
+            palette.insertBefore(khaki, olive)
+        }
+    }
+
+    // Slot 3 uses the measured text bounds in both the glucose and generic branches.
+    private fun applyRevisedRangedText(reference: Element) {
+        val ranged = reference.need("Scene/ComplicationSlot[@slotId='3']/Complication[@type='RANGED_VALUE']")
+        val values = ranged.all("Condition[Expressions/Expression[@name='glucose']]/*/PartText")
+        assertEquals(2, values.size)
+        for (value in values) {
+            value.set("x" to 102, "y" to 324, "width" to 92)
+            value.need("Text/Font").set("size" to 38)
+            value.need("Transform[@target='x']").set("value" to "[COMPLICATION.TITLE] == \"\" ? 97 : 102")
+            value.need("Transform[@target='y']").set("value" to "[COMPLICATION.TITLE] == \"\" ? 343 : 324")
+            value.need("Transform[@target='width']").set("value" to "[COMPLICATION.TITLE] == \"\" ? 102 : 92")
+        }
+        val title = ranged.need("PartText[Text/Font/Template/Parameter[@expression='[COMPLICATION.TITLE]']]")
+        title.set("x" to 102, "y" to 371, "width" to 92, "height" to 32)
+        title.need("Text/Font").set("size" to 22)
     }
 
     private fun compare(expected: Element, actual: Element, path: String) {

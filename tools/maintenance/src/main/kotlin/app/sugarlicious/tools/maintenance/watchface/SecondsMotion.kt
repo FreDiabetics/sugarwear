@@ -7,13 +7,14 @@ internal const val APEX_TICK_SECONDS = "([CONFIGURATION.secondStyle] == \"0_tick
 internal fun configureApexSecondsMotion(face: Element) {
     val config = face.need("UserConfigurations/ListConfiguration[@id='secondStyle']")
     config.all("ListOption").forEach(Element::remove)
-    val options = listOf(
-        "1" to "seconds_sweep_colored",
-        "0" to "seconds_sweep_white",
-        "1_tick" to "seconds_tick_colored",
-        "0_tick" to "seconds_tick_white",
-        "2" to "option_off",
-    )
+    val options =
+        listOf(
+            "1" to "seconds_sweep_colored",
+            "0" to "seconds_sweep_white",
+            "1_tick" to "seconds_tick_colored",
+            "0_tick" to "seconds_tick_white",
+            "2" to "option_off",
+        )
     for ((id, label) in options) {
         config.add("ListOption", "id" to id, "displayName" to label, "screenReaderText" to label)
     }

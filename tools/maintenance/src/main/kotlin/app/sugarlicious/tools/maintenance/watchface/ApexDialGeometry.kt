@@ -139,6 +139,7 @@ internal fun configureApexOuterLabelsAndAngles(face: Element) {
 
         val track = slot.need(".//$progress/PartDraw[@name='full-progress-bar']/Arc")
         val trackStart = track.attr("startAngle").toInt() + layout.barRotation
+
         fun iconPosition(gap: Double): Pair<Int, Int> {
             val angle = Math.toRadians(trackStart - gap)
             val left = (DIAL_CENTER + radius * sin(angle) - APEX_OUTER_ICON_SIZE / 2.0).roundToInt()
@@ -146,7 +147,7 @@ internal fun configureApexOuterLabelsAndAngles(face: Element) {
             return left to top
         }
 
-        // Opposite bars have starts 180° apart. Use the same angular distance
+        // Opposite bars have starts 180ï¿½ apart. Use the same angular distance
         // from the start of the bar as the corresponding icon across the dial.
         val (iconLeft, iconTop) = iconPosition(layout.iconGapDegrees)
         val insulinGap = if (layout.slot == "3") apexOuterLayouts.first { it.slot == "1" }.iconGapDegrees else APEX_INSULIN_ICON_GAP_DEGREES

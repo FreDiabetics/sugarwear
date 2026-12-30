@@ -6,7 +6,12 @@ import kotlin.math.roundToInt
 // Backing diameters come from the Samsung preview. Ring edges were measured on the 480 px Galaxy Watch Ultra.
 private const val DIAL_SCALE = 512.0 / 480
 
-internal class ApexMiddleRing(val box: Int, val backing: Int, outer: Double, thickness: Double) {
+internal class ApexMiddleRing(
+    val box: Int,
+    val backing: Int,
+    outer: Double,
+    thickness: Double,
+) {
     val diameter = (outer - thickness) * DIAL_SCALE
     val stroke = thickness * DIAL_SCALE
 }
@@ -35,8 +40,13 @@ internal fun layoutApexMiddleSlots(face: Element) {
         val x = centerX - center
         val y = centerY - center
         val diameter = ring.backing * DIAL_SCALE
-        val backing = backings[index].set("x" to centerX - diameter / 2, "y" to centerY - diameter / 2,
-            "width" to diameter, "height" to diameter)
+        val backing =
+            backings[index].set(
+                "x" to centerX - diameter / 2,
+                "y" to centerY - diameter / 2,
+                "width" to diameter,
+                "height" to diameter,
+            )
         for (texture in textures) {
             val image = texture.all("PartImage")[index]
             for (key in listOf("x", "y", "width", "height")) {
@@ -83,8 +93,15 @@ internal fun layoutApexMiddleSlots(face: Element) {
                     }
                     for (transform in arc.all("Transform[@target='endAngle']")) {
                         val value = transform.attr("value")
-                        transform.set("value" to value.replace("220 + ", "222 + ").replace("280 * ", "276 * ")
-                            .replace(" * 280)", " * 276)").replace(", 220, 500)", ", 222, 498)").replace("? 500 :", "? 498 :"))
+                        transform.set(
+                            "value" to
+                                value
+                                    .replace("220 + ", "222 + ")
+                                    .replace("280 * ", "276 * ")
+                                    .replace(" * 280)", " * 276)")
+                                    .replace(", 220, 500)", ", 222, 498)")
+                                    .replace("? 500 :", "? 498 :"),
+                        )
                     }
                 }
             }
@@ -115,14 +132,26 @@ private fun layoutMiddleContent(origin: Element, bottom: Boolean, ranged: Boolea
         val title = text.all(".//Parameter").any { "[COMPLICATION.TITLE]" in it.attr("expression") }
         val height = if (bottom) 54 else 44
         val width = if (bottom) 120 else 96
-        val offset = when {
-            title -> if (bottom) -27 else -22
-            ranged -> if (bottom) 0 else 1
-            else -> if (bottom) 23 else 18
-        }
+        val offset =
+            when {
+                title -> if (bottom) -27 else -22
+                ranged -> if (bottom) 0 else 1
+                else -> if (bottom) 23 else 18
+            }
         val y = center + offset - height / 2
         text.set("x" to center - width / 2, "y" to y, "width" to width, "height" to height)
-        text.need(".//Font").set("size" to if (title) 30 else if (bottom) 45 else if (ranged) 34 else 36)
+        text.need(".//Font").set(
+            "size" to
+                if (title) {
+                    30
+                } else if (bottom) {
+                    45
+                } else if (ranged) {
+                    34
+                } else {
+                    36
+                },
+        )
         for (transform in text.all("Transform[@target='x' or @target='y']")) {
             if (transform.attr("target") == "x" || "WEATHER" in transform.attr("value") || "Wetter" in transform.attr("value")) {
                 transform.remove()
@@ -133,16 +162,18 @@ private fun layoutMiddleContent(origin: Element, bottom: Boolean, ranged: Boolea
         }
     }
     for (image in origin.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")) {
-        val size = when {
-            ranged -> 30
-            bottom -> 34
-            else -> 30
-        }
-        val offset = when {
-            ranged -> if (bottom) APEX_TREND_OFFSET else SIDE_TREND_OFFSET
-            bottom -> 27
-            else -> 23
-        }
+        val size =
+            when {
+                ranged -> 30
+                bottom -> 34
+                else -> 30
+            }
+        val offset =
+            when {
+                ranged -> if (bottom) APEX_TREND_OFFSET else SIDE_TREND_OFFSET
+                bottom -> 27
+                else -> 23
+            }
         val below = ranged || image.attr("y").toInt() >= center
         val iconY = center + (if (below) offset else -offset) - size / 2
         image.set("x" to center - size / 2, "y" to iconY, "width" to size, "height" to size)
@@ -153,11 +184,12 @@ private fun layoutMiddleContent(origin: Element, bottom: Boolean, ranged: Boolea
             }
             val key = transform.attr("target")
             val trend = if (bottom) APEX_TREND_BOX else SIDE_TREND_BOX
-            val value = when (key) {
-                "x" -> center - trend / 2
-                "y" -> center + offset - trend / 2
-                else -> trend
-            }
+            val value =
+                when (key) {
+                    "x" -> center - trend / 2
+                    "y" -> center + offset - trend / 2
+                    else -> trend
+                }
             transform.set("value" to transform.attr("value").substringBeforeLast(" ? ") + " ? $value : ${image.attr(key)}")
         }
     }

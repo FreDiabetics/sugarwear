@@ -62,8 +62,9 @@ internal fun configureApexGlucoseProgress(face: Element) {
         if (palette.attr("name") != "apex-provider-palette") {
             for (stroke in fill.all(".//Arc/Stroke[not(SweepGradient)]")) {
                 val color = stroke.need("Transform[@target='color']")
-                val active = "$APEX_NORMAL_STYLE && [REFERENCE.apexAmbientProgress] == 0"
-                val prior = color.attr("value")
+                val active = APEX_NORMAL_STYLE
+                val prior = color.attr("value").replace(" && [REFERENCE.apexAmbientProgress] == 0", "")
+                color.set("value" to prior)
                 if (!prior.startsWith("$active ? #FFFAFAFA : ")) {
                     color.set("value" to "$active ? #FFFAFAFA : ($prior)")
                 }

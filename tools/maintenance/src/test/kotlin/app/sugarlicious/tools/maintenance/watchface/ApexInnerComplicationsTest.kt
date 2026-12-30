@@ -38,6 +38,7 @@ class ApexInnerComplicationsTest {
 
     @Test
     fun shortTextCentersTheCompactProviderIconAboveTheValue() {
+        face.need("Scene").restoreApexAmbientPaint()
         for (id in listOf("4", "5", "6")) {
             val slot = face.need("Scene/ComplicationSlot[@slotId='$id']")
             val short = slot.need("Complication[@type='SHORT_TEXT']//Group[@name='apex-user-palette']")
@@ -70,13 +71,14 @@ class ApexInnerComplicationsTest {
                 assertEquals("[REFERENCE.apexAmoledDetailAccent]", icon.attr("tintColor"))
                 assertEquals("TRUE", withIcon.need("Text").attr("isAutoSize"))
                 assertEquals("1", withIcon.need("Text").attr("maxLines"))
-                assertNull(choice.one("Compare[@expression='hasIcon']//PartText[@alpha='0' and not(@name='ambient-glucose-value')]"))
+                assertNull(choice.one("Compare[@expression='hasIcon']//PartText[@alpha='0' and not(@name='ambient-glucose-value' or @name='ambient-readout')]"))
             }
         }
     }
 
     @Test
     fun innerGaugeSlotsRetainTheirOwnBoundsDefaultsAndAmbientPolicy() {
+        face.need("Scene").restoreApexAmbientPaint()
         val expected =
             mapOf(
                 "4" to listOf("80", "187", "138", "138", "204", "DateComplication", "SHORT_TEXT"),

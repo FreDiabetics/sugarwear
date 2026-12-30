@@ -121,12 +121,13 @@ class SugarWearEditorIntegrationTest {
         }
         assertTrue(settings.all("*[@id='individualComplicationColors' or @id='indexColorAreas']").isEmpty())
         val scene = face.need("Scene")
-        val background = scene.need("Group[@name='apex-metallic-background']")
+        val background = scene.need("Condition/Compare/Group[@name='apex-metallic-background']")
         assertEquals("512", background.attr("width"))
         assertEquals("512", background.attr("height"))
         assertTrue(background.all("Transform[@target='scaleX' or @target='scaleY']").isEmpty())
         val layers = scene.all("*")
-        assertTrue(layers.indexOf(background) < layers.indexOf(scene.need("Group[@name='fixed-outer-indices']")))
+        val surface = background.need("ancestor::Condition[1]")
+        assertTrue(layers.indexOf(surface) < layers.indexOf(scene.need("Group[@name='fixed-outer-indices']")))
         assertEquals("[CONFIGURATION.complicationColorStyle] == \"metallic\"", background.need("Condition/Expressions/Expression").textContent)
         assertEquals("0", background.need("Variant[@mode='AMBIENT']").attr("value"))
         assertTrue(background.all(".//PartDraw[@blendMode]").isEmpty())
@@ -145,7 +146,28 @@ class SugarWearEditorIntegrationTest {
         }
         val hand = face.need("Scene/PartDraw[@name='apexEditorHandAccent']/Transform").attr("value")
         assertTrue("[CONFIGURATION.indexInk.0]" in hand)
-        assertTrue("#FF0C0C0C" in scene.need("PartDraw[@name='apexHandSetTwoInk']/Transform").attr("value"))
+        val solidWhite = "[CONFIGURATION.complicationColorStyle] == \"normal\" ? (#FFFFFFFF)"
+        assertTrue(solidWhite in hand)
+        assertTrue(solidWhite in scene.need("PartDraw[@name='apexHandSetTwoFill']/Transform").attr("value"))
+        assertTrue(solidWhite.replace("#FFFFFFFF", "#FF000000") in scene.need("PartDraw[@name='apexHandSetTwoInk']/Transform").attr("value"))
+        val ambient = scene.need("Group[@name='ambient-native-clock']/Condition")
+        val solidHands = ambient.need("Compare[@expression='ambient_solid_hand_set_two']/AnalogClock")
+        for (tag in listOf("HourHand", "MinuteHand")) {
+            assertEquals(listOf("#FFFFFFFF", "#FF000000"), solidHands.all(tag).map { it.attr("tintColor") })
+        }
+        val analogFace = scene.need("PartDraw[@name='apexUltraAnalogInk']/Transform").attr("value")
+        val analogInset = scene.need("PartDraw[@name='apexAnalogInset']/Transform").attr("value")
+        assertTrue("[CONFIGURATION.solidAccent.0] == #FFE1ECE9) ? #FF000000" in analogFace)
+        assertTrue("[CONFIGURATION.solidAccent.0] == #FFE1ECE9) ? #FFFFFFFF" in analogInset)
+        val normalStyle = "[CONFIGURATION.complicationColorStyle] == \"normal\""
+        val activeInk = scene.need("PartDraw[@name='apexHandInk']/Transform").attr("value")
+        assertTrue(activeInk.startsWith("$normalStyle && !([CONFIGURATION.handStyle] == \"ultra_analog\" || [CONFIGURATION.handStyle] == \"1\") ? #FF000000"))
+        for (tag in listOf("HourHand", "MinuteHand")) {
+            val transparent = scene.need(".//Group[@name='hand-style-1']/Condition/Default/AnalogClock/$tag")
+            assertTrue(!transparent.hasAttribute("tintColor"))
+        }
+        assertTrue("$normalStyle ? [REFERENCE.apexAnalogInset]" in scene.need("PartDraw[@name='apexAmbientHandInk']/Transform").attr("value"))
+        assertTrue("$normalStyle ? [REFERENCE.apexUltraAnalogInk]" in scene.need("PartDraw[@name='apexAmbientInsetInk']/Transform").attr("value"))
         assertTrue("#FF3A3A3A" in scene.need("PartDraw[@name='apexCircleBase']/Transform").attr("value"))
     }
 
@@ -333,9 +355,15 @@ class SugarWearEditorIntegrationTest {
                 Files.createDirectories(destination.parent)
                 Files.createDirectories(destination.parent.parent.resolve("values"))
                 Files.copy(watchfaces.parent.resolve(relative), destination)
-                if (module != "vigil") {
-                    val drawable = Files.createDirectories(destination.parent.parent.resolve("drawable-nodpi"))
-                    val face = parseXml(destination)
+                val drawable = Files.createDirectories(destination.parent.parent.resolve("drawable-nodpi"))
+                val face = parseXml(destination)
+                if (module == "vigil") {
+                    val hands = face.all("Scene//AnalogClock/*[@resource]").map { it.attr("resource") }.distinct()
+                    for (asset in hands.filterNot { it.endsWith("_shadow") }) {
+                        val file = "$asset.png"
+                        Files.copy(watchfaces.resolve("$module/src/main/res/drawable-nodpi").resolve(file), drawable.resolve(file))
+                    }
+                } else {
                     val handsGroup = if (module == "apex") "hand-variants" else "hands"
                     val previewInputs =
                         if (module == "apex") {
@@ -372,16 +400,16 @@ class SugarWearEditorIntegrationTest {
                                 "minimal_analog_seconds",
                             )
                         }
+                    // Ultra previews also consume the supplied shadow layers, unlike the generated shadows.
                     val handResources =
                         face.all(
-                            "Scene//Group[@name='$handsGroup']//Group[not(contains(@name,'-shadow'))]/AnalogClock/*[@resource] | " +
-                                "Scene//Group[@name='$handsGroup']//Condition/Default/AnalogClock/*[@resource]",
+                            "Scene//Group[@name='$handsGroup']//AnalogClock/*[@resource and " +
+                                "(starts-with(@resource,'ultra_') or not(contains(@resource,'_shadow')))]",
                         )
                     val defaultMetallic = face.one("UserConfigurations/ColorConfiguration[@id='metallicAccent']")?.attr("defaultValue")
                     val metallicTexture = face.one("Scene//PartImage[@name='apex_dial_$defaultMetallic']/Image")?.attr("resource")
-                    val originalLayers = face.all("Scene//Group[@name='$handsGroup']//AnalogClock/*[starts-with(@resource,'ultra_')]")
                     val names =
-                        previewInputs + (handResources + originalLayers).map { it.attr("resource") } +
+                        previewInputs + handResources.map { it.attr("resource") } +
                             listOfNotNull(metallicTexture, "second_hand_tblack", "base_hands_hr", "base_hands_min", "base_hands_sec")
                     for (asset in names.distinct()) {
                         val file = "$asset.png"

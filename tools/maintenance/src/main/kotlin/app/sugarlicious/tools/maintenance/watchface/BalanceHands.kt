@@ -64,6 +64,9 @@ internal fun configureBalanceHands(face: Element, module: String, drawable: Path
             .need("Group[@name='ambient-native-clock']/Condition")
             .installBalanceBranch(setting, DIAL, null, ambient = true)
     }
+    for (part in listOf("hr", "min", "sec")) {
+        writeSoftHandShadow(drawable.resolve("base_hands_$part.png"), drawable.resolve("base_hands_${part}_shadow.png"))
+    }
     writeBalancePreview(drawable)
 }
 
@@ -106,6 +109,7 @@ private fun Element.installBalanceBranch(setting: String, size: Int, seconds: St
                     "pivotY" to "0.5",
                 )
             if (shadow) {
+                hand.set("y" to size / 90, "tintColor" to "#FF000000")
                 hand.add("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to 0)
             } else {
                 hand.set("tintColor" to if (tag == "SecondHand") SECOND_INK else HAND_INK)

@@ -28,21 +28,27 @@ internal fun shareApexComplicationPaint(face: Element) {
 }
 
 internal fun restoreApexComplicationPaint(face: Element) {
-    // Restore the original stroke paint before rebuilding the glucose palettes.
-    val ring = "Scene/ComplicationSlot[@slotId='6']//Group[@name='progress-fill-6' or @name='progress-gap-6']"
-    for (part in face.all("$ring//PartDraw[Variant[@target='tintColor'] and Arc/Stroke[not(SweepGradient)]]")) {
-        val tint = part.one("Transform[@target='tintColor']") ?: continue
-        val stroke = part.need("Arc/Stroke")
+    // Restore the original stroke paint before rebuilding the palettes.
+    val moved = "Scene//PartDraw[Transform[@target='tintColor'] and (Arc/Stroke[not(SweepGradient) and @color='#FFFFFFFF'] or Line/Stroke[@color='#FFFFFFFF'])]"
+    for (part in face.all(moved)) {
+        val children = part.children()
+        val tint = children.first { it.tagName == "Transform" && it.attr("target") == "tintColor" }
+        val shape = children.first { it.tagName == "Arc" || it.tagName == "Line" }
+        val stroke = shape.children().first { it.tagName == "Stroke" }
+        if (stroke.children().any { it.attr("target") == "color" }) continue
         stroke.set("color" to part.attr("tintColor"))
         stroke.appendChild(tint.set("target" to "color"))
         part.removeAttribute("tintColor")
-        part.need("Variant[@target='tintColor']").remove()
+        children.firstOrNull { it.tagName == "Variant" && it.attr("target") == "tintColor" }?.remove()
     }
     for (complication in face.all("Scene/ComplicationSlot/Complication[PartDraw[starts-with(@name,'$PAINT_REFERENCE')]]")) {
         val carriers = complication.all("PartDraw[starts-with(@name,'$PAINT_REFERENCE')]")
         val expressions = carriers.associate { "[REFERENCE.${it.attr("name")}]" to it.need("Transform[@target='tintColor']").attr("value") }
-        for (transform in complication.all(".//Transform[starts-with(@value,'[REFERENCE.$PAINT_REFERENCE')]")) {
-            transform.set("value" to expressions.getValue(transform.attr("value")))
+        for (transform in complication.all(".//Transform[contains(@value,'[REFERENCE.$PAINT_REFERENCE')]")) {
+            val value = transform.attr("value")
+            val reference = value.substringAfter("[REFERENCE.$PAINT_REFERENCE").substringBefore("]")
+            val key = "[REFERENCE.$PAINT_REFERENCE$reference]"
+            transform.set("value" to value.replace(key, expressions.getValue(key)))
         }
         carriers.forEach(Element::remove)
     }

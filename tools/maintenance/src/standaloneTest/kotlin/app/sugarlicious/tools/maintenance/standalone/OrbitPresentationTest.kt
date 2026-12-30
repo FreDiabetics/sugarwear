@@ -18,6 +18,7 @@ import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class OrbitPresentationTest {
@@ -26,7 +27,6 @@ class OrbitPresentationTest {
     private val metallicMode = "[CONFIGURATION.orbitDisplayMode] == \"normal\""
     private val accentColor = "[CONFIGURATION.normalAccent.0]"
     private val amoled = "[CONFIGURATION.orbitDisplayMode] == \"custom\""
-    private val blackMode = "[CONFIGURATION.orbitDisplayMode] == \"black\""
     private val outerTrack = "[REFERENCE.orbitRailInk]"
     private val gradientEnabled = "(([CONFIGURATION.progressGradient] == \"TRUE\" || [CONFIGURATION.progressGradient] == \"indicatorGradient\"))"
     private val customGradient = "$gradientEnabled && !($metallicMode)"
@@ -47,27 +47,39 @@ class OrbitPresentationTest {
         }
         for (choice in clock.all("Condition/Compare")) {
             val hands = choice.need("AnalogClock")
+            val backing = choice.need("Group[@name='orbit-hand-backing']/AnalogClock")
+            assertNull(backing.one("Variant[@target='alpha']"))
+            assertEquals(hands.all("HourHand | MinuteHand").map { it.attr("resource") }, backing.all("HourHand | MinuteHand").map { it.attr("resource") })
+            assertTrue(backing.all("HourHand | MinuteHand").all { it.attr("tintColor") == "#FF000000" })
             assertEquals("#FFFFFFFF", hands.need("HourHand").attr("tintColor"))
             assertEquals("#FFFFFFFF", hands.need("MinuteHand").attr("tintColor"))
             assertTrue(hands.all("SecondHand").isEmpty())
         }
-        for (ink in listOf("orbitMetalInk", "orbitPrimary1", "orbitTertiary0")) {
+        for (ink in listOf("orbitMetalInk", "orbitTertiary0")) {
             val variant = scene.need("PartDraw[@name='$ink']/Variant[@mode='AMBIENT' and @target='tintColor']")
             assertEquals("#FFFFFFFF", variant.attr("value"))
         }
         val glucose = scene.need("ComplicationSlot[@slotId='3']")
-        val rings = glucose.all(".//PartDraw[Arc/Stroke and Transform[@target='tintColor']]")
-        val icons = glucose.all(".//PartImage[Image/@resource='[COMPLICATION.MONOCHROMATIC_IMAGE]']")
+        val white = glucose.all(".//*[@name='ambient-glucose-ink']")
+        assertEquals(8, white.size)
+        assertTrue(glucose.all(".//PartText[Variant and .//Parameter[@expression='[COMPLICATION.TITLE]'] and Transform[@target='alpha']]").isEmpty())
+        for (layer in white) {
+            assertEquals("#FFFFFFFF", layer.attr("tintColor"))
+            assertEquals("255", layer.need("Variant[@target='alpha']").attr("value"))
+            assertEquals("0", layer.need("preceding-sibling::*[1]/Variant[@target='alpha']").attr("value"))
+        }
         val dots = scene.all("ComplicationSlot[@slotId='18']//PartImage[contains(@name,'dots')]")
-        assertEquals(6, rings.size)
-        assertTrue(icons.isNotEmpty() && dots.isNotEmpty())
-        for (part in rings + icons + dots) {
+        assertTrue(dots.isNotEmpty())
+        for (part in dots) {
             val tint = part.need("Variant[@mode='AMBIENT' and @target='tintColor']")
             assertEquals("#FFFFFFFF", tint.attr("value"))
             assertEquals("0", tint.attr("startOffset"))
-            assertEquals("0.5", tint.attr("duration"))
+            assertEquals("1", tint.attr("duration"))
         }
-        assertTrue(rings.all { it.need("Arc/Stroke").attr("color") == "#FFFFFFFF" })
+        val indices = scene.all("Group[@name='dial']/Group[@name='indices' or @name='minute-markers']")
+        assertEquals(2, indices.size)
+        assertTrue(indices.all { it.need("Variant[@target='alpha']").attr("value") == "204" })
+
         val background = scene.need("Group[@name='dial']/Group[@name='upper-graph']")
         assertEquals("0", background.need("Variant[@mode='AMBIENT' and @target='alpha']").attr("value"))
         assertEquals(listOf("graph-panel", "graph-grid"), background.all("PartImage").map { it.attr("name") })
@@ -178,7 +190,7 @@ class OrbitPresentationTest {
         val middle = image.width / 2
         // Sample halfway between two radial lines, at the center of each row.
         val angle = Math.toRadians(3.075)
-        for (row in 0..6) {
+        for (row in -4..6) {
             val radius = (68.8 + row * 12.8) * middle / 151
             val x = (middle + radius * kotlin.math.sin(angle)).toInt()
             val y = (middle - radius * kotlin.math.cos(angle)).toInt()
@@ -221,7 +233,22 @@ class OrbitPresentationTest {
 
     @Test fun centerBatteryBackingFollowsTheProgressArc() {
         val dial = face.need("Scene/Group[@name='dial']")
-        val backing = dial.need("Group[@name='center-disc']//PartDraw/Arc")
+        val panel = dial.need("Group[@name='upper-graph']/PartImage[@name='graph-panel']")
+        val disc = dial.need("Group[@name='center-disc']")
+        val surface = disc.need("PartDraw[@name='center-backing']/Arc")
+        val baseline = panel.attr("y").toInt() + panel.attr("height").toInt()
+        assertEquals(baseline, surface.attr("centerY").toInt())
+        assertEquals("256", surface.attr("centerX"))
+        assertEquals("90", surface.attr("startAngle"))
+        assertEquals("270", surface.attr("endAngle"))
+        assertEquals("CLOCKWISE", surface.attr("direction"))
+        assertEquals("BUTT", surface.need("Stroke").attr("cap"))
+        assertEquals(surface.attr("width"), surface.need("Stroke").attr("thickness"))
+        assertEquals(surface.attr("height"), surface.attr("width"))
+        val layers = dial.all("Group")
+        assertTrue(layers.indexOf(disc) < layers.indexOf(dial.need("Group[@name='upper-graph']")))
+        assertNull(disc.one(".//Ellipse | PartImage[@name='center-backing']"))
+        val backing = disc.need("Group[@name='center-disc-graph']/PartDraw/Arc")
         val track = dial.need("Group[@name='battery']//PartDraw[1]/Arc")
         for (coordinate in listOf("centerX", "centerY", "width", "height", "startAngle", "endAngle", "direction")) {
             assertEquals(track.attr(coordinate), backing.attr(coordinate), coordinate)
@@ -346,26 +373,30 @@ class OrbitPresentationTest {
                 assertEquals(palette, settings.all("ColorConfiguration[@id='normalAccent']/ColorOption").map { it.attr("colors") })
             }
             val choice = document.need(".//Condition[Expressions/Expression[@name='metallic_hand_fill']]")
-            val switch = "[CONFIGURATION.hourMinuteColor] == \"TRUE\""
-            val enabled = if (module == "apex") "($APEX_REFERENCE_COLORS || $switch)" else switch
+            val enabled = if (module == "apex") APEX_REFERENCE_COLORS else "!($amoled)"
             assertEquals("[CONFIGURATION.$handSetting] == \"15\" && $enabled", choice.need("Expressions/Expression").textContent)
             for ((tag, resource) in mapOf("HourHand" to "hour_hand_transparent", "MinuteHand" to "minute_hand_transparent")) {
                 assertEquals(resource, choice.need("Default/AnalogClock/$tag").attr("resource"))
                 val layers = choice.all("Compare/AnalogClock/$tag")
                 assertEquals(listOf(resource, "${resource}_metallic_fill"), layers.map { it.attr("resource") })
-                val fillColor = if (module == "orbit") "[REFERENCE.orbitTertiary2]" else "[REFERENCE.apexHandSetTwoFill]"
+                val fillColor = if (module == "orbit") "[REFERENCE.orbitActiveInk]" else "[REFERENCE.apexHandSetTwoFill]"
                 assertEquals(fillColor, layers.last().attr("tintColor"))
             }
             assertTrue(choice.all(".//SecondHand").isEmpty())
         }
     }
 
-    @Test fun allOrbitHandSetsFollowTheModeWhenHandColorIsEnabled() {
+    @Test fun orbitHandColorsPreserveOriginalBlackAndUltraHands() {
         val strongColor = face.need("Scene//PartDraw[Reference[@name='orbitTertiary2']]")
         assertContains(strongColor.need("Transform[@target='tintColor']").attr("value"), "[CONFIGURATION.tertiary.2]")
         val layers = face.all("Scene/Group[@name='hands']//Group[@name='hour-minute-color']")
         assertEquals(4, layers.size)
         for (layer in layers) {
+            if (layer.one(".//HourHand[@resource='hour_hand_tblack']") != null) {
+                assertNull(layer.one("PartDraw[@name='hour-minute-color-fill']"))
+                assertTrue(!layer.need(".//HourHand[@resource='hour_hand_tblack']").hasAttribute("tintColor"))
+                continue
+            }
             val fill = layer.need("PartDraw[@name='hour-minute-color-fill']")
             val switch = "[CONFIGURATION.hourMinuteColor] == \"TRUE\""
             val condition = if (layer.all("Condition/Expressions/Expression[@name='metallic_hand_fill']").isEmpty()) switch else "$switch && [CONFIGURATION.apexHands] != \"15\""
@@ -444,7 +475,7 @@ class OrbitPresentationTest {
         assertEquals(surface, graph.need("Transform[@target='tintColor']").attr("value"))
         val disc = scene.need("Group[@name='dial']/Group[@name='center-disc']")
         assertEquals(surface, disc.need("Transform[@target='tintColor']").attr("value"))
-        assertEquals("#FFFFFFFF", disc.need("PartDraw[@name='center-backing']/Ellipse/Fill").attr("color"))
+        assertEquals("#FFFFFFFF", disc.need("PartDraw[@name='center-backing']/Arc/Stroke").attr("color"))
         val palette = scene.need("PartDraw[@name='orbitInsetSurface']/Transform[@target='tintColor']").attr("value")
         assertContains(palette, "[CONFIGURATION.primary.0] == #FFD4DAB6 ? #FF2D2E27")
         val slots = scene.all("ComplicationSlot[@slotId='3' or @slotId='4' or @slotId='5']")
@@ -541,14 +572,14 @@ class OrbitPresentationTest {
         for (index in dial.all("Group[@name='indices']//PartImage[@name='hour-indices']")) {
             assertContains(index.need("Transform[@target='tintColor']").attr("value"), "#FFFFFFFF")
         }
-        for (font in scene.all(".//Font[not(ancestor::Group[@name='date-capsule'])]")) {
+        for (font in scene.all(".//Font[not(ancestor::Group[@name='date-capsule'] or ancestor::PartText[@name='ambient-glucose-value' or @name='ambient-readout'])]")) {
             if (font.attr("color") != "[REFERENCE.orbitOuterTextInk]") {
                 assertContains(font.need("Transform[@target='color']").attr("value"), "#FFFFFFFF")
             }
         }
         for ((slotId, textCount) in mapOf("3" to 7, "4" to 4, "5" to 4)) {
             val slot = scene.need("ComplicationSlot[@slotId='$slotId']")
-            val texts = slot.all("Complication//PartText//Font")
+            val texts = slot.all("Complication//PartText[not(@name='ambient-glucose-value' or @name='ambient-readout')]//Font")
             assertEquals(textCount, texts.size)
             for (text in texts) {
                 assertContains(text.need("Transform[@target='color']").attr("value"), "#FFFFFFFF")
@@ -713,10 +744,6 @@ class OrbitPresentationTest {
                     val name = overlay.attr("name")
                     val alpha = overlay.need("Transform[@target='alpha']").attr("value")
                     when {
-                        "-tick-" in name || name.startsWith("tick-") -> {
-                            assertContains(alpha, "[CONFIGURATION.progressGradient] == \"TRUE\"")
-                            assertContains(overlay.need("Line/Stroke/Transform[@target='color']").attr("value"), metallicMode)
-                        }
                         name.endsWith("-metallic-gradient") -> assertContains(alpha, metallicGradient)
                         else -> assertContains(alpha, customGradient)
                     }
@@ -767,7 +794,7 @@ class OrbitPresentationTest {
         assertTrue(date.all("PartDraw/RoundRectangle/Stroke").isEmpty())
     }
 
-    @Test fun bothModesUseMovingLongTicksWithMediumNeighbours() {
+    @Test fun opaqueTicksUseTwoNeighboursOnlyForDelta() {
         val scene = face.need("Scene")
         val ticks = scene.all("ComplicationSlot/Complication//Group[contains(@name,'-ticks')]/PartDraw[Line and not(contains(@name,'-gradient'))]")
         assertEquals(70, ticks.size)
@@ -775,8 +802,8 @@ class OrbitPresentationTest {
         assertEquals(ticks.size, outlines.size)
         assertTrue(outlines.all { it.attr("thickness") == "10.67" })
         for (tick in ticks) {
-            val alpha = tick.need("Transform[@target='alpha']").attr("value")
-            assertContains(alpha, "255 : ($blackMode ? 255 : ($metallicMode ? 102 : 0))")
+            assertEquals("255", tick.attr("alpha"))
+            assertNull(tick.one("Transform[@target='alpha']"))
             val line = tick.need("Line")
             assertEquals("5.69", line.need("Stroke").attr("thickness"))
             val paint = line.need("Stroke/Transform[@target='color']").attr("value")
@@ -793,10 +820,20 @@ class OrbitPresentationTest {
             assertEquals(24.0, lengths[0], 0.001)
             assertEquals(17.0, lengths[1], 0.001)
             assertEquals(10.0, lengths[2], 0.001)
-            val overlay = (tick.parentNode as org.w3c.dom.Element).need("PartDraw[@name='${tick.attr("name")}-local-gradient']")
-            for (axis in listOf("X", "Y")) {
-                val path = "Line/Transform[@target='start$axis']"
-                assertEquals(tick.need(path).attr("value"), overlay.need(path).attr("value"))
+            val group = tick.need("ancestor::Group[1]")
+            assertNull(group.one("PartDraw[@name='${tick.attr("name")}-local-gradient']"))
+            val bar = group.need("ancestor::Complication//PartDraw[@name='full-progress-bar']/Arc/Stroke/Transform[@target='color']")
+            assertEquals(bar.attr("value"), paint)
+            val index = tick.attr("name").substringAfterLast('-').toInt()
+            val start = line.need("Transform[@target='startX']").attr("value")
+            val medium = start.substringAfter(" : ((").substringBefore(") ? ")
+            if (tick.attr("name").startsWith("delta-")) {
+                val active = start.removePrefix("(").substringBefore(" == $index) ? ")
+                assertEquals("abs($active - $index) == 1", medium)
+            } else {
+                val position = if (tick.attr("name").startsWith("age-")) index else index + 1
+                assertContains(medium, ">= 3 && ")
+                assertTrue(medium.endsWith(" == ${position + 1}"), medium)
             }
         }
         assertTrue(scene.all("Group[@name='outer-upper_left-delta-scale' or @name='outer-lower_right-age-scale']").isEmpty())

@@ -364,11 +364,17 @@ private fun apexDeltaInk(): String =
         "abs([COMPLICATION.RANGED_VALUE_VALUE]) < $threshold ? ${apexUvTones[threshold - 1]} : ($fallback)"
     }
 
-internal fun normalColor(slotId: String, type: String, prior: String, nativeGlucose: Boolean = false): String {
+internal fun normalColor(
+    slotId: String,
+    type: String,
+    prior: String,
+    nativeGlucose: Boolean = false,
+    glucoseTargetInk: String = "#FF26DF66",
+): String {
     val conditions = mutableListOf<Pair<String, String>>()
     if (type == "RANGED_VALUE" && nativeGlucose) {
         conditions += "$TITLE == \"ApexGlucoseLow\"" to "#FFFF3931"
-        conditions += "$TITLE == \"ApexGlucoseTarget\"" to "#FF26DF66"
+        conditions += "$TITLE == \"ApexGlucoseTarget\"" to glucoseTargetInk
         conditions += "$TITLE == \"ApexGlucoseHigh\"" to GLUCOSE_HIGH_COLOR
         conditions += "$TITLE == \"ApexGlucoseUnavailable\"" to UNAVAILABLE_COLOR
         if (slotId == "6") {
@@ -378,7 +384,7 @@ internal fun normalColor(slotId: String, type: String, prior: String, nativeGluc
             conditions += "$legacy && ($TEXT == \"-\" || $TEXT == \"\")" to UNAVAILABLE_COLOR
             conditions += "$legacy && $value > 150" to GLUCOSE_HIGH_COLOR
             conditions += "$legacy && $value < 80" to "#FFFF3931"
-            conditions += legacy to "#FF26DF66"
+            conditions += legacy to glucoseTargetInk
         }
     }
     conditions += APEX_DELTA_TITLE to if (nativeGlucose && type == "RANGED_VALUE") apexDeltaInk() else YELLOW
@@ -564,11 +570,6 @@ private fun configureApexWeatherValueFallback(scene: Element) {
 
 private fun configureApexGlucoseRangeInk(scene: Element) {
     val glucose = scene.need("ComplicationSlot[@slotId='6']/Complication[@type='RANGED_VALUE']")
-    val native = glucose.need(".//Group[@name='apex-provider-palette']")
-    for (font in native.all(".//Font[.//Parameter[contains(@expression,'$TEXT')]]")) {
-        font.setApexPaint("color", "($GLUCOSE_STATUS)", "#FFFFFFFF")
-    }
-
     // The provider branch owns range colors. Keep ordinary palettes in the same
     // foreground roles as their other complications, including the AMOLED detail tint.
     val dialInk =

@@ -31,10 +31,10 @@ internal fun configureWearProviderBindings(face: Element, module: String) {
             ranged.rewriteText(::bind)
         }
         if (id == glucose && ranged != null) {
-
             fun bind(expression: String): String {
                 if (mmol in expression) return expression
-                return expression.replace("$scale && $max >= 200", "(($scale && $max >= 200) || $mmol)")
+                return expression
+                    .replace("$scale && $max >= 200", "(($scale && $max >= 200) || $mmol)")
                     .replace("$scale && ($max == 200 || $max == 250 || $max == 260 || $max == 300 || $max == 350 || $max == 400)", "(($scale && $max >= 200) || $mmol)")
             }
             ranged.rewriteAttributes(::bind)
@@ -52,7 +52,8 @@ internal fun configureWearProviderBindings(face: Element, module: String) {
                 line.add("Transform", "target" to "alpha", "value" to "$lost ? 255 : 0")
                 val middle = line.attr("height").toInt() / 2
                 val width = part.attr("width").toInt()
-                line.add("Line", "startX" to width / 2 - 31, "endX" to width / 2 + 31, "startY" to middle, "endY" to middle)
+                line
+                    .add("Line", "startX" to width / 2 - 31, "endX" to width / 2 + 31, "startY" to middle, "endY" to middle)
                     .add("Stroke", "color" to "#FF9E9E9E", "thickness" to "3")
             }
             if (module == "orbit") {
@@ -79,7 +80,6 @@ internal fun configureWearProviderBindings(face: Element, module: String) {
     }
 }
 
-
 private const val title = "[COMPLICATION.TITLE]"
 private const val text = "[COMPLICATION.TEXT]"
 private const val min = "[COMPLICATION.RANGED_VALUE_MIN]"
@@ -88,15 +88,18 @@ private const val value = "[COMPLICATION.RANGED_VALUE_VALUE]"
 private const val delta = "$title == \"Delta\""
 private const val unit = "($delta || ($min < 0 && $max > 0 && ($title == \"mg/dL\" || $title == \"mmol/L\")))"
 private const val normalized = "($title == \"mmol/L\" ? $value * 18 : $value)"
+internal const val WEAR_ROUNDED_DELTA = "clamp(floor($normalized + 0.5), -10, 10)"
 private const val scale = "$min == 40"
 private const val mmol = "($min > 2 && $min < 2.3 && $max > 22 && $max < 23)"
 private val weekday = listOf("MON", "DIE", "MIT", "DON", "FRE", "SAM", "SON").joinToString(" || ") { "$title == \"$it\"" }
+
 private fun lostCondition(module: String) = if (module == "orbit") "$title == \"Signalverlust\"" else "$title == \"ApexGlucoseUnavailable\" && $text != \"-\""
 
 internal fun restoreWearProviderBindings(face: Element, module: String) {
     val lost = lostCondition(module)
     val scene = face.need("Scene")
     scene.all(".//PartDraw[@name='glucose-strike']").forEach { it.remove() }
+
     fun restore(expression: String): String {
         var result = expression.replace(unit, delta).replace("floor($normalized + 0.5)", "floor($value + 0.5)")
         for (prefix in listOf("$lost ? #FF9E9E9E : (", "($weekday) ? #FFFF3B30 : (", "$text == \"-\" ? 0 : (", "$text != \"-\" && (")) {

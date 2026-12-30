@@ -65,6 +65,43 @@ internal fun configureOriginalUltraHands(face: Element, styles: Element, module:
     }
 }
 
+internal fun configureOriginalHandOptions(face: Element, module: String) {
+    val setting = if (module == "apex") "handStyle" else "apexHands"
+    val config = face.need("UserConfigurations/ListConfiguration[@id='$setting']")
+    config.appendChild(config.need("ListOption[@id='balance']"))
+    val scene = face.need("Scene")
+    val prefix = if (module == "apex") "hand-style" else "hands"
+    val blackHands = scene.need(".//Group[@name='$prefix-2']")
+    blackHands.all(".//PartDraw[@blendMode='MODULATE']").forEach(Element::remove)
+    for (hand in blackHands.all(".//HourHand | .//MinuteHand")) {
+        if (hand.attr("resource").endsWith("_tblack")) hand.removeAttribute("tintColor")
+    }
+    val progress = scene.need(".//Group[@name='$prefix-ultra_progress']")
+    progress.all("PartDraw[@blendMode='MODULATE']").forEach(Element::remove)
+    for (hand in progress.all("Condition//HourHand | Condition//MinuteHand")) {
+        hand.removeAttribute("tintColor")
+    }
+    val analog = scene.need(".//Group[@name='$prefix-ultra_analog']")
+    analog.all("PartDraw[@blendMode='MODULATE']").forEach(Element::remove)
+    val choice = scene.need(".//Group[@name='$prefix-1']//$HAND_FILL_CONDITION")
+    val enabled =
+        when (module) {
+            "apex" -> APEX_REFERENCE_COLORS
+            "orbit" -> "!($ORBIT_AMOLED)"
+            else -> "[CONFIGURATION.hourMinuteColor] == \"TRUE\""
+        }
+    choice.need("Expressions/Expression").textContent = "[CONFIGURATION.$setting] == \"15\" && $enabled"
+    if (module == "orbit") {
+        for (hand in choice.all("Compare/AnalogClock/*[contains(@resource,'_metallic_fill')]")) {
+            hand.set("tintColor" to ORBIT_ACCENT)
+        }
+    }
+    // The original transparent PNG contains the translucent black interior.
+    for (hand in choice.all("Default/AnalogClock/HourHand | Default/AnalogClock/MinuteHand")) {
+        hand.removeAttribute("tintColor")
+    }
+}
+
 private fun Element.apexHourMinuteGroup(): Element =
     one("Group[@name='$ORIGINAL_APEX_HOUR_MINUTE']") ?: run {
         val clock = need("AnalogClock[HourHand and MinuteHand]")
@@ -110,12 +147,6 @@ private fun Element.addOriginalHours(
             group.addHandLayer(sourceClock, part, style.resource("${part.asset}_inset"), "#FF000000")
         }
     }
-    val accent = if (apex) "[REFERENCE.apexEditorHandAccent]" else "[REFERENCE.orbitTertiary2]"
-    group.addHandPaint("blendMode", "MODULATE").add(
-        "Transform",
-        "target" to "color",
-        "value" to "[CONFIGURATION.hourMinuteColor] == \"TRUE\" ? $accent : #FFFFFFFF",
-    )
     group.addHandPaint("renderMode", "MASK")
     return group
 }

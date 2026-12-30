@@ -11,6 +11,14 @@ class SugarWearProgressGradientTest {
     private val root = watchfaceRepositoryRoot()
     private val customOnly = "not(ancestor::Compare[@expression='$APEX_PALETTE_EXPRESSION' or @expression='apex_provider_palette'])"
 
+    private fun liveArtwork(face: String): Element =
+        parseXml(root.resolve("watchfaces/$face/src/main/res/raw/watchface.xml")).also {
+            if (face == "apex") {
+                it.need("Scene").restoreApexAmbientPaint()
+                restoreApexComplicationPaint(it)
+            }
+        }
+
     @Test
     fun apexProgressGradientIsGatedByTheAmoledMode() {
         val apex = parseXml(root.resolve("watchfaces/apex/src/main/res/raw/watchface.xml"))
@@ -55,12 +63,12 @@ class SugarWearProgressGradientTest {
             assertTrue("!([CONFIGURATION.orbitDisplayMode]" in standard.need("Transform[@target='alpha']").attr("value"), name)
             assertFalse("!([CONFIGURATION.orbitDisplayMode]" in overlay.need("Transform[@target='alpha']").attr("value"), name)
         }
-        assertTrue(orbit.all("Scene//PartDraw[contains(@name,'-local-gradient')]/Line/Stroke/Transform[@target='color']").isNotEmpty())
+        assertTrue(orbit.all("Scene//PartDraw[contains(@name,'-local-gradient')]/Line").isEmpty())
     }
 
     @Test
     fun apexNormalLightensTheStartAndUsesTheSelectedAccent() {
-        val apex = parseXml(root.resolve("watchfaces/apex/src/main/res/raw/watchface.xml"))
+        val apex = liveArtwork("apex")
         val normal = apex.need("Scene//Compare[@expression='$APEX_PALETTE_EXPRESSION']//Group[@name='outer-upper_right-gap']")
         val sweep = normal.need("PartDraw[@name='filled-progress-local-gradient']/Arc/Stroke/SweepGradient")
         assertTrue(shade(sweep.attr("colors").substringBefore(' ')) > shade(sweep.attr("colors").substringAfterLast(' ')))
@@ -79,7 +87,7 @@ class SugarWearProgressGradientTest {
     @Test
     fun sweepStaysAnchoredToTheFullTrack() {
         for (face in listOf("apex", "orbit")) {
-            val xml = parseXml(root.resolve("watchfaces/$face/src/main/res/raw/watchface.xml"))
+            val xml = liveArtwork(face)
             val group = xml.need("Scene//Group[@name='outer-upper_right-gap' and $customOnly]")
             val overlay = group.need("PartDraw[@name='filled-progress-local-gradient']/Arc")
             val sweep = overlay.need("Stroke/SweepGradient")
@@ -101,17 +109,32 @@ class SugarWearProgressGradientTest {
             val export = Files.createTempFile("sugarwear-$face-progress", ".xml")
             try {
                 writeXml(generated, export)
-                assertTrue(shipped.isEqualNode(parseXml(export)), "$face: gradient regeneration changed the shipped scene")
+                val restored = parseXml(export)
+                if (!shipped.isEqualNode(restored)) assertMatchingArtwork(shipped, restored, face)
             } finally {
                 Files.deleteIfExists(export)
             }
         }
     }
 
+    private fun assertMatchingArtwork(expected: Element, actual: Element, path: String) {
+        assertEquals(expected.tagName, actual.tagName, path)
+        assertEquals(expected.attrs(), actual.attrs(), path)
+        val children = expected.children()
+        val generated = actual.children()
+        assertEquals(children.size, generated.size, path)
+        for (index in children.indices) {
+            val child = children[index]
+            val name = child.attr("name", child.attr("slotId", index.toString()))
+            assertMatchingArtwork(child, generated[index], "$path/${child.tagName}[$name]")
+        }
+        assertTrue(expected.isEqualNode(actual), path)
+    }
+
     @Test
     fun roundProgressUsesOneRoundedStrokeShapeWithoutSeparateCaps() {
         for (face in listOf("apex", "orbit")) {
-            val xml = parseXml(root.resolve("watchfaces/$face/src/main/res/raw/watchface.xml"))
+            val xml = liveArtwork(face)
             val groups =
                 xml.all("Scene//Group[not(ancestor::Group[@name='apex-provider-palette'])]").filter {
                     it.attr("name").matches(Regex("progress-gradient-[456]|(inner-[45]|round(-goal)?)-gradient"))
@@ -146,12 +169,12 @@ class SugarWearProgressGradientTest {
     @Test
     fun independentToggleAndLocalArcBounds() {
         for (face in listOf("apex", "orbit")) {
-            val xml = parseXml(root.resolve("watchfaces/$face/src/main/res/raw/watchface.xml"))
+            val xml = liveArtwork(face)
             val setting = xml.need("UserConfigurations/ListConfiguration[@id='progressGradient']")
             assertEquals(if (face == "apex") "TRUE" else "FALSE", setting.attr("defaultValue"))
             val groups = xml.all("Scene//Group[not(ancestor::Group[@name='apex-provider-palette'])]").filter { it.attr("name").startsWith("outer-") }
             val overlays = groups.flatMap { it.all("PartDraw") }.filter { it.attr("name").endsWith("-local-gradient") }
-            assertTrue(overlays.size >= if (face == "apex") 81 else 71, face)
+            assertTrue(overlays.size >= if (face == "apex") 81 else 12, face)
             val referenceGroups =
                 xml.all("Scene//Group[not(ancestor::Group[@name='apex-provider-palette'])]").filter {
                     it.attr("name").matches(Regex("outer-(upper_left|lower_right)-(available-track|delta-scale|age-scale)"))
@@ -175,9 +198,9 @@ class SugarWearProgressGradientTest {
                 if (face == "apex" && !apexNormal) {
                     assertTrue(stroke.attr("color") in setOf("[REFERENCE.apexComplicationInk0]", "[REFERENCE.apexComplicationInk2]"))
                 }
-                assertTrue(overlay.need("Transform[@target='alpha']").attr("value").contains("[CONFIGURATION.progressGradient]"))
                 val arc = overlay.one("Arc")
                 if (arc != null) {
+                    assertTrue(overlay.need("Transform[@target='alpha']").attr("value").contains("[CONFIGURATION.progressGradient]"))
                     val originalArc = original.need("Arc")
                     assertEquals(originalArc.attrs(), arc.attrs())
                     assertEquals(originalArc.all("Transform").map { it.attrs() }, arc.all("Transform").map { it.attrs() })
@@ -194,26 +217,14 @@ class SugarWearProgressGradientTest {
                     assertTrue(sweep.attr("startAngle").toDouble() >= 0.0)
                     assertTrue(sweep.attr("endAngle").toDouble() <= 360.0)
                 } else {
-                    assertEquals(original.need("Line").attrs(), overlay.need("Line").attrs())
-                    val baseColor = original.need("Line/Stroke/Transform[@target='color']").attr("value")
-                    val darkShade = if (face == "apex") "[REFERENCE.apexComplicationInk2]" else "[REFERENCE.orbitSecondary2]"
-                    if (!apexNormal && face == "apex") assertTrue(darkShade in baseColor)
-                    if (face == "orbit") {
-                        assertTrue("[REFERENCE.orbitActiveInk]" in baseColor)
-                        assertTrue("102 : 0" in original.need("Transform[@target='alpha']").attr("value"))
-                        assertEquals(original.all("Line/Transform").map { it.attrs() }, overlay.all("Line/Transform").map { it.attrs() })
+                    // The hidden gradient retains its original length. Only the active tick moves.
+                    for (axis in listOf("endX", "endY")) {
+                        assertEquals(original.need("Line").attr(axis), overlay.need("Line").attr(axis))
                     }
-                    val tickAlpha = original.need("Transform[@target='alpha']").attr("value")
-                    val activeAlpha =
-                        if (face == "orbit") {
-                            tickAlpha
-                                .substringAfter(") == 255 ? 255 : 102) : (")
-                                .dropLast(1)
-                                .replace("""([CONFIGURATION.orbitDisplayMode] == "black" ? 255 : ([CONFIGURATION.orbitDisplayMode] == "normal" ? 102 : 0))""", "77")
-                        } else {
-                            tickAlpha
-                        }
-                    assertTrue("($activeAlpha) == 255" in overlay.need("Transform[@target='alpha']").attr("value"))
+                    val baseColor = original.need("Line/Stroke/Transform[@target='color']").attr("value")
+                    assertEquals("apex", face)
+                    if (!apexNormal) assertTrue("[REFERENCE.apexComplicationInk2]" in baseColor)
+                    assertEquals("0", overlay.need("Transform[@target='alpha']").attr("value"))
                 }
             }
             val centers =
@@ -233,7 +244,7 @@ class SugarWearProgressGradientTest {
     @Test
     fun signedProgressMirrorsAboutZeroWhileOtherProgressLightensTowardTheEnd() {
         for (face in listOf("apex", "orbit")) {
-            val xml = parseXml(root.resolve("watchfaces/$face/src/main/res/raw/watchface.xml"))
+            val xml = liveArtwork(face)
             val tickPattern = Regex("(?:delta-tick|age-tick|tick)-[0-9]+")
             var tickGroups = 0
             for (group in xml.all("Scene//Group[$customOnly]")) {
@@ -260,7 +271,7 @@ class SugarWearProgressGradientTest {
                     assertTrue(strengths.zipWithNext().all { (a, b) -> a <= b })
                 }
             }
-            assertTrue(tickGroups > 0, face)
+            if (face == "orbit") assertEquals(0, tickGroups) else assertTrue(tickGroups > 0, face)
             val delta = xml.need("Scene//Group[@name='outer-upper_left-cgm-gap' and $customOnly]")
             val deltaSweep = delta.need("PartDraw[@name='filled-progress-local-gradient']/Arc/Stroke/SweepGradient")
             val deltaStops = deltaSweep.attr("colors").split(" ").map(::shade)

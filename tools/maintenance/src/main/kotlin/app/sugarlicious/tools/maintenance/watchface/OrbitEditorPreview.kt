@@ -13,7 +13,6 @@ import java.awt.image.BufferedImage
 import java.nio.file.Path
 import javax.imageio.ImageIO
 
-
 private const val ORBIT_PREVIEW_SIDE = 512
 private const val ORBIT_PREVIEW_CENTER = ORBIT_PREVIEW_SIDE / 2
 
@@ -163,11 +162,14 @@ private fun Graphics2D.drawOrbitDialSample(
     composite = previousComposite
 
     color = inset
-    fill(Ellipse2D.Double(189.0, 189.0, 134.0, 134.0))
+    fill(Arc2D.Double(189.0, 187.0, 134.0, 134.0, 0.0, -180.0, Arc2D.CHORD))
     val graphClip = clip
     clip(Arc2D.Double(95.0, 93.0, 322.0, 322.0, 0.0, 180.0, Arc2D.CHORD))
     color = Color((if (metallic) ORBIT_TARGET_NORMAL else ORBIT_TARGET_CUSTOM).drop(3).toInt(16))
-    fill(java.awt.geom.Rectangle2D.Double(135.0, 138.0, 242.0, 87.0))
+    fill(
+        java.awt.geom.Rectangle2D
+            .Double(135.0, 138.0, 242.0, 87.0),
+    )
     clip = graphClip
     drawPreviewHistory(135.0, 138.0, 242.0, 87.0, accent, accent, if (metallic) Color.WHITE else ink)
     color = Color(0x202020)

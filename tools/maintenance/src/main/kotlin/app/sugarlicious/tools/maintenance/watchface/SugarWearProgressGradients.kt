@@ -82,10 +82,11 @@ internal fun configureSugarWearProgressGradients(root: Element) {
 internal fun configureApexGradientModes(face: Element) {
     val settings = face.need("UserConfigurations")
     val gradient = settings.need("ListConfiguration[@id='progressGradient']")
-    val shape = settings.one("ListConfiguration[@id='referenceProgress']") ?: gradient.copy().also {
-        it.set("id" to "referenceProgress", "defaultValue" to "FALSE")
-        settings.insertBefore(it, gradient)
-    }
+    val shape =
+        settings.one("ListConfiguration[@id='referenceProgress']") ?: gradient.copy().also {
+            it.set("id" to "referenceProgress", "defaultValue" to "FALSE")
+            settings.insertBefore(it, gradient)
+        }
     shape.all("ListOption[@id='TRUE' or @id='indicatorGradient']").forEach(Element::remove)
     gradient.set("displayName" to "progress_gradient", "screenReaderText" to "progress_gradient", "defaultValue" to "TRUE")
     gradient.all("ListOption[@id='indicator' or @id='indicatorGradient']").forEach(Element::remove)
@@ -102,6 +103,7 @@ internal fun configureApexGradientModes(face: Element) {
         }
     }
     val combined = "$APEX_AMOLED_STYLE && ($GRADIENT_ENABLED || [CONFIGURATION.progressGradient] == \"indicatorGradient\")"
+
     fun gate(value: String): String {
         val current = value.replace(LEGACY_APEX_GRADIENT, APEX_GRADIENT_ENABLED).replace(combined, APEX_GRADIENT_ENABLED)
         return if (APEX_GRADIENT_ENABLED in current) current else current.replace(GRADIENT_ENABLED, "($APEX_GRADIENT_ENABLED)")
@@ -116,7 +118,8 @@ private fun configureOuterProgress(group: Element, gradientEnabled: String, orbi
     val groupName = group.attr("name")
     val delta = groupName.startsWith("outer-upper_left-cgm-")
     val ticks = group.all("PartDraw[Line]")
-    if (groupName.endsWith("-ticks") && ticks.isNotEmpty()) {
+    // Orbit's marks use one opaque color. Only continuous bars retain the local gradient.
+    if (!orbitModes && groupName.endsWith("-ticks") && ticks.isNotEmpty()) {
         val indicatorName = groupName.removeSuffix("-ticks") + "-indicator"
         val arcPath = "Group[@name='$indicatorName']/PartDraw[@name='full-progress-bar']/Arc"
         val arc = group.one("../$arcPath") ?: group.need("ancestor::Complication[1]//$arcPath")
@@ -129,22 +132,25 @@ private fun configureOuterProgress(group: Element, gradientEnabled: String, orbi
             val dy = arc.attr("centerY").toDouble() - line.attr("endY").toDouble()
             val angle = (Math.toDegrees(atan2(dx, dy)) + 360) % 360
             val position = ((angle - start) / (end - start)).coerceIn(0.0, 1.0)
-            val filled = "(${alphaOf(tick)}) == 255"
-            val activeGradient = "$gradientEnabled && $filled"
             val stroke = line.need("Stroke")
+            // The final tick profile displays the full scale. Its stroke still carries
+            // the active range, which must survive a second pass through the editor.
+            val previous = stroke.one("Transform[@target='color']")?.attr("value").orEmpty()
+            val prefix = "$gradientEnabled && ("
+            val filled =
+                if (prefix in previous && ") == 255 ? " in previous) {
+                    previous.substringAfter(prefix).substringBefore(") == 255 ? ")
+                } else {
+                    alphaOf(tick)
+                }
+            val activeGradient = "$gradientEnabled && ($filled) == 255"
             stroke.one("Transform[@target='color']")?.remove()
             val overlay = tick.copy().set("name" to tick.attr("name") + OVERLAY_SUFFIX)
-            val color =
-                if (orbitModes) {
-                    "$ORBIT_METALLIC_MODE ? [CONFIGURATION.normalAccent.0] : ($filled ? [REFERENCE.orbitSecondary2] : [REFERENCE.orbitSecondary0])"
-                } else {
-                    "$activeGradient ? $barColor : ${stroke.attr("color")}"
-                }
+            val color = "$activeGradient ? $barColor : ${stroke.attr("color")}"
             stroke.add("Transform", "target" to "color", "value" to color)
             val shadePosition = if (delta) abs(2 * position - 1) else position
             val shade = tickShade(shadePosition)
-            val overlayStroke = overlay.need("Line/Stroke").set("color" to shade)
-            if (orbitModes) overlayStroke.add("Transform", "target" to "color", "value" to "$ORBIT_METALLIC_MODE ? ${tickShade(1 - shadePosition)} : $shade")
+            overlay.need("Line/Stroke").set("color" to shade)
             // Some slots draw their compact, inactive Delta ticks with alpha 77 at zero.
             overlay.restrictTo(activeGradient, "255")
             group.insertBefore(overlay, tick.nextSibling)

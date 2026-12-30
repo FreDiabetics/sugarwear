@@ -4,7 +4,6 @@ import org.w3c.dom.Element
 
 private const val METALLIC = "[CONFIGURATION.orbitDisplayMode] == \"normal\""
 private const val OUTER_TRACK = "($ORBIT_AMOLED ? 80 : 255)"
-private const val INACTIVE_MARK = "($ORBIT_BLACK ? 255 : ($METALLIC ? 102 : 0))"
 private const val OUTER_INK = ORBIT_RAIL
 
 // Samsung's Ultra Performance draws a black rail behind the metallic scales.
@@ -111,27 +110,6 @@ private fun configureOrbitOuterPaint(scene: Element) {
             part.need("Arc/Stroke/Transform[@target='color']").set("value" to OUTER_INK)
             val alpha = part.need("Transform[@target='alpha']")
             alpha.set("value" to alpha.attr("value").replace("($METALLIC ? 255 : 77)", OUTER_TRACK).replace("($METALLIC ? 255 : 80)", OUTER_TRACK))
-        }
-        for (group in slot.all(".//Group[starts-with(@name,'outer-') and contains(@name,'-ticks')]")) {
-            for (part in group.all("PartDraw[Line and not(contains(@name,'-gradient'))]")) {
-                val alpha = part.need("Transform[@target='alpha']")
-                val original = alpha.attr("value")
-                val prior =
-                    if (original.startsWith("$ORBIT_BUNT ? ")) {
-                        original.substringAfter(") == 255 ? 255 : 102) : (").dropLast(1)
-                    } else {
-                        original
-                    }
-                val active = prior.replace(INACTIVE_MARK, "77").replace("($METALLIC ? 102 : 0)", "77")
-                val color = part.need("Line/Stroke/Transform[@target='color']")
-                color.set("value" to "($ORBIT_BLACK && ($active) != 255) ? $ORBIT_RAIL : $ORBIT_ACCENT")
-                alpha.set("value" to active.replace(Regex("""(?<![\d.])77(?![\d.])"""), INACTIVE_MARK))
-                val overlay = group.one("PartDraw[@name='${part.attr("name")}-local-gradient']/Transform[@target='alpha']")
-                if (overlay != null) {
-                    val value = overlay.attr("value")
-                    overlay.set("value" to value.replace(original, active).replace(prior, active))
-                }
-            }
         }
         for (group in slot.all(".//Group[starts-with(@name,'outer-') and contains(@name,'-indicator')]")) {
             group.one("PartDraw[@name='orbit-indicator-track']")?.remove()

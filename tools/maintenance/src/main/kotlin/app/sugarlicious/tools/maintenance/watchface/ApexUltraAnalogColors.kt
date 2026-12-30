@@ -56,6 +56,7 @@ internal fun apexModePalettes(): Map<String, List<ApexPaletteChoice>> {
     // Sampled from the watch's editor previews. Preserve the visible swatch separately from the rendered ink.
     val renderedColors = apexRenderedColors()
     val sage = "apex_salbei,$SAGE_ACCENT"
+
     fun withSageAfterWhite(colors: List<String>) = colors.take(12) + sage + colors.drop(12)
     val palettes =
         mapOf(
@@ -191,10 +192,11 @@ internal fun configureApexModeColors(face: Element) {
     // The watch uses this base tint for some title and icon layers before their transforms resolve.
     // In the black style the inner icons can have a different color from the outer scales.
     val dial = apexDialColors()
-    val blackIcons = palettes.getValue(APEX_BLACK_ACCENT).foldRight("#FFE1ECE9") { option, fallback ->
-        val color = dial[option.id]?.circleIcon ?: SAGE_ACCENT
-        "${option.selectedBy(APEX_BLACK_ACCENT)} ? $color : ($fallback)"
-    }
+    val blackIcons =
+        palettes.getValue(APEX_BLACK_ACCENT).foldRight("#FFE1ECE9") { option, fallback ->
+            val color = dial[option.id]?.circleIcon ?: SAGE_ACCENT
+            "${option.selectedBy(APEX_BLACK_ACCENT)} ? $color : ($fallback)"
+        }
     scene.setApexColorReference(
         "apexAmoledDetailAccent",
         "$APEX_AMOLED_DETAIL_ENABLED ? [CONFIGURATION.$APEX_AMOLED_DETAIL.1] : ($APEX_BLACK_STYLE ? ($blackIcons) : $EDITOR_ACCENT)",
@@ -298,7 +300,7 @@ internal fun Element.setApexPaint(attribute: String, condition: String, color: S
 
 internal fun clearApexModeOverrides(scene: Element) {
     val old = "($APEX_AMOLED_STYLE && !($APEX_AMOLED_STYLE && [CONFIGURATION.materialAccent.0] == #FF000000 && [CONFIGURATION.materialAccent.1] == #FFFF4137))"
-    val guards = listOf("($GLUCOSE_STATUS)", "$old && !($APEX_WEEKDAY_TITLE)", old, "$APEX_AMOLED_DETAIL_ENABLED && !($APEX_WEEKDAY_TITLE)", APEX_AMOLED_DETAIL_ENABLED)
+    val guards = listOf("[COMPLICATION.TITLE] == \"ApexGlucoseTarget\"", "($GLUCOSE_STATUS)", "$old && !($APEX_WEEKDAY_TITLE)", old, "$APEX_AMOLED_DETAIL_ENABLED && !($APEX_WEEKDAY_TITLE)", APEX_AMOLED_DETAIL_ENABLED)
     for (transform in scene.all("ComplicationSlot//Transform[@target='color' or @target='tintColor']")) {
         val original = transform.attr("value")
         var value = original

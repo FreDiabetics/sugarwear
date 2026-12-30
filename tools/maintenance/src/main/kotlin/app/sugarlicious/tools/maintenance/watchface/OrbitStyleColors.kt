@@ -124,13 +124,15 @@ internal fun configureOrbitStyleInks(face: Element) {
     // The curved text backgrounds multiply the light primary swatch by #363636.
     // Resolve the resulting color once for the graph, battery disc and both arcs.
     val primary =
-        settings.all("ColorConfiguration[@id='primary']/ColorOption")
+        settings
+            .all("ColorConfiguration[@id='primary']/ColorOption")
             .map { it.attr("colors").substringBefore(" ") }
             .distinct()
-    val inset = primary.foldRight("#FF363636") { swatch, other ->
-        val shade = orbitInsetShade(swatch)
-        "[CONFIGURATION.primary.0] == $swatch ? $shade : ($other)"
-    }
+    val inset =
+        primary.foldRight("#FF363636") { swatch, other ->
+            val shade = orbitInsetShade(swatch)
+            "[CONFIGURATION.primary.0] == $swatch ? $shade : ($other)"
+        }
     scene.setApexColorReference("orbitInsetSurface", role(OrbitFaceColors::surface, "($inset)"))
     scene.setApexColorReference("orbitRailInk", role(OrbitFaceColors::track, "[REFERENCE.orbitSecondary1]"))
     scene.setApexColorReference("orbitCircleTrack", role(OrbitFaceColors::circleTrack, "#FF505050"))
@@ -170,7 +172,7 @@ internal fun configureOrbitStyleArt(scene: Element) {
         .set("value" to ORBIT_SURFACE)
     val center = dial.need("Group[@name='center-disc']")
     center.need("Transform[@target='tintColor']").set("value" to ORBIT_SURFACE)
-    center.need("PartDraw[@name='center-backing']/Ellipse/Fill").set("color" to "#FFFFFFFF")
+
     val backdrop = scene.need("PartDraw[@name='custom-color-background']")
     backdrop.need("Transform[@target='alpha']").set("value" to "$ORBIT_AMOLED ? 24 : 0")
     for (frame in scene.all("PartDraw[@name='metallic-outer-progress-frames']/Arc/Stroke")) {
@@ -260,22 +262,9 @@ internal fun configureOrbitStyleArt(scene: Element) {
                 val custom = if (id == "3") "[REFERENCE.orbitPrimary2]" else "[REFERENCE.orbitPrimary0]"
                 paint.set("value" to "$ORBIT_BUNT ? ($provider) : ($ORBIT_AMOLED ? $custom : $ORBIT_ACCENT)")
             }
-            for (tick in art.all(".//Group[contains(@name,'-ticks')]/PartDraw[Line and @name and not(contains(@name,'-gradient'))]")) {
-                val color = tick.need("Line/Stroke/Transform[@target='color']")
-                val mark = tick.attr("name").substringAfterLast("-").toInt()
-                val ink =
-                    if (id == "11" && type == "RANGED_VALUE") {
-                        val tone = apexUvTones[(mark - 1).coerceIn(0, apexUvTones.lastIndex)]
-                        "$title == \"Alter\" ? #FFFF5D99 : $tone"
-                    } else {
-                        provider
-                    }
-                val alpha = tick.need("Transform[@target='alpha']")
-                val active = alpha.attr("value").replace("($ORBIT_BLACK ? 255 : ($ORBIT_METALLIC ? 102 : 0))", "77")
-                val inactive = "($ORBIT_BLACK && ($active) != 255)"
-                color.set("value" to "$ORBIT_BUNT ? ($ink) : ($inactive ? $ORBIT_RAIL : $ORBIT_ACCENT)")
-                // In Bunt the dimmed ticks still show the provider's color along the entire scale.
-                alpha.set("value" to "$ORBIT_BUNT ? (($active) == 255 ? 255 : 102) : (${alpha.attr("value")})")
+            for (stroke in art.all(".//Group[contains(@name,'-ticks')]/PartDraw[Line and @name]/Line/Stroke")) {
+                val color = stroke.one("Transform[@target='color']") ?: stroke.add("Transform", "target" to "color")
+                color.set("value" to "$ORBIT_BUNT ? ($provider) : $ORBIT_ACCENT")
             }
             if (outer) {
                 val muted =
