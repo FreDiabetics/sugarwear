@@ -400,10 +400,11 @@ object SharedWearCgmGraphRenderer {
                 .toList()
         val baseScale =
             when {
-                input.dynamicScale -> WearCgmGraphScale.complicationAxis(
-                    history,
-                    if (input.fixedWatchfaceTarget) WatchfaceGraphTarget.axisThresholds(input.thresholds) else input.thresholds,
-                )
+                input.dynamicScale ->
+                    WearCgmGraphScale.complicationAxis(
+                        history,
+                        if (input.fixedWatchfaceTarget) WatchfaceGraphTarget.axisThresholds(input.thresholds) else input.thresholds,
+                    )
                 input.compactLowRange -> WearCgmGraphScale.inAppAxis(input.maximumMgDl, CgmThresholds.DEFAULT)
                 else -> WearCgmGraphScale.fixedAxis(input.maximumMgDl)
             }

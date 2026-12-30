@@ -1073,7 +1073,6 @@ class CgmWatchActivityLayoutTest {
             Robolectric
                 .buildActivity(CgmWatchActivity::class.java)
                 .also { activeControllers += it }
-                .also { activeControllers += it }
                 .create()
                 .start()
                 .resume()
@@ -1255,7 +1254,6 @@ class CgmWatchActivityLayoutTest {
         val controller =
             Robolectric
                 .buildActivity(CgmWatchActivity::class.java)
-                .also { activeControllers += it }
                 .also { activeControllers += it }
                 .create(saved)
                 .start()
@@ -1591,7 +1589,6 @@ class CgmWatchActivityLayoutTest {
             Robolectric
                 .buildActivity(CgmWatchActivity::class.java)
                 .also { activeControllers += it }
-                .also { activeControllers += it }
                 .create(saved)
                 .start()
                 .resume()
@@ -1794,7 +1791,6 @@ class CgmWatchActivityLayoutTest {
             Robolectric
                 .buildActivity(CgmWatchActivity::class.java)
                 .also { activeControllers += it }
-                .also { activeControllers += it }
                 .create(saved)
                 .start()
                 .resume()
@@ -1832,7 +1828,6 @@ class CgmWatchActivityLayoutTest {
             Robolectric
                 .buildActivity(CgmWatchActivity::class.java)
                 .also { activeControllers += it }
-                .also { activeControllers += it }
                 .create(saved)
                 .start()
                 .resume()
@@ -1843,7 +1838,7 @@ class CgmWatchActivityLayoutTest {
 
         assertNotNull(findConnectionDots(root))
         assertNull(findProgressBar(root))
-        assertNotNull(findText(root, "Zurück"))
+        assertTrue(requireNotNull(findText(root, "Abbrechen")).isEnabled)
         activity.finish()
     }
 
@@ -2169,7 +2164,6 @@ class CgmWatchActivityLayoutTest {
             Robolectric
                 .buildActivity(CgmWatchActivity::class.java)
                 .also { activeControllers += it }
-                .also { activeControllers += it }
                 .create()
                 .start()
                 .resume()
@@ -2210,7 +2204,6 @@ class CgmWatchActivityLayoutTest {
         val controller =
             Robolectric
                 .buildActivity(CgmWatchActivity::class.java)
-                .also { activeControllers += it }
                 .also { activeControllers += it }
                 .create()
                 .start()
@@ -2262,7 +2255,6 @@ class CgmWatchActivityLayoutTest {
         val activity =
             Robolectric
                 .buildActivity(CgmWatchActivity::class.java)
-                .also { activeControllers += it }
                 .also { activeControllers += it }
                 .create()
                 .start()
@@ -2359,7 +2351,6 @@ class CgmWatchActivityLayoutTest {
             Robolectric
                 .buildActivity(CgmWatchActivity::class.java)
                 .also { activeControllers += it }
-                .also { activeControllers += it }
                 .create()
                 .start()
                 .resume()
@@ -2440,7 +2431,6 @@ class CgmWatchActivityLayoutTest {
         val activity =
             Robolectric
                 .buildActivity(CgmWatchActivity::class.java)
-                .also { activeControllers += it }
                 .also { activeControllers += it }
                 .create()
                 .start()

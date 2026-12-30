@@ -64,10 +64,11 @@ object WatchfaceGraphTarget {
     const val LOW = 70.0
     const val HIGH = 180.0
 
-    fun axisThresholds(thresholds: CgmThresholds) = thresholds.copy(
-        lowMgDl = minOf(thresholds.lowMgDl, LOW),
-        highMgDl = maxOf(thresholds.highMgDl, HIGH),
-    )
+    fun axisThresholds(thresholds: CgmThresholds) =
+        thresholds.copy(
+            lowMgDl = minOf(thresholds.lowMgDl, LOW),
+            highMgDl = maxOf(thresholds.highMgDl, HIGH),
+        )
 
     fun draw(canvas: Canvas, left: Float, right: Float, y: (Double) -> Float, shadeColor: Int = DEFAULT_SHADE) {
         val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = shadeColor }

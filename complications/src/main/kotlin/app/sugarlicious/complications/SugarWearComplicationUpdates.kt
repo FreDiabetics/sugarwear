@@ -22,7 +22,10 @@ object SugarWearComplicationUpdates {
         ) + WearCatalog.variants.keys
 
     fun refreshAppearance(context: Context) {
-        WearCatalog.variants.filterValues { !it.field.date }.keys.forEach { ActiveProviderUpdates.requestKnownActive(context, it) }
+        WearCatalog.variants
+            .filterValues { !it.field.date }
+            .keys
+            .forEach { ActiveProviderUpdates.requestKnownActive(context, it) }
     }
 
     fun request(context: Context) = request(context, ActiveProviderUpdates::requestKnownActive)
@@ -35,7 +38,11 @@ object SugarWearComplicationUpdates {
     internal fun timedProviders(freshnessChanged: Boolean, dateChanged: Boolean): List<Class<*>> =
         when {
             freshnessChanged -> providers
-            else -> WearCatalog.variants.filterValues { it.field.age || dateChanged && it.field.date }.keys.toList()
+            else ->
+                WearCatalog.variants
+                    .filterValues { it.field.age || dateChanged && it.field.date }
+                    .keys
+                    .toList()
         }
 
     class TimedRefresh(

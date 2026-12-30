@@ -59,11 +59,12 @@ internal data class GraphPopupTarget(
 
         private fun parseDial(uri: Uri): GraphPopupTarget? {
             val parameters = setOf("color", "background")
-            val allowed = when (uri.path) {
-                "/atlas" -> parameters + setOf("style", "title", "value")
-                "/pulse" -> parameters + "low"
-                else -> parameters
-            }
+            val allowed =
+                when (uri.path) {
+                    "/atlas" -> parameters + setOf("style", "title", "value")
+                    "/pulse" -> parameters + "low"
+                    else -> parameters
+                }
             if (!allowed.containsAll(uri.queryParameterNames)) return null
             val hasStyle = "style" in uri.queryParameterNames
             val style =
@@ -249,10 +250,11 @@ internal fun graphPopupComplicationBounds(target: GraphPopupTarget, width: Float
 // The WFF panel is a centered crop of the metallic field. Match its horizontal field of view.
 internal fun apexMetallicPaint(bitmap: Bitmap, width: Int, height: Int): Paint {
     val side = maxOf(width, height) * APEX_METAL_FIELD_SIZE / APEX_GRAPH_WIDTH
-    val matrix = Matrix().apply {
-        setScale(side / bitmap.width, side / bitmap.height)
-        postTranslate((width - side) / 2f, (height - side) / 2f)
-    }
+    val matrix =
+        Matrix().apply {
+            setScale(side / bitmap.width, side / bitmap.height)
+            postTranslate((width - side) / 2f, (height - side) / 2f)
+        }
     val texture = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     texture.setLocalMatrix(matrix)
     return Paint(Paint.FILTER_BITMAP_FLAG).apply { shader = texture }

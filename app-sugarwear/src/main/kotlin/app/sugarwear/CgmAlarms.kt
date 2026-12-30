@@ -21,8 +21,8 @@ import androidx.core.net.toUri
 import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
 import app.sugarlicious.complications.ActiveProviderUpdates
-import app.sugarlicious.complications.SugarWearComplicationUpdates
 import app.sugarlicious.complications.ComplicationUpdatePlanner
+import app.sugarlicious.complications.SugarWearComplicationUpdates
 import app.sugarlicious.model.TherapyDisplayFormatter
 import app.sugarlicious.model.Trend
 import app.sugarlicious.sensor.protocol.CgmCollectorError

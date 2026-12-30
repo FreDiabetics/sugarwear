@@ -69,11 +69,19 @@ class CgmBondRecoveryControllerTest {
             )
             val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
             val device = adapter.getRemoteDevice("AA:BB:CC:DD:EE:FF")
-            org.robolectric.Shadows.shadowOf(device).setName("DXCM1234")
-            org.robolectric.Shadows.shadowOf(adapter).setState(android.bluetooth.BluetoothAdapter.STATE_ON)
-            org.robolectric.Shadows.shadowOf(adapter).setBondedDevices(setOf(device))
+            org.robolectric.Shadows
+                .shadowOf(device)
+                .setName("DXCM1234")
+            org.robolectric.Shadows
+                .shadowOf(adapter)
+                .setState(android.bluetooth.BluetoothAdapter.STATE_ON)
+            org.robolectric.Shadows
+                .shadowOf(adapter)
+                .setBondedDevices(setOf(device))
             val store = CgmSensorStateStore(context)
-            val sensor = app.sugarlicious.sensor.protocol.CgmSensor("sensor", sessionId = "session", deviceAddress = device.address)
+            val sensor =
+                app.sugarlicious.sensor.protocol
+                    .CgmSensor("sensor", sessionId = "session", deviceAddress = device.address)
             store.save(store.read().copy(sensor = sensor, collectorEnabled = true))
             val controller = CgmBondRecoveryController(context)
             val candidate = checkNotNull(controller.repairTarget())

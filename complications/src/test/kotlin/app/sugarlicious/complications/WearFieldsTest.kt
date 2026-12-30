@@ -18,8 +18,10 @@ class WearFieldsTest {
     private val now = 1_800_000_000_000L
     private val reading = GlucoseState(126.0, GlucoseUnit.MG_DL, measuredAtEpochMs = now - 120_000L, deltaMgDl = 4.0, trend = Trend.FORTY_FIVE_UP)
     private val state = TherapyDisplayState(receivedAtEpochMs = now, glucose = reading)
+
     private fun data(provider: Class<*>, sample: TherapyDisplayState? = state, own: Boolean = true) =
         wearData(context, WearCatalog.variants.getValue(provider), sample, now, own, preview = true)
+
     private fun ComplicationText?.value() = this?.getTextAt(context.resources, Instant.ofEpochMilli(now))
 
     @Test fun allVariantsRender() {
@@ -73,7 +75,12 @@ class WearFieldsTest {
             val delayed = state.copy(glucose = reading.copy(measuredAtEpochMs = now - age))
             val short = data(GlucoseTrendDeltaAgeComplication::class.java, delayed) as ShortTextComplicationData
             assertEquals("126", short.text.value().toString())
-            assertTrue(short.title.value().toString().startsWith("+4 · "))
+            assertTrue(
+                short.title
+                    .value()
+                    .toString()
+                    .startsWith("+4 · "),
+            )
             val mmol = delayed.copy(glucose = delayed.glucose!!.copy(displayUnit = GlucoseUnit.MMOL_L))
             val ring = data(GlucoseTrendUnitComplication::class.java, mmol) as RangedValueComplicationData
             assertEquals("7.0", ring.text.value().toString())
@@ -90,12 +97,13 @@ class WearFieldsTest {
                     val timeline = wearTimelineForState(context, variant, delayed, now, own = true)
                     val entries = listOf(timeline.defaultComplicationData) + timeline.timelineEntries.map { it.complicationData }
                     for (entry in entries) {
-                        val fields = when (entry) {
-                            is ShortTextComplicationData -> listOf(entry.text, entry.title, entry.contentDescription)
-                            is LongTextComplicationData -> listOf(entry.text, entry.title, entry.contentDescription)
-                            is RangedValueComplicationData -> listOf(entry.text, entry.title, entry.contentDescription)
-                            else -> emptyList()
-                        }
+                        val fields =
+                            when (entry) {
+                                is ShortTextComplicationData -> listOf(entry.text, entry.title, entry.contentDescription)
+                                is LongTextComplicationData -> listOf(entry.text, entry.title, entry.contentDescription)
+                                is RangedValueComplicationData -> listOf(entry.text, entry.title, entry.contentDescription)
+                                else -> emptyList()
+                            }
                         for (field in fields) {
                             assertFalse("${provider.simpleName} $age $unit", field.value()?.contains('*') == true)
                         }
@@ -153,8 +161,9 @@ class WearFieldsTest {
     }
 
     @Test fun rangeCountsOneDayAndDateSwapsFields() {
-        val history = listOf(70.0, 180.0, 181.0).map { GlucoseSample(valueMgDl = it, measuredAtEpochMs = now - 60_000L) } +
-            GlucoseSample(valueMgDl = 100.0, measuredAtEpochMs = now - 86_400_001L)
+        val history =
+            listOf(70.0, 180.0, 181.0).map { GlucoseSample(valueMgDl = it, measuredAtEpochMs = now - 60_000L) } +
+                GlucoseSample(valueMgDl = 100.0, measuredAtEpochMs = now - 86_400_001L)
         val range = data(TirRangedValueComplication::class.java, state.copy(glucoseHistory = history)) as RangedValueComplicationData
         assertEquals("66%", range.text.value().toString())
         assertEquals("70-180", range.title.value().toString())

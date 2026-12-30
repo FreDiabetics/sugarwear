@@ -215,20 +215,7 @@ internal object DirectToWatchPresentationFormatter {
         val cutoff = nowEpochMs - graphHours * HOUR_MS
         return buildList {
             addAll(state?.glucoseHistory.orEmpty())
-            state?.glucose?.let { glucose ->
-                add(
-                    GlucoseSample(
-                        valueMgDl = glucose.valueMgDl,
-                        measuredAtEpochMs = glucose.measuredAtEpochMs,
-                        source = glucose.source,
-                        sensorId = glucose.sensorId,
-                        sessionId = glucose.sessionId,
-                        sequenceNumber = glucose.sequenceNumber,
-                        receivedAtEpochMs = glucose.receivedAtEpochMs,
-                        quality = glucose.quality,
-                    ),
-                )
-            }
+            state?.glucose?.let { add(it.toGlucoseSample()) }
         }.asSequence()
             .filter {
                 it.source == DataSourceId.DEXCOM_G7_WATCH &&

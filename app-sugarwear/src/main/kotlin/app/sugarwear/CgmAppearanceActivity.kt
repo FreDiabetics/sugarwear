@@ -14,7 +14,6 @@ import androidx.activity.viewModels
 import app.sugarlicious.model.AppearanceControlContract
 import app.sugarlicious.model.AppearanceMode
 import app.sugarlicious.model.AppearanceTerminology
-import app.sugarlicious.model.ArgbColor
 import app.sugarlicious.model.GlucoseTrendSizing
 import app.sugarlicious.model.TrendArrowStyle
 import app.sugarlicious.uishared.SharedColorEditor
@@ -731,8 +730,6 @@ class CgmAppearanceActivity : CgmSettingsHostActivity() {
         setStroke(0, stroke)
         cornerRadius = maxOf(radiusDp, 26f) * resources.displayMetrics.density
     }
-
-    private fun toHex(argb: Int): String = ArgbColor.format(argb)
 
     private val Int.dp: Int get() = (this * resources.displayMetrics.density).toInt()
 }

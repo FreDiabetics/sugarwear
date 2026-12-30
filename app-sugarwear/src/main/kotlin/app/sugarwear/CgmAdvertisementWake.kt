@@ -116,23 +116,6 @@ internal object CgmAdvertisementWakeScheduler {
         }
     }
 
-    fun lastForwardedAt(context: Context): Long? =
-        context.applicationContext
-            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getLong(KEY_LAST_FORWARDED_AT, 0L)
-            .takeIf { it > 0L }
-
-    fun markForwarded(
-        context: Context,
-        nowEpochMs: Long,
-    ) {
-        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        prefs.edit {
-            putLong(KEY_LAST_FORWARDED_AT, nowEpochMs)
-            putLong(KEY_FORWARDED_COUNT, prefs.getLong(KEY_FORWARDED_COUNT, 0L) + 1L)
-        }
-    }
-
     fun lastForwardedSlot(context: Context): Long? =
         context.applicationContext
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)

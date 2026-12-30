@@ -22,6 +22,7 @@ class WatchfaceCgmGraphRendererTest {
     @Test
     fun `fixed target spans the guide width and extends below the low guide without samples`() {
         val guides = CgmThresholds(lowMgDl = 80.0, highMgDl = 150.0)
+
         fun render(layer: WatchfaceGraphLayer): Bitmap {
             val bitmap = Bitmap.createBitmap(660, 194, Bitmap.Config.ARGB_8888)
             WatchfaceCgmGraphRenderer.render(
@@ -43,6 +44,7 @@ class WatchfaceCgmGraphRendererTest {
         val low = render(WatchfaceGraphLayer.BELOW_RANGE)
         val high = render(WatchfaceGraphLayer.ABOVE_RANGE)
         val target = render(WatchfaceGraphLayer.IN_RANGE)
+
         fun rows(image: Bitmap) = (0 until image.height).filter { Color.alpha(image.getPixel(330, it)) > 0 }
         val band = rows(target)
         assertTrue(band.first() < rows(high).first())

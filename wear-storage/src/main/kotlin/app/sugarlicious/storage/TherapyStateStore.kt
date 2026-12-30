@@ -95,13 +95,7 @@ class TherapyStateStore(
             var result = emptyList<GlucoseSample>()
             context.therapyDataStore.edit { preferences ->
                 val old = preferences[archiveKey]?.let { runCatching { json.decodeFromString<List<GlucoseSample>>(it) }.getOrNull() }.orEmpty()
-                val incoming =
-                    value?.glucoseHistory.orEmpty() +
-                        listOfNotNull(
-                            value?.glucose?.let {
-                                GlucoseSample(it.valueMgDl, it.measuredAtEpochMs, it.source, it.sensorId, it.sessionId, it.sequenceNumber, it.receivedAtEpochMs, it.quality)
-                            },
-                        )
+                val incoming = value?.glucoseHistory.orEmpty() + listOfNotNull(value?.glucose?.toGlucoseSample())
                 longTermIncoming = incoming
                 result = CanonicalCgmHistory.merge(old + incoming, now, windowMs = DailyTimeInRange.ARCHIVE_WINDOW_MS, futureToleranceMs = 0, maxPoints = DailyTimeInRange.ARCHIVE_MAX_POINTS)
                 if (result != old) preferences[archiveKey] = json.encodeToString(result)

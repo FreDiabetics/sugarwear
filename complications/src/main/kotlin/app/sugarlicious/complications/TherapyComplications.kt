@@ -33,7 +33,6 @@ import app.sugarlicious.model.CgmThresholds
 import app.sugarlicious.model.ComplicationPresentationFormatter
 import app.sugarlicious.model.DataSourceId
 import app.sugarlicious.model.Freshness
-import app.sugarlicious.model.GlucoseSample
 import app.sugarlicious.model.GlucoseState
 import app.sugarlicious.model.GlucoseUnit
 import app.sugarlicious.model.GraphTimeWindow
@@ -458,11 +457,12 @@ abstract class TherapyComplicationService(
                         .setTitle(title)
                         .setMonochromaticImage(MonochromaticImage.Builder(monochrome).setAmbientImage(monochrome).build())
                         .apply {
-                            val graphIcon = when {
-                                pulse -> Icon.createWithBitmap(requireNotNull(rangeBitmap))
-                                graphProfile == WatchfaceGraphProfile.AXIS -> icon
-                                else -> null
-                            }
+                            val graphIcon =
+                                when {
+                                    pulse -> Icon.createWithBitmap(requireNotNull(rangeBitmap))
+                                    graphProfile == WatchfaceGraphProfile.AXIS -> icon
+                                    else -> null
+                                }
                             if (graphIcon != null) {
                                 setSmallImage(SmallImage.Builder(graphIcon, SmallImageType.PHOTO).setAmbientImage(graphIcon).build())
                             }
@@ -920,11 +920,12 @@ abstract class TherapyComplicationService(
             watchface = kind == ProviderKind.GRAPH,
             inRangeCanvas = rangeCanvas,
             apexBands = apexBands,
-            fixedTargetCanvas = when {
-                packedOrbit -> Canvas(bitmap).apply { translate(0f, (height * (1 + ORBIT_GRAPH_STYLES)).toFloat()) }
-                apexBands && graphProfile == WatchfaceGraphProfile.SIMPLEULTRA -> Canvas(bitmap).apply { translate(0f, (height * 3).toFloat()) }
-                else -> null
-            },
+            fixedTargetCanvas =
+                when {
+                    packedOrbit -> Canvas(bitmap).apply { translate(0f, (height * (1 + ORBIT_GRAPH_STYLES)).toFloat()) }
+                    apexBands && graphProfile == WatchfaceGraphProfile.SIMPLEULTRA -> Canvas(bitmap).apply { translate(0f, (height * 3).toFloat()) }
+                    else -> null
+                },
         )
         return bitmap
     }
@@ -987,20 +988,7 @@ abstract class TherapyComplicationService(
         val samples =
             buildList {
                 addAll(state?.glucoseHistory.orEmpty())
-                state?.glucose?.let { glucose ->
-                    add(
-                        GlucoseSample(
-                            valueMgDl = glucose.valueMgDl,
-                            measuredAtEpochMs = glucose.measuredAtEpochMs,
-                            source = glucose.source,
-                            sensorId = glucose.sensorId,
-                            sessionId = glucose.sessionId,
-                            sequenceNumber = glucose.sequenceNumber,
-                            receivedAtEpochMs = glucose.receivedAtEpochMs,
-                            quality = glucose.quality,
-                        ),
-                    )
-                }
+                state?.glucose?.let { add(it.toGlucoseSample()) }
             }
         val timeWindow = standardWearGraphWindow(now, windowMs)
         if (watchface) {

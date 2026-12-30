@@ -13,12 +13,13 @@ class SugarWearApplication :
     override fun graphGuideThresholds(now: Long) = cgmGraphAlarmGuides(CgmAlarmSettingsStore.readActive(this, now))
 
     override fun glucoseInk(range: CgmRangeClass?): Int {
-        val role = when (range) {
-            CgmRangeClass.VERY_LOW, CgmRangeClass.LOW -> CgmAppearanceRole.GLUCOSE_LOW
-            CgmRangeClass.VERY_HIGH, CgmRangeClass.HIGH -> CgmAppearanceRole.GLUCOSE_HIGH
-            CgmRangeClass.IN_RANGE -> CgmAppearanceRole.GLUCOSE_IN_RANGE
-            null -> return 0xFF9E9E9E.toInt()
-        }
+        val role =
+            when (range) {
+                CgmRangeClass.VERY_LOW, CgmRangeClass.LOW -> CgmAppearanceRole.GLUCOSE_LOW
+                CgmRangeClass.VERY_HIGH, CgmRangeClass.HIGH -> CgmAppearanceRole.GLUCOSE_HIGH
+                CgmRangeClass.IN_RANGE -> CgmAppearanceRole.GLUCOSE_IN_RANGE
+                null -> return 0xFF9E9E9E.toInt()
+            }
         return CgmAppearanceStore(this).load().argb(role)
     }
 

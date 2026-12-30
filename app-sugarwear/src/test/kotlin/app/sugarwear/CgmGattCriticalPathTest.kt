@@ -362,6 +362,7 @@ class CgmGattCriticalPathTest {
             runCurrent()
             val renewed = platform.scanCallbacks.single()
             assertTrue(first !== renewed)
+
             @Suppress("DEPRECATION")
             fun advertise(device: android.bluetooth.BluetoothDevice) {
                 renewed.onScanResult(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, ScanResult(device, null, -50, 0L))

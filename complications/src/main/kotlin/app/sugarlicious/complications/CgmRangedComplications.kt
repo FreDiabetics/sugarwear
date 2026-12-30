@@ -15,7 +15,6 @@ import androidx.wear.watchface.complications.data.RangedValueComplicationData
 import androidx.wear.watchface.complications.data.TimeDifferenceComplicationText
 import androidx.wear.watchface.complications.data.TimeDifferenceStyle
 import androidx.wear.watchface.complications.datasource.ComplicationDataTimeline
-import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingTimelineComplicationDataSourceService
 import androidx.wear.watchface.complications.datasource.TimeInterval
 import androidx.wear.watchface.complications.datasource.TimelineEntry
@@ -50,12 +49,8 @@ internal fun pulseDeltaAge(
     nowMs: Long,
     preview: Boolean = false,
 ): Pair<ComplicationText, ComplicationText> {
-    val measuredAt =
-        state
-            ?.glucose
-            ?.takeIf { it.quality == CgmQuality.VALID }
-            ?.measuredAtEpochMs
-            ?.takeIf { it in 1..nowMs }
+    val reading = state?.glucose?.takeIf { it.quality == CgmQuality.VALID && it.measuredAtEpochMs in 1..nowMs }
+    val measuredAt = reading?.measuredAtEpochMs
     val age =
         if (preview) {
             PlainComplicationText.Builder("${WatchfacePreview.AGE_MINUTES} Min.").build()
@@ -70,13 +65,13 @@ internal fun pulseDeltaAge(
                     .build()
             } ?: PlainComplicationText.Builder("-").build()
         }
-    val reading = state?.glucose
-    val delta = reading?.deltaMgDl?.takeIf { measuredAt != null && it.isFinite() }
-    val text = if (delta == null || reading == null) {
-        "-"
-    } else {
-        TherapyDisplayFormatter.signedDelta(delta, reading.displayUnit)
-    }
+    val delta = reading?.deltaMgDl?.takeIf { it.isFinite() }
+    val text =
+        if (delta == null) {
+            "-"
+        } else {
+            TherapyDisplayFormatter.signedDelta(delta, reading.displayUnit)
+        }
     return PlainComplicationText.Builder(text).build() to age
 }
 

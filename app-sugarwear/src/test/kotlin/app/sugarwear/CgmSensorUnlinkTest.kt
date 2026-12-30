@@ -97,7 +97,9 @@ class CgmSensorUnlinkTest {
         val store = CgmSensorStateStore(context)
         store.save(store.read().copy(collectorEnabled = true))
         val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
-        org.robolectric.Shadows.shadowOf(adapter).setState(android.bluetooth.BluetoothAdapter.STATE_OFF)
+        org.robolectric.Shadows
+            .shadowOf(adapter)
+            .setState(android.bluetooth.BluetoothAdapter.STATE_OFF)
         val commands = AndroidCgmPairingCommands(context)
 
         assertFalse(kotlinx.coroutines.runBlocking { commands.unlink(removeBond = true) })

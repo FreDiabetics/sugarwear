@@ -19,9 +19,14 @@ internal data class CgmOverviewPresentation(
 )
 
 internal fun hasCgmPairingFailure(state: CgmPersistedState, startedAt: Long): Boolean =
-    state.lastError?.let { it.occurredAtEpochMs >= startedAt &&
-            (!it.recoverable || it.code == "G7-AUTH-204" ||
-                (state.activeAttemptId == null && state.nextReconnectEpochMs == null)) } == true
+    state.lastError?.let {
+        it.occurredAtEpochMs >= startedAt &&
+            (
+                !it.recoverable ||
+                    it.code == "G7-AUTH-204" ||
+                    (state.activeAttemptId == null && state.nextReconnectEpochMs == null)
+            )
+    } == true
 
 internal fun cgmReadingBelongsToSession(state: CgmPersistedState, reading: CgmReading?): Boolean =
     reading != null && state.sensor?.let { it.sensorId == reading.sensorId && (it.sessionId == null || it.sessionId == reading.sessionId) } == true

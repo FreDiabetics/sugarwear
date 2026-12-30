@@ -237,8 +237,9 @@ internal fun removeConfirmedCgmCompanionBond(
 ): CgmBondRemovalStatus {
     return try {
         if (!alreadyGone) {
-            val owned = associations.firstOrNull { it.address.equals(address, ignoreCase = true) }
-                ?: return CgmBondRemovalStatus.FAILED
+            val owned =
+                associations.firstOrNull { it.address.equals(address, ignoreCase = true) }
+                    ?: return CgmBondRemovalStatus.FAILED
             if (!requestRemoval(owned.id)) return CgmBondRemovalStatus.FAILED
         }
         if (!confirmGone()) return CgmBondRemovalStatus.FAILED

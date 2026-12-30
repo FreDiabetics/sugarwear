@@ -1,12 +1,32 @@
 package app.sugarlicious.model
 
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class DailyTimeInRangeTest {
+    @Test
+    fun `calendar coverage follows daylight saving changes with out of order readings`() {
+        val zone = ZoneId.of("Europe/Berlin")
+        val transitions = mapOf("2026-03-29" to 23L, "2026-10-25" to 25L)
+        for ((date, hours) in transitions) {
+            val start =
+                LocalDate
+                    .parse(date)
+                    .atStartOfDay(zone)
+                    .toInstant()
+                    .toEpochMilli()
+            val duration = hours * 3_600_000L
+            val samples = (start until start + duration step 300_000L).map { GlucoseSample(100.0, it) }
+            val days = DailyTimeInRange.calculate(samples.reversed(), start + duration, zone, CgmThresholds.DEFAULT)
+            assertEquals(DailyTir(LocalDate.parse(date), 100, duration), days[3])
+            assertEquals(0L, days.last().coveredMillis)
+        }
+    }
+
     @Test
     fun `endpoint readings cannot hide a day long signal gap`() {
         val midnight = Instant.parse("2026-10-23T00:00:00Z").toEpochMilli()

@@ -11,7 +11,13 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class SugarWearComplicationUpdatesTest {
     @Test fun `ordinary minute ticks refresh only the age provider`() {
-        assertEquals(WearCatalog.variants.filterValues { it.field.age }.keys.toList(), SugarWearComplicationUpdates.timedProviders(false, false))
+        assertEquals(
+            WearCatalog.variants
+                .filterValues { it.field.age }
+                .keys
+                .toList(),
+            SugarWearComplicationUpdates.timedProviders(false, false),
+        )
         assertEquals(WearCatalog.variants.filterValues { it.field.age || it.field.date }.keys, SugarWearComplicationUpdates.timedProviders(false, true).toSet())
         assertEquals(SugarWearComplicationUpdates.providers, SugarWearComplicationUpdates.timedProviders(true, false))
     }

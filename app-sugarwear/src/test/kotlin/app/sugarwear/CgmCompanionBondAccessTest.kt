@@ -53,7 +53,9 @@ class CgmCompanionBondAccessTest {
     @Test fun `pairing requests only the authenticated watch sensor and reuses the confirmed association`() {
         val backend = Backend().apply { bonded.addAll(listOf(first, second)) }
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
-        org.robolectric.Shadows.shadowOf(activity.packageManager).setSystemFeature(android.content.pm.PackageManager.FEATURE_WATCH, true)
+        org.robolectric.Shadows
+            .shadowOf(activity.packageManager)
+            .setSystemFeature(android.content.pm.PackageManager.FEATURE_WATCH, true)
         val access = CgmCompanionBondAccess(activity, backend, sdkInt = 36, unlinkAddresses = { setOf(first) })
         var ready = 0
         access.requestPairingAssociation(first, { ready++ }, { error(it) })
