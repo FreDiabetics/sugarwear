@@ -151,8 +151,11 @@ internal fun generateApexOptionPreviews(face: Element, drawable: Path) {
             for (progress in configs.all("ListConfiguration[starts-with(@id,'outer_progress_')]")) {
                 val key = progress.attr("id")
                 val option = if (key == setting) id else progress.attr("defaultValue")
-                val highlight = if (setting == "progressGradient" && id == "TRUE") mainInk else null
+                val highlight = if (setting == "progressGradient" && id == "TRUE") Color.WHITE else null
+                val dim = (setting.startsWith("outer_progress_") && key != setting) || setting == "referenceProgress"
+                if (dim) canvas.composite = AlphaComposite.SrcOver.derive(0.35f)
                 canvas.drawOuterPreview(face, key, option, barInk, foreground, showOuter, track, amoled, highlight)
+                canvas.composite = AlphaComposite.SrcOver
             }
             val seconds = configs.need("ListConfiguration[@id='secondStyle']").attr("defaultValue")
             val secondInk =
@@ -198,7 +201,12 @@ private fun apexPreviewOptions(configs: Element): List<ApexPreview> {
         val setting = config.attr("id")
         for (option in config.all("ListOption")) {
             val id = option.attr("id")
-            val resource = "apex_option_${setting.lowercase()}_$id".lowercase()
+            val resource =
+                if (setting == "secondStyle" && id == "2") {
+                    "apex_option_backgroundpattern_0"
+                } else {
+                    "apex_option_${setting.lowercase()}_$id".lowercase()
+                }
             option.set("icon" to resource)
             val original =
                 setting == "secondStyle" ||

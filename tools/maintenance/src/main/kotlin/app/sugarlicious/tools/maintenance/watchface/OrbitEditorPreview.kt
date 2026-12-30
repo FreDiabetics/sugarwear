@@ -31,7 +31,7 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
                 continue
             }
             val resource =
-                if (key == "orbitDisplayMode" && value == defaults.getValue(key)) {
+                if (key in listOf("orbitDisplayMode", "progressGradient") && value == defaults.getValue(key)) {
                     defaultDial
                 } else {
                     "orbit_option_${key.lowercase()}_${value.lowercase()}"
@@ -114,7 +114,9 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
             }
             val indexInk = if (mode != "custom" || values.getValue("dialInk") == "0") Color.WHITE else defaultPreviewInk(configs, "tertiary")
             val inset = Color(surface.takeLast(6).toInt(16))
-            graphics.drawOrbitDialSample(indices, minuteMarks, date, graph, grid, indexInk, ink, accent, inset, metallic, values.getValue("progressGradient").startsWith("indicator"))
+            val progress = values.getValue("progressGradient")
+            val gradient = progress == "TRUE" || progress == "indicatorGradient"
+            graphics.drawOrbitDialSample(indices, minuteMarks, date, graph, grid, indexInk, ink, accent, inset, metallic, progress.startsWith("indicator"), gradient)
             for ((key, option) in values) {
                 if (key.startsWith("outer_progress_")) {
                     val track =
@@ -123,7 +125,10 @@ internal fun generateOrbitEditorPreview(face: Element, drawable: Path) {
                             "black" -> Color(0x4C2A4A)
                             else -> defaultPreviewInk(configs, "secondary", 1).let { Color(it.red, it.green, it.blue, 80) }
                         }
+                    val focused = resource == "orbit_option_${key}_$option"
+                    if (resource.startsWith("orbit_option_outer_progress_") && !focused) graphics.composite = AlphaComposite.SrcOver.derive(0.35f)
                     graphics.drawOuterPreview(face, key, option, bar, if (black) bar else ink, backing = track, continuousBacking = mode == "custom")
+                    graphics.composite = AlphaComposite.SrcOver
                 }
             }
             graphics.drawPreviewHands(face, drawable, values.getValue("apexHands"), seconds, secondsInk, accent, metallic)
@@ -146,6 +151,7 @@ private fun Graphics2D.drawOrbitDialSample(
     inset: Color,
     metallic: Boolean,
     indicator: Boolean,
+    gradient: Boolean,
 ) {
     val center = ORBIT_PREVIEW_CENTER
     drawImage(tintedPreviewImage(minuteMarks, indexInk), 0, 0, 512, 512, null)
@@ -188,7 +194,9 @@ private fun Graphics2D.drawOrbitDialSample(
     color = if (indicator) accent else Color(0x292929)
     draw(Arc2D.Double(80.4, 300.4, 131.2, 131.2, -130.0 - position - gap, position + gap - 280, Arc2D.OPEN))
     color = accent
+    if (gradient) paint = java.awt.GradientPaint(80f, 366f, Color.WHITE, 210f, 366f, accent)
     draw(Arc2D.Double(80.4, 300.4, 131.2, 131.2, -130.0, -position + if (indicator) gap else 0.0, Arc2D.OPEN))
+    color = accent
     if (indicator) {
         val angle = Math.toRadians(220 + position)
         fill(Ellipse2D.Double(146 + 65.6 * kotlin.math.sin(angle) - 6.935, 366 - 65.6 * kotlin.math.cos(angle) - 6.935, 13.87, 13.87))

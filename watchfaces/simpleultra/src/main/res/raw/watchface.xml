@@ -349,7 +349,7 @@
                         </Compare>
                         <Default>
                             <PartImage x="0" y="0" width="360" height="360">
-                                <Image resource="simple_ultra_metal_bg_015" />
+                                <Image resource="simple_ultra_metal_bg_014" />
                             </PartImage>
                         </Default>
                     </Condition>
