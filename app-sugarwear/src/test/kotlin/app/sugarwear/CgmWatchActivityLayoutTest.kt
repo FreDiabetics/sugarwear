@@ -42,6 +42,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 @RunWith(RobolectricTestRunner::class)
@@ -1541,7 +1543,14 @@ class CgmWatchActivityLayoutTest {
                 .awaitUi()
         val root = activity.window.decorView
         val cancel = checkNotNull(findText(root, "Abbrechen"))
+        // Advancing the shadow looper does not wait for the real IO dispatcher.
+        val detached = CountDownLatch(1)
+        activity.executeAssociationTask = { task ->
+            task()
+            detached.countDown()
+        }
         assertTrue(cancel.performClick())
+        assertTrue("Local unlink must finish before checking the updated tile", detached.await(10, TimeUnit.SECONDS))
         awaitCondition(activity) {
             store.read().sensor == null &&
                 findText(root, "Kein Sensor\nverbunden") != null &&
