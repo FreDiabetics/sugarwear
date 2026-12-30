@@ -4,7 +4,6 @@ import org.w3c.dom.Element
 import java.awt.AlphaComposite
 import java.awt.BasicStroke
 import java.awt.Color
-import java.awt.Font
 import java.awt.Graphics2D
 import java.awt.Image
 import java.awt.RadialGradientPaint
@@ -488,8 +487,9 @@ private fun Graphics2D.drawMiddleSamples(
 }
 
 internal fun Graphics2D.drawCenteredSample(label: String, x: Double, baseline: Double, size: Int) {
-    font = Font(Font.SANS_SERIF, Font.BOLD, size)
-    drawString(label, (x - fontMetrics.stringWidth(label) / 2.0).toFloat(), baseline.toFloat())
+    val glyphs = previewLabel(label, size)
+    val width = glyphs.getGlyphPosition(glyphs.numGlyphs).x
+    fill(glyphs.getOutline((x - width / 2.0).toFloat(), baseline.toFloat()))
 }
 
 internal fun roundedStroke(width: Float): BasicStroke = BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)

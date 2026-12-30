@@ -6,6 +6,7 @@ import java.awt.Color
 import java.awt.Font
 import java.awt.GradientPaint
 import java.awt.Graphics2D
+import java.awt.font.FontRenderContext
 import java.awt.geom.Arc2D
 import java.awt.geom.Ellipse2D
 import java.awt.geom.Line2D
@@ -25,6 +26,16 @@ private const val SAMPLE_BATTERY = 30
 private const val SAMPLE_STEP_FRACTION = 0.58
 private const val SAMPLE_TIR = 100
 private const val PREVIEW_HISTORY_MS = 90 * 60_000L
+private val previewFont by lazy {
+    val source = watchfaceRepositoryRoot().resolve("tools/maintenance/reference/legacy-watchfaces/sugarlicious-orbit/src/main/res/font/inter_tight.ttf")
+    Font.createFont(Font.TRUETYPE_FONT, source.toFile())
+}
+private val previewContext = FontRenderContext(null, true, true)
+
+// Use the same outlines and advances on every host, independent of installed fonts and text hinting.
+internal fun previewLabel(label: String, size: Int) =
+    previewFont.deriveFont(Font.BOLD, size.toFloat()).createGlyphVector(previewContext, label)
+
 private val history = WatchfacePreview.state(0L).glucoseHistory.filter { it.measuredAtEpochMs >= -PREVIEW_HISTORY_MS }
 internal val sampleDelta = "+${WatchfacePreview.DELTA.toInt()}"
 internal val sampleAge = "${WatchfacePreview.AGE_MINUTES}m"
@@ -347,8 +358,8 @@ internal fun Graphics2D.drawOuterPreview(
         }
     }
     val fontSize = caption.need(".//Font").attr("size").toInt()
-    font = Font(Font.SANS_SERIF, Font.BOLD, fontSize)
-    val width = fontMetrics.stringWidth(label)
+    val glyphs = previewLabel(label, fontSize)
+    val width = glyphs.getGlyphPosition(glyphs.numGlyphs).x
     val textRadius = caption.attr("width").toDouble() / 2 - textInset
     val halfAngle = Math.toDegrees(width / (2 * textRadius))
     val angle =
@@ -363,7 +374,7 @@ internal fun Graphics2D.drawOuterPreview(
     color = textInk
     val offset = if (apex) textRadius else textRadius - fontSize / 2
     val baseline = CENTER + (if (age || quadrant == "lower_left") offset else -offset) + fontSize / 3
-    drawString(label, (CENTER - width / 2.0).toFloat(), baseline.toFloat())
+    fill(glyphs.getOutline((CENTER - width / 2.0).toFloat(), baseline.toFloat()))
     transform = previous
     drawOuterPreviewIcon(quadrant, apex, ink, iconInset)
     transform = original
